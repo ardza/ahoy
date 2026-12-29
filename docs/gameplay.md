@@ -48,7 +48,8 @@ No inventory screen. The captain has two hands and a coat with three pockets.
 | **H** Heavy | Two | 45% | As big, no jumping; slides with the tilt | 4 |
 
 - **Three bodies fit on the raft**, normally the captain and two crew. A fourth dips it under and the last aboard slides off.
-- **Cargo is separate:** 10 load is comfortable. Beyond that the raft rides visibly lower and steers worse. At 14, waves take things.
+- **Time is the limit, never space** (owner's rule). The raft always has room for whatever cargo reaches it: nothing is refused and nothing falls off for being too much. A big haul shows, with the raft riding a little lower and steering a little heavier, but it is always worth having.
+- **Nobody can save everything.** Even a perfect run leaves things behind. A good first run lands 6-8 things, an expert 11-13 of the 26 aboard. If a route is ever found that saves it all, add distance or items, not a cargo limit.
 
 ### Throwing
 
