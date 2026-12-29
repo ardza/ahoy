@@ -8,13 +8,14 @@ namespace Ahoy.UI
     /// <summary>
     /// What you got away with. The picture does the talking: the camera swings round the raft, each thing pops up over itself with its
     /// name, drops onto the shelf, and the button to go again works from the very first moment.
+    /// If the captain didn't get off the ship there is no parade: it says so, and the raft drifts away behind the words.
     /// </summary>
     public sealed class HaulScreen
     {
         sealed class Entry { public string Sprite, Name, Crew; public ItemDef Def; public ItemObject Obj; public RectTransform Rt; public float X; public bool Down; }
 
-        readonly UiRoot _ui; readonly StageCamera _stage; readonly RectTransform _root, _tag, _count, _again, _bestBox; readonly CanvasGroup _group, _tagGroup, _againGroup, _bestGroup;
-        readonly Text _tagText, _againText, _bestText; readonly Image _tagIcon, _shade; readonly DigitsView _digits; readonly GlyphView _glyph;
+        readonly UiRoot _ui; readonly StageCamera _stage; readonly RectTransform _root, _tag, _count, _again, _bestBox; readonly CanvasGroup _lostGroup, _group, _tagGroup, _againGroup, _bestGroup;
+        readonly RectTransform _lost; readonly Text _lostText, _leftText, _tagText, _againText, _bestText; readonly Image _tagIcon, _shade; readonly DigitsView _digits; readonly GlyphView _glyph;
         readonly List<Entry> _list = new List<Entry>();
         float _time, _alpha, _step, _squeeze = 1f; int _at; bool _on, _hurry, _leaving, _survived, _done; int _landed; Spring _tagPop, _countPop = new Spring(1f), _press = new Spring(1f);
 
@@ -27,6 +28,11 @@ namespace Ahoy.UI
             _ui = ui; _stage = stage; var mid = new Vector2(0.5f, 0.5f); var bottom = new Vector2(0.5f, 0f); var top = new Vector2(0.5f, 1f); var left = new Vector2(0f, 0.5f);
             _root = Kit.Fill("Haul", ui.Canvas); _group = Kit.Group(_root, 0f);
             _shade = Kit.Pic("soft", _root, bottom, mid, new Vector2(0f, 60f), new Vector2(2600f, 620f), Kit.A(Kit.Hex("0a1620"), 0.55f));
+
+            _lost = Kit.Box("Game over", _root, mid, mid, new Vector2(0f, Layout.OverY), new Vector2(1200f, 320f)); _lostGroup = Kit.Group(_lost, 0f);
+            Kit.Pic("soft", _lost, Vector2.zero, new Vector2(2400f, 760f), Kit.A(Kit.Hex("0a1620"), 0.7f));
+            _lostText = Kit.Words("Game over", _lost, Kit.Display, Layout.OverText, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, new Vector2(0f, 50f));
+            _leftText = Kit.Words("", _lost, Kit.Body, Layout.OverSmallText, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, new Vector2(0f, -66f));
 
             _count = Kit.Box("Count", _root, top, top, new Vector2(0f, -Layout.CountTop), new Vector2(200f, Layout.CountDigitHeight));
             _digits = new DigitsView(_count, mid, mid, Vector2.zero, Layout.CountDigitWidth, Layout.CountDigitHeight, Layout.CountDigitStep);
@@ -52,12 +58,19 @@ namespace Ahoy.UI
             if (s != RunState.Haul) { _on = false; return; }
             Clear();
             _on = true; _hurry = _leaving = false; _done = false; _time = 0f; _step = 0f; _at = -1; _landed = 0; _press.Snap(1f); _countPop.Snap(1f);
-            Gather();
             // If the captain went under there is nothing to count.
             _survived = HaulResult.Survived;
+            if (_survived) Gather();
+            else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew.Count > 0); }
             _bestText.text = !_survived ? "" : HaulResult.NewBest ? "New best" : HaulResult.Best > 0 ? "Best  " + HaulResult.Best : "";
             _bestBox.sizeDelta = new Vector2(_bestText.preferredWidth + 52f, Layout.BestHeight);
             _digits.Set(0);
+        }
+
+        static string LeftWithout(int things, bool pip)
+        {
+            string who = pip ? "Pip got away without you" : "The raft left without you";
+            return things == 0 ? who + "." : who + ", with " + things + (things == 1 ? " thing" : " things") + " aboard.";
         }
 
         void Gather()
@@ -170,6 +183,8 @@ namespace Ahoy.UI
                 e.Rt.localScale = Vector3.one * (1f + 0.5f * Mathf.Clamp01((e.Rt.anchoredPosition - to).magnitude / 500f));
             }
 
+            float over = _survived ? 0f : Ease.InOut((_time - 0.35f) / 1.1f);
+            _lostGroup.Show(over); _lost.localScale = Vector3.one * Mathf.Lerp(1.06f, 1f, over);
             _count.localScale = Vector3.one * Mathf.Max(0f, _countPop.Step(1f, 2.6f, 0.4f, dt)) * (_survived ? Ease.Out((_time - 0.5f) / 0.4f) : 0f);
             _bestGroup.Show(Mathf.MoveTowards(_bestGroup.alpha, _done && _bestText.text.Length > 0 ? 1f : 0f, dt * 4f));
 

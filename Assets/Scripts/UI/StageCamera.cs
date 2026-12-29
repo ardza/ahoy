@@ -15,7 +15,7 @@ namespace Ahoy.UI
         public float Closeness;
 
         readonly Transform _t;
-        Camera _borrowed; float _time; Vector3 _centre; bool _fresh = true; bool _haul;
+        Camera _borrowed; float _time; Vector3 _centre; bool _fresh = true; bool _haul, _lost;
         Vector3 _up = Vector3.up;
 
         public StageCamera(Transform parent)
@@ -30,7 +30,7 @@ namespace Ahoy.UI
         public void OnState(RunState s)
         {
             bool on = s == RunState.Title || s == RunState.Haul;
-            if (on) { _haul = s == RunState.Haul; _time = 0f; _fresh = true; Closeness = 0f; Active = true; }
+            if (on) { _haul = s == RunState.Haul; _lost = _haul && !HaulResult.Survived; _time = 0f; _fresh = true; Closeness = 0f; Active = true; }
             else if (Active) Release();
         }
 
@@ -66,7 +66,7 @@ namespace Ahoy.UI
             Borrow();
             _time += dt;
             _up = _fresh ? ShipMotion.WorldUp : Vector3.Slerp(_up, ShipMotion.WorldUp, 1f - Mathf.Exp(-6f * dt));
-            if (_haul) Haul(dt); else Title();
+            if (_lost) Lost(dt); else if (_haul) Haul(dt); else Title();
             _fresh = false;
         }
 
@@ -90,6 +90,17 @@ namespace Ahoy.UI
             var flat = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
             float far = Mathf.Lerp(12f, 7.4f, Ease.InOut(_time / 2.4f)) - 0.9f * Closeness;
             Place(_centre + flat * far + _up * (2.7f + 1.6f * (1f - Ease.InOut(_time / 2.4f))), _centre - _up * 0.35f, 42f);
+        }
+
+        /// Nobody at the helm: high and still, drawing back while the raft gets smaller and the ship goes down behind it.
+        void Lost(float dt)
+        {
+            var raft = Links.Raft?.Transform;
+            var c = raft != null ? raft.position : ShipLayout.RaftEnd;
+            _centre = _fresh ? c : Vector3.Lerp(_centre, c, 1f - Mathf.Exp(-1.5f * dt));
+            float back = 15f + 13f * (1f - Mathf.Exp(-_time / 9f));
+            var flat = new Vector3(Mathf.Sin(-62f * Mathf.Deg2Rad), 0f, Mathf.Cos(-62f * Mathf.Deg2Rad));
+            Place(_centre + flat * back + _up * (back * 0.36f), _centre + _up * 1.5f, 42f);
         }
 
         void Place(Vector3 pos, Vector3 look, float fov)

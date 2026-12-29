@@ -113,6 +113,9 @@ namespace Ahoy.UI
         public const float TagText = 32f;
         public const float TagIcon = 104f;
         public const float CountTop = 40f;
+        public const float OverY = 90f;
+        public const float OverText = 150f;
+        public const float OverSmallText = 40f;
         public const float CountDigitWidth = 108f;
         public const float CountDigitHeight = 135f;
         public const float CountDigitStep = 68f;
