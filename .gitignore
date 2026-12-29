@@ -14,3 +14,4 @@
 .DS_Store
 
 !tools/tests/**/*.csproj
+__pycache__/
