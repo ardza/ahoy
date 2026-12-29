@@ -1,0 +1,26 @@
+using System;
+static class Program
+{
+    static int Main(string[] a)
+    {
+        string what = a.Length > 0 ? a[0] : "all"; bool ok = true;
+        if (what == "export") { IslandTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5u); return 0; }
+        if (what == "trace")
+        {
+            var (h, l) = VoyageTests.Haul(7, int.Parse(a[2])); Console.WriteLine("haul " + string.Join(" ", h)); string was = ""; float wt = 0;
+            var res = VoyageTests.Sail(uint.Parse(a[2]) * 7919 + 13, Enum.Parse<Style>(a[1]), 0.6f, h, l, int.Parse(a[2]), a.Length > 3 ? float.Parse(a[3]) : 30, false, v =>
+            {
+                string at = v.Ashore ? $"ashore {v.Stay.Find.Kind}/{v.Stay.Find.Island}" : v.Site != null ? $"site {v.Site.Find.Kind}" : "sea";
+                if (at != was || v.Time - wt > 120) { Console.WriteLine($"{v.Time,5:0} {at,-28} at {v.Nav.At} v {v.Nav.SpeedThroughWater:0.0} ride {v.Ride:0.0} water {v.Body.Water:0.0}/{v.Stores.Drinks:0} food {v.Body.Food:0.0}/{v.Stores.Meals} warm {v.Body.Warmth:0.0} hurt {v.Body.Injury:0.0} boards {v.Hull.Count}+{v.Stores.Boards} {v.Now.Sky} {(v.Nav.Aground ? "aground" : "")} {(v.Site != null ? v.Site.StateName : "")}"); was = at; wt = v.Time; }
+            });
+            Console.WriteLine($"{res.Cause} at {res.Lived:0}; sights: " + string.Join(" ", res.Sights.ConvertAll(q => $"{q.t:0}:{q.k}"))); Console.WriteLine(string.Join(", ", res.Gains)); return 0;
+        }
+        if (what == "map") { for (int i = 2; i < a.Length; i++) MapExport.Write(a[1], uint.Parse(a[i])); return 0; }
+        if (what == "all" || what == "islands") ok &= IslandTests.Run();
+        if (what == "all" || what == "logic") ok &= LogicTests.Run();
+        int n = a.Length > 1 ? int.Parse(a[1]) : 30;
+        if (what == "all" || what == "voyages") ok &= VoyageTests.Run(n);
+        if (what == "all" || what == "winnable") { ok &= VoyageTests.Winnable(a.Length > 1 ? n : 100); ok &= VoyageTests.Garbage(); }
+        Console.WriteLine(ok ? "ALL GOOD" : "PROBLEMS"); return ok ? 0 : 1;
+    }
+}

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plays the open sea without Unity. From this folder:
+       BaseOut=/tmp/ahoy-sea dotnet run -c Release [all | logic | islands | voyages N | winnable N | map <folder> <seeds> | export <folder> <seed>] -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <DefineConstants>$(DefineConstants);SEA_TEST</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/Items.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/ShipLayout.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/*.cs" Exclude="../../../Assets/Scripts/Sea/OpenSea.cs;../../../Assets/Scripts/Sea/IslandView.cs" />
+  </ItemGroup>
+</Project>
