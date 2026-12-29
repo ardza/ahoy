@@ -30,8 +30,6 @@ pip/rescued_1 | I wasn't stuck.
 pip/rescued_2 | My hands wouldn't open.
 oda/rescued_1 | Who tied this?
 doc/rescued_1 | Is anybody hurt? Let me see.
-doc/rescued_1 | There isn't room, is there. No. Off you go, Captain.
-pip/rescued_1 | There's no room. I can count. Go!
 wren/throw_good_1 | Good. Next.
 wren/throw_good_2 | Stay there.
 pip/throw_good_1 | Got it! Send another!

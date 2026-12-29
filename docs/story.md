@@ -168,8 +168,6 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `rescued` | Pip | "I wasn't stuck." / "My hands wouldn't open." |
 | | Oda | "Who tied this?" |
 | | Doc | "Is anybody hurt? Let me see." |
-| | Doc | "There isn't room, is there. No. Off you go, Captain." |
-| | Pip | "There's no room. I can count. Go!" |
 | `throw_good` | Wren | "Good. Next." / "Stay there." |
 | | Pip | "Got it! Send another!" |
 | `throw_miss` | Wren | "No, no..." / "Damn." |
