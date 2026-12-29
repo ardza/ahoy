@@ -28,6 +28,8 @@ namespace Ahoy
         /// Thing the prompt is pointing at, or null.
         IInteractable Focus { get; }
         bool Aiming { get; }
+        /// Not aiming, but pressing throw now would land on the raft.
+        bool ThrowReady { get; }
         bool InWater { get; }
         /// Knock the captain about. Drops what they hold unless braced.
         void Stumble(Vector3 impulse, float seconds);

@@ -122,6 +122,12 @@ static class PlayerLogicTests
         Near(p.x, half.x + 2.5f, 1e-4f, "a wild throw is not touched");
         float last = float.MaxValue;
         for (float x = half.x; x < half.x + 3f; x += 0.1f) { AimAssist.Pull(new Vector2(x, 0f), half, 0.6f, out pull); Check(pull <= last + 1e-5f && pull <= 0.6f, "pull fades with distance"); last = pull; }
+        // Quick throws, from the ship's side of the raft (+x in its frame), looking at it (-x).
+        bool Q(float x, float z, Vector2 look, float range) => AimAssist.Quick(new Vector2(x, z), look, half, range, out var s) && (s - new Vector2(x, z)).magnitude <= range + 1e-4f && AimAssist.Outside(s, half - Vector2.one * 0.5f) <= 0f;
+        Check(Q(6f, 0f, Vector2.left, 6f) && Q(9f, 2f, Vector2.left, 12f), "facing the raft in range goes aboard");
+        Check(!Q(9f, 0f, Vector2.left, 6f) && !Q(6f, 0f, Vector2.left, 2f), "too far does not");
+        Check(!Q(6f, 0f, Vector2.right, 12f) && !Q(6f, 0f, Vector2.up, 12f), "facing away does not");
+        Check(Q(3.2f, 0f, Vector2.left, 2.05f), "a heavy shove from the edge reaches the near side");
         Near(AimAssist.Friction(5f, 1f), 1f, 1e-4f, "no stick drag away from the raft");
     }
 

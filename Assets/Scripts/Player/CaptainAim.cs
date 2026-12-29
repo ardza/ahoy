@@ -38,6 +38,8 @@ namespace Ahoy
         Vector3 _raftAt, _raftSpeed; bool _raftKnown;
 
         public Plan Current { get; private set; }
+        /// Not aiming, but a throw right now would land on the raft. Shown as a gold ring on its deck.
+        public bool Ready { get; private set; }
 
         public CaptainAim(CaptainHands hands, Transform parent)
         {
@@ -92,7 +94,7 @@ namespace Ahoy
             if (_root != null) Object.Destroy(_root);
         }
 
-        public void Hide() { _show = 0f; if (_root != null) _root.SetActive(false); InputReader.LookFriction = 1f; }
+        public void Hide() { _show = 0f; Ready = false; if (_root != null) _root.SetActive(false); InputReader.LookFriction = 1f; }
 
         // ------------------------------------------------------------------ working it out
 
@@ -148,6 +150,24 @@ namespace Ahoy
             plan.Velocity = shot.Velocity; plan.Time = shot.Time;
             Trace(ref plan, def, g);
             return plan;
+        }
+
+        /// The throw made by pressing the button without aiming. False if it wouldn't land on the raft from here.
+        public bool Quick(ItemObject item, Vector3 look, Vector3 feet, bool onRaft, out Plan plan)
+        {
+            plan = default;
+            var raft = Links.Raft?.Transform;
+            if (item == null || raft == null || onRaft || ControlSettings.AimAssistStrength <= 0f) return false;
+            var def = item.Def; var turn = Quaternion.Inverse(raft.rotation);
+            var from = turn * (feet - raft.position); var facing = turn * new Vector3(look.x, 0f, look.z);
+            if (!AimAssist.Quick(new Vector2(from.x, from.z), new Vector2(facing.x, facing.z), ShipLayout.RaftSize * 0.5f, def.ThrowRange, out var spot)) return false;
+            var target = raft.position + raft.rotation * new Vector3(spot.x, def.Bounds.y * 0.5f, spot.y);
+            var g = ShipMotion.Gravity;
+            plan.Origin = _hands.ReleasePoint(def, target - feet);
+            var shot = ThrowArc.SolveMoving(plan.Origin, target, _raftSpeed, g, def.Size, def.ThrowRange);
+            plan.Velocity = shot.Velocity; plan.Time = shot.Time;
+            Trace(ref plan, def, g);
+            return plan.Lands == Landing.Raft;
         }
 
         /// What the middle of the screen is pointing at: something solid, or the sea.
@@ -212,8 +232,16 @@ namespace Ahoy
         public void Draw(bool aiming, ItemObject item, Vector3 eye, Vector3 look, Vector3 feet, bool onRaft, float dt)
         {
             bool on = aiming && item != null;
-            if (on) Current = Solve(item, eye, look, feet, onRaft); else InputReader.LookFriction = 1f;
-            _show = Mathf.MoveTowards(_show, on ? 1f : 0f, dt * (on ? 9f : 14f));
+            Ready = false;
+            if (on) Current = Solve(item, eye, look, feet, onRaft);
+            else
+            {
+                InputReader.LookFriction = 1f;
+                if (Quick(item, look, feet, onRaft, out var quick)) { Ready = true; Current = quick; }
+            }
+            bool any = on || Ready;
+            _show = Mathf.MoveTowards(_show, any ? 1f : 0f, dt * (any ? 9f : 14f));
+            _arc.enabled = on;
             if (_show <= 0f || _count < 2) { if (_root.activeSelf) _root.SetActive(false); return; }
             if (!_root.activeSelf) _root.SetActive(true);
 

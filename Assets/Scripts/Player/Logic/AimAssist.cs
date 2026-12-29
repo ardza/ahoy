@@ -24,6 +24,22 @@ namespace Ahoy
             return Vector2.Lerp(aim, safe, pull);
         }
 
+        /// How far off the raft the camera may point for a quick throw to still go there.
+        public const float QuickCone = 40f;
+
+        /// A throw without lining it up: roughly facing the raft and close enough means it goes aboard. Everything is in the raft's
+        /// own frame. Picks a spot a little in from the near side, or the near side itself at full stretch.
+        public static bool Quick(Vector2 from, Vector2 look, Vector2 half, float range, out Vector2 spot)
+        {
+            var safe = half - Vector2.one * Inset;
+            var near = new Vector2(Mathf.Clamp(from.x, -safe.x, safe.x), Mathf.Clamp(from.y, -safe.y, safe.y));
+            spot = near * 0.6f;
+            if ((spot - from).magnitude > range) spot = near;
+            var way = spot - from;
+            if (way.magnitude > range) return false;
+            return way.magnitude < 0.5f || Vector2.Angle(look, way) <= QuickCone;
+        }
+
         /// Metres outside the raft's edge, 0 if over it.
         public static float Outside(Vector2 p, Vector2 half)
         {

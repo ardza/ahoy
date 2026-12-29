@@ -34,6 +34,7 @@ namespace Ahoy
         public IReadOnlyList<ItemDef> Held => _hands.Held;
         public IInteractable Focus => _reach.Focus;
         public bool Aiming { get; private set; }
+        public bool ThrowReady => _aim != null && _aim.Ready;
         public bool InWater => _motor.Swimming;
 
         CharacterController _cc;
@@ -45,7 +46,7 @@ namespace Ahoy
         Transform _pivot;
         Renderer[] _renderers;
         bool _control = true, _shown = true, _holdSpent, _rescan;
-        float _stateTime, _grabBuffer, _hold, _stride, _squash = 1f, _squashSpeed, _faceTime, _actTime, _throwIn = -1f, _scrape;
+        float _stateTime, _grabBuffer, _hold, _stride, _squash = 1f, _squashSpeed, _faceTime, _actTime, _throwIn = -1f, _scrape; bool _aimedThrow;
         IInteractable _holding;
         BodyAct _act;
 
@@ -220,7 +221,7 @@ namespace Ahoy
             _hands.Follow(dt);
             Rig.Tick(Run.Paused || Run.State == RunState.Title || Run.State == RunState.Haul ? Vector2.zero : Controls.Look, dt);
             if (Run.Paused) return;
-            _aim.Draw(Aiming, _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
+            _aim.Draw(Aiming, _motor.Swimming || _throwIn >= 0f || !(Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap) ? null : _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
@@ -286,7 +287,7 @@ namespace Ahoy
             {
                 // A short wind-up: long enough to see, too short to feel.
                 _throwIn = item.Def.Size == ItemSize.Heavy ? 0.16f : 0.09f;
-                _faceTime = 0.4f;
+                _faceTime = 0.4f; _aimedThrow = Aiming;
                 _body.Throw(_throwIn);
             }
             else if (Controls.DropDown)
@@ -302,7 +303,10 @@ namespace Ahoy
             _throwIn = -1f;
             var item = _hands.Active;
             if (item == null || _motor.Stumbling) return;
-            var plan = _aim.Solve(item, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft);
+            var look = Rig.LookRotation * Vector3.forward;
+            // Not lined up: if the raft is in reach and in front, it goes there. Otherwise it goes where the camera looks.
+            if (_aimedThrow || !_aim.Quick(item, look, transform.position, _motor.OnRaft, out var plan))
+                plan = _aim.Solve(item, Rig.transform.position, look, transform.position, _motor.OnRaft);
             _hands.Throw(item, plan.Origin, plan.Velocity, plan.Time);
             float w = item.Def.Size == ItemSize.Heavy ? 1f : item.Def.Size == ItemSize.Big ? 0.6f : 0.25f;
             Sfx.PlayAt("throw", plan.Origin, 0.6f + 0.4f * w);

@@ -33,7 +33,7 @@ namespace Ahoy.UI
         readonly List<Hint> _all = new List<Hint>(); readonly RectTransform _rt, _skip; readonly CanvasGroup _group, _skipGroup;
         readonly GlyphView _glyph, _skipGlyph; readonly Text _text, _skipText; readonly Image _skipRing;
         Hint _showing; float _alpha, _skipAlpha, _hold, _turned, _walked, _onTheMove; Spring _pop = new Spring(1f);
-        IPlayer _p; int _hands, _items, _hadItems; bool _threw, _dropped, _heavy, _aimed;
+        IPlayer _p; int _hands, _items, _hadItems; bool _threw, _dropped, _heavy, _aimed, _lined;
 
         /// True when nothing has been learned yet, or everything was just forgotten.
         public static bool Fresh { get { if (_live != null) foreach (var h in _live._all) if (h.Done > 0) return false; return true; } }
@@ -68,8 +68,8 @@ namespace Ahoy.UI
             Add("move", Act.Move, "Move", () => Free && (_walked < 0.5f || Practice.Active && Practice.Step == PracticeStep.Move), () => _walked > 0.5f && _onTheMove > 0f, 0.6f, 7f);
             Add("look", Act.Look, "Look around", () => Free && _walked > 0.5f && !_p.Aiming, () => _turned > 70f, 0.8f, 9999f);
             Add("grab", Act.Grab, "Grab", () => Practice.Active && Practice.Step == PracticeStep.Grab && _p.Focus == null, () => _items > _hadItems, 2.5f, 7f);
-            Add("throw", Act.Throw, "Throw", () => Free && _p.Aiming && _hands > 0, () => _threw, 0.15f, 2.5f, 2);
-            Add("aim", Act.Aim, "Hold to aim", () => Free && _hands > 0 && !_p.Aiming && (!Practice.Active || Practice.Step == PracticeStep.Throw), () => _aimed, 1.2f, 14f, 2);
+            Add("throw", Act.Throw, "Throw", () => Free && (_p.Aiming || _p.ThrowReady) && _hands > 0, () => _threw, 0.15f, 2.5f, 2);
+            Add("aim", Act.Aim, "Hold to aim", () => Free && _hands > 0 && !_p.Aiming && !_p.ThrowReady && (!Practice.Active || Practice.Step == PracticeStep.Throw), () => _aimed, 1.2f, 14f, 2);
             Add("drop", Act.Drop, "Drop", () => Playing && _hands > 0 && _p.Focus != null && !_p.Focus.CanUse(_p), () => _dropped, 0.8f, 9f);
             Add("sprint", Act.Sprint, "Run", () => Playing && _onTheMove > 1.6f && !_heavy && !Controls.SprintHeld, () => Playing && Controls.SprintHeld && _onTheMove > 0.4f, 0f, 25f);
             Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && !PipSafe && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
@@ -108,8 +108,8 @@ namespace Ahoy.UI
             if (held != null) for (int i = 0; i < held.Count; i++) if (held[i] != null) { items++; if (held[i].Hands > 0) hands++; if (held[i].Hands == 2) heavy = true; }
             int had = _hands; _hadItems = _items; _items = items; _hands = hands; _heavy = heavy;
             // Throwing leaves the hands a beat after the button, so remember the aim rather than the press.
-            _threw = hands < had && _aimed && !Controls.DropDown; _dropped = Controls.DropDown && had > 0;
-            _aimed = _p.Aiming && had > 0;
+            _threw = hands < had && _lined && !Controls.DropDown; _dropped = Controls.DropDown && had > 0;
+            _aimed = _p.Aiming && had > 0; _lined = (_p.Aiming || _p.ThrowReady) && had > 0;
             bool moving = Controls.Move.sqrMagnitude > 0.15f;
             if (moving) _walked += dt;
             _onTheMove = moving ? _onTheMove + dt : 0f;
