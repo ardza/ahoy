@@ -4,7 +4,7 @@ Every number here is a **starting value for tuning**. Where this touches plot, `
 
 **Three rules**
 
-1. **Hands, not menus.** If something matters, the captain physically does it. No journal, no event cards. Help and hints are fine; reading instead of playing is not.
+1. **Hands, not menus.** If something matters, the captain physically does it. No event cards or story to read. The one book is the captain's notebook of things you have already made (section 3). Help and hints are fine; reading instead of playing is not.
 2. **What you threw is what you have.** Items on the raft are real objects. They slide, get stolen and get used.
 3. **Nothing is a key.** Every item has a worse substitute, so any haul can be survived. (The Bell is needed for some endings, but it is always aboard.)
 
@@ -177,6 +177,17 @@ No recipes. Hold one thing against another; if they fit, the hands show it.
 | Tar + sailcloth | Waterproof patch over two cracked boards |
 | Blanket + oar | Emergency sail |
 | Pot + fish + limes | Stew that restores everyone at once |
+
+### The captain's notebook
+
+Owner's request: once you have made something, you never have to remember how.
+
+- **Fills itself, only with what you have already made.** The first time a combination works, a quick sketch goes in: the two things, and what they became. No blank slots, no count of what is left, no hints about undiscovered ones.
+- **Kept between runs.** Wren remembers every sinking, so the notebook survives when the raft does not.
+- **Pictures first.** One page per thing made, drawn in the captain's hand: item + item = result, with names underneath. Readable at a glance.
+- **Quick to use.** One button opens it in the captain's hands on the raft or an island; the world carries on. Things you have both parts for right now are marked. It is a reminder, not a crafting menu: you still make it with your hands.
+- **A small moment when something new goes in:** pencil scratch and the page corner showing for a second. No pop-up.
+- Not available during the sixty seconds.
 
 ### What spawns, and where
 
