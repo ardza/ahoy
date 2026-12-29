@@ -13,7 +13,7 @@ namespace Ahoy
         // points along each side of the ship, just below the rail, where waves break
         readonly Vector3[] _probes = new Vector3[18];
         readonly float[] _last = new float[18], _rest = new float[18];
-        float _nextFlash = 6f, _flash, _flashPeak, _flashAge = 99f, _thunderIn = -1f, _raftRest, _emberDebt;
+        float _nextFlash = 6f, _flash, _flashPeak, _flashAge = 99f, _thunderIn = -1f, _raftRest, _emberDebt, _bubbleDebt, _eyeWas;
         Vector3 _flashDir = Vector3.forward, _thunderAt;
 
         /// Direction in sea space and strength, for the shaders.
@@ -118,6 +118,16 @@ namespace Ahoy
             h = ShipLayout.AftHatch;
             Shader.SetGlobalVector(AftHatch, new Vector4(h.xMin, h.yMin, h.xMax, h.yMax));
             if (dt <= 0f) return;
+
+            // Going under drags a cloud of bubbles down with you; after that a few drift past.
+            if (cam != null && g.EyeDepth > 0f)
+            {
+                var eye = cam.transform;
+                if (_eyeWas <= 0f) Fx.Bubbles(eye.position + eye.forward * 0.9f, 26);
+                if (g.EyeDepth > 0.8f) _bubbleDebt += dt * 9f;
+                while (_bubbleDebt > 1f) { _bubbleDebt -= 1f; Fx.Bubbles(eye.position + eye.forward * Random.Range(1f, 3f) + eye.right * Random.Range(-1.4f, 1.4f) - ShipMotion.WorldUp * 0.5f, 1); }
+            }
+            _eyeWas = g.EyeDepth;
 
             var up = ShipMotion.WorldUp;
             for (int i = 0; i < _probes.Length; i++)

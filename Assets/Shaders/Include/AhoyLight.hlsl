@@ -47,6 +47,8 @@ void AhoyWeather(inout AhoySurf s, float porous, float response, float dist)
     float open = 1.0 - s.indoors;
     float rain = _AhoyUp.w * open * lerp(0.45, 1.0, saturate(facing * 0.6 + 0.4));
     float under = AhoyDepthUnder(s.pos);
+    float dry = saturate(1.0 - under * 6.0);      // no rain rings or running water on what is already under
+    rain *= lerp(1.0, dry, step(0.0, under));
     // Soaked below the waterline and for a hand's breadth above it, with a soft uneven edge.
     float blotch = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, (s.pos.xz + s.pos.y * 0.7) / 2.3).b;
     float soak = smoothstep(-0.55, -0.05, under + (blotch - 0.5) * 0.4);
@@ -63,7 +65,7 @@ void AhoyWeather(inout AhoySurf s, float porous, float response, float dist)
     }
     // Sheets of water sliding across the deck with the heel of the ship.
     float foam = 0;
-    float sheet = _AhoyState.y * level * open * step(s.pos.y, 0.4) * step(-0.6, s.pos.y);
+    float sheet = _AhoyState.y * level * open * step(s.pos.y, 0.4) * step(-0.6, s.pos.y) * dry;
     if (sheet > 0.01)
     {
         float3 down = -up + s.geoNormal * dot(up, s.geoNormal);

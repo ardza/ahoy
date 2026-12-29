@@ -52,6 +52,7 @@ Shader "Ahoy/Surface"
             #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Assets/Shaders/Include/AhoyLight.hlsl"
+            #include "Assets/Shaders/Include/AhoyLamps.hlsl"
 
             struct Attributes
             {
@@ -143,6 +144,7 @@ Shader "Ahoy/Surface"
                 AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData.normalizedScreenSpaceUV, s.occlusion);
 
                 Light sun = GetMainLight(inputData, shadowMask, ao);
+                [branch] if (_AhoyState.z > 0.0 && _AhoyState.x < 0.5) sun.color *= AhoyCaustics(s.pos);
                 float3 col = AhoyDirect(s, v, sun.direction, sun.color, sun.distanceAttenuation * sun.shadowAttenuation);
 
                 #if defined(_ADDITIONAL_LIGHTS)
@@ -158,6 +160,7 @@ Shader "Ahoy/Surface"
                     Light al = GetAdditionalLight(lightIndex, inputData, shadowMask, ao);
                     // soften the inverse-square spike right next to a lamp
                     float att = al.distanceAttenuation / (1.0 + al.distanceAttenuation * 0.35);
+                    [branch] if (att > 0.001) att *= AhoyLampReach(lightIndex, s.pos);
                     col += AhoyDirect(s, v, al.direction, al.color, att * al.shadowAttenuation);
                 LIGHT_LOOP_END
                 #endif
@@ -169,6 +172,7 @@ Shader "Ahoy/Surface"
 
                 float3 dirSea = AhoyToSea(-v);
                 col = lerp(AhoyHaze(col, dirSea, dist), AhoyRoomGlow(col, s.pos, GetCameraPositionWS()), s.indoors);
+                col = AhoyMurk(col, dirSea, dist);
                 return half4(col, 1);
             }
             ENDHLSL

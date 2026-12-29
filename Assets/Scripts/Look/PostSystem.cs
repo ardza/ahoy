@@ -70,7 +70,7 @@ namespace Ahoy
         {
             _bloom.highQualityFiltering.value = LookSettings.FancyBloom;
             _color.postExposure.value = BaseExposure + LookSettings.Brightness * 0.8f;
-            _color.colorFilter.value = Color.Lerp(Color.white, new Color(0.45f, 0.85f, 0.88f), g.Under);
+            _color.colorFilter.value = Color.Lerp(Color.white, new Color(0.80f, 0.97f, 1f), g.Under);
             _vignette.intensity.value = Mathf.Lerp(0.26f, 0.42f, g.Under);
 
             bool still = Run.State == RunState.Title || Run.State == RunState.Haul;

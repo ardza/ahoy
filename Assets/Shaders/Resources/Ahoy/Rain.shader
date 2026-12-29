@@ -18,9 +18,13 @@ Shader "Ahoy/Rain"
             #include "Assets/Shaders/Include/AhoyGlobals.hlsl"
             float4 _AhoyRainAmount;   // x = share of drops falling, y = share of splashes
             float4 _AhoyWind;         // sea space velocity of the rain, metres a second
-            float4 _AhoyDecks;        // main deck aft z, main deck fore z, quarterdeck height, foredeck height
-            float4 _AhoyHatch;        // x min, z min, x max, z max
-            float4 _AhoyAftHatch;
+
+            // Where a drop at p came through the plane of the main deck: is that an open hatch?
+            bool ThroughHatch(float3 p, float3 velShip)
+            {
+                float2 c = p.xz - velShip.xz * (p.y / min(velShip.y, -1.0));
+                return max(AhoyInRect(c, _AhoyHatch), AhoyInRect(c, _AhoyAftHatch)) > 0.5;
+            }
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float2 kind : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 uvAge : TEXCOORD0; float2 look : TEXCOORD1; };
 
@@ -28,6 +32,7 @@ Shader "Ahoy/Rain"
             {
                 Varyings o = (Varyings)0;
                 o.positionCS = float4(0, 0, -10, 1);   // off screen unless something below places it
+                if (_AhoyState.z > 0.0) return o;      // no rain under water
                 float3 seed = i.positionOS.xyz;
                 float order = i.kind.y;
                 float3 cam = AhoyToSea(GetCameraPositionWS());
@@ -39,7 +44,8 @@ Shader "Ahoy/Rain"
                     float3 size = float3(24, 15, 24);
                     float3 vel = _AhoyWind.xyz * (0.85 + 0.3 * seed.x);
                     float3 p = cam + (frac(seed + (vel * t - cam) / size) - 0.5) * size;
-                    if (AhoyIndoors(AhoyToShip(p)) > 0.3) return o;
+                    float3 ps = AhoyToShip(p);
+                    if (AhoyIndoors(ps) > 0.3 && !(ps.y < 0.0 && ThroughHatch(ps, AhoyToShip(vel)))) return o;
                     float3 dir = normalize(vel);
                     float3 eye = cam - p;
                     float d = length(eye);
@@ -60,9 +66,15 @@ Shader "Ahoy/Rain"
                     if (abs(p.x) < w && p.z > _AhoyHull.w && p.z < _AhoyHull.z - 1.0)
                     {
                         p.y = p.z < _AhoyDecks.x ? _AhoyDecks.z : (p.z > _AhoyDecks.y ? _AhoyDecks.w : 0.0);
-                        if (p.y == 0.0 && p.x > _AhoyHatch.x && p.x < _AhoyHatch.z && p.z > _AhoyHatch.y && p.z < _AhoyHatch.w) return o;
-                        if (p.y == 0.0 && p.x > _AhoyAftHatch.x && p.x < _AhoyAftHatch.z && p.z > _AhoyAftHatch.y && p.z < _AhoyAftHatch.w) return o;
                         world = AhoyToSea(p);
+                        if (p.y == 0.0 && max(AhoyInRect(p.xz, _AhoyHatch), AhoyInRect(p.xz, _AhoyAftHatch)) > 0.5)
+                        {
+                            // through the hatch to the floor below, or the flood if that comes first
+                            float3 vs = AhoyToShip(_AhoyWind.xyz);
+                            float fall = max(0.0, min((_AhoyBelow.y - p.y) / min(vs.y, -1.0), (_AhoySea.y - world.y) / _AhoyWind.y));
+                            world += _AhoyWind.xyz * fall;
+                        }
+                        else world.y = max(world.y, _AhoySea.x + AhoyWaveHeight(world.xz, 1.0));   // on the water where the deck is awash
                     }
                     else
                     {

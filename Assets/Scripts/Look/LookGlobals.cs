@@ -9,7 +9,8 @@ namespace Ahoy
     sealed class LookGlobals
     {
         static readonly int ToShip = Id("ToShip"), ToSea = Id("ToSea"), Waves = Id("Waves"), Sea = Id("Sea"), Up = Id("Up"), Sun = Id("Sun"), SunSea = Id("SunSea"),
-            SunColor = Id("SunColor"), Flash = Id("Flash"), State = Id("State"), Lamps = Id("Lamps"), BoxMin = Id("BoxMin"), BoxMax = Id("BoxMax"), Hull = Id("Hull"), Raft = Id("Raft"), RaftAxis = Id("RaftAxis");
+            SunColor = Id("SunColor"), Flash = Id("Flash"), State = Id("State"), Lamps = Id("Lamps"), BoxMin = Id("BoxMin"), BoxMax = Id("BoxMax"), Hull = Id("Hull"), Raft = Id("Raft"), RaftAxis = Id("RaftAxis"),
+            Doors = Id("Doors"), Bulkheads = Id("Bulkheads"), Below = Id("Below");
         static int Id(string n) => Shader.PropertyToID("_Ahoy" + n);
 
         // ship_hull's outline (tools/art/ship/ship.py, hw/zst/zsn): half width, where the bow curves in, stem and stern at deck height
@@ -25,7 +26,10 @@ namespace Ahoy
         public float Rain { get; private set; }
         /// Water running over the deck, 0..1.
         public float Sheet { get; private set; }
+        /// Eases between 0 in air and 1 under water, for the grade.
         public float Under { get; private set; }
+        /// Metres the eye is under water, or 0 in air.
+        public float EyeDepth { get; private set; }
         float _surge, _wet = 0.8f;
 
         public LookGlobals()
@@ -36,27 +40,8 @@ namespace Ahoy
             _boxMin[2] = new Vector4(-ShipLayout.HoldHalfWidth - 0.2f, floor, ShipLayout.StoreAft - 0.2f); _boxMax[2] = new Vector4(ShipLayout.HoldHalfWidth + 0.2f, -0.12f, ShipLayout.BerthFore + 0.2f);
         }
 
-        public void Clear() { _surge = 0f; Under = 0f; }
+        public void Clear() { _surge = 0f; Under = 0f; EyeDepth = 0f; }
         public void OnHazard(Hazard h) { if (h == Hazard.BigRoll) _surge = 1f; }
-
-        /// How much ShipMotion scales its waves right now, measured from its own output so the two can't drift apart.
-        static float WaveScale(float time)
-        {
-            float best = 0f, scale = 1f;
-            for (int i = 0; i < 6; i++)
-            {
-                float x = i * 5.3f, z = i * 3.1f, raw = 0f;
-                foreach (var w in ShipMotion.Waves)
-                {
-                    float k = 2f * Mathf.PI / w.w;
-                    raw += w.z * Mathf.Sin(k * (w.x * x + w.y * z) - Mathf.Sqrt(9.81f * k) * time);
-                }
-                if (Mathf.Abs(raw) <= best) continue;
-                best = Mathf.Abs(raw);
-                scale = ShipMotion.WaveHeight(x, z, time) / raw;
-            }
-            return scale;
-        }
 
         public void Tick(float dt, Camera cam, LampSystem lamps, WeatherSystem weather)
         {
@@ -66,7 +51,7 @@ namespace Ahoy
             Shader.SetGlobalMatrix(ToShip, toShip);
             Shader.SetGlobalMatrix(ToSea, toShip.transpose);
 
-            float scale = WaveScale(time), total = 0f;
+            float scale = ShipMotion.WaveScale, total = 0f;
             for (int i = 0; i < 4 && i < ShipMotion.Waves.Length; i++)
             {
                 var w = ShipMotion.Waves[i];
@@ -96,20 +81,25 @@ namespace Ahoy
             float late = Look.StormOverride.HasValue ? 0f : Mathf.InverseLerp(26f, 58f, ShipMotion.Time) * 0.75f;
             Sheet = Mathf.MoveTowards(Sheet, Mathf.Clamp01(late + Mathf.SmoothStep(0f, 0.7f, _surge)), dt * 0.8f);
 
-            float under = 0f;
+            float flooded = 0f;
+            EyeDepth = 0f;
             if (cam != null)
             {
                 var p = cam.transform.position;
-                float depth = ShipMotion.InsideHold(p) ? ShipMotion.HoldDepth(p) : ShipMotion.SeaDepth(p);
-                under = depth > 0f ? 1f : 0f;
+                // The same question the captain asks, so nobody swims in air or breathes water.
+                EyeDepth = Mathf.Max(0f, ShipProbe.Depth(p));
+                flooded = ShipProbe.BelowDecks(p) ? 1f : 0f;
             }
-            Under = Mathf.MoveTowards(Under, under, dt * 9f);
-            Shader.SetGlobalVector(State, new Vector4(0f, Sheet, Under, total));
+            Under = Mathf.MoveTowards(Under, EyeDepth > 0f ? 1f : 0f, dt * 9f);
+            Shader.SetGlobalVector(State, new Vector4(flooded, Sheet, EyeDepth, total));
             Shader.SetGlobalVector(Lamps, lamps.Levels);
 
             Shader.SetGlobalVectorArray(BoxMin, _boxMin);
             Shader.SetGlobalVectorArray(BoxMax, _boxMax);
             Shader.SetGlobalVector(Hull, HullShape);
+            Shader.SetGlobalVector(Doors, new Vector4(ShipLayout.DeckAft - 0.06f, ShipLayout.DeckFore + 0.06f, ShipLayout.DoorWidth * 0.5f, ShipLayout.DoorHeight));
+            Shader.SetGlobalVector(Bulkheads, new Vector4((ShipLayout.HoldFore + ShipLayout.BerthAft) * 0.5f, ShipLayout.BerthDoorWidth * 0.5f, (ShipLayout.HoldAft + ShipLayout.StoreFore) * 0.5f, ShipLayout.StoreDoorWidth * 0.5f));
+            Shader.SetGlobalVector(Below, new Vector4(ShipLayout.HoldFloorY + ShipLayout.BulkheadDoorHeight, ShipLayout.HoldFloorY));
 
             var raft = Links.Raft != null ? Links.Raft.Transform : null;
             if (raft != null)

@@ -28,7 +28,7 @@ Shader "Ahoy/Sky"
             {
                 float3 d = normalize(AhoyToSea(i.dir));
                 float3 c = AhoySkyView(d);
-                c = lerp(c, float3(0.01, 0.17, 0.20), _AhoyState.z);
+                c = AhoyMurk(c, d, 2000.0);
                 // half a grey level of noise stops the smooth teal from banding
                 c *= 1.0 + (AhoyHash2(i.positionCS.xy).x - 0.5) * 0.016;
                 return half4(c, 1);

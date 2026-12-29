@@ -33,6 +33,7 @@ Shader "Ahoy/Sea"
             float _Flood;
             CBUFFER_END
             #include "Assets/Shaders/Include/AhoyWater.hlsl"
+            #include "Assets/Shaders/Include/AhoyLamps.hlsl"
             float4 _AhoySeaCentre;  // where the mesh sits this frame, sea space x and z
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -72,7 +73,7 @@ Shader "Ahoy/Sea"
                     Light l = GetAdditionalLight(lightIndex, posWS, half4(1, 1, 1, 1));
                     float3 h = normalize(l.direction + v);
                     float fr = 0.02 + 0.98 * pow(1.0 - saturate(dot(v, h)), 5.0);
-                    float a = l.distanceAttenuation / (1.0 + l.distanceAttenuation * 0.35) * l.shadowAttenuation;
+                    float a = l.distanceAttenuation / (1.0 + l.distanceAttenuation * 0.35) * l.shadowAttenuation * AhoyLampReach(lightIndex, posWS);
                     float3 spec = min(AhoyGGX(saturate(dot(n, h)), rough) * fr, 10.0).xxx;
                     sum += l.color * a * (spec + float3(0.012, 0.030, 0.024)) * saturate(dot(n, l.direction) * 3.0);
                 LIGHT_LOOP_END
@@ -88,8 +89,11 @@ Shader "Ahoy/Sea"
                 float inside = AhoyInsideHull(posWS);
                 if (_Flood > 0.5)
                 {
-                    float3 e = min(posWS - (_AhoyBoxMin[2].xyz - float3(0.35, 0.6, 0.35)), _AhoyBoxMax[2].xyz + float3(0.35, 0.0, 0.35) - posWS);
-                    clip(min(e.x, min(e.y, e.z)));
+                    float3 e = min(posWS - (_AhoyBoxMin[2].xyz - float3(0.35, 0.6, 0.35)), _AhoyBoxMax[2].xyz + float3(0.35, 0.08, 0.35) - posWS);
+                    // it stops at the planking, and brims up through the open hatches to the level of the deck
+                    float room = min(min(e.x, min(e.y, e.z)), -hull - 0.12);
+                    float hatch = max(AhoyInRect(posWS.xz, _AhoyHatch), AhoyInRect(posWS.xz, _AhoyAftHatch)) - 0.5;
+                    clip(max(room, min(hatch, min(posWS.y + 0.3, 0.12 - posWS.y))));
                 }
                 else clip(0.5 - inside);
 
@@ -117,11 +121,17 @@ Shader "Ahoy/Sea"
                 float through = max(behindEye - eyeHere, 0.0) * rayPerDepth;
 
                 float3 col;
-                if (!front && _Flood < 0.5)
+                if (!front)
                 {
-                    // from underneath: a bright wobbling ceiling
-                    float open = pow(saturate(abs(v.y)), 2.0);
-                    col = lerp(float3(0.004, 0.10, 0.13), behind * float3(0.5, 1.0, 1.0) + float3(0.02, 0.18, 0.17), open);
+                    // From underneath: overhead a wobbling window on the world above, further out a mirror of the deep.
+                    float3 down = -s.normal;
+                    float window = smoothstep(0.58, 0.76, dot(v, down));
+                    float3 mirror = AhoyMurkColor(reflect(-v, down)) * 1.15;
+                    float3 day = AhoySkySample(float3(0, 1, 0), _AhoySkyBlend.y - 1.0).rgb * float3(0.35, 0.95, 0.90);
+                    mirror += day * (s.foam * 0.55 + s.soft * 0.20) * (1.0 - _Flood);
+                    // what is behind already went through the water on its own way to the eye
+                    float3 above = behind * float3(0.70, 0.96, 0.96) + float3(0.002, 0.016, 0.016);
+                    col = lerp(AhoyMurk(mirror, -v, dist), above, window * (1.0 - 0.7 * s.foam));
                     return half4(col, 1);
                 }
                 float3 vShip = toEye / dist;
@@ -131,15 +141,24 @@ Shader "Ahoy/Sea"
                     float lampLevel = _AhoyLamps.z;
                     float3 room = lerp(float3(0.014, 0.040, 0.052), float3(0.160, 0.082, 0.032), lampLevel);
                     col = AhoyFloodShade(posSea, s.normal, v, behind, through, touch, LampGlints(posWS, nShip, vShip, suv, 0.16), room);
-                    return half4(col, 1);
+                    return half4(AhoyMurk(col, -v, dist), 1);
                 }
                 float shadow = 1.0;
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
                 Light sun = GetMainLight(TransformWorldToShadowCoord(posWS), posWS, half4(1, 1, 1, 1));
                 shadow = sun.shadowAttenuation;
                 #endif
-                col = AhoySeaShade(s, posSea, v, dist, behind, through, shadow, LampGlints(posWS, nShip, vShip, suv, 0.24));
-                col = AhoyHaze(col, -v, dist);
+                float3 glints = LampGlints(posWS, nShip, vShip, suv, 0.24);
+                col = AhoyHaze(AhoySeaShade(s, posSea, v, dist, behind, through, shadow, glints), -v, dist);
+                // sea that has come in over the sill of the cabin or galley is lit like the room, not like the open sea
+                float room = AhoyIndoors(posWS);
+                [branch] if (room > 0.0)
+                {
+                    float3 n = normalize(AhoyFloodNormal(posSea.xz) + s.swell * 0.6);
+                    float3 tone = lerp(float3(0.014, 0.040, 0.052), float3(0.160, 0.082, 0.032), AhoyLampLevel(posWS));
+                    col = lerp(col, AhoyFloodShade(posSea, n, v, behind, through, touch, glints, tone), room);
+                }
+                col = AhoyMurk(col, -v, dist);
                 return half4(col, 1);
             }
             ENDHLSL

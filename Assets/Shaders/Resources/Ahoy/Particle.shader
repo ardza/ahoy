@@ -29,6 +29,7 @@ Shader "Ahoy/Particle"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
             #include "Assets/Shaders/Include/AhoyGlobals.hlsl"
+            #include "Assets/Shaders/Include/AhoyLamps.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float4 _MainTex_ST;
             float4 _Tint;
@@ -93,11 +94,11 @@ Shader "Ahoy/Particle"
                 uint pixelLightCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(pixelLightCount)
                     Light l = GetAdditionalLight(lightIndex, i.positionWS);
-                    light += l.color * (l.distanceAttenuation / (1.0 + l.distanceAttenuation * 0.35)) * 0.22;
+                    light += l.color * (l.distanceAttenuation / (1.0 + l.distanceAttenuation * 0.35)) * 0.22 * AhoyLampReach(lightIndex, i.positionWS);
                 LIGHT_LOOP_END
                 #endif
                 float3 col = i.color.rgb * _Tint.rgb * light;
-                col = AhoyHaze(col, AhoyToSea(-v), dist);
+                col = AhoyMurk(AhoyHaze(col, AhoyToSea(-v), dist), AhoyToSea(-v), dist);
                 return half4(col * a, a);
             }
             ENDHLSL

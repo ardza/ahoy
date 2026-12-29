@@ -9,11 +9,11 @@ namespace Ahoy
     /// </summary>
     public static class Fx
     {
-        static ParticleSystem _mist, _drops, _dust, _smoke, _embers, _chips;
+        static ParticleSystem _mist, _drops, _dust, _smoke, _embers, _chips, _bubbles;
         static bool _ready;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { _ready = false; _mist = _drops = _dust = _smoke = _embers = _chips = null; }
+        static void Reset() { _ready = false; _mist = _drops = _dust = _smoke = _embers = _chips = _bubbles = null; }
 
         /// Something went into the water, or water came over something.
         public static void Splash(Vector3 pos, float size) => Spray(pos, ShipMotion.WorldUp, Mathf.Clamp(size, 0.15f, 3f), 0.55f);
@@ -82,6 +82,14 @@ namespace Ahoy
             Emit(_embers, pos, ShipMotion.WorldUp * Random.Range(0.6f, 1.8f) + Random.insideUnitSphere * 0.6f, Random.Range(0.03f, 0.075f), Random.Range(1.6f, 3.6f), Color.Lerp(new Color(1f, 0.35f, 0.08f), new Color(1f, 0.72f, 0.28f), Random.value));
         }
 
+        /// A bubble or two, wherever something breathes or thrashes under water.
+        public static void Bubbles(Vector3 pos, int count)
+        {
+            if (!_ready) return;
+            for (int i = 0; i < count; i++)
+                Emit(_bubbles, pos + Random.insideUnitSphere * 0.35f, ShipMotion.WorldUp * Random.Range(0.3f, 0.9f) + Random.insideUnitSphere * 0.35f, Mathf.Lerp(0.012f, 0.05f, Random.value * Random.value), Random.Range(0.6f, 1.3f), new Color(0.85f, 1f, 1f, Random.Range(0.35f, 0.7f)));
+        }
+
         static int Count(float n, float share) => Mathf.Max(1, Mathf.RoundToInt(n * share));
 
         static void Emit(ParticleSystem ps, Vector3 pos, Vector3 vel, float size, float life, Color c)
@@ -102,6 +110,7 @@ namespace Ahoy
             _embers = System("Embers", parent, 160, glow, 1, 0.4f, 0.3f);
             var noise = _embers.noise;
             noise.enabled = true; noise.strength = 1.6f; noise.frequency = 0.45f; noise.scrollSpeed = 0.6f;
+            _bubbles = System("Bubbles", parent, 160, Paint("Bubbles", 1f, 0.6f, 0.05f), 1, 1.25f, 0.8f);
             _chips = Chips(parent);
             _ready = true;
         }
@@ -194,6 +203,7 @@ namespace Ahoy
             var wind = ShipMotion.WorldToShip * new Vector3(2.6f, 0f, 1.5f) * (0.5f + ShipMotion.Violence);
             Push(_mist, g * 0.22f + wind * 0.8f); Push(_drops, g * 0.62f + wind * 0.2f); Push(_dust, g * 0.02f + wind * 0.15f);
             Push(_smoke, -g * 0.03f + wind * 0.3f); Push(_embers, -g * 0.06f + wind * 1.2f); Push(_chips, g * 0.8f);
+            Push(_bubbles, -g * 0.06f);
         }
 
         static void Push(ParticleSystem ps, Vector3 f)
@@ -205,7 +215,7 @@ namespace Ahoy
         internal static void Clear()
         {
             if (!_ready) return;
-            _mist.Clear(); _drops.Clear(); _dust.Clear(); _smoke.Clear(); _embers.Clear(); _chips.Clear();
+            _mist.Clear(); _drops.Clear(); _dust.Clear(); _smoke.Clear(); _embers.Clear(); _chips.Clear(); _bubbles.Clear();
         }
 
         internal static void End() => _ready = false;
