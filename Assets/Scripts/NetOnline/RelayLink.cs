@@ -34,6 +34,8 @@ namespace Ahoy.Net
         public ILink Host() { var link = new UtpLink(true); _ = Host(link); return link; }
         public ILink Join(string code) { var link = new UtpLink(false); _ = Join(link, code); return link; }
 
+        Task _signing;
+
         static bool Gone(ILink link) => link.State == LinkState.Closed || !Application.isPlaying;
 
         async Task Host(UtpLink link)
@@ -85,7 +87,12 @@ namespace Ahoy.Net
                 await UnityServices.InitializeAsync(options);
                 if (Gone(link)) return false;
             }
-            if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
+            if (!AuthenticationService.Instance.IsSignedIn)
+            {
+                // Backing out and trying again at once finds the first try still going, and asking twice is an error.
+                if (_signing == null || _signing.IsCompleted) _signing = AuthenticationService.Instance.SignInAnonymouslyAsync();
+                await _signing;
+            }
             return !Gone(link);
         }
 

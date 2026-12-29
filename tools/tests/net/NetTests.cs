@@ -231,6 +231,9 @@ static class NetTests
         int i = 1; Check(g.Claim(i) && g.World.Things[i].Place == Place.Held, "the hand closes at once"); p.For(1); Check(h.World.Things[i].Who == 1, "and the host agrees");
         int j = 2; Check(g.Claim(j), "another"); p.For(0.5); Check(g.Throw(j, Vector3.up, Quaternion.identity, Vector3.forward), "thrown"); p.For(0.5);
         g.Leave(); p.For(1); Check(h.World.Things[i].Place == Place.Loose && h.World.Things[j].Place != Place.Flying && h.World.Fates[1] == Fate.Absent && h.World.Fates[0] == Fate.Playing && p.Host.Left == 1, "the guest leaves: what they held falls, and the host plays on");
+        // A second friend, or the same one back after a restart of their game, counts what they do from one again.
+        p.Join(4242); p.Quiet(false); p.For(3); p.Host.StartRun(2); p.For(3); g = p.Guest.S; Check(g.Untie(3) && g.Claim(3), "someone who came back closes their hand"); p.For(1);
+        Check(h.World.Things[3].Place == Place.Held && h.World.Things[3].Who == 1 && g.World.Things[3].Place == Place.Held && g.World.Things[3].Who == 1, "and the host hears of it: " + h.World.Things[3].Place + ", they see " + g.World.Things[3].Place);
         // A line that can't take any more is a line that's gone, not a run that quietly comes apart.
         var q = new Pair(6, Weather.All[1]); q.Quiet(false); q.For(3); q.Host.StartRun(1); q.For(2); q.Net.Host.Refuses = true; q.Host.S.Untie(0); q.For(1); q.Net.Host.Refuses = false; Check(q.Host.S.Phase == SessionPhase.Waiting && q.Guest.S.Phase == SessionPhase.Ended, "a choked line is hung up");
         var s = new Pair(7, Weather.All[1]); s.For(3); s.Host.StartRun(1); s.For(2); s.Net.Cut = true; s.For(2); Check(s.Host.S.Stalled && s.Guest.S.Stalled && s.Host.S.FriendHere, "two seconds of silence shows, but isn't the end"); s.Net.Cut = false; s.Quiet(false); s.For(4); Check(!s.Guest.S.Stalled && s.Settle() == null, "and is mended when it's over: " + s.Host.Mismatch(s.Guest));

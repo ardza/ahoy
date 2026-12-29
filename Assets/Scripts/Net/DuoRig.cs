@@ -140,7 +140,7 @@ namespace Ahoy.Net
         internal bool Over(bool crewComing)
         {
             if (!S.IsHost) return S.World.Stage == Stage.Haul;
-            if (Run.Elapsed > RunClock.Length + RunRules.LeapSeconds + LastWord) return true;
+            if (!S.World.AllDone) return Run.Elapsed > RunClock.Length + RunRules.LeapSeconds + LastWord;
             // Someone on their way is worth waiting for, if there will be anybody there to meet them.
             return _done > (_how == Ending.Drowned ? 3.2f : 2.6f) && !(crewComing && S.World.AnyoneMade) || _done > 12f;
         }

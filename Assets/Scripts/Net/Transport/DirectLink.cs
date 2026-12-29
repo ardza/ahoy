@@ -20,9 +20,13 @@ namespace Ahoy.Net
         public bool Ready => true;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Register()
+        static void Register() => Together.Direct = new DirectLink();
+
+        /// Later than Register, so that everything that wants to hear of a session is already listening.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Called()
         {
-            var d = new DirectLink(); Together.Direct = d;
+            if (!(Together.Direct is DirectLink d)) return;
             var args = Environment.GetCommandLineArgs();
             for (int i = 1; i < args.Length; i++)
             {

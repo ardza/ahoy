@@ -127,6 +127,7 @@ namespace Ahoy.Net
                 _peer = _link.Peer; _bad = 0; _silence = 0f;
                 _roundBest = _roundBefore = double.PositiveInfinity;
                 ForgetFriend();
+                _acked = 0; _refusedCount = 0; // someone new counts what they do from one
                 Go(SessionPhase.Greeting);
                 if (!IsHost) { Protocol.Hello(_w, _rules); SendReliable(); }
             }
