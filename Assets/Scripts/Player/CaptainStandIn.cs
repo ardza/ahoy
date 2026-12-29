@@ -110,7 +110,7 @@ namespace Ahoy
 
         static Color Hex(int v) => new Color(((v >> 16) & 255) / 255f, ((v >> 8) & 255) / 255f, (v & 255) / 255f);
 
-        public void Throw() => _throw = 1f;
+        public void Throw(float releaseIn) => _throw = 1f;
         public void Grab() => _grab = 1f;
         public void Snap() { _throw = _grab = 0f; Tick(default, 10f); }
         public void Dispose() { if (Root != null) Object.Destroy(Root.gameObject); }

@@ -14,6 +14,7 @@ namespace Ahoy
     /// </summary>
     public sealed class PipBody
     {
+        const float LeapTakeOff = 0.6f; // feet leave the ground at 0.63 s in the clip
         static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer" };
 
         readonly Transform _root;
@@ -82,7 +83,8 @@ namespace Ahoy
         /// `pace` scales the clip's speed. The leap plays once and holds; the rest go round.
         public void Tick(PipAct act, float pace, float dt)
         {
-            if (act != _act) { _act = act; _time = 0f; }
+            // Every leap is already in the air when it starts, so the clip begins at the push-off, not the crouch before it.
+            if (act != _act) { _act = act; _time = act == PipAct.Leap && _animated ? LeapTakeOff : 0f; }
             _time += dt * pace;
             if (_animated) Mix(dt);
             else if (_body != null) Pose(dt);

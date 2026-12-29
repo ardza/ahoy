@@ -29,7 +29,7 @@ namespace Ahoy
         Transform Carry { get; }
         Transform Head { get; }
         void Tick(in CaptainPose pose, float dt);
-        void Throw();
+        void Throw(float releaseIn);
         void Grab();
         /// Back to standing still, at once.
         void Snap();

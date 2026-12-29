@@ -173,7 +173,17 @@ namespace Ahoy
 
         // ------------------------------------------------------------------ every frame
 
-        public void Throw() => Play(ThrowT);
+        const float ThrowRelease = 0.2f; // the hand opens here in the clip
+
+        /// Starts partway in, so the hand opens at the moment the item really leaves.
+        public void Throw(float releaseIn)
+        {
+            float skip = Mathf.Max(0f, ThrowRelease - releaseIn);
+            Play(ThrowT);
+            if (!_animated || _action[ThrowT].Clip == null) return;
+            _action[ThrowT].Time = skip;
+            _actionLeft -= skip;
+        }
         public void Grab() => Play(GrabT);
 
         void Play(int which)

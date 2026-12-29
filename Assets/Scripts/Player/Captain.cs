@@ -287,7 +287,7 @@ namespace Ahoy
                 // A short wind-up: long enough to see, too short to feel.
                 _throwIn = item.Def.Size == ItemSize.Heavy ? 0.16f : 0.09f;
                 _faceTime = 0.4f;
-                _body.Throw();
+                _body.Throw(_throwIn);
             }
             else if (Controls.DropDown)
             {
