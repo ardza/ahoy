@@ -2,7 +2,7 @@
 
 Owner's decisions: **look A** (animated film), **crew D** (big heads, chunky shapes), **camera F** (third person). Unity 6000.3.28f1, URP 17.3, Input System. Keyboard and mouse and PS5 controller are equal. No text-based survival. It must look and feel like a studio made it.
 
-Target picture for quality: `art/target/`. Design: `docs/gameplay.md` sections 2, 3, 8, 9 and 10. Story and lines: `docs/story.md`.
+Target look: `art/target/` (`ship.jpg`, `raft.jpg`, `crew.jpg`), chosen by the owner over a later, more realistic render that they did not like. Match its **style**: warm amber light against deep teal, rich saturated colour, rounded clean shapes, smooth painted surfaces, big rolling waves with simple ribbon-like foam. Raise its **finish**: better materials, lighting, water depth and detail. Avoid pale washed-out light, noisy realistic textures, frothy realistic sea and bead-like droplets. Design: `docs/gameplay.md` sections 2, 3, 8, 9 and 10. Story and lines: `docs/story.md`.
 
 ## The big trick
 
