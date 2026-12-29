@@ -289,6 +289,7 @@ CABIN = {'paintyellow': (1, 20), 'honey': (4, 150), 'deck': (2, 130), 'plank': (
 def cabin(k):
     W = 3.82; A, F = -12.98, -5.1
     k.floor(-3.95, 3.95, A - .1, F, 0, 'deck', .32, .06, bs=2, seg=3)
+    k.box((0, -.085, (A + F) / 2), (7.8, .02, F - A), 'beam', bev=.002, warp=0)   # nothing shows through the seams
     # front wall, warm boards, seen from the deck and from inside
     k.wall((-3.98, 0, F), X, Y, 7.96, 2.42, 'honey', .27, .10, holes=[(3.98 - .75, 3.98 + .75, 0, 2.2), (3.98 - 2.65, 3.98 - 1.35, .75, 1.95), (3.98 + 1.35, 3.98 + 2.65, .75, 1.95)], bs=2, seg=4)
     door_frame(k, F, 2.2)
@@ -301,6 +302,7 @@ def cabin(k):
         k.wall((sd * W, .86, A), Z, Y, F - A, 1.86, 'teal', .33, .05, nails=0, seg=2, holes=[(z - .5 - A, z + .5 - A, .16, 1.24) for z in (-11., -7.6)]); k.wall((sd * W, .0, A), Z, Y, F - A, .84, 'honey', .30, .05, nails=0, seg=1)
         k.box((sd * (W - .05), .86, (A + F) / 2), (.13, .10, F - A), 'trim', bev=.03, bs=2, seg=5); k.box((sd * (W - .04), .09, (A + F) / 2), (.10, .18, F - A), 'beam', bev=.025, bs=2, seg=5)
         for z in np.arange(-12.4, -5.2, 1.3): k.plank((sd * (W - .05), 0, z), (sd * (W - .05), 2.6, z), .16, .12, 'beam', up=(sd, 0, 0), seg=2, bev=.03, bs=2); k.plank((sd * (W - .06), 2.2, z), (sd * (W - .55), 2.60, z), .12, .13, 'beam', up=Z, seg=1, bev=.03, bs=2)
+        for z0, z1, y0, y1 in ((A, -11.5, 0, 2.7), (-10.5, -8.1, 0, 2.7), (-7.1, F, 0, 2.7), (-11.5, -10.5, 0, 1.02), (-11.5, -10.5, 2.1, 2.7), (-8.1, -7.1, 0, 1.02), (-8.1, -7.1, 2.1, 2.7)): k.box((sd * (W + .034), (y0 + y1) / 2, (z0 + z1) / 2), (.008, y1 - y0, z1 - z0), 'beam', bev=.001, warp=0)   # no daylight through the seams
         for z in (-11.0, -7.6): k.window((sd * (W - .03), 1.55, z), .97, 1.02, V(-sd, 0, 0), 1, 1, fw=.11, d=.16, glass=None)
     k.wall((-W, .86, A), X, Y, 2 * W, 1.86, 'teal', .33, .05, nails=0, holes=[(x - .96 + W, x + .96 + W, .02, 1.48) for x in STERNX]); k.wall((-W, 0, A), X, Y, 2 * W, .84, 'honey', .30, .05, nails=0, seg=1); k.box((0, .72, A + .16), (7.4, .10, .36), 'trim', bev=.035, bs=2, seg=5); k.box((0, .36, A + .12), (7.3, .68, .24), 'honey', bev=.02, seg=3, axis=0)
     for x in (-2.35, 0, 2.35): k.window((x, 1.60, A + .04), 1.92, 1.46, Z, 1, 1, fw=.12, d=.16, glass=None); k.box((x, .80, A + .18), (1.95, .10, .34), 'clothred', bev=.04, bs=3, seg=3, end='clothred')
@@ -379,15 +381,15 @@ def cabin(k):
     c = V(-3.40, 0, -7.75); k.lathe([(.20, 0), (.21, .03), (.05, .07), (.035, .2), (.06, .30), (.03, .42), (.03, .60)], c, 'trim', n=12); k.ball(c + Y * .88, .24, 'canvas', 18, 12); k.torus(c + Y * .88, .265, .012, 'brass', (0, .92, .38), 24, 6); k.torus(c + Y * .88, .275, .014, 'brass', X, 24, 6)
     for i in range(7): d = unit(V(k.r(-1, 1), k.r(-.7, .9), k.r(-1, 1))); u = unit(np.cross(d, Y)); v = np.cross(d, u); r = k.r(.06, .12); k.poly([c + Y * .88 + unit(d * .24 + (u * math.cos(a) + v * math.sin(a)) * r * (1 + .3 * math.sin(3 * a + i))) * .243 for a in np.linspace(0, TAU, 9, endpoint=False)], d, .006, 'bone', grain=u)
     # the big portrait has been taken down: hook, two nails and unfaded paint
-    k.box((W - .035, 1.50, -9.20), (.02, 1.15, .90), 'clothteal', bev=.003, axis=1, warp=0, end='clothteal', tint=.8); k.nail((W - .05, 2.12, -9.2), -X, .02, 'brass'); k.rope([(W - .06, 2.12, -9.2), (W - .055, 1.96, -9.23), (W - .05, 1.86, -9.19)], .005, 'rope', 5)
+    [k.box((W - .028, 1.50 + .004 * i, -9.485 + .19 * i), (.008, 1.15, .186), 'teal', bev=.002, axis=1, warp=0, tint=.72) for i in range(4)]; k.nail((W - .05, 2.12, -9.2), -X, .02, 'brass'); k.rope([(W - .06, 2.12, -9.2), (W - .055, 1.96, -9.23), (W - .05, 1.86, -9.19)], .005, 'rope', 5)
     # Doc's old cap on its own peg
     p = V(W - .09, 1.72, -5.32); k.lathe([(.016, 0), (.014, .13)], p + X * .06, 'end', unit(V(-1, .25, 0)), 8); k.lathe([(.12, 0), (.135, .02), (.135, .06), (.15, .10), (.12, .135), (0, .14)], p + V(-.06, -.03, 0), 'navy', unit(V(-.75, .65, .1)), 16); k.hoop(p + V(-.075, .0, .005), .138, .032, .006, 'linen', unit(V(-.75, .65, .1)), 16)
     # shaving mirror by the bunk, tilted to where a tall hat would be
     p = V(-W + .16, 1.62, -9.72); k.lathe([(.15, 0), (.16, .015), (.15, .03)], p, 'brass', unit(V(1, .25, -.2)), 20); k.lathe([(.13, .031), (.13, .033)], p, 'china', unit(V(1, .25, -.2)), 20)
     # bill of sale for the ship's spare timber, tucked where he hopes nobody reads
     p = V(-W + .10, 1.42, -7.02); k.poly([p + V(0, y, z) for y, z in ((-.15, -.10), (-.145, .11), (.15, .105), (.155, -.105))], X, .005, 'paper', grain=Z); k.nail(p + V(.004, .13, 0), X, .012, 'iron'); [k.plank(p + V(.005, .09 - i * .03, -.075), p + V(.005, .09 - i * .03, .075 - .03 * (i % 3)), .007, .002, 'ink', up=X, seg=1, bev=.0005, warp=0) for i in range(6)]; k.lathe([(.030, 0), (.027, .005)], p + V(.003, -.10, .05), 'paintred', X, 12)
-    # three more, starboard: same face, same angle, a different hat each time. One hangs crooked
-    for i, (y, z, m) in enumerate(((1.86, -8.46, 'clothred'), (1.40, -8.40, 'paintblue'), (1.62, -10.02, 'navy'))):
+    # three more, starboard: same face, same angle, a different hat each time. One hangs where the big one was, and looks it
+    for i, (y, z, m) in enumerate(((1.90, -10.15, 'clothred'), (1.60, -9.17, 'paintblue'), (1.42, -10.15, 'navy'))):
         X_ = W - .08; t_ = .07 if i == 1 else 0; up_ = V(0, math.cos(t_), math.sin(t_)); q_ = V(X_, y, z)
         k.plank(q_ - up_ * .20, q_ + up_ * .20, .32, .035, 'trim', up=X, seg=1, bev=.018, bs=2, warp=0, taper=0); k.plank(q_ - up_ * .155 - X * .018, q_ + up_ * .155 - X * .018, .235, .010, 'clothteal', up=X, seg=1, bev=.002, warp=0, taper=0, end='clothteal')
         F_ = q_ - X * .025; k.ball(F_ + up_ * .01, .052, 'bone', 12, 6, axis=X, flat=.12); k.poly([F_ - up_ * .15 + Z * .085, F_ - up_ * .15 - Z * .085, F_ - up_ * .065 - Z * .04, F_ - up_ * .065 + Z * .04], X, .008, m); k.poly([F_ + up_ * .075 + Z * .085, F_ + up_ * .045 + Z * .05, F_ + up_ * .045 - Z * .05, F_ + up_ * .075 - Z * .085, F_ + up_ * (.10 + .02 * i)], X, .012, 'leatherdark' if i != 1 else 'paintred'); k.sweep([F_ - X * .006 - up_ * (.018 - .012 * abs(a)) + Z * .022 * a for a in (-1, 0, 1)], rect(.008, .004, .001), 'leatherdark', up=X, end='leatherdark')
@@ -410,12 +412,16 @@ def galley(k):
     for x in (-2.25, 2.25): k.window((x, 1.30, A), 1.0, .90, -Z, 3, 3, fw=.12, d=.22)
     for x in (-3.86, 3.86): k.plank((x, 0, A - .05), (x, 2.2, A - .05), .16, .14, 'beam', up=Z, seg=3, bev=.035, bs=2)
     for s in (-1, 1): k.box((s * 2.42, .10, A - .06), (2.95, .20, .10), 'beam', bev=.025, bs=2, seg=3)
+    k.box((0, -.085, (A + F) / 2), (4.4, .02, F - A), 'beam', bev=.002, warp=0)
     # tapering side walls with ribs
     for sd in (-1, 1):
         a, b = V(sd * hi(A), 0, A), V(sd * hi(F), 0, F); L = np.linalg.norm(b - a); d = unit(b - a); n = V(-sd * d[2], 0, sd * d[0]) * 1.; n = unit(V(-sd, 0, -.355))
         k.wall(a, d, Y, L, 2.4, 'plank', .30, .05, vert=False, nails=0, seg=2, butt=2.2)
+        c_ = (a + b) / 2 - n * .036 + Y * 1.2; k.plank(c_ - Y * 1.2, c_ + Y * 1.2, L, .012, 'beam', up=n, seg=1, bev=.002, warp=0, taper=0)   # dark behind the seams, no daylight
         for i in range(5): p = a + d * (.35 + i * (L - .7) / 4) + n * .06; k.plank(p, p + Y * 2.35, .16, .14, 'beam', up=n, seg=2, bev=.03, bs=2); k.plank(p + Y * 1.95, p + Y * 2.30 + n * .42, .11, .12, 'beam', up=d, seg=1, bev=.03, bs=2)
     k.wall((-2.3, 0, F + .03), X, Y, 4.6, 2.4, 'plank', .28, .05, nails=0)
+    k.box((0, 1.2, F + .07), (4.6, 2.4, .012), 'beam', bev=.002, warp=0)
+    for y0, y1, x0, x1 in ((0, .85, .77, 3.9), (1.75, 2.2, .77, 3.9), (.85, 1.75, .77, 1.75), (.85, 1.75, 2.75, 3.9)): [k.box((s * (x0 + x1) / 2, (y0 + y1) / 2, A), (x1 - x0, y1 - y0, .012), 'beam', bev=.002, warp=0) for s in (-1, 1)]
     k.floor(-3.95, 3.95, A + .05, F + .1, FD - .075, 'plank', .36, .035, nails=False, seg=1, gap=.004, bev=.008, clip=lambda x: (A + .05, F + .1 if abs(x) < 2.4 else A + (4.05 - abs(x)) / 1.6 * 4.5))
     for z in (7.75, 8.9, 10.05, 11.15): w = hi(z) - .03; k.plank((-w, FD - .18, z), (w, FD - .18, z), .19, .16, 'beam', seg=4, bev=.035, bs=2, warp=.01)
     # ---- stove, port side: brick hearth, iron range, glowing mouth
@@ -479,6 +485,7 @@ HOLD = {'plank': (4, 170), 'tar': (3, 160), 'beam': (2, 130), 'honey': (1, 130),
 def below(k, A, F, half=lambda z: 3.4, step=1.2, fit=False):
     """floor, ceiled sides, bent ribs and knees of one room under the deck"""
     B = -2.8; kk = (0, .19, .46, .71, 1.); oo = (.10, .42, .55, .56, .52); yy = (-.05, .55, 1.3, 2.0, 2.72)
+    k.box((0, B - .10, (A + F) / 2), (2 * half(F) - (.7 if fit else 0), .02, F - A), 'tar', bev=.002, warp=0)
     def sp(t, z, sd): x = half(z) + ip(t, list(zip(kk, oo))); y = B + ip(t, list(zip(kk, yy))); x = min(x, hw(z, y) - .20) if fit else x; return V(sd * x, y, z)
     W = half(A) + .05; fl = (lambda x: (A - .05, min([F + .05] + [z for z in np.linspace(A, F, 60) if abs(sp(0, z, 1)[0]) + .10 < abs(x)]))) if fit else None
     k.floor(-W, W, A - .05, F + .05, B, 'plank', .34, .07, bs=2, seg=4, dy=.005, bev=.02, clip=fl); zz = np.linspace(A - .05, F + .05, 9 if fit else 2)

@@ -53,17 +53,17 @@ def below():
     light('POINT', (-2.0, -.95, 2.2), 260, (1, .66, .34), .2); light('AREA', (0, .5, 1.8), 120, (.55, .85, .95), 2, (0, -3, 1.8)); light('POINT', (2.0, -.95, -2.4), 220, (1, .66, .34), .2); light('POINT', (.6, -.95, -6.4), 260, (1, .64, .32), .2); light('AREA', (-2.1, .5, -6), 70, (.55, .85, .95), 1.4, (-2.1, -3, -6)); light('POINT', (0, -.95, 8.5), 260, (1, .64, .32), .2)
 SHOTS = {   # eye, target, fov
  'side': ((-27, 5, 14), (0, 2.6, -2), 42), 'stern': ((-13, 5, -31), (0, 1.8, -12), 38), 'bow': ((12, 4, 26), (0, 1.8, 7), 40), 'deck': ((-1.6, 2.5, 4.6), (.3, 1.3, -8), 62), 'deckfwd': ((-2.2, 4.6, -8.2), (.3, .6, 4), 62), 'quarter': ((-2.6, 4.7, -9.8), (.6, 3., -17), 62), 'top': ((-9, 13, 6), (0, 1, -1), 50),
- 'cabin': ((.6, 1.9, -9.5), (-.5, 1.15, -16), 68), 'cabin2': ((-1.2, 1.9, -16.4), (.8, 1.0, -10), 68), 'galley': ((.7, 1.75, 7.6), (-.9, 1.0, 11), 72), 'galley2': ((-1.3, 1.75, 10.9), (1.3, 1.0, 8), 72), 'hold': ((1.2, -1.15, 5.7), (-.5, -1.85, -2), 68), 'store': ((.2, -1.1, -3.9), (.5, -1.75, -8), 72), 'store2': ((.6, -1.1, -7.9), (-.6, -1.8, -4), 72), 'berth': ((.1, -1.1, 6.95), (.0, -1.8, 11), 74), 'berth2': ((-.1, -1.1, 10.2), (.3, -1.7, 7), 74), 'fore': ((-2.4, 4.4, 7.0), (.6, 2.7, 11.5), 62), 'windows': ((.3, 1.7, -13.2), (0, 1.5, -17), 62), 'hold2': ((-1.2, -1.15, -3.4), (.8, -1.75, 4), 68)}
+ 'widow': ((-3.6, 2.2, 18.0), (-.1, 1.75, 12.9), 36), 'sidewall': ((-1.2, 1.7, -12.4), (3.8, 1.35, -12.9), 62), 'cabin': ((.6, 1.9, -9.5), (-.5, 1.15, -16), 68), 'cabin2': ((-1.2, 1.9, -16.4), (.8, 1.0, -10), 68), 'galley': ((.7, 1.75, 7.6), (-.9, 1.0, 11), 72), 'galley2': ((-1.3, 1.75, 10.9), (1.3, 1.0, 8), 72), 'hold': ((1.2, -1.15, 5.7), (-.5, -1.85, -2), 68), 'store': ((.2, -1.1, -3.9), (.5, -1.75, -8), 72), 'store2': ((.6, -1.1, -7.9), (-.6, -1.8, -4), 72), 'berth': ((.1, -1.1, 6.95), (.0, -1.8, 11), 74), 'berth2': ((-.1, -1.1, 10.2), (.3, -1.7, 7), 74), 'fore': ((-2.4, 4.4, 7.0), (.6, 2.7, 11.5), 62), 'windows': ((.3, 1.7, -13.2), (0, 1.5, -17), 62), 'hold2': ((-1.2, -1.15, -3.4), (.8, -1.75, 4), 68)}
 if __name__ == '__main__':
     out, shots = sys.argv[1], sys.argv[2].split(','); w, h, spp = [int(x) for x in (sys.argv[3:6] + ['960', '540', '24'][len(sys.argv) - 3:])]; bpy.ops.wm.read_factory_settings(use_empty=True)
     if shots[0].startswith('@'):   # @a+b+c : line-up of props, each framed on its own
         names = shots[0][1:].split('+'); world('#7fa8b8', '#e8d9bd', '#8a7a66', .8); ground(); light('SUN', (6, 9, 7), 3.2, (1, .85, .65), .08); light('AREA', (-4, 3, 2), 120, (.6, .85, 1), 3); x = 0; 
         import mathutils
         for n in names:
-            spawn(n); o = [c for c in bpy.context.scene.collection.objects if c.name.startswith(n) and not c.hide_render]; P = np.concatenate([[v.co[:] for v in c.data.vertices] for c in o]); lo, hi = P.min(0), P.max(0)
+            q0 = set(bpy.context.scene.collection.objects); spawn(n); o = [c for c in bpy.context.scene.collection.objects if c not in q0 and not c.hide_render]; P = np.concatenate([[v.co[:] for v in c.data.vertices] for c in o]); lo, hi = P.min(0), P.max(0)
             for c in o: c.location = (-(x + (hi[0] - lo[0]) / 2) - (hi[0] + lo[0]) / 2, 0, max(0, -lo[2]))
             x += hi[0] - lo[0] + .28
-        L = x - .28; d = float(sys.argv[6]) if len(sys.argv) > 6 else 1.; H = d * L / (w / h); shoot(out, (L / 2 - .25 * L, .45 * L * .8 + .3, 1.55 * L), (L / 2, H * .38, 0), math.degrees(2 * math.atan(H / 2 / (1.62 * L))) * 1.12, w, h, spp)
+        L = x - .28; hmax = max(c.dimensions.z for c in bpy.context.scene.collection.objects if c.type == 'MESH' and c.name[0] != 'g' and not c.hide_render); asp = w / h; D_ = max(L / asp, hmax * 1.25) * 1.18 * 3.2; exp0 = os.environ.setdefault("EXP", "0"); shoot(out, (L / 2 - .22 * D_, hmax * .5 + .32 * D_, .92 * D_), (L / 2, hmax * .42, 0), 1.1 * 2 * math.degrees(math.atan(.5 / 3.2)), w, h, spp)
     else:
         ship(); storm(); below(); sea()
         for s in shots: e, t, f = SHOTS[s]; shoot(out.replace('.jpg', f'_{s}.jpg') if len(shots) > 1 else out, e, t, f, w, h, spp)

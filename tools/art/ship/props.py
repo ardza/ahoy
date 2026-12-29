@@ -133,7 +133,7 @@ def oar(k):
     k.lathe([(.0415, 0), (.0415, .05)], (.004, y, .06), 'paintyellow', Z, 14); k.lathe([(.0412, 0), (.0412, .05)], (.004, y, .15), 'paintyellow', Z, 14); [k.torus((0.0, y, -.80 + i * .017), .041, .009, 'rope', Z, 14, 6) for i in range(5)]
 def keg(k):
     cask(k, O, .305, .74, 14, 'plank', 'iron', 'beam', stripe=((.5, 'paintred'),), bung=False, hoops=(.06, .22, .34, .66, .78, .94))
-    for a in np.arange(4) * TAU / 4: d = V(math.cos(a), 0, math.sin(a)); s = V(-d[2], 0, d[0]); c = d * .309 + Y * .37; [k.sweep([c + s * q * .07 + Y * (.028 - .05 * abs(q) + o) for q in (-1, 0, 1)], rect(.024, .008, .002), 'cream', up=d, end='cream') for o in (-.045, 0.0, .035)]
+    for a in np.arange(4) * TAU / 4: d = V(math.cos(a), 0, math.sin(a)); s = V(-d[2], 0, d[0]); c = d * .326 + Y * .37; [k.sweep([c + s * q * .07 + Y * (.028 - .05 * abs(q) + o) for q in (-1, 0, 1)], rect(.024, .008, .002), 'cream', up=d, end='cream') for o in (-.045, 0.0, .035)]
     c = V(0, .705, 0); k.lathe([(.05, 0), (.045, .02), (.018, .028)], c, 'end', n=12); k.rope([c, c + V(0, .025, 0), c + V(.04, .034, .02), c + V(.10, .03, .06), c + V(.15, .032, .02), c + V(.12, .035, -.03)], .009, 'rope', 7)
 def pillow(k):
     def f(u, v, s): x, z = 2 * u - 1, 2 * v - 1; e = (1 - x ** 6) * (1 - z ** 6); h = .085 * max(0, e) ** .5 * (1 - .22 * math.exp(-((x - .1) ** 2 + (z + .1) ** 2) * 5)) + .004 * math.sin(x * 9 + z * 5) * e; c = 1 - .07 * (1 - x * x) ; d = 1 - .08 * (1 - z * z); return V(x * .245 * d, .10 + s * h + .012 * math.sin(x * 2 + 1), z * .17 * c)
@@ -160,7 +160,10 @@ def portrait(k):
     k.plank((w / 2 - .20, h - .02, .044), (w / 2 - .02, h - .20, .044), .055, .014, 'iron', up=Z, seg=1, bev=.004, end='iron'); [k.nail((w / 2 - a, h - b, .05), Z, .011, 'iron', 8, .6) for a, b in ((.18, .04), (.13, .09), (.09, .13), (.04, .18))]   # one corner has been dropped
     lay = [.006]
     def shape(pts, m, up=.0022, tint=1): lay[0] += up; k.poly([(x, y, lay[0]) for x, y in pts], Z, .004, m, tint=tint, grain=Y)
-    el = lambda cx, cy, rx, ry, a0=0, a1=TAU, n=20, rot=0: [(cx + rx * math.cos(a) * math.cos(rot) - ry * math.sin(a) * math.sin(rot), cy + rx * math.cos(a) * math.sin(rot) + ry * math.sin(a) * math.cos(rot)) for a in np.linspace(a0, a1, n, endpoint=(a1 - a0) < 6)]
+    def band(lo, hi, m, tint=1, n=4):   # curved strip, cut into pieces that each stay convex
+        a, b = curve([(x, y, 0) for x, y in lo], n), curve([(x, y, 0) for x, y in hi], n); lay[0] += .0022; z = lay[0]
+        for i in range(len(a) - 1): q = [a[i], a[i+1], b[i+1], b[i]]; q = [p for j, p in enumerate(q) if np.hypot(*(p - q[j-1])[:2]) > 1e-4]; k.poly([(p[0], p[1], z) for p in q], Z, .004, m, tint=tint, grain=Y)
+    el = lambda cx, cy, rx, ry, a0=0, a1=TAU, n=36, rot=0: [(cx + rx * math.cos(a) * math.cos(rot) - ry * math.sin(a) * math.sin(rot), cy + rx * math.cos(a) * math.sin(rot) + ry * math.sin(a) * math.cos(rot)) for a in np.linspace(a0, a1, n, endpoint=(a1 - a0) < 6)]
     shape(el(0, .66, .30, .38), 'cream', tint=1.0); shape(el(.0, .66, .275, .35), 'paintblue', tint=.75)
     shape([(-.30, .13), (.30, .13), (.29, .30), (.22, .40), (.09, .45), (-.09, .45), (-.22, .40), (-.29, .30)], 'clothgold')   # coat
     shape([(-.085, .13), (.085, .13), (.075, .45), (-.075, .45)], 'ink'); 
@@ -171,7 +174,7 @@ def portrait(k):
     for s in (-1, 1): shape(el(s * .052, .625, .034, .036, n=14), 'white'); shape(el(s * .048, .622, .020, .022, n=12), 'eye'); shape(el(s * .047, .622, .010, .011, n=10), 'ink'); shape(el(s * .040, .630, .005, .005, n=8), 'white'); shape([(s * .012, .668), (s * .055, .690), (s * .094, .675), (s * .092, .664), (s * .055, .675), (s * .014, .656)], 'hair')
     shape(el(0, .588, .026, .034, n=14), 'skin', tint=1.12); shape([(-.055, .535), (0, .527), (.062, .552), (.045, .520), (0, .503), (-.035, .515)], 'ink'); shape([(-.045, .533), (0, .526), (.052, .546), (.035, .526), (0, .515)], 'white')
     shape([(.10, .72), (.145, .73), (.165, .60), (.175, .50), (.135, .55), (.115, .63)], 'blond'); shape([(-.10, .73), (-.145, .73), (-.165, .60), (-.18, .49), (-.13, .55), (-.115, .63)], 'hair', tint=1.2)
-    shape([(-.29, .84), (-.22, .73), (-.10, .705), (0, .725), (.10, .705), (.22, .73), (.29, .84), (.21, .80), (.13, .87), (0, .905), (-.13, .87), (-.21, .80)], 'ink', tint=1.0); shape([(-.30, .85), (-.225, .735), (-.10, .700), (0, .720), (.10, .700), (.225, .735), (.30, .85), (.215, .755), (.10, .722), (0, .742), (-.10, .722), (-.215, .755)], 'brass')
+    lo = [(-.29, .85), (-.225, .735), (-.10, .700), (0, .720), (.10, .700), (.225, .735), (.29, .85)]; band(lo, [(-.285, .855), (-.21, .80), (-.12, .87), (0, .905), (.12, .87), (.21, .80), (.285, .855)], 'navy', tint=.6); band(lo, [(-.283, .855), (-.212, .757), (-.10, .722), (0, .742), (.10, .722), (.212, .757), (.283, .855)], 'brass')
     shape([(.12, .84), (.17, .93), (.25, .985), (.30, .97), (.26, .93), (.21, .87), (.16, .80)], 'clothteal'); shape(el(.135, .815, .022, .022, n=12), 'brass')
     shape(el(.20, .175, .030, .036, n=12), 'skin'); shape([(.19, .20), (.20, .205), (.275, .44), (.262, .44)], 'white', tint=.9); k.box((0, .073, .046), (.30, .055, .012), 'brass', bev=.008, bs=2, end='brass')
     k.rope([(-.25, h - .10, -.034), (0, h - .035, -.034), (.25, h - .10, -.034)], .008, 'rope', 6)
@@ -185,7 +188,7 @@ def bell(k):
         ov = x * x + y * y * .82; e += .070 * smooth(1.25 - ov) ; e += .050 * G(x, .16) * G(y - .02, .34) * (1 - .3 * y); e += .022 * G(x, .22) * G(y + .22, .13)            # skull, nose, nostrils
         for s in (-1, 1): e -= .044 * G(x - s * .42, .23) * G(y - .22, .17); e += .034 * G(x - s * .42, .17) * G(y - .16, .10); e -= .016 * G(x - s * .42, .20) * G(y - .085 + .05 * (x - s * .42) ** 2 * 10, .028); e += .024 * G(x - s * .45, .30) * G(y - .43 - .06 * s * x, .07); e += .018 * G(x - s * .55, .2) * G(y + .15, .2)
         mo = (x / .30) ** 2 + ((y + .56) / .16) ** 2; e += .022 * G(math.sqrt(mo) - 1.1, .30); e -= .085 * smooth(1.25 - mo * 1.1); e += .02 * G(x, .25) * G(y + .92, .12); return e * .82
-    na, nt = 96, 46; ts = np.concatenate([np.linspace(0, .16, 9)[:-1], np.linspace(.16, .82, 28), np.linspace(.82, 1, 11)[1:]]); nt = len(ts) - 1
+    na, nt = 80, 46; ts = np.concatenate([np.linspace(0, .16, 9)[:-1], np.linspace(.16, .82, 26), np.linspace(.82, 1, 11)[1:]]); nt = len(ts) - 1
     def outer(u, v):
         t = float(np.interp(v, np.linspace(0, 1, nt + 1), ts)); a = (u - .5) * TAU; r = R(t); r += face(a, t) * smooth((.93 - t) / .1)
         for c, w, q in ((.115, .010, .012), (.155, .010, .012), (.865, .010, .010)): r += q * G(t - c, w)
@@ -200,9 +203,9 @@ def bell(k):
     k.lathe([(.12, 0), (.11, .02), (.07, .035), (.06, .06)], (0, H - .01, 0), 'bronze', n=20)
     for i in range(6):   # crown loops shaped like fingers holding on
         a = TAU * i / 6 + .26; d = V(math.cos(a), 0, math.sin(a)); s = V(-d[2], 0, d[0]); path = [V(0, H + .175, 0) + d * .012, V(0, H + .172, 0) + d * .06, V(0, H + .13, 0) + d * .112 + s * .006, V(0, H + .07, 0) + d * .125 + s * .010, V(0, H + .015, 0) + d * .108 + s * .006, V(0, H - .012, 0) + d * .135]
-        k.sweep(path, ring(.024, 9), 'bronze', up=s, scale=[1.0, 1.1, .92, 1.05, .82, .5], tint=.95); k.poly([path[-1] + V(0, .014, 0) + s * .011, path[-1] + V(0, .010, 0) + d * .022, path[-1] + V(0, .014, 0) - s * .011, path[-1] + V(0, .016, 0) - d * .014], Y, .008, 'bone', tint=.55)
+        sm, sc = curve(path, 4, [1.0, 1.1, .92, 1.05, .82, .5]); k.sweep(sm, ring(.024, 10), 'bronze', up=s, scale=list(sc), tint=.95); k.poly([path[-1] + V(0, .014, 0) + s * .011, path[-1] + V(0, .010, 0) + d * .022, path[-1] + V(0, .014, 0) - s * .011, path[-1] + V(0, .016, 0) - d * .014], Y, .008, 'bone', tint=.55)
     k.torus((0, H + .155, 0), .034, .016, 'iron', X, 14, 8, wrapv=False)
-    for i in range(46):   # barnacles gather on one side and along the lip
+    for i in range(34):   # barnacles gather on one side and along the lip
         a = k.rng.choice([2.6, 3.4, -1.9]) + k.rng.gauss(0, .38); t = min(.85, abs(k.rng.gauss(.02, .20)) + .03); p = outer(a / TAU + .5, float(np.interp(t, ts, np.linspace(0, 1, nt + 1)))); n = unit(V(math.sin(a), .25 if t > .15 else .5, math.cos(a))); r = k.r(.010, .026); k.lathe([(r, -.006), (r * .8, r * .5), (r * .5, r * .85), (r * .30, r * .8), (r * .22, r * .45), (0, r * .4)], p, 'barnacle', n, 8, tint=k.r(.75, 1.1))
 # ------------------------------------------------------------------ second batch
 import os, re
@@ -292,7 +295,7 @@ def tar(k):
     k.rope([(math.cos(a) * .172, .285 + .058 * math.sin(a), .045 * math.sin(a)) for a in np.linspace(0, math.pi, 15)], .010, n=7); d = unit(V(.35, 1, .30)); p = V(.02, .19, .01); k.lathe([(.013, 0), (.014, .10), (.012, .19), (.015, .205), (0, .21)], p, 'end', d, 9, squash=.8); k.lathe([(.017, -.0), (.020, .03), (.016, .045)], p, 'pitch', d, 9)
 def ebarrel(k):
     """head knocked out, one hoop slipped, a rope becket to drag it by"""
-    r, h = .335, .87; cask(k, O, r, h, 15, mat='honey', lid='plank', hoops=(.07, .27, .70, .93), lids=(.045,)); k.lathe([(r * .74, 0), (r * .9, .25), (r * .915, .45), (r * .84, .72), (r * .77, .80), (r * .80, .80), (r * .87, .72), (r * .945, .45), (r * .93, .25), (r * .80, 0)], Y * .05, 'plank', n=22, tint=.55)
+    r, h = .335, .87; cask(k, O, r, h, 15, mat='honey', lid='plank', hoops=(.07, .27, .70, .93), lids=(.045,)); k.lathe([(r * .70, 0), (r * .855, .25), (r * .87, .45), (r * .80, .70), (r * .765, .765), (r * .785, .765), (r * .815, .70), (r * .885, .45), (r * .87, .25), (r * .72, 0)], Y * .05, 'plank', n=22, tint=.55)
     for s in (-1, 1): k.torus((s * r * .945, h * .80, 0), .035, .012, 'rope', X, 12, 6); k.rope([(s * r * .95, h * .77, 0), (s * (r + .008), h * .66, .015), (s * (r + .012), h * .60, .0)], .012, n=6)
 def l_chart(k):
     """sheet that remembers being rolled; islands inked, one crossed out"""
@@ -325,5 +328,5 @@ LOOSE = {'loose_chart': (l_chart, (.60, .034, .42)), 'loose_book': (l_book, (.2,
 def _ml(n): fn, sz = LOOSE[n]; return lambda k: (fn(k), fit(k, n, sz))
 UNIQUE.update({n: (_ml(n), 512, .7) for n in LOOSE})
 def _sized(fn, id, sz): return lambda k: (fn(k), fit(k, id, sz))
-for n, sz in (('item_hardtack', None), ('item_pillow', None), ('item_portrait', None), ('prop_chest', (.95, .65, .60)), ('prop_crate', (.90, .78, .84)), ('prop_cannon', (.88, .905, 1.72))):   # keep handles and tassels inside the collider
+for n, sz in (('item_water', None), ('item_hardtack', None), ('item_pillow', None), ('item_portrait', None), ('prop_chest', (.95, .65, .60)), ('prop_crate', (.90, .78, .84)), ('prop_cannon', (.88, .905, 1.72))):   # keep handles and tassels inside the collider
     fn, px, cut = UNIQUE[n]; UNIQUE[n] = (_sized(fn, n[5:] if n[:4] == 'item' else n, sz), px, cut)

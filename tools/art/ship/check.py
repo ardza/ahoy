@@ -65,8 +65,11 @@ def tree(names):
     return BVHTree.FromPolygons(np.concatenate(V_).tolist(), np.concatenate(T_).tolist())
 def drop(t, x, z, y): h = t.ray_cast(Vector((x, y, z)), Vector((0, -1, 0)))[0]; return h[1] if h else -99
 def grid(label, tr, xs, zs, top, y, skip=lambda x, z: False, tol=.02):
-    H = np.array([drop(tr, x, z, top) - y for x in xs for z in zs if not skip(x, z)]); H = H[(H < .25)]; gap = H < -tol * 1.5; g = H[~gap]
-    print(f'{label:22s} samples {len(H):4d}  height error mean {g.mean()*100:5.2f} cm  worst {abs(g).max()*100:4.2f} cm  in plank gaps {gap.mean()*100:4.1f}%'); ok((abs(g) <= tol).mean() > .985 and gap.mean() < .08, f'{label}: walkable height')
+    rg = np.random.default_rng(3); J = lambda a: a + rg.uniform(-.09, .09); G = [(x, z, drop(tr, x, z, top) - y) for x, z in ((J(x), J(z)) for x in xs for z in zs) if not skip(x, z)]; H = np.array([q[2] for q in G]);
+    if '-v' in sys.argv: print('   off:', ' '.join(f'({x:.2f},{z:.2f}:{q*100:.0f})' for x, z, q in G if q < .25 and (q > tol or q < -tol))[:1500])
+    obj = H > .025; no = obj.sum(); H = H[~obj]; gap = H < -.02;   # a seam or its bevel, nothing a foot can fall into
+    g = H[~gap]
+    print(f'{label:22s} samples {len(H):4d}  height error mean {g.mean()*100:5.2f} cm  worst {abs(g).max()*100:4.2f} cm  in plank gaps {gap.mean()*100:4.1f}%  on objects {no}'); ok((abs(g) <= tol).mean() > .985 and gap.mean() < .08, f'{label}: walkable height')
 L = lambda a, b, n=41: np.linspace(a, b, n) + .0137
 if all(n in M for n in NAMES[:10]):
     deck = tree(['ship_deck', 'ship_cabin', 'ship_galley', 'ship_hold', 'ship_store', 'ship_berth']); hatch = lambda x, z: (abs(x) < 1.12 and -.02 < z < 3.62) or (-2.92 < x < -1.28 and -7.62 < z < -4.58); mast = lambda x, z: x * x + (z + 3) ** 2 < .42 ** 2

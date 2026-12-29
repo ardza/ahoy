@@ -15,3 +15,6 @@
 
 !tools/tests/**/*.csproj
 __pycache__/
+
+tools/tests/**/bin/
+tools/tests/**/obj/

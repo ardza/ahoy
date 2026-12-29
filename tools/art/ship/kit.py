@@ -5,6 +5,12 @@ import bpy, math, random, zlib, numpy as np
 TAU = math.tau
 def V(*a): return np.array(a, float)
 def unit(v): v = np.asarray(v, float); return v / (np.linalg.norm(v) + 1e-12)
+def curve(p, m=3, w=None):
+    """Catmull-Rom through the points; w is an optional value per point carried along"""
+    p = np.asarray(p, float); q = np.concatenate([[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]); out = []; T = []
+    for i in range(1, len(q) - 2):
+        for t in np.arange(m) / m: out.append(.5 * (2 * q[i] + (q[i+1] - q[i-1]) * t + (2 * q[i-1] - 5 * q[i] + 4 * q[i+1] - q[i+2]) * t * t + (3 * q[i] - q[i-1] - 3 * q[i+1] + q[i+2]) * t ** 3)); T.append(i - 1 + t)
+    out.append(p[-1]); T.append(len(p) - 1.); return np.array(out) if w is None else (np.array(out), np.interp(T, range(len(p)), w))
 def smooth(x): x = min(1, max(0, x)); return x * x * (3 - 2 * x)
 def to_bl(p): p = np.asarray(p, float); return np.stack([-p[..., 0], -p[..., 2], p[..., 1]], -1)
 def wob(p, s=1., seed=0.):
@@ -131,6 +137,7 @@ class Kit:
         for q in t: u = unit(u - q * np.dot(u, q)); out.append(u)
         return np.array(out)
     def rope(s, path, r, mat='rope', n=7, closed=False, tint=None, scale=None):
+        if s.name.split('_')[0] in ('item', 'loose', 'prop') and 2 < len(path) < 9 and not closed and scale is None: path = curve(path, 3)
         s.sweep(path, ring(r, n), mat, up=s._ropeup(path), end=mat, closed=closed, wrapv=True, tint=tint, scale=scale)
     def hang(s, a, b, sag, n=9): a, b = np.asarray(a, float), np.asarray(b, float); x = np.linspace(0, 1, n)[:, None]; return a + (b - a) * x - V(0, 1, 0) * sag * 4 * x * (1 - x)
     def _circ(s, c, r, axis, n, squash):
@@ -198,7 +205,8 @@ class Kit:
         return c + [q]
     def floor(s, x0, x1, z0, z1, y, mat, w=.28, t=.06, holes=(), clip=None, butt=3.2, gap=.012, nails=True, seg=3, warp=.005, dy=.004, bev=.014, bs=1, lift=.004, nailr=.015):
         """planks along z. y = walking surface. holes: (x0,x1,z0,z1). clip(x)->(z0,z1)"""
-        x = x0; n = max(1, round((x1 - x0) / w)); ws = np.array([s.r(.78, 1.22) for _ in range(n)]); ws *= (x1 - x0) / ws.sum()
+        x = x0; ws = []; E = [x0] + sorted(e for h in holes for e in h[:2] if x0 + .08 < e < x1 - .08) + [x1]   # seams run along the edges of every hatch
+        for e0, e1 in zip(E[:-1], E[1:]): n = max(1, round((e1 - e0) / w)); q = np.array([s.r(.78, 1.22) for _ in range(n)]); ws += list(q * (e1 - e0) / q.sum())
         for pw in ws:
             a, b = x, x + pw; x = b; c0, c1 = z0, z1
             if clip: q = [clip(a + .02), clip(b - .02)]; c0, c1 = max(z0, max(v[0] for v in q)), min(z1, min(v[1] for v in q))

@@ -223,6 +223,13 @@ namespace Ahoy
             Box(s, "skylight", "ship_deck", c, -0.76f, 0.76f, qy, qy + 0.72f, -15.4f, -14f);
             Box(s, "capstan", "ship_deck", c, -0.42f, 0.42f, fd, fd + 1f, 9.38f, 10.22f);
             Box(s, "galley chimney", "ship_deck", c, -2.72f, -2.18f, fd, fd + 1.1f, 8.98f, 9.52f);
+            Box(s, "deck pump", "ship_deck", c, -0.3f, 0.22f, 0f, 1.1f, -3.95f, -3.5f);
+            Box(s, "flag locker", "ship_deck", c, -3.8f, -2.66f, qy, qy + 0.78f, -16.96f, -16.48f);
+            Box(s, "ship's bell", "ship_deck", c, 0.73f, 1.57f, fd, fd + 1.35f, 7.26f, 7.42f);
+            Box(s, "boat knee aft", "ship_deck", c, 3.4f, 3.85f, 0f, 0.8f, -4.48f, -4.32f);
+            Box(s, "boat knee fore", "ship_deck", c, 3.4f, 3.85f, 0f, 0.8f, -2.93f, -2.77f);
+            Box(s, "grating", "ship_deck", c, 3.5f, 3.8f, 0f, 1f, -2.15f, -1.05f);
+            Box(s, "window seat", "ship_cabin", c, -3.8f, 3.8f, 0f, 0.8f, -16.98f, -16.8f);
         }
 
         /// The bow's plan between two heights along it, anticlockwise.

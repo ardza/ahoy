@@ -7,11 +7,13 @@ def bulge(r, h, b=.14, n=9):
 def cask(k, c, r, h, staves=14, mat='plank', hoop='iron', lid='honey', b=.16, hoops=(.07, .27, .73, .93), stripe=None, bung=True, fine=True, tint=None, lids=(.045, .955)):
     """stave-built barrel standing on c"""
     c = np.asarray(c, float); R = lambda t: r * (1 - b * (2 * t - 1) ** 2); n = 9 if fine else 5; t_ = max(.02, r * .09)
-    ws = np.array([k.r(.8, 1.2) for _ in range(staves)]); ws *= TAU / ws.sum(); a = 0
+    ws = np.array([k.r(.84, 1.16) for _ in range(staves)]); ws *= TAU / ws.sum(); a = 0; cor = r * (1 / math.cos(ws.max() / 2) - 1)   # how far stave corners stand proud: hoops clear them
     for w in ws:
         m = a + w / 2; a += w; d = V(math.cos(m), 0, math.sin(m)); t = np.linspace(0, 1, n); o = k.r(-.004, .004); e0, e1 = k.r(0, .012), k.r(0, .012)
         p = np.array([c + d * (R(x) - t_ / 2 + o) + V(0, h * x + (e0 if x == 0 else -e1 if x == 1 else 0), 0) for x in t])
         k.sweep(p, rect(2 * r * math.tan(w / 2) * .985, t_, t_ * .3, 2 if fine else 1), mat, up=d, scale=np.array([[R(x) / r, 1] for x in t]), end='end', tint=tint)
+        for t0, m_ in stripe or ():   # paint goes on stave by stave, so it follows them
+            tt = np.linspace(t0 - .05 + k.r(-.004, .004), t0 + .05 + k.r(-.004, .004), 3); k.sweep(np.array([c + d * (R(x) + o - .002) + V(0, h * x, 0) for x in tt]), rect(2 * r * math.tan(w / 2) * .95, .010, .003), m_, up=d, scale=np.array([[R(x) / r, 1] for x in tt]), end=m_)
     for t in lids:
         y = c[1] + h * t; q = R(t) - t_ * .8; nb = 5 if fine else 4; sgn = 1 if t > .5 else -1
         for i in range(nb):
@@ -19,10 +21,8 @@ def cask(k, c, r, h, staves=14, mat='plank', hoop='iron', lid='honey', b=.16, ho
             k.plank(c + V(xm, h * t, -L), c + V(xm, h * t, L), (x1 - x0) * .97, .03, lid, bev=.006, warp=.001, seg=1, tint=tint)
         k.lathe([(q * 1.0, -.012), (q * 1.0, .012)], c + V(0, h * t - sgn * .012, 0), lid, n=20)
     for t in hoops:
-        w = h * .055 if fine else h * .06; s0 = R(t) + .004; path = k._circ(c + V(0, h * t, 0), s0 + .004, (0, 1, 0), 28 if fine else 16, 1.); k.sweep(path, rect(.012, w, .004), hoop, up=(0, 1, 0), closed=True)
+        w = h * .055 if fine else h * .06; s0 = R(t) + max(.004, cor); path = k._circ(c + V(0, h * t, 0), s0 + .004, (0, 1, 0), 28 if fine else 16, 1.); k.sweep(path, rect(.012, w, .004), hoop, up=(0, 1, 0), closed=True)
         if fine: d = V(math.cos(t * 9), 0, math.sin(t * 9)); s = V(-d[2], 0, d[0]); [k.nail(c + d * (s0 + .009) + V(0, h * t, 0) + s * q, d, .011, hoop, h=.6) for q in (-.018, .018)]
-    if stripe:
-        for t, m in stripe: k.sweep(k._circ(c + V(0, h * t, 0), R(t) + .002, (0, 1, 0), 28, 1.), rect(.008, h * .10, .003), m, closed=True)
     if bung: k.lathe([(.035, 0), (.03, .03), (.024, .034)], c + V(0, h * .5, R(.5) - .012), 'end', (0, 0, 1), 8)
 def lantern(k, hook, s=1., glass='glass', body='iron', ring_=True, tint=None, sides=6):
     """hanging lantern, hook at the top; total height .46*s"""

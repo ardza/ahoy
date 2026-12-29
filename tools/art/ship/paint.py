@@ -146,7 +146,7 @@ MATS = {
  'iron': [metal('#34363f', '#6a3c28', .48, amount=.02, met=.85)], 'gun': [metal('#262a36', '#54301f', .36, amount=.05, met=.8, hammered=.25)], 'steel': [metal('#8b929b', '#8a4a2a', .36, amount=.2)],
  'wool': [cloth('#7d8a5c', weave=1.6, stain=.25)], 'woolstripe': [cloth('#7d8a5c', '#c9a84e', 3, .2)], 'pitch': [plain('#1c1614', .16, .3, .3, 5)], 'stone': [plain('#d3a869', .30, .2, .2, 4)], 'stonedark': [plain('#6e3a20', .24, .25, .2, 4)],
  'silver': [metal('#c9ccd2', '#4a4650', .20, .25, .10, 1.25)], 'straw': [cloth('#dcb35c', weave=2., stain=.2)], 'oilskin': [plain('#d9a024', .38, .2, .3, 6)], 'felt': [plain('#28232c', .75, .3, .2, 6)],
- 'brass': [metal('#e0a63a', '#7a4f1c', .28, .3, .1, 1.5)], 'tin': [metal('#c9b06c', '#8f5a2c', .38, .4, .15, 1.5)], 'copper': [metal('#c8703f', '#3f7d6b', .32, .5, .12, 1.6)],
+ 'brass': [metal('#e0a63a', '#7a4f1c', .28, .3, .1, 1.5)], 'tin': [metal('#c9b06c', '#8f5a2c', .38, .4, .04, 1.4)], 'copper': [metal('#c8703f', '#6a3a22', .34, .5, .02, 1.35)],
  'rope': [rope('#d8b277')], 'ropebig': [rope('#d8b277', per=8)], 'ropedark': [rope('#8d6a43')],
  'sail': [cloth('#eadcb6', seed=1), cloth('#e2d2a8', seed=5), cloth('#efe3c2', seed=9)], 'sailred': [cloth('#b03a2e')], 'linen': [cloth('#f1e6cf', stain=.15)],
  'clothred': [cloth('#a4262c', stain=.2)], 'clothteal': [cloth('#1f7f80', stain=.2)], 'clothgold': [cloth('#d99a2c', stain=.2)], 'stripe': [cloth('#f0e6cf', '#2f5f86', 4, .15)], 'rug': [rugs()], 'sack': [cloth('#b8915c', weave=1.)],
