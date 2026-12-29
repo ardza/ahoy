@@ -3,7 +3,7 @@ import bpy, bmesh, math, numpy as np, os
 from mathutils import Matrix, Vector
 OUT = os.environ.get('CHR_TMP', '/tmp/ahoy_chr'); os.makedirs(OUT, exist_ok=True)
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../..'))
-MODELS = os.path.join(ROOT, 'Assets/Resources/Models/Characters'); PREV = os.path.join(ROOT, 'art/previews')
+MODELS = os.environ.get('CHR_MODELS') or os.path.join(ROOT, 'Assets/Resources/Models/Characters'); PREV = os.path.join(ROOT, 'art/previews')
 FLIP = Matrix.Rotation(math.pi / 2, 4, 'X')       # tool space (y up, z forward) -> Blender world (z up, -y forward)
 
 def lin(h):

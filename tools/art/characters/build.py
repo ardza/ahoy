@@ -97,6 +97,15 @@ def geo():
 def lowmesh(g, sel=None, name='low'):
     F = g['F'] if sel is None else g['F'][sel]; uv = g['uv'] if sel is None else g['uv'][sel]; ids, inv = np.unique(F, return_inverse=True); ob = make(name, g['V'][ids], inv.reshape(-1, 3)); ob.data.uv_layers.new(name='UVMap').data.foreach_set('uv', uv.ravel()); ob.data.normals_split_custom_set_from_vertices(g['N'][ids].tolist()); return ob
 
+def paintcheck(g, hi, col, miss, hit):
+    """Stop before saving if the paint is not the sculpt's paint: each part's baked colours against the sculpt's own."""
+    n = len(col); c = (g['uv'].mean(1) * n).astype(int).clip(0, n - 1); got = col[n - 1 - c[:, 1], c[:, 0]]; V, F = g['V'], g['F']; ar = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1); bad = []; worst = (0, '')
+    for i, nm in enumerate(g['names']):
+        t = g['part'] == i; p = next(q for q in hi if q['name'] == nm); vc = np.median(enc(p['col']), 0); lc = np.median(enc(got[t]), 0); d = float(np.abs(vc - lc).max()); worst = max(worst, (d, nm))
+        if t.sum() >= 200 and d > .16: bad.append((nm, round(d, 2)))
+    f = (miss.sum()) / hit.sum(); say('paint check: worst part', worst, 'missed %.1f%%' % (100 * f))
+    if bad or f > .06: raise SystemExit('Error: bake does not match the sculpt %s, missed %.3f; nothing saved' % (bad, f))
+
 def bake(size=2048):
     sc = reset(); g = pickle.load(open(GEO, 'rb')); hi = pickle.load(open(HI, 'rb')); c = sc.cycles; sc.render.engine = 'CYCLES'; c.device = 'CPU'; c.use_denoising = False; c.use_adaptive_sampling = False; c.max_bounces = 1; w = bpy.data.worlds.new('w'); sc.world = w
     ims = {}
@@ -126,7 +135,7 @@ def bake(size=2048):
         for o in (*H, lo): bpy.data.objects.remove(o)
     say('painted', len(sets), 'groups'); flt = np.isin(g['part'], [i for i, q in enumerate(g['names']) if q.startswith(('brow', 'glint', 'lash', 'button', 'cuffstud', 'pocket', 'vent', 'lens'))]); lo = lowmesh(g, ~flt); lo.data.materials.append(tm); tn.image = ims['ao']; w.light_settings.distance = .10; c.samples = 48; sc.render.bake.use_selected_to_active = False; active(lo); bpy.ops.object.bake(type='AO'); say('ao')
     get = lambda k: (ims[k].pixels.foreach_get(a := np.empty(size * size * 4, np.float32)), a.reshape(size, size, 4)[::-1, :, :3])[1]
-    miss = np.abs(get('prop')[..., 0]) < .02      # rays that found no sculpt: borrow the neighbours' paint instead of black
+    miss = np.abs(get('prop')[..., 2]) < .02      # blue is roughness, never 0 on a real surface; rays that found no sculpt: borrow the neighbours' paint instead of black
     def fill(a, m=miss):
         ok = (a[..., 0] > -5) & ~m; a = np.where(ok[..., None], a, 0).astype(np.float32); own = ok.copy()
         for _ in range(24):
@@ -134,7 +143,7 @@ def bake(size=2048):
             for d in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)): s += np.roll(a * ok[..., None], d, (0, 1)); n += np.roll(ok, d, (0, 1))
             new = ~ok & (n > 0); a[new] = s[new] / n[new][:, None]; ok = ok | new
         a[~ok] = a[own].mean(0); return a, own
-    col, own = fill(get('col')); pr, _ = fill(get('prop')); nr, _ = fill(get('nrm')); ao, _ = fill(get('ao'), miss & False); say('missed texels', int(miss.sum())); say('texels used', own.mean().round(3)); ao = np.clip(ao[..., :1], 0, 1); ao[own & (get('ao')[..., 0] < -5)] = 1; blur = sum(np.roll(ao, d, (0, 1)) for d in ((0, 0), (0, 1), (1, 0), (0, -1), (-1, 0))) / 5
+    col, own = fill(get('col')); pr, _ = fill(get('prop')); nr, _ = fill(get('nrm')); ao, _ = fill(get('ao'), miss & False); hit = get('col')[..., 0] > -5; say('missed texels', int((miss & hit).sum()), 'of', int(hit.sum())); paintcheck(g, hi, col, miss & hit, hit); say('texels used', own.mean().round(3)); ao = np.clip(ao[..., :1], 0, 1); ao[own & (get('ao')[..., 0] < -5)] = 1; blur = sum(np.roll(ao, d, (0, 1)) for d in ((0, 0), (0, 1), (1, 0), (0, -1), (-1, 0))) / 5
     d_ = 1 - np.clip((blur - .15) / .75, 0, 1); col = col * (1 - d_ * np.array([.26, .34, .32])); os.makedirs(MODELS, exist_ok=True); nr = np.where(own[..., None], nr, [.5, .5, 1])
     save(MODELS + '/%s_albedo.png' % who, enc(col)); save(MODELS + '/%s_normal.png' % who, np.clip(nr, 0, 1)); save(MODELS + '/%s_mask.png' % who, np.concatenate([np.clip(pr[..., :1], 0, 1), .3 + .7 * blur, np.zeros_like(blur), np.clip(1 - pr[..., 2:3], 0, 1)], 2)); say('textures saved')
 
