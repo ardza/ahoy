@@ -177,6 +177,8 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `restart` | Wren | "I was just..." / "Same rain." / "All right. Again." |
 | | Biscuit | "Again." (quiet, the only time he is) |
 
+Oda's and Doc's lines for the sixty seconds are in `docs/crew.md`.
+
 ### Later phases (draft, to be cut down when those phases are played)
 
 | Moment | Speaker | Lines |
