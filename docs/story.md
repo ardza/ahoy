@@ -70,7 +70,7 @@ The next run does not open on the ship. The player wakes on the beach alone, in 
 - **Want:** to be trusted with something that matters.
 - **Flaw:** volunteers before thinking. He is 22 and tired of being called "lad".
 - **Secret:** he fell asleep on watch and believes the wreck is his fault. He also can't swim, which he mentions far too late.
-- **Speech:** quick, breathless, full of questions and self-congratulation.
+- **Speech:** quick and blunt. Covers fear by being stubborn or practical. Never pleads, never needy.
 - **With Wren:** hero worship, then disappointment, then real loyalty. His beat: he asks Wren to take the night watch *with* him. If the player stays awake beside him, he confesses.
 - **On the ship:** up the mast. **If left:** no early warning of storms or sails. His spyglass washes ashore. Next run he won't let go of the mast until you climb to him.
 
@@ -133,7 +133,7 @@ Final image: the Drowned Bell over a fire, full of soup. Biscuit is handed a bis
 2. **Mostly not jokes.** In the sixty seconds about one line in five may be funny, and only because that person means it.
 3. **Under pressure, sentences break.** Repeats, half-thoughts, wrong words, one-word shouts.
 4. **Say less.** If the picture already says it, cut the line. The worst moments have no line at all.
-5. **Cover the name and you still know who it is.** Wren starts sure and talks themselves out of it. Oda gives instructions. Pip asks. Doc is polite because he is frightened. Biscuit repeats what he has heard.
+5. **Cover the name and you still know who it is.** Wren starts sure and talks themselves out of it. Oda gives instructions. Pip is blunt and stubborn, scared but never admitting it, and never pleads. Doc is polite because he is frightened. Biscuit repeats what he has heard.
 6. **Never:** a setup then a punchline ("X. Not Y."), quips about dying, modern sarcasm, narrating feelings, wise sayings, pirate slang, or a line that would suit any other game.
 
 Read every line aloud before keeping it. The person recording may change any wording to what falls out of their mouth; the take wins over the page.
@@ -146,10 +146,10 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 |---|---|---|
 | `countdown_60` | Wren | "She's going. Raft's off the port side, move!" / "Right. Right. What do we need?" |
 | | Biscuit | "Sixty!" |
-| `countdown_30` | Wren | "Half gone. Come on." / "One more trip. There's time for one more." |
+| `countdown_30` | Wren | "Half gone. Come on." |
 | | Biscuit | "Thirty! Raft! Raft!" |
 | `countdown_10` | Wren | "Leave it. Leave it, go." |
-| | Pip | "Captain, please. Please, now!" |
+| | Pip | "Captain! Now!" |
 | | Biscuit | "Ten! Nine! Eight, jump, jump!" |
 | `junk` | Wren | "Why have I got this?" / "No. Fine. It's coming." |
 | | Biscuit | "Spoon! Captain saved a spoon!" |
@@ -160,8 +160,8 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `pip_leap` | Wren | "Let go! I'm right here, let go!" |
 | | Pip | "Don't miss. Don't miss, don't miss..." |
 | `pip_catch` | Wren | "Got you. Raft. Run." |
-| | Pip | "Oh. You did catch me." |
-| `rescued` | Pip | "I thought you'd all gone." / "I called. Did you hear me call?" |
+| | Pip | "Ow. Good. Go." |
+| `rescued` | Pip | "I wasn't stuck." / "My hands wouldn't open." |
 | `throw_good` | Wren | "Good. Next." / "Stay there." |
 | | Pip | "Got it! Send another!" |
 | `throw_miss` | Wren | "No, no..." / "Damn." |
@@ -169,7 +169,7 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `wave` | Wren | "Hold on!" / "Big one, grab something!" |
 | `stumble` | Wren | (breath knocked out) / "Up. Get up." |
 | `aboard` | Wren | "I'm on. I'm on, cut it loose." |
-| | Pip | "Is this everyone?" |
+| | Pip | "Where's everyone else?" |
 | `haul_good` | Wren | "All right. We can live on that." |
 | `haul_poor` | Wren | "Is that all of it?" |
 | | Pip | "I can fish. I've seen people fish." |
@@ -194,7 +194,7 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | | Doc | "I'd only just sat down. No. No, I'm coming." |
 | Left behind | Wren | "There wasn't room. Was there room?" |
 | | Oda | "The knots are good. Go on." |
-| | Pip | "I'm coming! Wait, I'm just... Captain?" |
+| | Pip | "Hey! I'm still here! Hey!" |
 | | Doc | "Quite all right." |
 | | Biscuit | "Captain! Captain! Captain!" (until out of earshot) |
 | Near an ending | Oda | "I'll take this watch. Sit down." |
