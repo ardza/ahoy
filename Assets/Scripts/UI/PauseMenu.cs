@@ -112,7 +112,7 @@ namespace Ahoy.UI
 
         static readonly string[,] Map =
         {
-            { "Move", "WASD", "L", "LS" }, { "Look", "Mouse", "R", "RS" }, { "Jump, climb out", "Space", "\u00D7", "A" }, { "Run", "Shift", "L3", "L3" }, { "Grab, use", "E", "\u25A1", "X" }, { "Drop", "Q", "\u25CB", "B" },
+            { "Move", "WASD", "L", "LS" }, { "Look", "Mouse", "R", "RS" }, { "Jump, climb out", "Space", "\u00D7", "A" }, { "Run", "Shift", "L3", "L3" }, { "Grab, use, paddle", "E", "\u25A1", "X" }, { "Drop", "Q", "\u25CB", "B" },
             { "Aim", "Right click", "L2", "LT" }, { "Throw", "Left click", "R2", "RT" }, { "Hold on", "Ctrl", "L1", "LB" }, { "Whistle", "F", "R1", "RB" }, { "Pause", "Esc", "Options", "Menu" },
         };
         RectTransform _buttons;

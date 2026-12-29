@@ -32,7 +32,7 @@ namespace Ahoy.UI
 
         readonly List<Hint> _all = new List<Hint>(); readonly RectTransform _rt, _skip; readonly CanvasGroup _group, _skipGroup;
         readonly GlyphView _glyph, _skipGlyph; readonly Text _text, _skipText; readonly Image _skipRing;
-        Hint _showing; float _alpha, _skipAlpha, _hold, _turned, _walked, _onTheMove; Spring _pop = new Spring(1f);
+        Hint _showing; float _alpha, _skipAlpha, _hold, _turned, _walked, _onTheMove, _rowed; Spring _pop = new Spring(1f);
         IPlayer _p; int _hands, _items, _hadItems; bool _threw, _dropped, _heavy, _aimed, _lined;
 
         /// True when nothing has been learned yet, or everything was just forgotten.
@@ -42,7 +42,7 @@ namespace Ahoy.UI
         {
             if (_live == null) return;
             foreach (var h in _live._all) { h.Done = 0; h.Timer = 0f; PlayerPrefs.DeleteKey(Key + h.Id); }
-            _live._turned = _live._walked = 0f; PlayerPrefs.Save();
+            _live._turned = _live._walked = _live._rowed = 0f; PlayerPrefs.Save();
         }
 
         public Hints(UiRoot ui)
@@ -72,6 +72,7 @@ namespace Ahoy.UI
             Add("aim", Act.Aim, "Hold to aim", () => Free && _hands > 0 && !_p.Aiming && !_p.ThrowReady && (!Practice.Active || Practice.Step == PracticeStep.Throw), () => _aimed, 1.2f, 14f, 2);
             Add("drop", Act.Drop, "Drop", () => Playing && _hands > 0 && _p.Focus != null && !_p.Focus.CanUse(_p), () => _dropped, 0.8f, 9f);
             Add("sprint", Act.Sprint, "Run", () => Playing && _onTheMove > 1.6f && !_heavy && !Controls.SprintHeld, () => Playing && Controls.SprintHeld && _onTheMove > 0.4f, 0f, 25f);
+            Add("paddle", Act.Grab, "Hold to paddle", AtEdge, () => _rowed > 2f, 0.8f, 9999f);
             Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && PipWaiting && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
         }
 
@@ -97,6 +98,14 @@ namespace Ahoy.UI
             return d.sqrMagnitude < 5.5f * 5.5f && !Links.Raft.Contains(_p.Transform.position, 0.2f);
         }
 
+        /// Standing where holding Grab would paddle.
+        bool AtEdge()
+        {
+            if (Run.State != RunState.Sea || Links.Raft == null || _p.InWater || _p.Focus != null) return false;
+            var at = _p.Transform.position;
+            return Links.Raft.Contains(at, 0f) && !Links.Raft.Contains(at, -0.8f) && !(_p is Captain c && c.Paddling);
+        }
+
         static bool PipSafe
         {
             get { var c = Links.Raft?.Crew; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i] == "pip") return true; return false; }
@@ -116,6 +125,7 @@ namespace Ahoy.UI
             if (moving) _walked += dt;
             _onTheMove = moving ? _onTheMove + dt : 0f;
             _turned += Controls.Look.magnitude;
+            if (_p is Captain c && c.Paddling) _rowed += dt;
         }
 
         // ------------------------------------------------------------------ every frame
@@ -124,7 +134,7 @@ namespace Ahoy.UI
         {
             _p = Links.Player;
             Hint want = null;
-            if (_p != null && Free && dt > 0f)
+            if (_p != null && (Free || Run.State == RunState.Sea) && dt > 0f)
             {
                 Watch(dt);
                 for (int i = 0; i < _all.Count; i++)

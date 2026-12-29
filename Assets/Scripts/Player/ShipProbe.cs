@@ -64,6 +64,7 @@ namespace Ahoy
         /// 0 in the open, 1 well inside the cabin, galley or hold. Eases across the doorway.
         public static float Indoors(Vector3 p)
         {
+            if (ShipMotion.AtSea) return 0f; // the rooms went down with the ship
             if (p.y < -0.6f && OverHold(p))
             {
                 // Under the open hatch there is headroom.

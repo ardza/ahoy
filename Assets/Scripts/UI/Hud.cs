@@ -277,7 +277,7 @@ namespace Ahoy.UI
 
             void OnLanded(ItemDef d)
             {
-                if (d == null) return;
+                if (d == null || Run.State == RunState.Sea) return; // nobody is counting out there, and the tally isn't showing
                 var f = _fly.Find(x => !x.On);
                 if (f == null) { f = new Flyer { Img = Kit.Pic("item_rope", _ui.Canvas, Vector2.zero, new Vector2(84f, 84f)) }; _fly.Add(f); }
                 f.Img.sprite = Kit.Sprite("item_" + d.Id); f.Img.enabled = true; f.On = true; f.T = 0f;
