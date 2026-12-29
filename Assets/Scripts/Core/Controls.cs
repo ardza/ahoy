@@ -7,7 +7,9 @@ namespace Ahoy
     /// <summary>What the player is pressing this frame. Player/InputReader fills it from keyboard+mouse or a gamepad.</summary>
     public static class Controls
     {
-        public static Vector2 Move, Look;
+        public static Vector2 Move;
+        /// Degrees to turn this frame (already scaled by sensitivity and time).
+        public static Vector2 Look;
         public static bool JumpDown, SprintHeld, GrabDown, GrabHeld, DropDown, AimHeld, ThrowDown, BraceHeld, WhistleDown;
         public static bool PauseDown, ConfirmDown, BackDown;
         public static bool UsingGamepad;
@@ -16,5 +18,14 @@ namespace Ahoy
         /// low motor, high motor, seconds.
         public static System.Action<float, float, float> Rumble = (l, h, s) => { };
         public static System.Action<Color> Lightbar = c => { };
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset()
+        {
+            Move = Look = Vector2.zero;
+            JumpDown = SprintHeld = GrabDown = GrabHeld = DropDown = AimHeld = ThrowDown = BraceHeld = WhistleDown = false;
+            PauseDown = ConfirmDown = BackDown = UsingGamepad = false;
+            Glyph = a => a.ToString(); Rumble = (l, h, s) => { }; Lightbar = c => { };
+        }
     }
 }

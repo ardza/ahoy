@@ -1,0 +1,297 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+
+namespace Ahoy
+{
+    /// <summary>
+    /// The finished captain. Blends the model's own clips with the Playables API, so there is no controller asset:
+    /// one full-body layer, a carrying/aiming layer from the chest up, and a throw/grab layer over that.
+    /// Every clip's time is set by hand, so looping doesn't depend on import settings and walk, run, sprint and
+    /// carry-run stay in step with each other.
+    /// </summary>
+    public sealed class CaptainModel : ICaptainBody
+    {
+        const string Path = "Models/Characters/captain";
+        const int Full = 0, Upper = 1, Action = 2;
+
+        sealed class Track
+        {
+            public AnimationClip Clip;
+            public AnimationClipPlayable Playable;
+            public float Weight, Time;
+        }
+
+        public Transform Root { get; private set; }
+        public Transform HandL { get; private set; }
+        public Transform HandR { get; private set; }
+        public Transform Carry { get; private set; }
+        public Transform Head { get; private set; }
+
+        PlayableGraph _graph;
+        AnimationLayerMixerPlayable _layers;
+        AnimationMixerPlayable[] _mixers;
+        readonly Track[] _full = new Track[9], _upper = new Track[3], _action = new Track[2];
+        float _upperWeight, _actionWeight, _actionLeft, _idleTime;
+        int _actionNow;
+        bool _animated;
+        AvatarMask _mask;
+
+        // Order of the full-body tracks.
+        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8;
+        const int CarryIdle = 0, CarryRun = 1, Aim = 2;
+        const int ThrowT = 0, GrabT = 1;
+
+        /// Null if the model isn't in the project yet.
+        public static CaptainModel TryLoad(Transform parent)
+        {
+            var prefab = Resources.Load<GameObject>(Path);
+            if (prefab == null) return null;
+            var body = new CaptainModel();
+            var go = UnityEngine.Object.Instantiate(prefab, parent, false);
+            go.name = "captain";
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.Destroy(c);
+            // Bounds come from the rest pose; without this the captain blinks out when a big pose leaves them.
+            foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+            body.Root = go.transform;
+            body.FindBones();
+            body.BuildGraph(Resources.LoadAll<AnimationClip>(Path));
+            return body;
+        }
+
+        void FindBones()
+        {
+            HandL = Bone(Root, "hand_L"); HandR = Bone(Root, "hand_R"); Carry = Bone(Root, "carry"); Head = Bone(Root, "head");
+        }
+
+        /// Exporters add prefixes, change case and swap separators, so compare loosely.
+        static Transform Bone(Transform t, string name)
+        {
+            if (Same(t.name, name)) return t;
+            for (int i = 0; i < t.childCount; i++) { var f = Bone(t.GetChild(i), name); if (f != null) return f; }
+            return null;
+        }
+
+        static bool Same(string a, string b)
+        {
+            int c = a.LastIndexOf(':');
+            if (c >= 0) a = a.Substring(c + 1);
+            return string.Equals(a.Replace('.', '_'), b, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // ------------------------------------------------------------------ setting up
+
+        void BuildGraph(AnimationClip[] clips)
+        {
+            var found = new Dictionary<string, AnimationClip>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in clips)
+            {
+                if (c == null || c.legacy || c.name.StartsWith("__preview__", StringComparison.Ordinal)) continue;
+                int bar = c.name.LastIndexOf('|'); // Blender exports "Armature|run"
+                found[bar >= 0 ? c.name.Substring(bar + 1) : c.name] = c;
+            }
+            if (found.Count == 0) { Debug.LogWarning("Ahoy: the captain model has no usable animation clips."); return; }
+
+            var animator = Root.GetComponentInChildren<Animator>();
+            if (animator == null) animator = Root.gameObject.AddComponent<Animator>();
+            animator.runtimeAnimatorController = null;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            _graph = PlayableGraph.Create("Captain");
+            _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+            _layers = AnimationLayerMixerPlayable.Create(_graph, 3);
+            _mixers = new[]
+            {
+                Fill(_full, found, Full, "idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer"),
+                Fill(_upper, found, Upper, "carry_idle", "carry_run", "aim"),
+                Fill(_action, found, Action, "throw", "grab"),
+            };
+            _layers.SetInputWeight(Full, 1f);
+            var mask = _mask = UpperBodyMask(animator.transform);
+            if (mask != null)
+            {
+                _layers.SetLayerMaskFromAvatarMask(Upper, mask);
+                _layers.SetLayerMaskFromAvatarMask(Action, mask);
+            }
+            var output = AnimationPlayableOutput.Create(_graph, "Captain", animator);
+            output.SetSourcePlayable(_layers);
+            _animated = true;
+            Snap();
+            _graph.Play();
+        }
+
+        AnimationMixerPlayable Fill(Track[] tracks, Dictionary<string, AnimationClip> found, int layer, params string[] names)
+        {
+            var mixer = AnimationMixerPlayable.Create(_graph, names.Length);
+            for (int i = 0; i < names.Length; i++)
+            {
+                var t = tracks[i] = new Track();
+                if (!found.TryGetValue(names[i], out t.Clip)) continue;
+                t.Playable = AnimationClipPlayable.Create(_graph, t.Clip);
+                t.Playable.SetApplyFootIK(false);
+                t.Playable.SetSpeed(0d); // time is set by hand
+                _graph.Connect(t.Playable, 0, mixer, i);
+            }
+            _graph.Connect(mixer, 0, _layers, layer);
+            return mixer;
+        }
+
+        /// Everything from the chest up. Paths are written out relative to the Animator, which is how clips name bones.
+        AvatarMask UpperBodyMask(Transform animatorRoot)
+        {
+            var chest = Bone(animatorRoot, "chest");
+            if (chest == null) chest = CommonParent(HandL, HandR);
+            if (chest == null) { Debug.LogWarning("Ahoy: no chest bone, so carrying will play on the whole body."); return null; }
+
+            var all = animatorRoot.GetComponentsInChildren<Transform>(true);
+            var mask = new AvatarMask { transformCount = all.Length };
+            for (int i = 0; i < all.Length; i++)
+            {
+                mask.SetTransformPath(i, PathFrom(animatorRoot, all[i]));
+                mask.SetTransformActive(i, all[i].IsChildOf(chest));
+            }
+            return mask;
+        }
+
+        static Transform CommonParent(Transform a, Transform b)
+        {
+            if (a == null || b == null) return null;
+            for (var t = a.parent; t != null; t = t.parent) if (b.IsChildOf(t)) return t;
+            return null;
+        }
+
+        static string PathFrom(Transform root, Transform t)
+        {
+            if (t == root) return "";
+            string p = t.name;
+            for (t = t.parent; t != null && t != root; t = t.parent) p = t.name + "/" + p;
+            return p;
+        }
+
+        // ------------------------------------------------------------------ every frame
+
+        public void Throw() => Play(ThrowT);
+        public void Grab() => Play(GrabT);
+
+        void Play(int which)
+        {
+            if (!_animated || _action[which].Clip == null) return;
+            _actionNow = which;
+            _action[which].Time = 0f;
+            _actionLeft = _action[which].Clip.length;
+        }
+
+        public void Tick(in CaptainPose p, float dt)
+        {
+            if (!_animated) return;
+            _idleTime += dt;
+
+            // Full body: one act at a time, except that standing, running and sprinting are one smooth range.
+            int act = Track0(p.Act);
+            float idle = 0f, run = 0f, sprint = 0f;
+            if (act < 0)
+            {
+                idle = 1f - Mathf.InverseLerp(0.15f, 2.2f, p.Speed);
+                sprint = Mathf.InverseLerp(5.7f, 6.8f, p.Speed) * (1f - idle);
+                run = 1f - idle - sprint;
+                if (_full[Sprint].Clip == null) { run += sprint; sprint = 0f; }
+                if (_full[Idle].Clip == null) { run += idle; idle = 0f; }
+            }
+            float rate = p.Act == BodyAct.Stumble ? 22f : 11f, sum = 0f;
+            for (int i = 0; i < _full.Length; i++)
+            {
+                float want = act >= 0 ? (i == act ? 1f : 0f) : i == Idle ? idle : i == RunT ? run : i == Sprint ? sprint : 0f;
+                var t = _full[i];
+                t.Weight = t.Clip == null ? 0f : DeckFooting.Damp(t.Weight, want, rate, dt);
+                sum += t.Weight;
+            }
+            _full[Idle].Time = _idleTime;
+            _full[RunT].Time = Phase(_full[RunT], p.Stride);
+            _full[Sprint].Time = Phase(_full[Sprint], p.Stride);
+            if (_full[Stumble].Clip != null) _full[Stumble].Time = Fit(_full[Stumble], p.ActTime, p.ActLength);
+            _full[Swim].Time += dt * Mathf.Lerp(0.7f, 1.5f, p.Speed / 4.5f);
+            _full[Fall].Time += dt; _full[Slide].Time += dt; _full[Brace].Time += dt; _full[Cheer].Time += dt;
+            for (int i = 0; i < _full.Length; i++) Apply(_mixers[Full], i, _full[i], sum, i != Stumble);
+
+            // Arms: carrying something big, or lining up a throw one-handed.
+            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer;
+            bool aim = p.Aiming && !p.TwoHanded && _upper[Aim].Clip != null, carry = p.TwoHanded && _upper[CarryIdle].Clip != null;
+            float moving = Mathf.InverseLerp(0.3f, 1.8f, p.Speed);
+            sum = 0f;
+            for (int i = 0; i < _upper.Length; i++)
+            {
+                float want = i == Aim ? (aim ? 1f : 0f) : aim ? 0f : i == CarryRun ? moving : 1f - moving;
+                if (_upper[CarryRun].Clip == null && i == CarryIdle) want = aim ? 0f : 1f;
+                var t = _upper[i];
+                t.Weight = t.Clip == null ? 0f : DeckFooting.Damp(t.Weight, want, 13f, dt);
+                sum += t.Weight;
+            }
+            _upper[CarryIdle].Time = _idleTime; _upper[Aim].Time += dt;
+            _upper[CarryRun].Time = Phase(_upper[CarryRun], p.Stride);
+            for (int i = 0; i < _upper.Length; i++) Apply(_mixers[Upper], i, _upper[i], sum, true);
+            _upperWeight = DeckFooting.Damp(_upperWeight, !busy && (aim || carry) ? 1f : 0f, 14f, dt);
+            _layers.SetInputWeight(Upper, _upperWeight);
+
+            // One-shots.
+            _actionLeft -= dt;
+            for (int i = 0; i < _action.Length; i++)
+            {
+                var t = _action[i];
+                t.Weight = t.Clip != null && i == _actionNow ? 1f : 0f;
+                t.Time += dt;
+                Apply(_mixers[Action], i, t, 1f, false);
+            }
+            bool acting = _actionLeft > 0.12f && p.Act != BodyAct.Stumble;
+            _actionWeight = DeckFooting.Damp(_actionWeight, acting ? 1f : 0f, acting ? 30f : 12f, dt);
+            _layers.SetInputWeight(Action, _actionWeight);
+        }
+
+        int Track0(BodyAct act)
+        {
+            int i;
+            switch (act)
+            {
+                case BodyAct.Fall: i = Fall; break;
+                case BodyAct.Slide: i = Slide; break;
+                case BodyAct.Swim: i = Swim; break;
+                case BodyAct.Stumble: i = Stumble; break;
+                case BodyAct.Brace: i = Brace; break;
+                case BodyAct.Cheer: i = Cheer; break;
+                default: return -1; // moving and climbing use the running range
+            }
+            return _full[i].Clip != null ? i : -1;
+        }
+
+        static float Phase(Track t, float stride) => t.Clip == null ? 0f : stride * t.Clip.length;
+
+        static float Fit(Track t, float time, float length) =>
+            Mathf.Min(t.Clip.length * 0.999f, time * t.Clip.length / Mathf.Max(0.3f, length));
+
+        static void Apply(AnimationMixerPlayable mixer, int input, Track t, float sum, bool loop)
+        {
+            if (t.Clip == null) return;
+            float len = Mathf.Max(0.01f, t.Clip.length);
+            t.Playable.SetTime(loop ? Mathf.Repeat(t.Time, len) : Mathf.Min(t.Time, len));
+            mixer.SetInputWeight(input, sum > 1e-4f ? t.Weight / sum : 0f);
+        }
+
+        public void Snap()
+        {
+            if (!_animated) return;
+            foreach (var t in _full) t.Weight = 0f;
+            _full[_full[Idle].Clip != null ? Idle : RunT].Weight = 1f;
+            _upperWeight = _actionWeight = 0f; _actionLeft = 0f;
+            Tick(default, 0f);
+        }
+
+        public void Dispose()
+        {
+            if (_graph.IsValid()) _graph.Destroy();
+            if (_mask != null) UnityEngine.Object.Destroy(_mask);
+            if (Root != null) UnityEngine.Object.Destroy(Root.gameObject);
+        }
+    }
+}

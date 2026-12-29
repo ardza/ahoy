@@ -1,0 +1,38 @@
+using UnityEngine;
+
+namespace Ahoy
+{
+    /// Whole-body things the captain can be doing, most of them one clip each.
+    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer }
+
+    /// <summary>What the captain's body should show this frame. Filled by Captain, read by whichever body is in use.</summary>
+    public struct CaptainPose
+    {
+        public BodyAct Act;
+        /// Speed over the deck, m/s.
+        public float Speed;
+        /// Seconds since Act began.
+        public float ActTime;
+        /// How long a stumble lasts, to fit the clip to it.
+        public float ActLength;
+        public bool TwoHanded, Aiming;
+        /// Running phase 0..1; the feet land at 0 and 0.5.
+        public float Stride;
+    }
+
+    /// <summary>Something that can act out a CaptainPose: the finished model, or the stand-in.</summary>
+    public interface ICaptainBody
+    {
+        Transform Root { get; }
+        Transform HandL { get; }
+        Transform HandR { get; }
+        Transform Carry { get; }
+        Transform Head { get; }
+        void Tick(in CaptainPose pose, float dt);
+        void Throw();
+        void Grab();
+        /// Back to standing still, at once.
+        void Snap();
+        void Dispose();
+    }
+}

@@ -36,6 +36,9 @@ namespace Ahoy
         /// Look may replace this so stand-ins use the game's own shader.
         public static System.Func<Color, Material> Paint = DefaultPaint;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset() => Paint = DefaultPaint;
+
         static Material DefaultPaint(Color c)
         {
             var sh = Shader.Find("Universal Render Pipeline/Lit");

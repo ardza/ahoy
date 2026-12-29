@@ -1,0 +1,572 @@
+using UnityEngine;
+
+namespace Ahoy
+{
+    /// <summary>
+    /// Moves the captain: deck, stairs, net, air, water, raft. Everything is in ship space with +Y up. The ship
+    /// never moves, so a rolling deck is just gravity pulling sideways. Decides nothing about items or input.
+    /// </summary>
+    public sealed class CaptainMotor
+    {
+        public struct Order
+        {
+            /// Wanted direction over the deck, length 0..1.
+            public Vector3 Wish;
+            public bool Sprint, Brace, JumpDown, JumpHeld;
+            /// If set, face this way whatever the feet are doing.
+            public Vector3 Face;
+            /// From the load: 1 empty handed.
+            public float LoadSpeed;
+            /// 0 light .. 1 the heaviest.
+            public float Burden;
+            public bool CanJump;
+            /// Goes under instead of floating.
+            public bool Sinking;
+        }
+
+        enum Mode { Deck, Swim, Net, Haul }
+
+        public const float Radius = 0.33f, Height = 1.72f;
+        const float RunSpeed = 5.5f, SprintSpeed = 7f, SwimSpeed = 3.6f, SwimSprint = 4.6f, NetSpeed = 2.9f;
+        const float JumpSpeed = 6.7f, Coyote = 0.12f, JumpBuffer = 0.15f, SnapDown = 0.42f;
+        const float SwimIn = 1.22f, SwimOut = 1.05f, FloatDepth = 1.2f;
+
+        readonly CharacterController _cc;
+        readonly Transform _t;
+        Mode _mode;
+        DeckFooting.State _feet;
+        Buoyancy _float;
+        float _coyote, _buffer, _airTime, _noGround, _stumble, _stumbleLength, _wallTimer, _haulCooldown, _yawSpeed;
+        bool _rail; Vector3 _railNormal;
+        RaycastHit _ground; bool _hasGround, _touchedSide;
+        // Hauling up onto a ledge or the raft
+        Vector3 _haulFrom, _haulTo; float _haulT, _haulLength; bool _haulRaft;
+        // Riding the raft
+        // Standing on anything else that moves, such as the fallen mast
+        Transform _ride; Vector3 _rideLocal;
+        Vector3 _raftLocal; Quaternion _raftRot; bool _raftHeld;
+
+        public Vector3 Velocity { get; private set; }
+        public Vector3 Position => _t.position;
+        public float Yaw { get; private set; }
+        /// Degrees of lean into a turn.
+        public float Bank { get; private set; }
+        public bool Grounded { get; private set; }
+        public bool Swimming => _mode == Mode.Swim;
+        public bool OnNet => _mode == Mode.Net;
+        public bool Hauling => _mode == Mode.Haul;
+        public bool OnRaft { get; private set; }
+        public bool Sliding => _mode == Mode.Deck && Grounded && _feet.Sliding;
+        public bool Stumbling => _stumble > 0f;
+        public float StumbleTime => _stumbleLength - _stumble;
+        public float StumbleLength => _stumbleLength;
+        /// Holding something solid: waves can't shift them.
+        public bool AtRail => _rail;
+        public bool Ducking { get; private set; }
+        public float WaterDepth { get; private set; } = -1f;
+        public float AirTime => _airTime;
+        /// How far the visible body trails the real one, so steps don't jolt it.
+        public float StepLag { get; private set; }
+        /// The net has replaced the hold stairs.
+        public bool NetUp;
+
+        // Things that just happened, for sound and feel. Cleared at the start of each tick.
+        public bool JustJumped, JustHauled;
+        /// Speed into the deck on landing, or 0.
+        public float JustLanded;
+        /// Speed into the water, or 0.
+        public float JustSplashed;
+        /// Speed of a slide that ended against something, or 0.
+        public float JustHitWall;
+
+        public CaptainMotor(CharacterController cc)
+        {
+            _cc = cc; _t = cc.transform;
+            cc.radius = Radius; cc.height = Height; cc.center = new Vector3(0f, Height * 0.5f + 0.03f, 0f);
+            cc.skinWidth = 0.03f; cc.minMoveDistance = 0f; cc.stepOffset = 0.38f; cc.slopeLimit = 56f;
+        }
+
+        public void Warp(Vector3 pos, float yaw)
+        {
+            _mode = Mode.Deck; _cc.enabled = true;
+            Place(pos);
+            Yaw = yaw; _t.rotation = Quaternion.Euler(0f, yaw, 0f);
+            Velocity = Vector3.zero; _feet = default;
+            _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = _yawSpeed = 0f;
+            _rail = Ducking = OnRaft = _raftHeld = false; _ride = null; Grounded = true; StepLag = Bank = 0f; WaterDepth = -1f;
+            ClearNews();
+        }
+
+        /// Shifted a little, without losing stride.
+        public void Nudge(Vector3 pos)
+        {
+            if (Hauling) FinishHaul();
+            _ride = null; OnRaft = _raftHeld = false;
+            Place(pos);
+        }
+
+        /// Moving a CharacterController by its transform only sticks once physics has been told.
+        void Place(Vector3 pos) { _t.position = pos; Physics.SyncTransforms(); }
+
+        /// impulse is a change of speed in m/s. Returns false if the captain was holding on and shrugged it off.
+        public bool Stumble(Vector3 impulse, float seconds)
+        {
+            if (_rail) return false;
+            if (Hauling) FinishHaul();
+            float part = Ducking ? 0.45f : 1f;
+            Velocity += impulse * part;
+            if (Velocity.y > 1f) { _noGround = 0.12f; Grounded = false; }
+            if (_mode == Mode.Net) _mode = Mode.Deck;
+            _stumble = Mathf.Max(_stumble, seconds * part); _stumbleLength = _stumble;
+            return !Ducking;
+        }
+
+        void ClearNews() { JustJumped = JustHauled = false; JustLanded = JustSplashed = JustHitWall = 0f; }
+
+        // ------------------------------------------------------------------ tick
+
+        public void Tick(in Order o, float dt)
+        {
+            ClearNews();
+            if (dt <= 0f) return;
+            Ride();
+
+            _buffer = o.JumpDown ? JumpBuffer : _buffer - dt;
+            _noGround -= dt; _haulCooldown -= dt;
+            _stumble = Mathf.Max(0f, _stumble - dt);
+            WaterDepth = ShipProbe.Depth(_t.position);
+
+            if (_mode == Mode.Haul) { TickHaul(dt); Remember(); return; }
+
+            bool deep = WaterDepth > SwimIn;
+            if (_mode == Mode.Swim)
+            {
+                // Out of the water means feet on something, or truly clear of it; a trough between waves is neither.
+                FindGround();
+                deep = WaterDepth > SwimOut || (WaterDepth > 0.2f && !(_hasGround && _ground.distance < 0.25f));
+            }
+            if (_mode != Mode.Swim && deep && !OnRaft)
+            {
+                JustSplashed = Mathf.Max(1f, -Vector3.Dot(Velocity, ShipMotion.WorldUp));
+                Velocity *= 0.6f;
+                _mode = Mode.Swim; _float = default; _feet = default; _rail = Ducking = false; Grounded = false;
+            }
+            else if (_mode == Mode.Swim && !deep) { _mode = Mode.Deck; _airTime = 0f; }
+
+            if (_mode != Mode.Swim && NetUp) ConsiderNet(o);
+
+            switch (_mode)
+            {
+                case Mode.Swim: TickSwim(o, dt); break;
+                case Mode.Net: TickNet(o, dt); break;
+                default: TickDeck(o, dt); break;
+            }
+            Turn(o, dt);
+            Remember();
+
+            var p = _t.position;
+            if (p.y < -25f || p.sqrMagnitude > 100f * 100f)
+                Warp(ShipMotion.SeaPoint(new Vector3(Mathf.Clamp(p.x, -20f, -6f), 0f, Mathf.Clamp(p.z, -5f, 8f))) - ShipMotion.WorldUp, Yaw);
+        }
+
+        // ------------------------------------------------------------------ deck and air
+
+        void TickDeck(in Order o, float dt)
+        {
+            if (!OnRaft) CatchOnRaft();
+            FindGround();
+            bool was = Grounded;
+            Grounded = _noGround <= 0f && (OnRaft || (_hasGround && Velocity.y <= 0.5f && (_ground.distance < 0.14f || was || _cc.isGrounded)));
+            if (Grounded && !was)
+            {
+                JustLanded = Mathf.Max(0.01f, -Velocity.y);
+                if (_airTime < 0.12f) JustLanded = 0f;
+            }
+            _airTime = Grounded ? 0f : _airTime + dt;
+            _coyote = Grounded ? Coyote : _coyote - dt;
+
+            TickBrace(o, dt);
+
+            var flat = new Vector2(Velocity.x, Velocity.z);
+            float wade = Mathf.Lerp(1f, 0.55f, Mathf.InverseLerp(0.35f, 1.15f, WaterDepth));
+            float speed = (o.Sprint && o.Burden < 0.9f ? SprintSpeed : RunSpeed) * o.LoadSpeed * wade;
+            var wish = new Vector2(o.Wish.x, o.Wish.z);
+            var up = ShipMotion.WorldUp;
+
+            if (!Grounded)
+            {
+                Airborne(o, flat, wish, speed, dt);
+                return;
+            }
+
+            bool stairs = OnStairs(_t.position);
+            if (_stumble > 0f) { flat = DeckFooting.Damp(flat, wish * 1.2f, 3.2f, dt); _feet = default; }
+            else if (_rail) { flat = DeckFooting.Damp(flat, Vector2.zero, 20f, dt); _feet = default; }
+            else
+            {
+                var footing = new DeckFooting.Input
+                {
+                    Stick = wish, Speed = Ducking ? speed * 0.4f : speed,
+                    // The raft floats level, so there is no slope on it.
+                    WorldUpFlat = OnRaft ? Vector2.zero : new Vector2(up.x, up.z),
+                    Gravity = ShipMotion.GravityStrength, Burden = o.Burden,
+                    Wet = Mathf.Clamp01(WaterDepth * 4f + 0.4f), GoodGrip = stairs, Ducking = Ducking,
+                };
+                flat = DeckFooting.Step(ref _feet, flat, footing, dt);
+            }
+
+            if (_buffer > 0f && _stumble <= 0f && o.CanJump) { Jump(flat, o); Airborne(o, flat, wish, speed, 0f); return; }
+
+            // Follow the surface, and reach down for the next step instead of flying off it.
+            var move = new Vector3(flat.x, 0f, flat.y) * dt;
+            float slope = 0f, gap = 0.03f;
+            if (_hasGround && !OnRaft)
+            {
+                var n = _ground.normal;
+                if (n.y > 0.5f) slope = -(n.x * move.x + n.z * move.z) / n.y;
+                gap = Mathf.Max(0.01f, _ground.distance - 0.02f);
+            }
+            move.y = slope - gap;
+            var before = _t.position;
+            Move(move);
+            if (OnRaft) KeepOnRaft(o);
+            var moved = _t.position - before;
+            float surprise = moved.y - slope;
+            StepLag = Mathf.Clamp(StepLag - surprise, -0.4f, 0.4f) * Mathf.Exp(-26f * dt);
+            Settle(flat, moved, dt);
+        }
+
+        void Airborne(in Order o, Vector2 flat, Vector2 wish, float speed, float dt)
+        {
+            float g = ShipMotion.GravityStrength;
+            var up = ShipMotion.WorldUp;
+            var v = Velocity;
+            if (_stumble <= 0f)
+            {
+                float rate = wish.sqrMagnitude > 0.01f ? 4.5f : 0.7f;
+                flat = DeckFooting.Damp(flat, wish * speed, rate, dt);
+            }
+            flat -= new Vector2(up.x, up.z) * (g * 0.4f * dt);
+            float fall = v.y > 0f ? (o.JumpHeld || _stumble > 0f ? 1f : 1.9f) : 1.25f;
+            v = new Vector3(flat.x, Mathf.Max(-22f, v.y - g * up.y * fall * dt), flat.y);
+            Velocity = v;
+            StepLag *= Mathf.Exp(-26f * dt);
+            if (dt <= 0f) return;
+
+            if (_haulCooldown <= 0f && o.CanJump && wish.sqrMagnitude > 0.2f && _airTime > 0.08f && v.y < 4f && TryLedge(o.Wish, 0.4f, 1.35f)) return;
+            var before = _t.position;
+            var flags = Move(v * dt);
+            if ((flags & CollisionFlags.Above) != 0 && v.y > 0f) Velocity = new Vector3(v.x, 0f, v.z);
+            float vy = Velocity.y;
+            Settle(flat, _t.position - before, dt);
+            Velocity = new Vector3(Velocity.x, vy, Velocity.z);
+            CatchOnRaft();
+        }
+
+        void Jump(Vector2 flat, in Order o)
+        {
+            _buffer = _coyote = 0f; _noGround = 0.12f;
+            Grounded = false; OnRaft = false; _raftHeld = false; _feet = default;
+            Velocity = new Vector3(flat.x, JumpSpeed * Mathf.Lerp(1f, 0.93f, o.Burden * 2f), flat.y);
+            JustJumped = true; _airTime = 0f;
+        }
+
+        CollisionFlags Move(Vector3 d)
+        {
+            var f = _cc.Move(d);
+            _touchedSide = (f & CollisionFlags.Sides) != 0;
+            return f;
+        }
+
+        /// Take the speed the world allowed, so running into a wall stops the legs as well as the body.
+        void Settle(Vector2 wanted, Vector3 moved, float dt)
+        {
+            var got = new Vector2(moved.x, moved.z) / dt;
+            float speed = wanted.magnitude;
+            if (_touchedSide && speed > 0.5f)
+            {
+                float lost = speed - got.magnitude;
+                if (_feet.Sliding && lost > 4f) { JustHitWall = lost; _feet = default; }
+                _wallTimer += dt;
+                wanted = got.magnitude < speed ? got : wanted;
+            }
+            else _wallTimer = 0f;
+            Velocity = new Vector3(wanted.x, 0f, wanted.y);
+        }
+
+        void FindGround()
+        {
+            const float lift = 0.12f;
+            var from = _t.position + Vector3.up * (Radius + lift);
+            _hasGround = ShipProbe.Sphere(from, Radius * 0.92f, Vector3.down, lift + SnapDown + Radius * 0.08f, true, out _ground);
+            if (!_hasGround) return;
+            _ground.distance = Mathf.Max(0f, _ground.distance - lift - Radius * 0.08f);
+            // At the lip of a step the ball reports the edge's slant, not the tread's. Ask again straight down.
+            if (_ground.normal.y < 0.98f && ShipProbe.Ray(_ground.point + Vector3.up * 0.1f - Flat(_ground.normal) * 0.02f, Vector3.down, 0.3f, true, out var r) && r.normal.y > _ground.normal.y)
+                _ground.normal = r.normal;
+            if (_ground.normal.y < 0.5f) _hasGround = _ground.distance < 0.1f && _cc.isGrounded;
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+        static bool OnStairs(Vector3 p) => Along(p, ShipLayout.SternStairsBottom, ShipLayout.SternStairsTop) || Along(p, ShipLayout.HoldStairsBottom, ShipLayout.HoldStairsTop);
+
+        static bool Along(Vector3 p, Vector3 a, Vector3 b)
+        {
+            if (Mathf.Abs(p.x - a.x) > ShipLayout.StairsWidth * 0.5f + 0.3f) return false;
+            float k = Mathf.InverseLerp(a.z, b.z, p.z);
+            return k > 0f && k < 1f && Mathf.Abs(p.y - Mathf.Lerp(a.y, b.y, k)) < 0.6f;
+        }
+
+        // ------------------------------------------------------------------ bracing
+
+        void TickBrace(in Order o, float dt)
+        {
+            if (!o.Brace || !Grounded || _stumble > 0f) { _rail = Ducking = false; return; }
+            if (_rail) return; // hold on until they let go
+            _rail = FindRail(out _railNormal);
+            Ducking = !_rail;
+        }
+
+        /// The nearest thing to grab: a ship's rail or any wall, post or cannon within reach.
+        bool FindRail(out Vector3 normal)
+        {
+            var p = _t.position;
+            float best = 1.15f; normal = Vector3.zero;
+            float side = ShipLayout.DeckHalfWidth - Mathf.Abs(p.x);
+            if (p.y > -0.3f && p.y < 0.6f && p.z > ShipLayout.DeckAft && p.z < ShipLayout.DeckFore && side < best && side > -0.3f)
+            {
+                best = side; normal = new Vector3(-Mathf.Sign(p.x), 0f, 0f);
+            }
+            var from = p + Vector3.up * 0.75f;
+            for (int i = 0; i < 10; i++)
+            {
+                float a = i * Mathf.PI * 0.2f;
+                var d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+                if (!ShipProbe.Ray(from, d, 1.15f, false, out var h) || h.distance >= best || h.normal.y > 0.5f) continue;
+                best = h.distance; normal = Flat(h.normal).normalized;
+            }
+            return normal != Vector3.zero;
+        }
+
+        // ------------------------------------------------------------------ the climbing net
+
+        /// How far fore (+) or aft (-) of the net's slope a point is. False if nowhere near it.
+        static bool NearNet(Vector3 p, out float off)
+        {
+            var a = ShipLayout.HoldStairsBottom; var b = ShipLayout.HoldStairsTop;
+            off = p.z - Mathf.LerpUnclamped(a.z, b.z, (p.y - a.y) / (b.y - a.y));
+            return Mathf.Abs(p.x) < 1.15f && p.y > a.y - 0.1f && p.y < -0.03f && off > -0.95f && off < 0.7f;
+        }
+
+        void ConsiderNet(in Order o)
+        {
+            if (_mode == Mode.Net || _stumble > 0f || _haulCooldown > 0f || !NearNet(_t.position, out float off)) return;
+            bool climbing = o.Wish.z > 0.25f && (!Grounded || _wallTimer > 0.08f);
+            bool falling = !Grounded && Velocity.y < 0f && Mathf.Abs(off) < 0.55f; // caught by the net on the way down
+            if (climbing || falling) { _mode = Mode.Net; Grounded = false; _feet = default; }
+        }
+
+        void TickNet(in Order o, float dt)
+        {
+            if (!NearNet(_t.position, out float off)) { _mode = Mode.Deck; return; }
+            if (_buffer > 0f && o.CanJump) { _mode = Mode.Deck; _haulCooldown = 0.35f; Jump(new Vector2(o.Wish.x, o.Wish.z) * 3f, o); return; }
+
+            var along = (ShipLayout.HoldStairsTop - ShipLayout.HoldStairsBottom).normalized;
+            float speed = NetSpeed * Mathf.Lerp(1f, 0.6f, o.Burden) * (o.Sprint ? 1.2f : 1f);
+            var want = along * (o.Wish.z * speed) + Vector3.right * (o.Wish.x * 1.6f);
+            want.z -= Mathf.Clamp(off, -0.5f, 0.5f) * 3f;
+            Velocity = DeckFooting.Damp(Velocity, want, 12f, dt);
+            var flags = Move(Velocity * dt);
+            _airTime = 0f; StepLag *= Mathf.Exp(-26f * dt);
+
+            if (_t.position.y > -0.55f && o.Wish.z > 0.2f)
+            {
+                var top = new Vector3(Mathf.Clamp(_t.position.x, -0.9f, 0.9f), 0.03f, ShipLayout.HoldStairsTop.z + 0.5f);
+                if (ShipProbe.Fits(top, Radius, Height)) { StartHaul(top, false, 0.32f); return; }
+            }
+            if ((flags & CollisionFlags.Below) != 0 && o.Wish.z < 0.1f) { _mode = Mode.Deck; Velocity = Vector3.zero; }
+        }
+
+        // ------------------------------------------------------------------ water
+
+        void TickSwim(in Order o, float dt)
+        {
+            var up = ShipMotion.WorldUp;
+            var wish = Vector3.ProjectOnPlane(o.Wish, up);
+            float rise = Vector3.Dot(Velocity, up);
+            var flat = Velocity - up * rise;
+            float speed = (o.Sprint ? SwimSprint : SwimSpeed) * Mathf.Lerp(1f, o.LoadSpeed, 0.6f);
+            if (_stumble > 0f || o.Sinking) wish = Vector3.zero;
+            flat = DeckFooting.Damp(flat, wish * speed, wish.sqrMagnitude > 0.01f ? 3.4f : 2f, dt);
+
+            rise = _float.Step(WaterDepth, rise, o.Sinking ? 4f : FloatDepth, dt);
+
+            if (_haulCooldown <= 0f && !o.Sinking && _stumble <= 0f && (o.Wish.sqrMagnitude > 0.1f || _buffer > 0f))
+            {
+                if (TryRaft(o)) return;
+                var ahead = o.Wish.sqrMagnitude > 0.1f ? o.Wish : _t.forward;
+                if (WaterDepth < FloatDepth + 0.5f && TryLedge(ahead, 0.5f, 2.15f)) return;
+            }
+            if (_buffer > 0f && WaterDepth < FloatDepth + 0.25f && !o.Sinking) { _buffer = 0f; rise = 4.2f; JustSplashed = 0.5f; }
+
+            Velocity = flat + up * rise;
+            var before = _t.position;
+            Move(Velocity * dt);
+            var got = (_t.position - before) / dt;
+            if (_touchedSide) Velocity = Vector3.Lerp(Velocity, got, 0.6f);
+            Grounded = false; _airTime = 0f; StepLag *= Mathf.Exp(-26f * dt);
+        }
+
+        // ------------------------------------------------------------------ hauling up
+
+        /// Looks for a ledge ahead with its top between `low` and `high` metres above the feet, and climbs it.
+        bool TryLedge(Vector3 dir, float low, float high)
+        {
+            dir.y = 0f; dir.Normalize();
+            var p = _t.position;
+            // The way up and over must be open, or we'd climb through the deck from below.
+            var head = p + Vector3.up * (Height * 0.5f);
+            float reach = high + 0.35f;
+            if (ShipProbe.Blocked(head, p + Vector3.up * reach)) return false;
+            for (int i = 0; i < 2; i++)
+            {
+                var over = p + Vector3.up * reach + dir * (i == 0 ? 0.5f : 0.8f);
+                if (ShipProbe.Blocked(p + Vector3.up * reach, over)) return false;
+                if (!ShipProbe.Sphere(over, 0.16f, Vector3.down, reach - low, false, out var h) || h.normal.y < 0.65f) continue;
+                float top = h.point.y - p.y;
+                if (top < low || top > high) continue;
+                var to = new Vector3(over.x, h.point.y + 0.03f, over.z);
+                // Not worth climbing onto something that is itself well under water.
+                if (ShipProbe.Depth(to) > 0.9f || !ShipProbe.Fits(to, Radius, Height)) continue;
+                StartHaul(to, false, Swimming ? 0.5f : 0.3f);
+                return true;
+            }
+            return false;
+        }
+
+        bool TryRaft(in Order o)
+        {
+            var raft = Links.Raft;
+            if (raft == null || raft.Transform == null || !raft.Contains(_t.position, 0.95f)) return false;
+            var local = Flatten(raft.Transform, _t.position);
+            if (local.y > 0.6f || local.y < -2.6f) return false;
+            var toMiddle = Flat(raft.Transform.position - _t.position);
+            if (_buffer <= 0f && Vector3.Dot(toMiddle.normalized, o.Wish) < 0.15f) return false;
+            StartHaul(ClampToRaft(local, 0.55f), true, 0.55f);
+            return true;
+        }
+
+        void StartHaul(Vector3 to, bool raft, float seconds)
+        {
+            _mode = Mode.Haul; _haulFrom = _t.position; _haulTo = to; _haulRaft = raft; _haulT = 0f; _haulLength = seconds;
+            _buffer = 0f; _cc.enabled = false; JustHauled = true; Grounded = false; OnRaft = false; _raftHeld = false;
+            var d = Flat((raft ? FromRaft(to) : to) - _haulFrom);
+            if (d.sqrMagnitude > 0.01f) Yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        }
+
+        void TickHaul(float dt)
+        {
+            if (_haulRaft && (Links.Raft == null || Links.Raft.Transform == null)) { FinishHaul(); return; }
+            _haulT += dt / _haulLength;
+            var to = _haulRaft ? FromRaft(_haulTo) : _haulTo;
+            float k = Mathf.Clamp01(_haulT);
+            // Up first, then over.
+            float rise = 1f - (1f - Mathf.Clamp01(k * 1.45f)) * (1f - Mathf.Clamp01(k * 1.45f)), over = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1f, k));
+            var p = Vector3.Lerp(_haulFrom, to, over);
+            p.y = Mathf.Lerp(_haulFrom.y, to.y, rise);
+            _t.position = p;
+            _t.rotation = Quaternion.Slerp(_t.rotation, Quaternion.Euler(0f, Yaw, 0f), 1f - Mathf.Exp(-18f * dt));
+            Velocity = (to - _haulFrom) / (_haulLength * 2f);
+            if (k >= 1f) FinishHaul();
+        }
+
+        void FinishHaul()
+        {
+            _cc.enabled = true; Physics.SyncTransforms();
+            _mode = Mode.Deck; _haulCooldown = 0.3f; _airTime = 0f;
+            Velocity = Flat(_t.forward) * 1.5f;
+            if (_haulRaft) { OnRaft = true; Velocity = Vector3.zero; }
+            Grounded = true;
+        }
+
+        // ------------------------------------------------------------------ the raft
+
+        static Vector3 Flatten(Transform raft, Vector3 p) => Quaternion.Inverse(raft.rotation) * (p - raft.position);
+
+        static Vector3 FromRaft(Vector3 local) { var r = Links.Raft.Transform; return r.position + r.rotation * local; }
+
+        static Vector3 ClampToRaft(Vector3 local, float inset) => new Vector3(
+            Mathf.Clamp(local.x, -(ShipLayout.RaftSize.x * 0.5f - inset), ShipLayout.RaftSize.x * 0.5f - inset), 0.03f,
+            Mathf.Clamp(local.z, -(ShipLayout.RaftSize.y * 0.5f - inset), ShipLayout.RaftSize.y * 0.5f - inset));
+
+        /// Lands on the raft's top whether or not it has a collider there.
+        void CatchOnRaft()
+        {
+            var raft = Links.Raft;
+            if (raft == null || raft.Transform == null || Velocity.y > 0.5f || _noGround > 0f || !raft.Contains(_t.position, 0.05f)) return;
+            var local = Flatten(raft.Transform, _t.position);
+            if (local.y > 0.12f || local.y < -0.9f) return;
+            if (!Grounded) JustLanded = Mathf.Max(0.01f, -Velocity.y);
+            OnRaft = true; Grounded = true;
+            Velocity = Flat(Velocity) * 0.4f;
+            Place(FromRaft(ClampToRaft(local, 0.25f)));
+        }
+
+        /// Holds the feet to the planks and the captain back from the edge; it takes a jump to leave.
+        void KeepOnRaft(in Order o)
+        {
+            if (Links.Raft == null || Links.Raft.Transform == null) { OnRaft = false; return; }
+            Place(FromRaft(ClampToRaft(Flatten(Links.Raft.Transform, _t.position), 0.25f)));
+        }
+
+        /// Carried along by however far the raft, or whatever is underfoot, has moved since last frame.
+        void Ride()
+        {
+            if (_ride != null && Grounded && !OnRaft)
+            {
+                var carried = _ride.position + _ride.rotation * _rideLocal - _t.position;
+                if (carried.sqrMagnitude > 1e-8f && carried.sqrMagnitude < 1f) { Physics.SyncTransforms(); _cc.Move(carried); }
+            }
+            var raft = Links.Raft?.Transform;
+            if (!OnRaft || !_raftHeld || raft == null) return;
+            if (_t.IsChildOf(raft)) { Physics.SyncTransforms(); return; } // someone parented us; already carried
+            Place(raft.position + raft.rotation * _raftLocal);
+            var turn = raft.rotation * Quaternion.Inverse(_raftRot);
+            Yaw += Mathf.DeltaAngle(0f, turn.eulerAngles.y);
+        }
+
+        void Remember()
+        {
+            var under = Grounded && !OnRaft && _hasGround ? _ground.collider : null;
+            _ride = under != null && (under.attachedRigidbody == null || under.attachedRigidbody.isKinematic) ? under.transform : null;
+            if (_ride != null) _rideLocal = Quaternion.Inverse(_ride.rotation) * (_t.position - _ride.position);
+            var raft = Links.Raft?.Transform;
+            _raftHeld = OnRaft && raft != null;
+            if (!_raftHeld) return;
+            _raftLocal = Flatten(raft, _t.position); _raftRot = raft.rotation;
+        }
+
+        // ------------------------------------------------------------------ facing
+
+        void Turn(in Order o, float dt)
+        {
+            Vector3 face = Vector3.zero; float rate = Mathf.Lerp(14f, 6.5f, o.Burden);
+            if (_rail) { face = -_railNormal; rate = 12f; }
+            else if (_stumble > 0f) rate = 0f;
+            else if (Sliding) { face = Flat(Velocity); rate = 9f; }
+            else if (o.Face.sqrMagnitude > 0.01f) { face = o.Face; rate = 20f; }
+            else if (OnNet) { face = Vector3.forward; rate = 12f; }
+            else if (o.Wish.sqrMagnitude > 0.01f) face = o.Wish;
+            if (!Grounded && !Swimming && !OnNet && o.Face.sqrMagnitude < 0.01f) rate *= 0.4f;
+
+            float before = Yaw;
+            if (face.sqrMagnitude > 0.01f)
+                Yaw = Mathf.LerpAngle(Yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-rate * dt));
+            float turn = Mathf.DeltaAngle(before, Yaw) / dt;
+            float bank = Grounded && !_rail ? Mathf.Clamp(turn / 360f, -1f, 1f) * Mathf.Clamp01(Flat(Velocity).magnitude / SprintSpeed) * -13f : 0f;
+            Bank = DeckFooting.Damp(Bank, bank, 9f, dt);
+            _t.rotation = Quaternion.Euler(0f, Yaw, 0f);
+        }
+    }
+}

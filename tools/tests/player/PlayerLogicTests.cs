@@ -1,0 +1,167 @@
+using System;
+using System.Collections.Generic;
+using Ahoy;
+using UnityEngine;
+
+static class PlayerLogicTests
+{
+    static int _run, _failed;
+    // ItemCatalog itself needs Unity's native colour parser, so use one of each size instead.
+    static readonly ItemDef[] Sizes =
+    {
+        new ItemDef { Id = "pocket", Size = ItemSize.Pocket }, new ItemDef { Id = "small", Size = ItemSize.Small },
+        new ItemDef { Id = "big", Size = ItemSize.Big }, new ItemDef { Id = "heavy", Size = ItemSize.Heavy },
+    };
+
+    static void Check(bool ok, string what)
+    {
+        _run++;
+        if (!ok) { _failed++; Console.WriteLine("FAIL  " + what); }
+    }
+
+    static void Near(float a, float b, float tol, string what) => Check(Mathf.Abs(a - b) <= tol, $"{what}: got {a:0.000}, wanted {b:0.000}");
+
+    static int Main()
+    {
+        Carry(); Arc(); Assist(); Footing(); Devices(); Floating();
+        Console.WriteLine($"{_run - _failed} of {_run} checks passed");
+        return _failed == 0 ? 0 : 1;
+    }
+
+    static void Carry()
+    {
+        var c = new CarryLoad<string>(); var outs = new List<string>();
+        Check(c.Active == null, "empty hands hold nothing");
+        Check(c.Add("rope", ItemSize.Small, outs) == CarrySlot.RightHand, "first small goes right");
+        Check(c.Add("tin", ItemSize.Small, outs) == CarrySlot.LeftHand, "second small goes left");
+        Check(c.Active == "tin", "newest is thrown first");
+        Check(c.WouldSwap(ItemSize.Small) && !c.WouldSwap(ItemSize.Pocket), "full hands swap, pockets still free");
+        Check(c.Add("limes", ItemSize.Pocket, outs) == CarrySlot.Pocket && outs.Count == 0, "pocket needs no hands");
+        Check(c.Active == "tin", "hands are thrown before pockets");
+        c.Add("hammer", ItemSize.Small, outs);
+        Check(outs.Count == 1 && outs[0] == "rope" && c.Right == "hammer", "third small replaces the oldest, in its hand");
+        outs.Clear();
+        Check(c.Add("cask", ItemSize.Big, outs) == CarrySlot.BothHands && outs.Count == 2, "big empties both hands");
+        Check(c.Count == 2 && c.TwoHanded == "cask", "pocket survives a big pick-up");
+        outs.Clear(); c.Add("tin", ItemSize.Small, outs);
+        Check(outs.Count == 1 && outs[0] == "cask" && c.Right == "tin", "small replaces big");
+        outs.Clear(); c.Add("tin", ItemSize.Small, outs);
+        Check(c.Count == 2 && outs.Count == 0, "same thing twice is ignored");
+        c.Add("p2", ItemSize.Pocket, outs); c.Add("p3", ItemSize.Pocket, outs); c.Add("p4", ItemSize.Pocket, outs);
+        Check(outs.Count == 1 && outs[0] == "limes", "fourth pocket item pushes out the first");
+        c.Remove("tin");
+        Check(c.Active == "p4", "with empty hands the newest pocket item is next");
+    }
+
+    static void Arc()
+    {
+        var gravities = new[] { Vector3.down * 18f, new Vector3(6f, -16.5f, 2f), new Vector3(-9f, -14f, -6f) };
+        foreach (var g in gravities)
+            foreach (var def in Sizes)
+                for (int k = 0; k < 40; k++)
+                {
+                    float a = k * 0.7f, dist = 0.4f + k * 0.4f, drop = -4f + (k % 7) * 0.7f;
+                    var o = new Vector3(-3.2f, 1.1f, 0.4f);
+                    var target = o + new Vector3(Mathf.Cos(a) * dist, drop, Mathf.Sin(a) * dist);
+                    var s = ThrowArc.Solve(o, target, g, def.Size, def.ThrowRange);
+                    var end = ThrowArc.At(o, s.Velocity, g, s.Time);
+                    Check(!float.IsNaN(end.x) && (end - s.Target).magnitude < 0.02f, $"{def.Id} arc {k} reaches its target ({end} vs {s.Target})");
+                    var up = -g.normalized; var d = s.Target - o;
+                    Check((d - up * Vector3.Dot(d, up)).magnitude <= def.ThrowRange + 0.01f, $"{def.Id} arc {k} stays in range");
+                    if (!s.OutOfRange && dist > 0.8f && drop < 0f && Vector3.Angle(up, Vector3.up) < 1f)
+                        Check((s.Target - target).magnitude < 0.02f, $"{def.Id} arc {k} hits an in-range target exactly");
+                    Check(s.Velocity.magnitude < 24f, $"{def.Id} arc {k} speed is sane ({s.Velocity.magnitude:0.0})");
+                }
+        var raftVel = new Vector3(-0.3f, 0.2f, 0.1f); var from = new Vector3(-3.4f, 1.1f, 0.5f); var raft = new Vector3(-10f, -2f, 1.5f);
+        var m = ThrowArc.SolveMoving(from, raft, raftVel, gravities[0], ItemSize.Small, 12f);
+        Check((ThrowArc.At(from, m.Velocity, gravities[0], m.Time) - (raft + raftVel * m.Time)).magnitude < 0.05f, "leads a drifting raft");
+        // Heavy things from the gangway must reach the raft where it starts.
+        var rail = new Vector3(-ShipLayout.DeckHalfWidth + 0.1f - 0.6f, 0.9f, 0.5f);
+        float nearEdge = ShipLayout.RaftStart.x + ShipLayout.RaftSize.x * 0.5f;
+        var heavy = ThrowArc.Solve(rail, new Vector3(nearEdge - 0.6f, -2.4f, 0.5f), gravities[0], ItemSize.Heavy, 2f);
+        Check(!heavy.OutOfRange, "the bell can be shoved onto the raft at the start");
+    }
+
+    static void Assist()
+    {
+        var half = ShipLayout.RaftSize * 0.5f; float pull;
+        var p = AimAssist.Pull(new Vector2(0.2f, -0.3f), half, 1f, out pull);
+        Check((p - new Vector2(0.2f, -0.3f)).magnitude < 1e-4f, "a good aim is left alone");
+        p = AimAssist.Pull(new Vector2(2.3f, 0f), half, 1f, out pull);
+        Check(p.x < half.x - 0.1f && pull > 0.7f, "a near miss lands on board");
+        p = AimAssist.Pull(new Vector2(half.x + 2.5f, 0f), half, 1f, out pull);
+        Near(p.x, half.x + 2.5f, 1e-4f, "a wild throw is not touched");
+        float last = float.MaxValue;
+        for (float x = half.x; x < half.x + 3f; x += 0.1f) { AimAssist.Pull(new Vector2(x, 0f), half, 0.6f, out pull); Check(pull <= last + 1e-5f && pull <= 0.6f, "pull fades with distance"); last = pull; }
+        Near(AimAssist.Friction(5f, 1f), 1f, 1e-4f, "no stick drag away from the raft");
+    }
+
+    static Vector2 Walk(float tiltDeg, Vector2 stick, float seconds, ref DeckFooting.State st, float burden = 0f, bool grip = false, float speed = 5.5f, Vector2 v = default)
+    {
+        // World up leans towards +x, so +x is uphill.
+        var i = new DeckFooting.Input { Stick = stick, Speed = speed, WorldUpFlat = new Vector2(Mathf.Sin(tiltDeg * Mathf.Deg2Rad), 0f), Gravity = 18f, Burden = burden, GoodGrip = grip };
+        for (float t = 0; t < seconds; t += 1f / 60f) v = DeckFooting.Step(ref st, v, i, 1f / 60f);
+        return v;
+    }
+
+    static void Footing()
+    {
+        var st = new DeckFooting.State();
+        Near(Walk(0f, Vector2.right, 1f, ref st).magnitude, 5.5f, 0.05f, "level run speed");
+        st = default; Check(Walk(0f, Vector2.right, 0.2f, ref st).x > 4.4f, "gets going quickly");
+        st = default; Near(Walk(0f, Vector2.zero, 0.5f, ref st, v: new Vector2(5.5f, 0)).magnitude, 0f, 0.05f, "stops quickly");
+        st = default; float up = Walk(20f, Vector2.right, 1f, ref st).x; Check(up > 1.8f && up < 3.8f && !st.Sliding, $"20 degrees uphill is slow but possible ({up:0.0})");
+        st = default; float dn = Walk(12f, Vector2.left, 1f, ref st).x; Check(dn < -5.8f && !st.Sliding, $"downhill is faster ({dn:0.0})");
+        st = default; float still = Walk(15f, Vector2.zero, 1f, ref st).x; Check(still < -0.2f && still > -1.2f && !st.Sliding, $"standing still drifts ({still:0.00})");
+        st = default; float slide = Walk(31f, Vector2.zero, 1.2f, ref st).x; Check(st.Sliding && slide < -4f, $"31 degrees slides ({slide:0.0})");
+        st = default; Check(Walk(31f, new Vector2(0f, 1f), 1.2f, ref st).y > 2f && st.Sliding, "a slide can be steered across");
+        st = default; Walk(33f, Vector2.right, 1f, ref st); Check(!st.Sliding, "digging in uphill holds at 33 degrees");
+        st = default; Walk(20f, Vector2.zero, 1f, ref st, 1f); Check(st.Sliding, "the Bell slides away with you at 20 degrees");
+        st = default; Walk(20f, Vector2.zero, 1f, ref st, 1f, true); Check(!st.Sliding, "but not on the stairs");
+        st = default; var v = Walk(35f, Vector2.zero, 1.5f, ref st); Check(v.magnitude <= DeckFooting.MaxSlide + 0.01f, "slides have a top speed");
+        v = Walk(5f, Vector2.zero, 1.5f, ref st, v: v); Check(!st.Sliding && v.magnitude < 0.6f, "back on your feet when the deck levels");
+        // The same second must come out much the same at any frame rate.
+        float V(float dt) { var s = new DeckFooting.State(); var vel = Vector2.zero; var i = new DeckFooting.Input { Speed = 5.5f, WorldUpFlat = new Vector2(0.53f, 0f), Gravity = 18f }; for (float t = 0; t < 1f - dt * 0.5f; t += dt) vel = DeckFooting.Step(ref s, vel, i, dt); return vel.magnitude; }
+        Near(V(1f / 30f), V(1f / 144f), 0.35f, "frame rate doesn't change the slide");
+    }
+
+    static void Floating()
+    {
+        // The roughest sea ShipMotion makes: its four waves at full violence, swimming across them.
+        var waves = new[] { new Vector4(0.80f, 0.60f, 0.55f, 23f), new Vector4(-0.35f, 0.94f, 0.34f, 13.5f), new Vector4(0.98f, -0.20f, 0.20f, 7.9f), new Vector4(-0.70f, -0.71f, 0.10f, 4.3f) };
+        float Sea(float x, float t) { float h = 0; foreach (var w in waves) { float k = 2f * Mathf.PI / w.w; h += w.z * Mathf.Sin(k * w.x * x - Mathf.Sqrt(9.81f * k) * t); } return h * 1.35f; }
+        foreach (float dt in new[] { 1f / 144f, 1f / 60f, 1f / 30f, 0.05f })
+        {
+            var b = new Buoyancy(); float y = Sea(0f, 0f) - 1.2f, rise = 0f, least = 9f, most = 0f;
+            for (float t = 0f; t < 60f; t += dt)
+            {
+                float depth = Sea(-4.6f * t, t) - y;
+                if (t > 1f) { least = Mathf.Min(least, depth); most = Mathf.Max(most, depth); }
+                rise = b.Step(depth, rise, 1.2f, dt); y += rise * dt;
+            }
+            Check(least > 0.7f && most < 1.7f, $"head stays above water at {1f / dt:0} fps (feet {least:0.00} to {most:0.00} under)");
+        }
+        // Falling in from the rail: goes under, comes back up, settles.
+        var c = new Buoyancy(); float yy = -1.3f, v = -7f, deepest = 0f;
+        for (float t = 0f; t < 4f; t += 1f / 60f) { v = c.Step(-yy, v, 1.2f, 1f / 60f); yy += v / 60f; deepest = Mathf.Max(deepest, -yy); }
+        Check(deepest > 1.66f && deepest < 2.6f, $"dunked on the way in ({deepest:0.00})");
+        Near(-yy, 1.2f, 0.05f, "settles at the right depth");
+    }
+
+    static void Devices()
+    {
+        var d = new DeviceArbiter(); d.Reset(false); float dt = 1f / 60f;
+        for (int i = 0; i < 300; i++) d.Tick(dt, false, 0.15f, false, 0f);
+        Check(!d.Gamepad, "stick drift doesn't switch");
+        for (int i = 0; i < 12; i++) d.Tick(dt, false, 0.9f, false, 0f);
+        Check(d.Gamepad, "a held stick does");
+        d.Tick(dt, false, 0f, false, 500f); Check(d.Gamepad, "mouse can't snatch it straight back");
+        for (int i = 0; i < 120; i++) d.Tick(dt, false, 0f, false, 2f);
+        Check(d.Gamepad, "a nudged mouse doesn't switch");
+        d.Tick(dt, false, 0f, true, 0f); Check(!d.Gamepad, "a key press does, at once");
+        d.Tick(dt, true, 0f, false, 0f); Check(d.Gamepad, "a pad press does, at once");
+        for (int i = 0; i < 60; i++) d.Tick(dt, false, 0f, false, 0f);
+        for (int i = 0; i < 6; i++) d.Tick(dt, false, 0f, false, 40f);
+        Check(!d.Gamepad, "a real mouse sweep does");
+    }
+}
