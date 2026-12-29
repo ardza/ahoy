@@ -156,11 +156,12 @@ namespace Ahoy
         // ------------------------------------------------------------------ letting go
 
         /// Where a throw starts: in front of the chest, held high for a lob and at the waist for a shove.
-        public Vector3 ReleasePoint(ItemDef def, Vector3 dir)
+        public Vector3 ReleasePoint(ItemDef def, Vector3 dir) => InFront(def, dir, ThrowArc.ReleaseHeight(def));
+
+        Vector3 InFront(ItemDef def, Vector3 dir, float height)
         {
             dir.y = 0f; dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : _t.forward;
             float reach = 0.45f + (def.Bounds.z > 1.6f ? 0.2f : def.Bounds.z * 0.5f);
-            float height = def.Size == ItemSize.Heavy ? 0.95f : def.Size == ItemSize.Big ? 1.15f : 1.5f;
             var chest = _t.position + Vector3.up * height;
             var want = chest + dir * reach;
             if (ShipProbe.Ray(chest, dir, reach + 0.15f, false, out var hit)) want = chest + dir * Mathf.Max(0.05f, hit.distance - 0.2f);
@@ -188,7 +189,7 @@ namespace Ahoy
         public void Drop(ItemObject item, Vector3 carry, bool onRaft)
         {
             if (item == null) return;
-            var at = ReleasePoint(item.Def, _t.forward); at.y -= 0.35f;
+            var at = InFront(item.Def, _t.forward, item.Def.Size == ItemSize.Heavy ? 0.6f : item.Def.Size == ItemSize.Big ? 0.8f : 1.15f);
             Release(item, BaseFor(item.Def, at, _t.rotation), carry + _t.forward * 0.8f, true);
             if (onRaft && Links.Raft != null) Links.Raft.Take(item);
         }

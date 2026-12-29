@@ -19,11 +19,20 @@ namespace Ahoy
         public static Vector3 At(Vector3 origin, Vector3 velocity, Vector3 gravity, float t) =>
             origin + velocity * t + gravity * (0.5f * t * t);
 
+        /// How high above the feet the middle of a thrown thing leaves the hands. Big things are lifted until their underside
+        /// clears the rail, or they would hit it. Heavy ones stay at the waist: they go through the gap in it.
+        public static float ReleaseHeight(ItemDef def)
+        {
+            if (def.Size == ItemSize.Heavy) return 0.95f;
+            if (def.Size == ItemSize.Big) return Mathf.Max(1.15f, ShipLayout.RailHeight + 0.1f + def.Bounds.y * 0.5f);
+            return 1.5f;
+        }
+
         /// Launch angle in degrees: small things are lobbed, heavy things are shoved.
         public static float Loft(ItemSize size, float distance01)
         {
             if (size == ItemSize.Heavy) return 14f;
-            if (size == ItemSize.Big) return Mathf.Lerp(20f, 40f, distance01);
+            if (size == ItemSize.Big) return Mathf.Lerp(32f, 42f, distance01);
             return Mathf.Lerp(12f, 38f, distance01);
         }
 

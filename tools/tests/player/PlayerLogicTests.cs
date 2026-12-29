@@ -80,6 +80,35 @@ static class PlayerLogicTests
         float nearEdge = ShipLayout.RaftStart.x + ShipLayout.RaftSize.x * 0.5f;
         var heavy = ThrowArc.Solve(rail, new Vector3(nearEdge - 0.6f, -2.4f, 0.5f), gravities[0], ItemSize.Heavy, 2f);
         Check(!heavy.OutOfRange, "the bell can be shoved onto the raft at the start");
+        OverRail(gravities[0]);
+    }
+
+    /// Every big thing, thrown at the raft from within two and a half metres of the port rail, passes over it. Sizes as in ItemCatalog.
+    static void OverRail(Vector3 g)
+    {
+        var big = new (string Id, Vector3 Bounds)[]
+        {
+            ("water", new Vector3(0.6f, 0.8f, 0.6f)), ("sailcloth", new Vector3(1.1f, 0.35f, 0.4f)), ("oar", new Vector3(0.25f, 0.12f, 2.2f)),
+            ("portrait", new Vector3(0.9f, 1.15f, 0.1f)), ("harpoon", new Vector3(0.18f, 0.12f, 2.1f)), ("barrel", new Vector3(0.7f, 0.9f, 0.7f)),
+        };
+        float rail = -ShipLayout.DeckHalfWidth + 0.06f;
+        foreach (var (id, size) in big)
+        {
+            var def = new ItemDef { Id = id, Size = ItemSize.Big, Bounds = size };
+            float deep = size.z > 1.6f ? 0.1f : size.z * 0.5f, reach = 0.45f + (size.z > 1.6f ? 0.2f : deep);
+            for (float back = 0.4f; back < 2.7f; back += 0.2f)
+            {
+                var from = new Vector3(rail + back - reach, ThrowArc.ReleaseHeight(def), -2f);
+                var shot = ThrowArc.Solve(from, new Vector3(ShipLayout.RaftStart.x, -2f, -2f), g, def.Size, def.ThrowRange);
+                float lowest = 99f;
+                for (float t = 0f; t < shot.Time; t += 0.004f)
+                {
+                    var p = ThrowArc.At(from, shot.Velocity, g, t);
+                    if (Mathf.Abs(p.x - rail) < deep + 0.06f) lowest = Mathf.Min(lowest, p.y - size.y * 0.5f - ShipLayout.RailHeight);
+                }
+                Check(lowest > 0f, $"{id} thrown {back:0.0} m from the rail clears it ({lowest:0.00})");
+            }
+        }
     }
 
     static void Assist()

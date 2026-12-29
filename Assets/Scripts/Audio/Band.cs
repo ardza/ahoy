@@ -25,7 +25,7 @@ namespace Ahoy.Audio
         {
             switch (s)
             {
-                case RunState.Title: Stop(); _titleIn = 0.4f; break;
+                case RunState.Title: Stop(); _titleIn = 0.4f; if (_sting != null) _sting.Stop(); break;
                 case RunState.Prelude: Stop(); _titleIn = 0.4f; if (_sting != null) _sting.Stop(); break;
                 case RunState.Haul:
                     _titleIn = 4f;

@@ -110,8 +110,8 @@ namespace Ahoy.UI
             _marker.Tick(game);
             _prompt.Tick(game);
             _hints.Tick(game);
-            _curtain.Tick(game);
             _haul.Tick(game, !menuTook && !_pause.IsOpen);
+            _curtain.Tick(game); // after the haul screen: going again cuts camera this frame, and the dip has to cover it
             _subs.Tick(game);
         }
 

@@ -149,7 +149,7 @@ namespace Ahoy
             {
                 JustSplashed = Mathf.Max(1f, -Vector3.Dot(Velocity, ShipMotion.WorldUp));
                 Velocity *= 0.6f;
-                _mode = Mode.Swim; _float = default; _feet = default; _rail = Ducking = false; Grounded = false;
+                _mode = Mode.Swim; _float = default; _coyote = 0f; _feet = default; _rail = Ducking = false; Grounded = false;
             }
             else if (_mode == Mode.Swim && !deep) { _mode = Mode.Deck; _airTime = 0f; }
 
@@ -195,6 +195,8 @@ namespace Ahoy
 
             if (!Grounded)
             {
+                // A moment late off the edge still counts.
+                if (_buffer > 0f && _coyote > 0f && _noGround <= 0f && _stumble <= 0f && o.CanJump) { Jump(flat, o); dt = 0f; }
                 Airborne(o, flat, wish, speed, dt);
                 return;
             }
