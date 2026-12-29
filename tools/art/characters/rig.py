@@ -70,7 +70,7 @@ class Solver:
             P['thigh_' + sd] = (M @ R1 @ M, M @ hp); P['shin_' + sd] = (M @ R2 @ M, M @ m); P['foot_' + sd] = (M @ Rf @ M, M @ e); P['toe_' + sd] = (M @ Rf @ axis(A(1, 0, 0), toe * D2R) @ M, M @ (e + Rf @ (j('toe') - j('foot')))); s.miss = max(s.miss, np.linalg.norm(e - an))
         put('jaw', E(A(g('jaw'), 0, 0)))
         for sd, m in (('L', 1), ('R', -1)):
-            G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, .003 * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
+            G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, (.003 if s.who == 'captain' else -.008) * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
             Y = axis(A(0, 1, 0), J['yaw_' + sd]); lk = g('look', A(0, 0)); put('eye_' + sd, E(A(-lk[1], lk[0], 0))); L = Y @ axis(A(0, 0, 1), J['tilt_' + sd]); bl = G('blink'); wd = G('wide'); cl = J['lid_close'][sd]; put('lid_up_' + sd, L @ axis(A(1, 0, 0), (bl * cl[0] - wd * 14) * D2R) @ L.T); put('lid_lo_' + sd, L @ axis(A(1, 0, 0), -(bl * cl[1] + G('squint') * 14 - wd * 8) * D2R) @ L.T)
         if s.who == 'captain': put('hat', E(g('hat', Z3)), up * g('hatup'))
         for b in s.par:

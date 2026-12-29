@@ -72,6 +72,8 @@ def geo():
         if p.low is not None: v, f = p.low; own = None
         else: v, f = decimate(p.V, p.F, p.tris)
         v = np.asarray(v, float); f = tris(v, f); w = {k: np.asarray(x, float) for k, x in p.w(v).items()}
+        c_ = v[f].mean((0, 1)); vol = np.einsum('ij,ij->i', v[f[:, 0]] - c_, np.cross(v[f[:, 1]] - c_, v[f[:, 2]] - c_)).sum()
+        if vol <= 0: raise SystemExit('Error: part %s is inside out' % p.name)
         # shading normals come from the sculpt, so the light rolls over the shapes smoothly
         me = make('t', v, f); n = np.array([q.vector for q in me.data.vertex_normals]) if False else np.array([x.normal[:] for x in me.data.vertices]); bpy.data.objects.remove(me)
         if p.low is None:

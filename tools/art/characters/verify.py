@@ -40,6 +40,6 @@ for c in WANT[who]:
                 a_, b_ = H[i][idx], H[i + 1][idx]; m = (a_[:, 1] < .010) & (b_[:, 1] < .010)
                 if m.sum() > 3: sp[s].append(((a_[m, 2] - b_[m, 2]).mean() * 30, i)); con.setdefault(s, []).append(i)
         al = np.array([x for s in 'LR' for x, _ in sp[s]]); note += 'ground speed of planted boots %.2f m/s (%.2f to %.2f, wanted %.2f), planted from frames L %s R %s; ' % (al.mean(), al.min(), al.max(), v, con['L'], con['R'])
-        if abs(al - v).max() > .15: bad.append(c + ' foot slip')
+        if abs(al - v).max() > .03 * v: bad.append(c + ' foot slip')
     print('%-11s %6d %6.2f %5s  %s' % (c, n, n / 30, c not in ONCE, note))
 print('\nRESULT', 'all passed' if not bad else 'problems: %s' % bad)
