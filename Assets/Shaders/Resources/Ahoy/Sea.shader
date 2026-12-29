@@ -139,7 +139,7 @@ Shader "Ahoy/Sea"
                 if (_Flood > 0.5)
                 {
                     float lampLevel = _AhoyLamps.z;
-                    float3 room = lerp(float3(0.014, 0.040, 0.052), float3(0.160, 0.082, 0.032), lampLevel);
+                    float3 room = lerp(AhoyGrey(float3(0.014, 0.040, 0.052)), float3(0.160, 0.082, 0.032), lampLevel);
                     col = AhoyFloodShade(posSea, s.normal, v, behind, through, touch, LampGlints(posWS, nShip, vShip, suv, 0.16), room);
                     return half4(AhoyMurk(col, -v, dist), 1);
                 }
@@ -155,7 +155,7 @@ Shader "Ahoy/Sea"
                 [branch] if (room > 0.0)
                 {
                     float3 n = normalize(AhoyFloodNormal(posSea.xz) + s.swell * 0.6);
-                    float3 tone = lerp(float3(0.014, 0.040, 0.052), float3(0.160, 0.082, 0.032), AhoyLampLevel(posWS));
+                    float3 tone = lerp(AhoyGrey(float3(0.014, 0.040, 0.052)), float3(0.160, 0.082, 0.032), AhoyLampLevel(posWS));
                     col = lerp(col, AhoyFloodShade(posSea, n, v, behind, through, touch, glints, tone), room);
                 }
                 col = AhoyMurk(col, -v, dist);

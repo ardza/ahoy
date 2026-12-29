@@ -145,7 +145,7 @@ float3 AhoyAmbient(AhoySurf s, float3 v, float ao)
     float close = saturate(dot(n, _AhoyFlash.xyz) * 0.5 + 0.5);
     outside += AHOY_FLASH_COLOR * _AhoyFlash.w * close * lerp(0.28, 0.10, _AhoyNight.x);
     float lamp = AhoyLampLevel(s.pos);
-    float3 room = lerp(AhoyDrain(float3(0.014, 0.040, 0.052), 0.5), float3(0.160, 0.082, 0.032), lamp) * (0.7 + 0.5 * top);
+    float3 room = lerp(lerp(AhoyGrey(float3(0.014, 0.040, 0.052)) * (1.0 + 1.0 * _AhoyNight.z), 0.018, _AhoyNight.x), float3(0.160, 0.082, 0.032), lamp) * (0.7 + 0.5 * top);
     float3 amb = lerp(outside, room, s.indoors);
     // creases go warm and dark, not grey
     float o = saturate(ao);

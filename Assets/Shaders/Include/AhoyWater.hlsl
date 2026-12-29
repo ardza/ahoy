@@ -55,24 +55,30 @@ AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
 
     float t = _AhoySea.w;
     float3 n = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 9.0 + float2(t * 0.03, -t * 0.02)).rgb;
-    float foam = AhoyRibbons(xz, w, crest, dist) * lerp(1.0, 0.45, _AhoyNight.x);
+    float foam = AhoyRibbons(xz, w, crest, dist);
     float soft = 0;
 
     // Rounded white lip where a big wave is about to topple.
     float lip = smoothstep(0.86, 0.98, crest + (n.b - 0.5) * 0.12) * (0.25 + 0.75 * _AhoySea.z);
     foam = max(foam, smoothstep(0.42, 0.60, lip * (0.45 + n.g * 0.75)));
     soft = max(soft, lip * 0.55);
-    // The menu's gale: whole crests torn white, and spume drawn out in streaks down the wind.
-    [branch] if (_AhoyNight.x > 0.0)
+    // A gale: no neat lines. Breaking crests go solid white with ragged edges, and their spume is dragged out in long broken
+    // streaks down the wind that die away in the troughs.
+    float gale = max(_AhoyNight.x, saturate(_AhoyNight.z * 1.3 - 0.4) * 0.75);
+    [branch] if (gale > 0.0)
     {
         float2 q = float2(dot(xz, float2(0.83, 0.55)), dot(xz, float2(-0.55, 0.83)));
-        float3 torn = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, float2(q.x / 11.0 - t * 0.16, q.y / 3.4)).rgb;
-        float3 rag = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, q / 2.6 - float2(t * 0.5, 0)).rgb;
-        float top = smoothstep(0.66, 0.96, crest + (torn.b - 0.5) * 0.34);
-        float white = smoothstep(0.52, 0.74, top * (0.20 + torn.g * 0.62 + rag.g * 0.62)) * lerp(0.45, 1.0, smoothstep(0.35, 0.65, rag.g));
-        float streak = smoothstep(0.80, 0.97, torn.r) * smoothstep(0.25, 0.75, crest) * 0.55;
-        foam = max(foam, max(white, streak) * _AhoyNight.x);
-        soft = max(soft, top * 0.35 * _AhoyNight.x);
+        q.y += (n.b - 0.5) * 1.1;                                  // so the streaks waver
+        float clump = SAMPLE_TEXTURE2D(_AhoyCloudTex, sampler_AhoyCloudTex, float2(q.x / 34.0 - t * 0.030, q.y / 15.0)).r;
+        float drag = SAMPLE_TEXTURE2D(_AhoyCloudTex, sampler_AhoyCloudTex, float2(q.x / 30.0 - t * 0.055, q.y / 3.6)).g;
+        float shred = SAMPLE_TEXTURE2D(_AhoyCloudTex, sampler_AhoyCloudTex, float2(q.x / 7.5 - t * 0.14, q.y / 1.7)).g;
+        float top = smoothstep(0.70, 1.0, crest + (clump - 0.5) * 0.60);
+        float white = smoothstep(0.40, 0.66, top * (0.12 + shred * 0.72 + drag * 0.45)) * lerp(0.45, 1.0, smoothstep(0.35, 0.65, shred));
+        float tail = smoothstep(0.34, 0.80, crest + (clump - 0.5) * 0.4) * smoothstep(1.02, 1.30, drag + shred * 0.62) * 0.62;
+        tail *= saturate(1.2 - dist / 160.0);
+        foam *= 1.0 - gale;
+        foam = max(foam, max(white, tail) * gale);
+        soft = max(soft * (1.0 - gale * 0.85), top * 0.25 * gale);
     }
 
     // Around the hull and the raft: a solid scalloped edge, then rings that slide outwards.
@@ -132,7 +138,7 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
 
     // Looking down into it: things close under the surface show, tinted, then sink into the body colour.
     float3 trans = exp(-max(thick, 0.0) * float3(1.55, 0.36, 0.30) * (1.0 + s.soft * 2.0));
-    float3 col = lerp(body, behind * lerp(float3(0.70, 0.98, 1.0), 0.8, _AhoyNight.x), trans);
+    float3 col = lerp(body, behind * lerp(lerp(float3(0.70, 0.98, 1.0), 0.88, _AhoyNight.z), 0.8, _AhoyNight.x), trans);
 
     float f = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
     f *= lerp(1.0, 0.62, saturate(dist / 220.0));      // rough distant water never becomes a mirror
@@ -152,7 +158,7 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
 
     // Foam is a matt, slightly rounded skin lit by sun and sky.
     float wrap = saturate(dot(s.normal, sun) * 0.7 + 0.35);
-    float3 foamCol = lerp(float3(0.80, 0.93, 0.92), 0.92, _AhoyNight.x) * (ambient * 1.7 + lerp(0.10, 0.035, _AhoyNight.x) + sunCol * 0.26 * wrap * lerp(0.35, 1.0, shadow)) + AHOY_FLASH_COLOR * _AhoyFlash.w * lerp(0.35, 0.16, _AhoyNight.x);
+    float3 foamCol = lerp(lerp(float3(0.80, 0.93, 0.92), 0.88, _AhoyNight.z), 0.92, _AhoyNight.x) * (ambient * 1.7 + lerp(0.10, 0.035, _AhoyNight.x) + sunCol * 0.26 * wrap * lerp(0.35, 1.0, shadow)) + AHOY_FLASH_COLOR * _AhoyFlash.w * lerp(0.35, 0.12, _AhoyNight.x);
     foamCol += lamps * 0.6;
     col = lerp(col, foamCol, s.foam * 0.92);
     return col;

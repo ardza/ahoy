@@ -26,7 +26,7 @@ float4 _AhoyAftHatch;
 float4 _AhoyDoors;          // cabin front z, galley front z, half a door's width, its height
 float4 _AhoyBulkheads;      // berth bulkhead z, half its opening; store bulkhead z, half its opening
 float4 _AhoyBelow;          // top of the bulkhead openings, floor height
-float4 _AhoyNight;          // 0 the game's dusk .. 1 the black storm behind the main menu; is the lightning a bolt 0/1
+float4 _AhoyNight;          // 1 for the black storm behind the main menu; is the lightning a bolt 0/1; then the mood (LookMood.cs): colour drained from sky and sea 0..1, light taken from them 0..1
 float4 _AhoySkyBlend;       // x = blend from _AhoySkyA to _AhoySkyB, y = last mip
 
 TEXTURE2D(_AhoyWaterTex);  SAMPLER(sampler_AhoyWaterTex);
@@ -217,9 +217,10 @@ float4 AhoySkySample(float3 dirSea, float mip)
     float4 b = SAMPLE_TEXTURE2D_LOD(_AhoySkyB, sampler_AhoySkyA, uv, mip);
     return lerp(a, b, _AhoySkyBlend.x);
 }
-#define AHOY_FLASH_COLOR lerp(float3(0.62, 0.86, 1.0), float3(0.95, 0.98, 1.0), _AhoyNight.x)
-// Drains the teal out of a colour for the menu's night, and dims it. Unchanged in the game.
-float3 AhoyDrain(float3 c, float dim) { return lerp(c, AhoyLuma(c) * float3(0.97, 1.0, 1.01) * dim, _AhoyNight.x); }
+#define AHOY_FLASH_COLOR lerp(float3(0.62, 0.86, 1.0), float3(0.95, 0.98, 1.0), max(_AhoyNight.x, saturate(_AhoyNight.z * 1.4)))
+// Takes the teal out of a colour by the mood, towards a dirty grey-green, and all of it in the menu's night, where dim scales it too.
+float3 AhoyGrey(float3 c) { return lerp(c, AhoyLuma(c) * float3(0.90, 1.02, 0.95), _AhoyNight.z); }
+float3 AhoyDrain(float3 c, float dim) { return lerp(AhoyGrey(c) * (1.0 - _AhoyNight.w), AhoyLuma(c) * float3(0.97, 1.0, 1.01) * dim, _AhoyNight.x); }
 
 float3 AhoySkyReflect(float3 dirSea, float rough)
 {
@@ -244,6 +245,7 @@ float3 AhoyMurkColor(float3 dirSea)
     float sunny = pow(saturate(dot(dirSea, _AhoySunSea.xyz) * 0.5 + 0.5), 6.0);
     float3 sea = lerp(float3(0.002, 0.034, 0.055), float3(0.012, 0.200, 0.220), up * up) + float3(0.022, 0.080, 0.060) * sunny;
     sea = sea * (0.35 + 0.65 * exp(-_AhoyState.z * 0.16)) + AHOY_FLASH_COLOR * _AhoyFlash.w * 0.05 * up;
+    sea = lerp(sea, AhoyGrey(sea), 0.6);
     float3 flood = lerp(float3(0.002, 0.014, 0.018), float3(0.006, 0.066, 0.066), up * up) + float3(0.022, 0.017, 0.006) * _AhoyLamps.z;
     return lerp(sea, flood, _AhoyState.x);
 }

@@ -69,11 +69,12 @@ namespace Ahoy
             _color.postExposure.value = BaseExposure + LookSettings.Brightness * 0.8f;
             _color.colorFilter.value = Color.Lerp(Color.white, new Color(0.80f, 0.97f, 1f), g.Under);
             _vignette.intensity.value = Mathf.Lerp(Mathf.Lerp(0.26f, 0.42f, g.Under), 0.40f, g.Night);
+            var mood = LookMood.Now;
             // The teal in the shadows belongs to the dusk. The black storm behind the menu has no colour but its lamps.
             _color.contrast.value = Mathf.Lerp(6f, 10f, g.Night);
-            _color.saturation.value = Mathf.Lerp(16f, 0f, g.Night);
-            _split.shadows.value = Color.Lerp(new Color(0.40f, 0.52f, 0.55f), new Color(0.5f, 0.5f, 0.5f), g.Night);
-            _vignette.color.value = Color.Lerp(new Color(0.01f, 0.05f, 0.08f), new Color(0.008f, 0.009f, 0.010f), g.Night);
+            _color.saturation.value = Mathf.Lerp(mood.Saturation, 0f, g.Night);
+            _split.shadows.value = Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.40f, 0.52f, 0.55f), mood.SplitTeal * (1f - g.Night));
+            _vignette.color.value = Color.Lerp(new Color(0.008f, 0.009f, 0.010f), new Color(0.01f, 0.05f, 0.08f), mood.SplitTeal * (1f - g.Night));
 
             bool still = Run.State == RunState.Title || Run.State == RunState.Haul;
             bool can = LookSettings.DepthOfField && LookSettings.Quality >= LookQuality.Medium;

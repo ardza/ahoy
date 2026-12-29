@@ -33,6 +33,7 @@ namespace Ahoy
         /// Metres the eye is under water, or 0 in air.
         public float EyeDepth { get; private set; }
         float _surge, _wet = 0.8f;
+        bool _atSea;
 
         public LookGlobals()
         {
@@ -83,9 +84,11 @@ namespace Ahoy
             SunDirSea = (Look.SunOverride ?? new Vector3(-0.80f, 0.27f, 0.45f)).normalized;
             SunDirShip = ShipMotion.WorldToShip * SunDirSea;
             float bright = Mathf.Lerp(3.3f, 2.5f, Storm) * Mathf.Clamp01(SunDirSea.y * 6f + 0.2f);
-            SunLinear = new Color(1f, 0.64f, 0.33f) * bright;
+            var mood = LookMood.Now;
+            if (_atSea != ShipMotion.AtSea) { _atSea = ShipMotion.AtSea; Look.Cut(); }      // no half-and-half sky between the two moods
+            SunLinear = Color.Lerp(new Color(1f, 0.64f, 0.33f), LookMood.Dirty, mood.SunDirt) * (bright * mood.Sun);
             if (Night > 0f) NightLight(weather);
-            Shader.SetGlobalVector(NightId, new Vector4(Night, weather.Bolt, 0f, 0f));
+            Shader.SetGlobalVector(NightId, new Vector4(Night, weather.Bolt, mood.Grey, mood.Dark));
             Shader.SetGlobalVector(Sun, SunDirShip);
             Shader.SetGlobalVector(SunSea, SunDirSea);
             Shader.SetGlobalVector(SunColor, SunLinear);

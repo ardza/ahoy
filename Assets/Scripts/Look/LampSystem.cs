@@ -34,7 +34,7 @@ namespace Ahoy
                 Point(parent, "Door lamp starboard", 0, new Vector3(1.15f, 1.95f, cabin + 0.45f), 5f, 4f),
                 Spot(parent, "Galley spill", 1, new Vector3(0f, 1.6f, galley + 1.2f), new Vector3(0f, -0.25f, -1f), 80f, 8f, 12f, false),
                 // only lit for the main menu: it hangs from the bowsprit and shows the bow against the black
-                Point(parent, "Bow lantern", 1, new Vector3(0f, 3.25f, 15.9f), 11f, 12f),
+                Point(parent, "Bow lantern", 1, new Vector3(0f, 3.25f, 15.9f), 11f, 9f),
             };
             _bow = _lamps[_lamps.Length - 1].Light;
             _bowHook = new GameObject("Bow lantern hook").transform;
@@ -113,7 +113,7 @@ namespace Ahoy
             {
                 float flame = 0.90f + 0.10f * Mathf.PerlinNoise(time * 4.5f, lamp.Seed) + 0.07f * Mathf.PerlinNoise(time * 13f, lamp.Seed + 9f);
                 if (_gutter > 0f) flame *= Mathf.Lerp(1f, Mathf.PerlinNoise(time * 22f, lamp.Seed + 3f), Mathf.Clamp01(_gutter));
-                float power = lamp.Power * _level[lamp.Room] * flame;
+                float power = lamp.Power * _level[lamp.Room] * flame * LookMood.Now.Lamps;
                 lamp.Light.enabled = power > 0.05f;
                 lamp.Light.intensity = power;
             }

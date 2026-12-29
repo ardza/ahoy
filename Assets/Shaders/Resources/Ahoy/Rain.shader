@@ -110,7 +110,7 @@ Shader "Ahoy/Rain"
                     a = max(a, (1.0 - smoothstep(0.03, 0.10, length(float2(x - lip * 0.7, uv.y - 0.85 * (1.0 - age * age))))) * 0.9);
                 }
                 a *= i.look.y;
-                float3 c = lerp(float3(0.58, 0.80, 0.82), 0.78, _AhoyNight.x) * 0.75 * lerp(1.0, 0.28, _AhoyNight.x) + _AhoySunColor.rgb * 0.05 + AHOY_FLASH_COLOR * _AhoyFlash.w;
+                float3 c = lerp(AhoyGrey(float3(0.58, 0.80, 0.82)) * (1.0 - 0.7 * _AhoyNight.w), 0.78, _AhoyNight.x) * 0.75 * lerp(1.0, 0.28, _AhoyNight.x) + _AhoySunColor.rgb * 0.05 + AHOY_FLASH_COLOR * _AhoyFlash.w;
                 return half4(c * a, a);
             }
             ENDHLSL

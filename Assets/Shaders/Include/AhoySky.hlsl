@@ -144,6 +144,9 @@ float4 AhoyPaintSky(float3 d, float3 sun, float violence)
     float curtain = SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, float2(atan2(d.z, d.x) / AHOY_PI * 1.5, d.y * 0.25 + 0.1), 0).r;
     float veil = smoothstep(0.42, 0.85, curtain) * smoothstep(0.34, 0.02, d.y) * (1.0 - toward * 0.8);
     col = lerp(col, float3(0.055, 0.19, 0.22), veil * 0.55 * (0.6 + 0.4 * violence));
+    // The mood: charcoal instead of teal, and dimmer. A little of the warm break stays, dirty and low.
+    float grey = AhoyLuma(col);
+    col = lerp(col, grey * float3(0.98, 1.0, 0.99), _AhoyNight.z) * (1.0 - _AhoyNight.w) / (1.0 + _AhoyNight.w * grey * 0.9);
     return float4(col, 1.0 - weight);
 }
 
@@ -227,7 +230,7 @@ float3 AhoySkyView(float3 d)
     float3 c = s.rgb;
     float g = dot(d, _AhoySunSea.xyz);
     // a big soft storybook sun
-    c += float3(7.0, 4.4, 1.9) * smoothstep(0.9975, 0.9988, g) * s.a * s.a;
+    c += lerp(float3(7.0, 4.4, 1.9), float3(3.2, 2.5, 1.7), _AhoyNight.z) * (1.0 - _AhoyNight.w) * smoothstep(0.9975, 0.9988, g) * s.a * s.a;
     if (_AhoyFlash.w > 0.001)
     {
         float3 f = _AhoyFlash.xyz;
