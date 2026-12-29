@@ -1,0 +1,28 @@
+{
+    "name": "Ahoy.Net.Transport",
+    "rootNamespace": "Ahoy.Net",
+    "references": [
+        "Ahoy.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.Collections",
+        "Unity.Burst",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "AHOY_TRANSPORT"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.transport",
+            "expression": "2.0.0",
+            "define": "AHOY_TRANSPORT"
+        }
+    ],
+    "noEngineReferences": false
+}

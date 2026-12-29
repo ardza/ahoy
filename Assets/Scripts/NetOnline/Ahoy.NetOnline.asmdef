@@ -1,0 +1,38 @@
+{
+    "name": "Ahoy.NetOnline",
+    "rootNamespace": "Ahoy.Net",
+    "references": [
+        "Ahoy.Runtime",
+        "Ahoy.Net.Transport",
+        "Unity.Networking.Transport",
+        "Unity.Collections",
+        "Unity.Burst",
+        "Unity.Mathematics",
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Multiplayer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "AHOY_TRANSPORT",
+        "AHOY_ONLINE"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.transport",
+            "expression": "2.0.0",
+            "define": "AHOY_TRANSPORT"
+        },
+        {
+            "name": "com.unity.services.multiplayer",
+            "expression": "2.0.0",
+            "define": "AHOY_ONLINE"
+        }
+    ],
+    "noEngineReferences": false
+}

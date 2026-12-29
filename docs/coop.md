@@ -46,3 +46,9 @@ Main menu: Play, Play together, Settings, Quit. Play together: Host, or Join.
 - `Assets/Scripts/Net`: `ILink` (send reliable, send latest, receive, state), the direct link, and the glue to the game.
 - `Assets/Scripts/NetOnline`: its own assembly, the only code that touches Unity's online services; registers itself as an `ILink` maker.
 - We send our own small messages over Unity Transport and Relay. The scene is built by code, so prefab-based networking would fight it.
+
+## Packages
+
+Held back from `Packages/manifest.json` until the game is joined up, so solo players download nothing they can't use yet. Without them the
+two online assemblies are simply skipped. The versions chosen for this editor: `com.unity.transport` 2.7.4,
+`com.unity.services.core` 1.18.0, `com.unity.services.authentication` 3.8.1, `com.unity.services.multiplayer` 2.4.1.

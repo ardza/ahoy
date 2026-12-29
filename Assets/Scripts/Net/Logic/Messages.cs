@@ -1,0 +1,129 @@
+using UnityEngine;
+
+namespace Ahoy.Net
+{
+    /// First byte of every message. Never renumber Hello and Refuse: old and new copies must still be able to turn each other away.
+    public enum Msg : byte { Hello = 1, Refuse = 2, Welcome = 3, State = 4, Op = 5, Shot = 6, Bye = 7, Again = 8, Ping = 9, Pong = 10, Pulse = 11, Captain = 12, Bodies = 13 }
+
+    /// <summary>What both ends must agree on before anything else, and the opening messages, whose shape can never change.</summary>
+    public static class Protocol
+    {
+        /// Raise this whenever any message changes shape or meaning.
+        public const ushort Version = 1;
+        public const uint Mark = 0x594F4841; // "AHOY"
+        /// No message is longer. Small enough to cross any network in one piece, with room for the relay's own wrapping.
+        public const int MaxMessage = 1100;
+
+        /// A number that differs if the two copies have different lists of things, however alike their versions look.
+        public static uint Rules(params string[] names)
+        {
+            uint h = 2166136261;
+            foreach (var n in names) { foreach (char c in n ?? "") h = (h ^ c) * 16777619; h = (h ^ '|') * 16777619; }
+            return h;
+        }
+
+        public static void Hello(Writer w, uint rules) { w.Begin(Msg.Hello); w.UInt(Mark); w.UShort(Version); w.UInt(rules); }
+
+        /// Later versions may add to the end of a Hello, so extra bytes are fine here and only here.
+        public static Fault ReadHello(Reader r, uint rules)
+        {
+            uint mark = r.UInt(); ushort version = r.UShort();
+            if (!r.Ok || mark != Mark) return Fault.BadData;
+            if (version != Version) return Fault.Version;
+            uint theirs = r.UInt();
+            return !r.Done ? Fault.BadData : theirs != rules ? Fault.Version : Fault.None;
+        }
+
+        public static void Refuse(Writer w, Fault why) { w.Begin(Msg.Refuse); w.Byte((byte)why); }
+
+        public static Fault ReadFault(Reader r) { byte b = r.Byte(); return r.Ok && b > 0 && b <= (byte)Fault.Unknown ? (Fault)b : Fault.Unknown; }
+
+        static readonly byte[] FullReply = { (byte)Msg.Refuse, (byte)Fault.Full };
+        /// Ready made, for links to send a third person before hanging up on them.
+        public static byte[] Full => FullReply;
+    }
+
+    /// <summary>
+    /// Everything one PC needs to show the other's captain. Positions are in ship space for the game; on the wire they ride
+    /// with the raft when the captain does, so the two PCs' slightly different rafts don't matter.
+    /// </summary>
+    public struct CaptainState
+    {
+        public Vector3 Pos, Vel;
+        /// Degrees. Yaw is the body, Look where the camera points.
+        public float Yaw, LookYaw, LookPitch;
+        /// What the body is doing (BodyAct as a number), how long it has been doing it and how long it takes.
+        public byte Act; public float ActTime, ActLength;
+        public float Speed, Stride;
+        public bool OnRaft, InWater, Aiming, TwoHanded, Hidden;
+        /// Item numbers plus one, 0 for empty. With both hands on one thing it is Right, and TwoHanded is set.
+        public byte Right, Left, Pocket1, Pocket2, Pocket3;
+
+        public const byte MostActs = 63;
+
+        /// place: Pos as it goes on the wire. Cut goes up when they were moved rather than walked.
+        public void Write(Writer w, byte run, uint time, byte cut, Vector3 place, Vector3 speed)
+        {
+            w.Begin(Msg.Captain); w.Byte(run); w.UInt(time); w.Byte(cut);
+            w.Byte((byte)((OnRaft ? 1 : 0) | (InWater ? 2 : 0) | (Aiming ? 4 : 0) | (TwoHanded ? 8 : 0) | (Hidden ? 16 : 0)));
+            w.Pos(place); w.Vel(speed); w.Turn(Yaw); w.Turn(LookYaw); w.Part(LookPitch / 180f + 0.5f);
+            w.Byte(Act > MostActs ? (byte)0 : Act); w.Part(ActLength / 5f); w.Part(Speed / 20f); w.Part(Pack.Wrap(Stride, 1f));
+            w.Byte(Right); w.Byte(Left); w.Byte(Pocket1); w.Byte(Pocket2); w.Byte(Pocket3);
+        }
+
+        public static bool Read(Reader r, int things, out byte run, out uint time, out byte cut, out CaptainState s)
+        {
+            s = default;
+            run = r.Byte(); time = r.UInt(); cut = r.Byte();
+            int f = r.Byte(31);
+            s.OnRaft = (f & 1) != 0; s.InWater = (f & 2) != 0; s.Aiming = (f & 4) != 0; s.TwoHanded = (f & 8) != 0; s.Hidden = (f & 16) != 0;
+            s.Pos = r.Pos(); s.Vel = r.Vel(); s.Yaw = r.Turn(); s.LookYaw = r.Turn(); s.LookPitch = (r.Part() - 0.5f) * 180f;
+            s.Act = r.Byte(MostActs); s.ActLength = r.Part() * 5f; s.Speed = r.Part() * 20f; s.Stride = r.Part();
+            s.Right = r.Byte(things); s.Left = r.Byte(things); s.Pocket1 = r.Byte(things); s.Pocket2 = r.Byte(things); s.Pocket3 = r.Byte(things);
+            return r.Done;
+        }
+    }
+
+    /// <summary>Something that happens once and leaves nothing behind: a whistle, a wind-up, a splash. The game gives the kinds their meaning.</summary>
+    public struct OneShot
+    {
+        public byte Kind, Arg;
+        public Vector3 Pos, Vel;
+
+        public void Write(Writer w, byte run, uint time) { w.Begin(Msg.Shot); w.Byte(run); w.UInt(time); w.Byte(Kind); w.Byte(Arg); w.Pos(Pos); w.Vel(Vel); }
+        public static bool Read(Reader r, out byte run, out uint time, out OneShot s)
+        {
+            s = default; run = r.Byte(); time = r.UInt(); s.Kind = r.Byte(); s.Arg = r.Byte(); s.Pos = r.Pos(); s.Vel = r.Vel();
+            return r.Done;
+        }
+    }
+
+    /// <summary>The host's heartbeat: its clocks, and enough about the shared state for the guest to notice having missed something.</summary>
+    public struct Pulse
+    {
+        public byte Run;
+        public uint Time; public int Clock;
+        public uint Revision, Hash;
+        public Vector2 RaftNudge;
+
+        /// An hour either way: more than any run, and small enough that no sum with it can go wrong.
+        public const int MostClock = 3600000;
+
+        public void Write(Writer w) { w.Begin(Msg.Pulse); w.Byte(Run); w.UInt(Time); w.Int(Clock); w.UInt(Revision); w.UInt(Hash); w.Fixed(RaftNudge.x, 1000f); w.Fixed(RaftNudge.y, 1000f); }
+        public static bool Read(Reader r, out Pulse p)
+        {
+            p = default; p.Run = r.Byte(); p.Time = r.UInt(); p.Clock = r.Int(); p.Revision = r.UInt(); p.Hash = r.UInt();
+            float x = r.Fixed(1000f), y = r.Fixed(1000f); p.RaftNudge = new Vector2(x, y);
+            return r.Done && p.Clock >= -MostClock && p.Clock <= MostClock;
+        }
+    }
+
+    /// <summary>Where a moving thing is. Items, loose cargo and crew all travel like this.</summary>
+    public struct BodyPose
+    {
+        public Vector3 Pos; public Quaternion Rot;
+        /// Which animation, for crew. 0..63.
+        public byte Act;
+        public bool Resting;
+    }
+}
