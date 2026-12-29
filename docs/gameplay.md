@@ -48,7 +48,19 @@ No inventory screen. The captain has two hands and a coat with three pockets.
 | **H** Heavy | Two | 45% | As big, no jumping; slides with the tilt | 4 |
 
 - **Three bodies fit on the raft**, normally the captain and two crew. A fourth dips it under and the last aboard slides off.
-- **Time is the limit, never space** (owner's rule). The raft always has room for whatever cargo reaches it: nothing is refused and nothing falls off for being too much. A big haul shows, with the raft riding a little lower and steering a little heavier, but it is always worth having.
+- **Time is the limit, never space** (owner's rule). The raft always has room for whatever reaches it: nothing is refused and nothing falls off for being too much.
+- **Weight is a trade-off** (owner's rule). Every item has a weight you can feel when carrying it, and the total changes how the raft behaves. Neither end is simply better:
+
+| | Light raft | Heavy raft |
+|---|---|---|
+| Speed and turning | Quick, nimble; can chase drifting finds and dodge | Slow to start, turn and stop; you plan ahead |
+| Swell and storms | Thrown about; crew stumble, loose things slide | Steady; ploughs through |
+| Waves over the deck | Rides high and dry | Sits low; fires go out, food gets wet |
+| Sharks and bumps | One hit spins and tilts it | Barely moves |
+| Wind and current | Pushed around, but uses a light breeze | Holds its line, but needs a real wind |
+| Landing on islands | Skims over the reef, easy to drag up the beach | Needs the gap in the reef or high tide; stays put once beached |
+
+  Shown by the raft itself: how low it sits, how it moves, how it sounds. No number on screen. The player can change it at any time: throw things over, burn or use them up, tow something floating, or build the raft bigger. Middle weights are forgiving; only the extremes are felt strongly, and no haul is ever unwinnable.
 - **Nobody can save everything.** Even a perfect run leaves things behind. A good first run lands 6-8 things, an expert 11-13 of the 26 aboard. If a route is ever found that saves it all, add distance or items, not a cargo limit.
 
 ### Throwing
