@@ -59,6 +59,8 @@ namespace Ahoy
             Run.RequestStart = StartRun;
             Run.RequestRestart = Restart;
             Run.RequestTitle = ToTitle;
+            Run.RequestSail = SetSail;
+            Run.CanSail = CanSail;
             Net.Together.Begin = StartTogether;
             // The raft announces itself straight away; the rest waits for Start, when Look has set the paint.
             var raft = new GameObject("Raft");
@@ -111,7 +113,8 @@ namespace Ahoy
         {
             if (Current != this) return;
             Current = null;
-            Run.RequestStart = Run.RequestRestart = Run.RequestTitle = () => { };
+            Run.RequestStart = Run.RequestRestart = Run.RequestTitle = Run.RequestSail = () => { };
+            Run.CanSail = () => false;
             Net.Together.Begin = null;
         }
 
@@ -170,7 +173,7 @@ namespace Ahoy
             // Close enough to ease across; otherwise cut, behind the title's fade.
             _blendFrom = Mathf.Abs(_motion - Run.Elapsed) < 4f ? _motion : Run.Elapsed;
             _blend = 0f;
-            _crew.Muster(Net.Duo.Attempt, Net.Duo.On ? 2 : 1);
+            _crew.Muster(Net.Duo.Attempt, Net.Duo.Captains);
             bool practise = Practice.Wanted && !Net.Duo.On;
             if (practise) { Run.Elapsed = PracticeClock; Practice.Begin(_items); }
             if (Links.Player != null) Links.Player.ControlEnabled(practise);
@@ -207,6 +210,7 @@ namespace Ahoy
         /// Everything back where it was a minute ago.
         void SetStage()
         {
+            BringShipBack();
             _schedule.Reset();
             _commit = _breath = _swimOut = _stuck = _timeLeft = 0f;
             _thrown = _tossed = false;
@@ -235,6 +239,79 @@ namespace Ahoy
 
         void Enter(RunState s) { _in = 0f; Run.SetState(s); }
 
+        // ------------------------------------------------------------------ out to sea
+
+        AtSea.LegSea _sea;
+        AtSea.LegState _word;                             // guest: the host's first word from out there
+        readonly System.Collections.Generic.List<GameObject> _away = new System.Collections.Generic.List<GameObject>();
+
+        bool CanSail() => AtSea.OpenSea.Enabled && _built && Run.State == RunState.Haul && HaulResult.Survived && !Net.Duo.Guest;
+
+        /// Alone or as host, from the haul.
+        void SetSail()
+        {
+            if (!CanSail()) return;
+            Net.Duo.SetSail();
+            var haul = new System.Collections.Generic.List<string>(); var left = new System.Collections.Generic.List<string>();
+            foreach (var d in _raft.Cargo) haul.Add(d.Id);
+            foreach (var d in ItemCatalog.All) if (!haul.Contains(d.Id)) left.Add(d.Id);
+            Cast(AtSea.LegSea.Lead((uint)_rng.Next(1, int.MaxValue), haul, left, _raft.Crew));
+        }
+
+        /// Guest: the host is out at sea. Go there too, from wherever this PC has got to, once it's known what it looks like.
+        void Along()
+        {
+            if (_word.Pieces == null) _word = AtSea.LegState.New();
+            if (!Net.Duo.Leg(ref _word)) return;
+            if (Run.State != RunState.Haul) { _crew.Finish(false); Net.Duo.Close(); } // came in half way through
+            Unpause();
+            Cast(AtSea.LegSea.Follow(_word));
+        }
+
+        void Cast(AtSea.LegSea sea)
+        {
+            _sea = sea;
+            PutShipAway();
+            Physics.gravity = ShipMotion.Gravity;
+            var p = Links.Player;
+            if (p != null)
+            {
+                var raft = _raft.transform; var isle = sea.Plan.World(sea.Plan.Island.At) - raft.position;
+                p.Teleport(raft.TransformPoint(new Vector3(0.2f, 0.03f, Net.Duo.Me == 0 ? 0.35f : -0.45f)), Mathf.Atan2(isle.x, isle.z) * Mathf.Rad2Deg);
+                p.ControlEnabled(true);
+            }
+            Physics.SyncTransforms();
+            Enter(RunState.Sea);
+        }
+
+        /// The ship and everything on her are switched off: nothing there ticks, sounds or bumps into anything. The raft goes on, with
+        /// what is on it, and so do the crew, who sit on it.
+        void PutShipAway()
+        {
+            _crew.PutAway();
+            foreach (Transform t in transform)
+            {
+                if (!t.gameObject.activeSelf || t == _raft.transform || t == _crew.transform || t.GetComponent<CrewFigure>() != null) continue;
+                _away.Add(t.gameObject); t.gameObject.SetActive(false);
+            }
+        }
+
+        void BringShipBack()
+        {
+            if (_sea != null) { if (AtSea.LegSea.Current == _sea) _sea.End(); _sea = null; }
+            foreach (var g in _away) if (g != null) g.SetActive(true);
+            _away.Clear();
+        }
+
+        void AtSeaTick(float dt)
+        {
+            _sea.Tick(dt);
+            // Nobody and nothing is lost for good out here.
+            var p = Links.Player; if (p == null) return;
+            var at = p.Transform.position;
+            if (float.IsNaN(at.x + at.y + at.z) || at.y < -16f) p.Teleport(_raft.transform.TransformPoint(new Vector3(0f, 0.05f, 0f)), p.Transform.eulerAngles.y);
+        }
+
         // ------------------------------------------------------------------ pausing
 
         void WatchPause()
@@ -256,7 +333,8 @@ namespace Ahoy
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.1f);
             if (dt <= 0f || !_built) return;
             _in += dt;
-            if (Net.Duo.HaulCalled && Run.State != RunState.Haul && Run.State != RunState.Title)
+            if (Net.Duo.SailCalled && AtSea.OpenSea.Enabled && Run.State != RunState.Sea && Run.State != RunState.Title) { Along(); return; }
+            if (Net.Duo.HaulCalled && Run.State != RunState.Sea && Run.State != RunState.Haul && Run.State != RunState.Title)
             {
                 // The host has stopped counting, whatever this captain was still up to.
                 if (_ending == Ending.None) _ending = Ending.Drowned;
@@ -318,6 +396,10 @@ namespace Ahoy
                     _motion += dt;
                     Move(dt);
                     _schedule.Advance(_motion, _fire);
+                    break;
+
+                case RunState.Sea:
+                    AtSeaTick(dt);
                     break;
             }
         }

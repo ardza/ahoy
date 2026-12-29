@@ -9,7 +9,7 @@ namespace Ahoy
     /// </summary>
     [DefaultExecutionOrder(50)]
     [RequireComponent(typeof(CharacterController))]
-    public sealed class Captain : MonoBehaviour, IPlayer
+    public sealed partial class Captain : MonoBehaviour, IPlayer
     {
         public static Captain Instance { get; private set; }
         /// 0..1 while a hold-to-use job is under way, for the ring round the prompt.
@@ -68,6 +68,7 @@ namespace Ahoy
             _pivot.SetParent(transform, false);
             _body = CaptainModel.TryLoad(_pivot);
             if (_body == null) _body = new CaptainStandIn(_pivot);
+            _paddle = new PaddlePose(_pivot);
             _hands.Attach(_body); // before the first animation, while the bones are at rest
             _renderers = _body.Root.GetComponentsInChildren<Renderer>(true);
 
@@ -103,7 +104,7 @@ namespace Ahoy
 
         void BackToStart()
         {
-            Aiming = false; _aim.Hide(); _reach.Clear();
+            Aiming = Paddling = false; _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
             Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
@@ -170,7 +171,7 @@ namespace Ahoy
 
         // ------------------------------------------------------------------ every frame
 
-        bool Steering => _control && (Run.State == RunState.Prelude || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard);
+        bool Steering => _control && (Run.State == RunState.Prelude || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard || Run.State == RunState.Sea);
 
         void Update()
         {
@@ -191,13 +192,14 @@ namespace Ahoy
             var stick = steer ? Controls.Move : Vector2.zero;
             var wish = Rig.Heading * new Vector3(stick.x, 0f, stick.y);
             var ahead = Rig.Heading * Vector3.forward;
-            TickGrab(press && !busy, steer, dt, ref wish);
+            if (!TickPaddle(press && !busy, steer, stick, dt, ref wish, out var outward)) TickGrab(press && !busy, steer, dt, ref wish);
             if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
 
             _faceTime -= dt;
             var face = Aiming || _faceTime > 0f || Rig.FirstPerson && steer ? ahead : Vector3.zero;
             if (_loading && _faceTime > 0f && Links.Raft?.Transform != null) face = Flat(Links.Raft.Transform.position - transform.position).normalized;
             if (_holding != null) face = Flat(_holding.PromptPoint - transform.position);
+            if (Paddling) face = outward;
             _motor.Tick(new CaptainMotor.Order
             {
                 Wish = Aiming ? wish * 0.55f : wish,
@@ -214,7 +216,7 @@ namespace Ahoy
 
             _aim.TrackRaft(dt);
             TickHands(press && !busy, dt);
-            if (steer && !busy && _throwIn < 0f) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
+            if (steer && !busy && _throwIn < 0f && !Paddling) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
             if (press && Controls.WhistleDown) { Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f); Net.Duo.Whistle(); }
             Feedback(dt);
         }
@@ -235,6 +237,7 @@ namespace Ahoy
         {
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.05f);
             if (dt > 0f) Lean(dt);
+            if (dt > 0f) _paddle.Tick(_showing, AtSea.LegSea.Current != null && AtSea.LegSea.Current.State.Oar, dt);
             _hands.Follow(dt);
             var raft = Links.Raft?.Transform;
             if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
@@ -404,7 +407,7 @@ namespace Ahoy
             if (act != _act) { _act = act; _actTime = 0f; } else _actTime += dt;
             _showing = new CaptainPose
             {
-                Act = act, Speed = pace, ActTime = act == BodyAct.Stumble ? _motor.StumbleTime : _actTime, ActLength = _motor.StumbleLength,
+                Act = act, Speed = pace, ActTime = act == BodyAct.Paddle ? AtSea.LegSea.Current.Stroke : act == BodyAct.Stumble ? _motor.StumbleTime : _actTime, ActLength = act == BodyAct.Paddle ? (_side > 0 ? 1f : 0f) : _motor.StumbleLength,
                 TwoHanded = _hands.TwoHanded, Aiming = Aiming || _throwIn >= 0f, Stride = _stride,
             };
             _body.Tick(_showing, dt);
@@ -424,7 +427,8 @@ namespace Ahoy
         void Footstep(Vector3 p, float pace, bool wet)
         {
             float v = Mathf.Lerp(0.25f, 0.6f, pace / 7f) + 0.25f * _hands.Burden;
-            Sfx.PlayAt(wet ? "step_wet" : "step_wood", p, v);
+            bool sand = ShipMotion.AtSea && !_motor.OnRaft;
+            Sfx.PlayAt(wet || sand ? "step_wet" : "step_wood", p, sand && !wet ? v * 0.45f : v);
             if (_hands.Burden > 0.9f) { Controls.Rumble(0.35f, 0f, 0.07f); Rig.AddShake(0.08f); }
         }
 
@@ -432,6 +436,7 @@ namespace Ahoy
         {
             if (Run.State == RunState.Haul && _motor.OnRaft) return BodyAct.Cheer;
             if (_motor.Stumbling) return BodyAct.Stumble;
+            if (Paddling && AtSea.LegSea.Current != null) return BodyAct.Paddle;
             if (_motor.Swimming) return BodyAct.Swim;
             if (_motor.OnNet || _motor.Hauling) return BodyAct.Climb;
             if (_motor.Sliding) return BodyAct.Slide;

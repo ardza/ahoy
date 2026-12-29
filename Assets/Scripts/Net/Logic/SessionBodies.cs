@@ -8,7 +8,7 @@ namespace Ahoy.Net
     {
         /// Bodies are numbered: things first, then the ship's own loose cargo and cannon, then the crew.
         public const int FirstProp = World.MostThings, MostProps = 24, FirstMate = FirstProp + MostProps, MostBodies = FirstMate + World.MostMates;
-        const int EntryBytes = 13, HeaderBytes = 7, MostShots = 32;
+        const int EntryBytes = 16, HeaderBytes = 7, MostShots = 32;
         const double RestingEvery = 1.0;
 
         struct Mine { public BodyPose Pose; public double Set, Moved, Sent; public byte Cut; }
@@ -40,7 +40,7 @@ namespace Ahoy.Net
             Array.Clear(_slack, 0, _slack.Length);
         }
 
-        void ForgetFriend() { _friend.Reset(); _playout.Reset(); _shotCount = 0; for (int i = 0; i < MostBodies; i++) if (!Simulates(i)) { _tracks[i].Reset(); _heardOf[i] = -1; } }
+        void ForgetFriend() { ForgetRowing(); _friend.Reset(); _playout.Reset(); _shotCount = 0; for (int i = 0; i < MostBodies; i++) if (!Simulates(i)) { _tracks[i].Reset(); _heardOf[i] = -1; } }
 
         // ------------------------------------------------------------------ what the game says
 
@@ -109,7 +109,7 @@ namespace Ahoy.Net
             if (!_showing || _shown.Stage == Stage.Lobby) return;
             var pos = _me.Pos; var vel = _me.Vel;
             if (_me.OnRaft) { pos = _raft.In(pos); vel = Pack.Undo(_raft.Rot) * vel; }
-            _me.Write(_w, _shown.Run, Stamp, _myCut, pos, vel);
+            _me.Write(_w, _shown.Run, Stamp, _myCut, pos, vel, _me.OnRaft ? Pack.Heading(_raft.Rot) : 0f);
             SendLatest();
         }
 
@@ -125,7 +125,7 @@ namespace Ahoy.Net
                 if (m.Pose.Resting && _now - m.Moved > 0.4 && _now - m.Sent < RestingEvery) continue;
                 if (n == 0) { _w.Begin(Msg.Bodies); _w.Byte(_shown.Run); _w.UInt(Stamp); }
                 _w.Byte((byte)id); _w.Byte(id < FirstProp ? _shown.Things[id].Turn : m.Cut);
-                _w.Byte((byte)(m.Pose.Act & 63 | (m.Pose.Resting ? 64 : 0))); _w.Pos(m.Pose.Pos); _w.Rot(m.Pose.Rot);
+                _w.Byte((byte)(m.Pose.Act & 63 | (m.Pose.Resting ? 64 : 0))); _w.Far(m.Pose.Pos); _w.Rot(m.Pose.Rot);
                 m.Sent = _now; n++;
                 if (_w.Length + EntryBytes <= Protocol.MaxMessage) continue;
                 SendLatest(); n = 0;
@@ -153,7 +153,7 @@ namespace Ahoy.Net
             _playout.Observe(t, _now);
             while (_r.Ok && _r.Left > 0)
             {
-                int id = _r.Byte(); byte turn = _r.Byte(); int act = _r.Byte(127); var pos = _r.Pos(); var rot = _r.Rot();
+                int id = _r.Byte(); byte turn = _r.Byte(); int act = _r.Byte(127); var pos = _r.Far(); var rot = _r.Rot();
                 if (!_r.Ok || id >= MostBodies) return false;
                 // Not theirs to move, or word from before it last changed hands.
                 if (Simulates(id) || id < FirstProp && (id >= _shown.Things.Length || turn != _shown.Things[id].Turn)) continue;

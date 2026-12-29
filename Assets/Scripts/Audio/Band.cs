@@ -12,7 +12,7 @@ namespace Ahoy.Audio
         const float Lead = 0.25f;
 
         readonly AudioSource[] _run = new AudioSource[5]; readonly float[] _mix = new float[5]; readonly AudioSource _title, _good, _poor;
-        float _titleVol = 0f, _runVol, _titleIn, _fiddle; bool _rolling; AudioSource _sting;
+        float _stingVol = 1f, _titleVol = 0f, _runVol, _titleIn, _fiddle; bool _rolling; AudioSource _sting;
 
         public Band(AudioRoot root)
         {
@@ -30,7 +30,7 @@ namespace Ahoy.Audio
                 case RunState.Haul:
                     _titleIn = 4f;
                     if (!HaulResult.Survived) break; // nothing to play for
-                    _sting = HaulResult.Score >= Speech.GoodHaul ? _good : _poor;
+                    _stingVol = 1f; _sting = HaulResult.Score >= Speech.GoodHaul ? _good : _poor;
                     _titleIn = _sting.clip != null ? _sting.clip.length - 0.6f : 0f;
                     if (_sting.clip != null) _sting.Play();
                     break;
@@ -79,7 +79,8 @@ namespace Ahoy.Audio
                 else if (_titleVol <= 0f && _title.isPlaying) _title.Stop();
             }
             _title.volume = gain * _titleVol * (s == RunState.Haul ? 0.6f : 0.9f);
-            if (_sting != null) _sting.volume = gain * 0.9f;
+            _stingVol = Mathf.MoveTowards(_stingVol, s == RunState.Sea ? 0f : 1f, dt * 0.45f); // the tune ends as she draws away
+            if (_sting != null) { _sting.volume = gain * 0.9f * _stingVol; if (_stingVol <= 0f && _sting.isPlaying) _sting.Stop(); }
         }
     }
 }

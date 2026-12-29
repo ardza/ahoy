@@ -13,6 +13,10 @@
     <Compile Include="*.cs" />
     <Compile Include="../../../Assets/Scripts/Net/Logic/*.cs" />
     <Compile Include="../../../Assets/Scripts/Net/ILink.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/Items.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/ShipLayout.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/*.cs" Exclude="../../../Assets/Scripts/Sea/OpenSea.cs;../../../Assets/Scripts/Sea/IslandView.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegState.cs" />
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManaged)/UnityEngine.CoreModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.SharedInternalsModule"><HintPath>$(UnityManaged)/UnityEngine.SharedInternalsModule.dll</HintPath></Reference>
   </ItemGroup>

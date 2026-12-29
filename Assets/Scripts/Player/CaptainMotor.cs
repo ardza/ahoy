@@ -36,6 +36,7 @@ namespace Ahoy
         Mode _mode;
         DeckFooting.State _feet;
         Buoyancy _float;
+        float _offRaft; // seconds left before the raft may take them up again
         float _coyote, _buffer, _airTime, _noGround, _stumble, _stumbleLength, _wallTimer, _haulCooldown;
         bool _rail; Vector3 _railNormal;
         RaycastHit _ground; bool _hasGround, _touchedSide;
@@ -92,7 +93,7 @@ namespace Ahoy
             Place(pos);
             Yaw = yaw; _t.rotation = Quaternion.Euler(0f, yaw, 0f);
             Velocity = Vector3.zero; _feet = default;
-            _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = 0f;
+            _offRaft = _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = 0f;
             _rail = Ducking = OnRaft = _raftHeld = false; _ride = null; Grounded = true; StepLag = Bank = 0f; WaterDepth = -1f;
             ClearNews();
         }
@@ -132,7 +133,7 @@ namespace Ahoy
             Ride();
 
             _buffer = o.JumpDown ? JumpBuffer : _buffer - dt;
-            _noGround -= dt; _haulCooldown -= dt;
+            _noGround -= dt; _haulCooldown -= dt; _offRaft -= dt;
             _stumble = Mathf.Max(0f, _stumble - dt);
             WaterDepth = ShipProbe.Depth(_t.position);
 
@@ -165,6 +166,7 @@ namespace Ahoy
             Remember();
 
             var p = _t.position;
+            if (ShipMotion.AtSea) return; // RunDirector sees to it there
             if (p.y < -25f || p.sqrMagnitude > 100f * 100f)
                 Warp(ShipMotion.SeaPoint(new Vector3(Mathf.Clamp(p.x, -20f, -6f), 0f, Mathf.Clamp(p.z, -5f, 8f))) - ShipMotion.WorldUp, Yaw);
         }
@@ -174,6 +176,7 @@ namespace Ahoy
         void TickDeck(in Order o, float dt)
         {
             if (!OnRaft) CatchOnRaft();
+            if (!OnRaft && WadeAboard(o)) return;
             FindGround();
             bool was = Grounded;
             Grounded = _noGround <= 0f && (OnRaft || (_hasGround && Velocity.y <= 0.5f && (_ground.distance < 0.14f || was || _cc.isGrounded)));
@@ -231,7 +234,8 @@ namespace Ahoy
                 gap = Mathf.Max(0.01f, _ground.distance - 0.02f);
                 if (slope > 1e-5f) gap = Mathf.Max(0f, _ground.distance - DeckFooting.RestGap(n.y, _cc.skinWidth, Radius, Radius * 0.92f));
             }
-            move.y = slope - gap;
+            // Pressing down into the raft and being put back along its slant would creep downhill, a little every frame. KeepOnRaft holds the feet.
+            move.y = OnRaft ? 0f : slope - gap;
             var before = _t.position;
             Move(move);
             if (slope > 1e-5f) FinishClimb(move, slope, before);
@@ -417,6 +421,7 @@ namespace Ahoy
             float speed = (o.Sprint ? SwimSprint : SwimSpeed) * Mathf.Lerp(1f, o.LoadSpeed, 0.6f);
             if (_stumble > 0f || o.Sinking) wish = Vector3.zero;
             flat = DeckFooting.Damp(flat, wish * speed, wish.sqrMagnitude > 0.01f ? 3.4f : 2f, dt);
+            if (AtSea.LegSea.Current != null) flat += AtSea.LegSea.Current.Homeward(_t.position) * (3f * dt);
 
             rise = _float.Step(WaterDepth, rise, o.Sinking ? 4f : FloatDepth, dt);
 
@@ -536,21 +541,63 @@ namespace Ahoy
         void CatchOnRaft()
         {
             var raft = Links.Raft;
-            if (raft == null || raft.Transform == null || Velocity.y > 0.5f || _noGround > 0f || !raft.Contains(_t.position, 0.05f)) return;
+            if (raft == null || raft.Transform == null || Velocity.y > 0.5f || _noGround > 0f || _offRaft > 0f || !raft.Contains(_t.position, 0.05f)) return;
             var local = Flatten(raft.Transform, _t.position);
             if (local.y > 0.12f || local.y < -0.9f) return;
             if (!Grounded) JustLanded = Mathf.Max(0.01f, -Velocity.y);
             OnRaft = true; Grounded = true;
             Velocity = Flat(Velocity) * 0.4f;
-            Place(FromRaft(OnBoards(local)));
+            var to = FromRaft(OnBoards(local));
+            if (Grounded && _airTime <= 0f && ShipMotion.AtSea) StepLag = Mathf.Clamp(StepLag - (to.y - _t.position.y), -0.4f, 0.4f); // a step up from the sand
+            Place(to);
         }
 
         /// Holds the feet to the planks and the captain back from the edge; it takes a jump to leave.
         void KeepOnRaft(in Order o)
         {
             if (Links.Raft == null || Links.Raft.Transform == null) { OnRaft = false; return; }
+            if (StepAshore(o)) return;
             Place(FromRaft(OnBoards(Flatten(Links.Raft.Transform, _t.position))));
         }
+
+        /// Run aground there is no need to jump: walking at the edge goes over it, onto the sand or into the shallows.
+        bool StepAshore(in Order o)
+        {
+            var raft = Raft.Current;
+            if (raft == null || !raft.Beached || o.Wish.sqrMagnitude < 0.09f) return false;
+            var local = Flatten(raft.transform, _t.position); var wish = Quaternion.Inverse(raft.transform.rotation) * o.Wish;
+            float hx = ShipLayout.RaftSize.x * 0.5f - 0.27f, hz = ShipLayout.RaftSize.y * 0.5f - 0.27f;
+            Vector3 over = Vector3.zero;
+            if (Mathf.Abs(local.x) >= hx && wish.x * local.x > 0f) over.x = Mathf.Sign(local.x);
+            if (Mathf.Abs(local.z) >= hz && wish.z * local.z > 0f) over.z = Mathf.Sign(local.z);
+            if (over == Vector3.zero || Vector3.Dot(over.normalized, wish.normalized) < 0.4f) return false;
+            var beyond = _t.position + raft.transform.rotation * over.normalized * 0.75f;
+            if (!ShipProbe.Ray(beyond + Vector3.up * 0.4f, Vector3.down, 1.7f, false, out var hit) || ShipProbe.Depth(hit.point) > 0.95f) return false;
+            OnRaft = _raftHeld = false; _offRaft = 0.6f;
+            return true;
+        }
+
+        /// Wading at a side that stands too high to step onto: keep going and it's a climb.
+        bool WadeAboard(in Order o)
+        {
+            var raft = Raft.Current;
+            if (raft == null || !raft.Beached || !Grounded || _offRaft > 0f || _haulCooldown > 0f || _stumble > 0f || o.Wish.sqrMagnitude < 0.09f || !raft.Contains(_t.position, 0.6f)) return false;
+            var local = Flatten(raft.transform, _t.position);
+            if (local.y > -0.3f || local.y < -2f || Vector3.Dot(Flat(raft.transform.position - _t.position).normalized, o.Wish.normalized) < 0.5f) return false;
+            StartHaul(ClampToRaft(local, 0.55f), true, 0.45f);
+            return true;
+        }
+
+        /// Up onto the raft from right beside it, whichever way they are facing.
+        public void ClimbAboard()
+        {
+            var raft = Links.Raft;
+            if (OnRaft || Hauling || _stumble > 0f || raft == null || raft.Transform == null || !raft.Contains(_t.position, 1.6f)) return;
+            StartHaul(ClampToRaft(Flatten(raft.Transform, _t.position), 0.55f), true, 0.6f);
+        }
+
+        /// Where on the raft the feet are, raft space.
+        public Vector3 OnBoard => Links.Raft?.Transform != null ? Flatten(Links.Raft.Transform, _t.position) : Vector3.zero;
 
         /// Carried along by however far the raft, or whatever is underfoot, has moved since last frame.
         void Ride()

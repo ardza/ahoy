@@ -76,7 +76,12 @@ namespace Ahoy.Net
             if (!_called) BackToMenu();
         }
 
-        void OnStage(Stage s) { if (s == Stage.Lobby) { _called = false; BackToMenu(); } }
+        void OnStage(Stage s)
+        {
+            if (s == Stage.Lobby) { _called = false; BackToMenu(); }
+            // Someone who came too late for the run and has watched the menu since is taken along.
+            else if (s == Stage.Sea && !InRun && S.World.Fates[S.Me] == Fate.Playing) _called = true;
+        }
 
         void BackToMenu()
         {
@@ -132,7 +137,7 @@ namespace Ahoy.Net
 
         void TellFate()
         {
-            if (_how == Ending.None || S.World.Fates[S.Me] != Fate.Playing) return;
+            if (_how == Ending.None || !S.World.Underway || S.World.Fates[S.Me] != Fate.Playing) return;
             var at = Links.Player != null ? Links.Player.Transform.position + Vector3.up * 0.5f : Vector3.zero;
             S.Finish(_how == Ending.Aboard ? Fate.Aboard : _how == Ending.Swam ? Fate.Swam : Fate.Lost, at);
         }
@@ -149,7 +154,8 @@ namespace Ahoy.Net
         {
             if (S.IsHost) S.SetStage(Stage.Haul);
             Things(0f);
-            if (S.World.AnyoneMade && Raft.Current != null) Raft.Current.Board("wren", null);
+            // Whoever comes aboard at sea finds a captain there already.
+            if ((S.World.AnyoneMade || S.World.Stage == Stage.Sea) && Raft.Current != null) Raft.Current.Board("wren", null);
         }
 
         internal void ToTitle()
@@ -181,6 +187,7 @@ namespace Ahoy.Net
                 if (S.World.Underway) S.SetStage(Run.Elapsed < 0f ? Stage.Prelude : Run.Elapsed < RunClock.Length ? Stage.Scramble : Stage.Leap);
             }
             TellCaptain();
+            if (S.World.Stage == Stage.Sea) return; // the ship and all that was on it is behind them
             TellFate();
             // One captain of the two is enough for the raft to have a captain, and it sits as deep on both PCs.
             if (S.World.AnyoneMade && Raft.Current != null) Raft.Current.Board("wren", null);

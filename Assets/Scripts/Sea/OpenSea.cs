@@ -19,11 +19,13 @@ namespace Ahoy.AtSea
     public sealed class OpenSea : MonoBehaviour
     {
         /// Off until the raft phase is wired in.
-        public static bool Enabled = false;
+        public static bool Enabled = AtStart;
+        /// The switch: true puts "Set sail" on the haul screen.
+        const bool AtStart = true;
         public static OpenSea Current { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { Enabled = false; Current = null; }
+        static void Reset() { Enabled = AtStart; Current = null; }
 
         public Voyage Voyage { get; private set; }
         public FirstDay Lessons { get; private set; }

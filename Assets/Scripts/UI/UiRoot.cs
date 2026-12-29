@@ -19,7 +19,7 @@ namespace Ahoy.UI
         public RectTransform Safe { get; private set; }
 
         StageCamera _stage;
-        TitleScreen _title; Hud _hud; PromptView _prompt; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend;
+        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -53,6 +53,7 @@ namespace Ahoy.UI
             _prompt = new PromptView(this);
             _hints = new Hints(this);
             _friend = new FriendSigns(this);
+            _needs = new NeedSigns(this);
             _title = new TitleScreen(this);
             _curtain = new Curtain(this);
             _haul = new HaulScreen(this, _stage);
@@ -98,7 +99,7 @@ namespace Ahoy.UI
 #endif
         }
 
-        static bool Playing => Run.State == RunState.Prelude || Run.State == RunState.Scramble || Run.State == RunState.Leap;
+        static bool Playing => Run.State == RunState.Sea || Run.State == RunState.Prelude || Run.State == RunState.Scramble || Run.State == RunState.Leap;
 
         void LateUpdate()
         {
@@ -113,6 +114,7 @@ namespace Ahoy.UI
             _prompt.Tick(game);
             _hints.Tick(game);
             _friend.Tick(dt);
+            _needs.Tick(game);
             _haul.Tick(game, !menuTook && !_pause.IsOpen);
             _curtain.Tick(game); // after the haul screen: going again cuts camera this frame, and the dip has to cover it
             _subs.Tick(game);
@@ -170,6 +172,7 @@ namespace Ahoy.UI
         {
             // A cut to another camera: hide it behind a short dip.
             if (s == RunState.Haul || (_last == RunState.Title && s == RunState.Prelude) || (_last == RunState.Haul && s != RunState.Haul)) _dip = 1f;
+            if (s == RunState.Sea) _dip = 1.7f; // a longer way: the sky is painted afresh and the island begun behind it
             _last = s;
         }
 
@@ -180,6 +183,7 @@ namespace Ahoy.UI
             float h = 92f * Mathf.Clamp01(_bars.Value);
             _top.anchoredPosition = new Vector2(0f, 100f - h); _bottom.anchoredPosition = new Vector2(0f, h - 100f);
 
+            if (Duo.SailCalled && AtSea.OpenSea.Enabled && Run.State == RunState.Prelude) _dip = 1.2f; // called straight out to sea: nothing to see until it's there
             _dip = Mathf.MoveTowards(_dip, 0f, dt * 2.6f);
             _dark.Tint(new Color(0.03f, 0.025f, 0.05f, Ease.InOut(_dip)));
 

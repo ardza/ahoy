@@ -64,6 +64,9 @@ namespace Ahoy
         void Use(IPlayer p);
     }
 
+    /// Something that can be had from further off, or only from closer by, than the ordinary length of an arm.
+    public interface IReachable { float Reach { get; } }
+
     /// A physical item. Items owns spawning; Player attaches and throws it; Raft keeps it.
     [RequireComponent(typeof(Rigidbody))]
     public sealed class ItemObject : MonoBehaviour

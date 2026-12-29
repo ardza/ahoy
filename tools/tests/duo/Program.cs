@@ -23,7 +23,7 @@ sealed class Pc
 /// The two of them and the line between.
 sealed class Pair
 {
-    readonly List<(double at, byte[] data)>[] _in = { new List<(double, byte[])>(), new List<(double, byte[])>() }; readonly double[] _last = new double[2]; readonly Random _rng; readonly double _delay, _jitter, _loss; public double Now; public bool Up = true; public readonly Pc A, B; public Action Each = () => { };
+    readonly List<(double at, byte[] data)>[] _in = { new List<(double, byte[])>(), new List<(double, byte[])>() }; readonly double[] _last = new double[2]; readonly Random _rng; readonly double _delay, _jitter, _loss; public double Now; public bool Up = true; public readonly Pc A, B; public Action Each = () => { }, Always = () => { };
     bool _joined;
     public Pair(int seed, string planA, string planB, double delay, double jitter, double loss)
     {
@@ -32,12 +32,14 @@ sealed class Pair
     }
     int Read(int me, byte[] into) { var q = _in[me]; int k = -1; for (int i = 0; i < q.Count; i++) if (q[i].at <= Now && (k < 0 || q[i].at < q[k].at)) k = i; if (k < 0) return 0; var d = q[k].data; q.RemoveAt(k); d.CopyTo(into, 0); return d.Length; }
     void Write(int to, byte[] d, int n, bool sure) { double at = Now + _delay + _rng.NextDouble() * _jitter; if (sure) { while (_rng.NextDouble() < _loss) at += 0.2; _last[to] = at = Math.Max(at, _last[to] + 1e-6); } else if (_rng.NextDouble() < _loss) return; _in[to].Add((at, d.AsSpan(0, n).ToArray())); }
+    /// The line goes dead for good, and what was on it is lost. / The guest dials in again.
+    public void Cut() { Up = false; } public void Rejoin() { _in[0].Clear(); _in[1].Clear(); Up = true; B.Do("join"); }
     public void Connect() { A.Do("host"); B.Do("join"); _joined = true; }
     /// Both PCs run, each at its own pace, until the time is up or it's true.
-    public bool For(double seconds, Func<bool> until = null) { double end = Now + seconds; while (Now < end) { var p = A.Next <= B.Next ? A : B; Now = p.Next; double dt = p.Step * (0.8 + 0.4 * _rng.NextDouble()); if (_rng.Next(400) == 0) dt = 0.09; p.Next += dt; p.Frame(dt); Each(); if (until != null && until()) return true; } return until == null; }
+    public bool For(double seconds, Func<bool> until = null) { double end = Now + seconds; while (Now < end) { var p = A.Next <= B.Next ? A : B; Now = p.Next; double dt = p.Step * (0.8 + 0.4 * _rng.NextDouble()); if (_rng.Next(400) == 0) dt = 0.09; p.Next += dt; p.Frame(dt); Each(); Always(); if (until != null && until()) return true; } return until == null; }
 }
 
-static class Program
+static partial class Program
 {
     static int _checks, _failed;
     static bool Check(bool ok, string what) { _checks++; if (!ok && ++_failed <= 40) Console.WriteLine("FAILED: " + what); return ok; }
@@ -45,7 +47,8 @@ static class Program
 
     static void Main(string[] args)
     {
-        int runs = args.Length > 0 ? int.Parse(args[0]) : 6; bool talk = args.Length > 1;
+        int runs = args.Length > 0 && args[0] != "sea" ? int.Parse(args[0]) : 6; bool talk = args.Length > 1;
+        if (args.Length > 0 && args[0] == "sea") { int from = int.Parse(args[1]), to = int.Parse(args[2]); if (from == 0) SailAlone(args.Length > 3); for (int i = from; i < to; i++) Voyage(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         Solo();
         var plans = new[] { "early", "early", "early", "leap", "leap", "drown", "drown", "early", "leap", "early", "drown", "drown" };
         for (int i = 0; i < runs; i++) Two(i, plans[i * 2 % 12], plans[(i * 2 + 1) % 12], talk);
@@ -74,6 +77,12 @@ static class Program
     {
         var w = new Pair(seed, pa, pb, 0.01 + 0.03 * (seed % 4), 0.02 * (seed % 3), 0.02 * (seed % 3)); string where = $"run {seed} ({pa}/{pb})";
         w.For(1); w.Connect(); if (!Check(w.For(10, () => w.A["phase"] == "Together" && w.B["phase"] == "Together"), where + ": they meet, " + w.A["phase"] + " " + w.B["phase"])) { Clean(w.A, where); Clean(w.B, where); return; }
+        // The haul screen stays up for one frame more. From the very first frame of every run, both have the same two of the crew aboard, and all three at the menu.
+        int compared = 0; string odd = null; w.Always = () =>
+        {
+            string b = w.B["state"], n = w.B["attempt"]; if (n == "" || b == "Title" || n != w.A["attempt"] || b == "Haul" && w.A["state"] != "Haul") return; compared++; string x = w.A["away"], y = w.B["away"];
+            if (x == "" || x != y || w.B["aboutship"].Contains(y) || (b == "Prelude" ? w.B["aboutship"].Split(' ').Length != 2 : false)) odd ??= $"{b} {w.B["clock"]}: away {x} / {y}, seen {w.B["aboutship"]}";
+        };
         w.For(1); w.A.Do("begin");
         int objects = 0; string lastAway = "";
         for (int go = 0; go < 3; go++)
@@ -94,7 +103,7 @@ static class Program
             Clean(w.A, at); Clean(w.B, at); int n = int.Parse(w.B["objects"]); if (go == 1) objects = n; else if (go == 2) Check(n < objects + 150, $"{at}: objects pile up, {objects} then {n}");
             w.B.Do("restart"); w.For(0.5); Check(w.B["state"] == "Haul", at + ": only the host starts again"); if (go < 2) { w.A.Do("restart"); w.For(0.3); }
         }
-        w.A.Do("title"); w.For(1.5); Check(w.A["state"] == "Title" && w.B["state"] == "Title", $"{where}: both back at the menu, {w.A["state"]} {w.B["state"]}"); Check(w.A["phase"] == "Together" && w.B["phase"] == "Together", where + ": still connected at the menu"); Check(w.B["on"] == "False" && w.A["on"] == "False", where + ": the run is off");
+        Check(odd == null && compared > 1000, $"{where}: the crew on the ship, {compared} looks: {odd}"); w.A.Do("title"); w.For(1.5); Check(w.A["away"] == "" && w.B["away"] == "" && w.A["aboutship"] == "doc oda pip" && w.B["aboutship"] == "doc oda pip", where + ": all the crew at the menu"); Check(w.A["state"] == "Title" && w.B["state"] == "Title", $"{where}: both back at the menu, {w.A["state"]} {w.B["state"]}"); Check(w.A["phase"] == "Together" && w.B["phase"] == "Together", where + ": still connected at the menu"); Check(w.B["on"] == "False" && w.A["on"] == "False", where + ": the run is off");
         // Again from the menu, begun again in the middle, and then the guest goes.
         w.A.Do("begin"); w.For(12); Check(w.B["state"] == "Scramble", where + ": again from the menu, " + w.B["state"]); w.A.Do("restart"); w.For(1); Check(w.B["state"] == "Prelude", where + ": begun again half way, " + w.B["state"]); w.For(6); Check(w.A["variant"] == w.B["variant"], where + ": same ship"); w.B.Do("leave"); w.For(2); Check(w.B["state"] == "Title" && w.B["phase"] == "None" && w.B["unsaid"] == "None", $"{where}: the guest leaves, {w.B["state"]} {w.B["phase"]} {w.B["unsaid"]}"); Check(w.A["state"] == "Scramble" && w.A["live"] == "False", $"{where}: the host carries on, {w.A["state"]} live {w.A["live"]}");
         // The guest can go and play alone at once.
@@ -105,7 +114,7 @@ static class Program
     static void Parting(bool talk)
     {
         var w = new Pair(50, "early", "early", 0.03, 0.01, 0.01); w.For(1); w.Connect(); w.For(3); w.A.Do("begin"); w.For(20); w.Up = false; w.For(12); Check(w.A["live"] == "False" && w.A["state"] == "Scramble", $"cut: host plays on, {w.A["state"]} {w.A["live"]}"); Check(w.B["state"] == "Title" && w.B["unsaid"] != "None", $"cut: guest is told, {w.B["state"]} {w.B["unsaid"]}");
-        Check(w.For(80, () => w.A["state"] == "Haul"), "cut: the host's run ends, " + w.A["state"] + " " + w.A["fates"]); w.A.Do("restart"); w.For(20); Check(w.A["state"] == "Scramble", "cut: the host starts again, " + w.A["state"]); w.A.Do("title"); w.For(1); Check(w.A["state"] == "Title" && w.A["on"] == "False", "cut: the host goes to the menu"); w.A.Do("solo"); w.For(5); Check(w.A["state"] == "Scramble", "cut: and plays alone, " + w.A["state"]); Clean(w.A, "cut"); Clean(w.B, "cut");
+        Check(w.For(80, () => w.A["state"] == "Haul"), "cut: the host's run ends, " + w.A["state"] + " " + w.A["fates"]); w.A.Do("restart"); w.For(20); Check(w.A["state"] == "Scramble", "cut: the host starts again, " + w.A["state"]); Check(w.A["away"] == "", "cut: alone again, all three of the crew are there, but not " + w.A["away"]); w.A.Do("title"); w.For(1); Check(w.A["state"] == "Title" && w.A["on"] == "False", "cut: the host goes to the menu"); w.A.Do("solo"); w.For(5); Check(w.A["state"] == "Scramble", "cut: and plays alone, " + w.A["state"]); Clean(w.A, "cut"); Clean(w.B, "cut");
     }
     static void HostGoes(bool talk)
     {

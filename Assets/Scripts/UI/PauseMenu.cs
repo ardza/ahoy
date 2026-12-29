@@ -221,7 +221,7 @@ namespace Ahoy.UI
 
         void LayOut()
         {
-            _title.text = _page != Page.Main ? _page.ToString() : Run.State == RunState.Title ? "Settings" : Duo.Live ? "Still sinking!" : "Paused";
+            _title.text = _page != Page.Main ? _page.ToString() : Run.State == RunState.Title ? "Settings" : Duo.Live ? Run.State == RunState.Sea ? "Still at sea" : "Still sinking!" : "Paused";
             _buttons.gameObject.SetActive(_page == Page.Buttons);
             float y = -Layout.RowsTop - (_page == Page.Buttons ? _buttons.sizeDelta.y : 0f);
             foreach (var r in _rows)

@@ -80,6 +80,9 @@ namespace Ahoy
             Tell();
         }
 
+        /// Out at sea: whoever isn't on the raft is out of sight until everyone is put back.
+        internal void PutAway() { foreach (var f in _all) if (!f.Mind.Aboard) f.transform.localScale = Vector3.zero; }
+
         /// Guest: whoever the host counted aboard is aboard, and whoever was on the way and isn't counted didn't make it.
         void Counted()
         {
@@ -111,6 +114,7 @@ namespace Ahoy
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f || _all == null) return;
+            if (ShipMotion.AtSea) { foreach (var f in _all) if (f.Mind.Aboard) f.Show(f.Mind.Now, dt); return; } // sitting where they sat
             Look();
             if (Net.Duo.Guest)
             {

@@ -3,13 +3,13 @@ using UnityEngine;
 namespace Ahoy.Net
 {
     /// First byte of every message. Never renumber Hello and Refuse: old and new copies must still be able to turn each other away.
-    public enum Msg : byte { Hello = 1, Refuse = 2, Welcome = 3, State = 4, Op = 5, Shot = 6, Bye = 7, Again = 8, Ping = 9, Pong = 10, Pulse = 11, Captain = 12, Bodies = 13 }
+    public enum Msg : byte { Hello = 1, Refuse = 2, Welcome = 3, State = 4, Op = 5, Shot = 6, Bye = 7, Again = 8, Ping = 9, Pong = 10, Pulse = 11, Captain = 12, Bodies = 13, Leg = 14, Row = 15, Deed = 16 }
 
     /// <summary>What both ends must agree on before anything else, and the opening messages, whose shape can never change.</summary>
     public static class Protocol
     {
         /// Raise this whenever any message changes shape or meaning.
-        public const ushort Version = 1;
+        public const ushort Version = 2;
         public const uint Mark = 0x594F4841; // "AHOY"
         /// No message is longer. Small enough to cross any network in one piece, with room for the relay's own wrapping.
         public const int MaxMessage = 1100;
@@ -44,8 +44,8 @@ namespace Ahoy.Net
     }
 
     /// <summary>
-    /// Everything one PC needs to show the other's captain. Positions are in ship space for the game; on the wire they ride
-    /// with the raft when the captain does, so the two PCs' slightly different rafts don't matter.
+    /// Everything one PC needs to show the other's captain. Positions are in ship space, or the chart's at sea, for the game; on the wire they ride
+    /// and turn with the raft when the captain does, so the two PCs' slightly different rafts don't matter.
     /// </summary>
     public struct CaptainState
     {
@@ -61,12 +61,12 @@ namespace Ahoy.Net
 
         public const byte MostActs = 63;
 
-        /// place: Pos as it goes on the wire. Cut goes up when they were moved rather than walked.
-        public void Write(Writer w, byte run, uint time, byte cut, Vector3 place, Vector3 speed)
+        /// place: Pos as it goes on the wire. turned: which way the raft they ride on faces. Cut goes up when they were moved rather than walked.
+        public void Write(Writer w, byte run, uint time, byte cut, Vector3 place, Vector3 speed, float turned = 0f)
         {
             w.Begin(Msg.Captain); w.Byte(run); w.UInt(time); w.Byte(cut);
             w.Byte((byte)((OnRaft ? 1 : 0) | (InWater ? 2 : 0) | (Aiming ? 4 : 0) | (TwoHanded ? 8 : 0) | (Hidden ? 16 : 0)));
-            w.Pos(place); w.Vel(speed); w.Turn(Yaw); w.Turn(LookYaw); w.Part(LookPitch / 180f + 0.5f);
+            w.Far(place); w.Vel(speed); w.Turn(Yaw - turned); w.Turn(LookYaw - turned); w.Part(LookPitch / 180f + 0.5f);
             w.Byte(Act > MostActs ? (byte)0 : Act); w.Part(ActLength / 5f); w.Part(Speed / 20f); w.Part(Pack.Wrap(Stride, 1f));
             w.Byte(Right); w.Byte(Left); w.Byte(Pocket1); w.Byte(Pocket2); w.Byte(Pocket3);
         }
@@ -77,7 +77,7 @@ namespace Ahoy.Net
             run = r.Byte(); time = r.UInt(); cut = r.Byte();
             int f = r.Byte(31);
             s.OnRaft = (f & 1) != 0; s.InWater = (f & 2) != 0; s.Aiming = (f & 4) != 0; s.TwoHanded = (f & 8) != 0; s.Hidden = (f & 16) != 0;
-            s.Pos = r.Pos(); s.Vel = r.Vel(); s.Yaw = r.Turn(); s.LookYaw = r.Turn(); s.LookPitch = (r.Part() - 0.5f) * 180f;
+            s.Pos = r.Far(); s.Vel = r.Vel(); s.Yaw = r.Turn(); s.LookYaw = r.Turn(); s.LookPitch = (r.Part() - 0.5f) * 180f;
             s.Act = r.Byte(MostActs); s.ActLength = r.Part() * 5f; s.Speed = r.Part() * 20f; s.Stride = r.Part();
             s.Right = r.Byte(things); s.Left = r.Byte(things); s.Pocket1 = r.Byte(things); s.Pocket2 = r.Byte(things); s.Pocket3 = r.Byte(things);
             return r.Done;
@@ -90,10 +90,10 @@ namespace Ahoy.Net
         public byte Kind, Arg;
         public Vector3 Pos, Vel;
 
-        public void Write(Writer w, byte run, uint time) { w.Begin(Msg.Shot); w.Byte(run); w.UInt(time); w.Byte(Kind); w.Byte(Arg); w.Pos(Pos); w.Vel(Vel); }
+        public void Write(Writer w, byte run, uint time) { w.Begin(Msg.Shot); w.Byte(run); w.UInt(time); w.Byte(Kind); w.Byte(Arg); w.Far(Pos); w.Vel(Vel); }
         public static bool Read(Reader r, out byte run, out uint time, out OneShot s)
         {
-            s = default; run = r.Byte(); time = r.UInt(); s.Kind = r.Byte(); s.Arg = r.Byte(); s.Pos = r.Pos(); s.Vel = r.Vel();
+            s = default; run = r.Byte(); time = r.UInt(); s.Kind = r.Byte(); s.Arg = r.Byte(); s.Pos = r.Far(); s.Vel = r.Vel();
             return r.Done;
         }
     }
@@ -106,8 +106,8 @@ namespace Ahoy.Net
         public uint Revision, Hash;
         public Vector2 RaftNudge;
 
-        /// An hour either way: more than any run, and small enough that no sum with it can go wrong.
-        public const int MostClock = 3600000;
+        /// A day either way: longer than anyone will sail, and small enough that no sum with it can go wrong.
+        public const int MostClock = 86400000;
 
         public void Write(Writer w) { w.Begin(Msg.Pulse); w.Byte(Run); w.UInt(Time); w.Int(Clock); w.UInt(Revision); w.UInt(Hash); w.Fixed(RaftNudge.x, 1000f); w.Fixed(RaftNudge.y, 1000f); }
         public static bool Read(Reader r, out Pulse p)

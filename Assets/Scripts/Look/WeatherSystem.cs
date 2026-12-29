@@ -130,7 +130,7 @@ namespace Ahoy
             _eyeWas = g.EyeDepth;
 
             var up = ShipMotion.WorldUp;
-            for (int i = 0; i < _probes.Length; i++)
+            for (int i = 0; i < _probes.Length && !ShipMotion.AtSea; i++)
             {
                 _rest[i] -= dt;
                 float depth = ShipMotion.SeaDepth(_probes[i]);

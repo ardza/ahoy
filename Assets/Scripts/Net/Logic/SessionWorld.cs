@@ -107,7 +107,7 @@ namespace Ahoy.Net
                 if (w.Things[i].Place != Place.Lashed && w.Things[i].Place != Place.Sunk) w.Things[i].Place = Place.Loose;
             }
             Array.Clear(_strays, 0, _strays.Length);
-            ForgetFriend(); ForgetBodies();
+            ForgetFriend(); ForgetBodies(); ForgetLeg();
             _askedAgain = true; _nextWhole = 0; // everything goes, not just what's different
         }
 
@@ -119,6 +119,17 @@ namespace Ahoy.Net
             if (!HostOnly || _truth.Stage == s) return;
             if (s == Stage.Haul) for (byte who = 0; who < 2; who++) if (_truth.Fates[who] == Fate.Playing) Drown(who);
             _truth.Stage = s; _headDirty = true;
+        }
+
+        /// Off to sea with whoever is here, the lost and the late included. From the haul.
+        public void SetSail()
+        {
+            if (!HostOnly || _truth.Stage != Stage.Haul) return;
+            _truth.Fates[0] = Fate.Playing; _truth.Fates[1] = !FriendHere ? Fate.Absent : _truth.RoomForFriend ? Fate.Playing : Fate.Watching;
+            // Whatever isn't on the raft went down with the ship.
+            for (int i = 0; i < _truth.Things.Length; i++) if (_truth.Things[i].Place != Place.Aboard && _truth.Things[i].Place != Place.Sunk) { _truth.Things[i].Set(Place.Sunk, Thing.Nobody); _dirty |= 1UL << i; }
+            ForgetBodies(); ForgetLeg(); ForgetRowing();
+            SetStage(Stage.Sea);
         }
 
         void Drown(byte who)
@@ -143,6 +154,11 @@ namespace Ahoy.Net
         public bool Catch(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostStow(i));
         /// The sea has it.
         public bool LoseToSea(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostSink(i));
+        /// At sea: it lies here now. / A crab has it off the raft. / It hangs on the end of a rope. / It went on the fire.
+        public bool WashUp(int i, Vector3 at, Quaternion rot) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostWash(i, at, rot));
+        public bool Snatch(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostSnatch(i));
+        public bool Hang(int i, Vector3 at, Quaternion rot) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostHang(i, at, rot));
+        public bool Burn(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostBurn(i));
         bool ByHost(int i, bool done) { if (done) { _dirty |= 1UL << i; NoteTurns(1UL << i); } return done; }
 
         /// What the guest had in the air or in hand is the host's now.
@@ -268,10 +284,12 @@ namespace Ahoy.Net
 
             if (newRun)
             {
-                ForgetFriend(); ForgetBodies();
+                ForgetFriend(); ForgetBodies(); ForgetLeg();
                 if (!first) { if (_shown.Stage != Stage.Lobby) RunBegan?.Invoke(); else StageChanged?.Invoke(Stage.Lobby); }
                 return true;
             }
+            // The ship and all that moved on it is behind them.
+            if (_was.Stage != Stage.Sea && _shown.Stage == Stage.Sea) { ForgetBodies(); ForgetLeg(); }
             _changes = 0; ulong turned = 0;
             for (int i = 0; i < _shown.Things.Length; i++)
             {

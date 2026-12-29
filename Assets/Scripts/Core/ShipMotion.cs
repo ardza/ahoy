@@ -23,11 +23,14 @@ namespace Ahoy
         /// 0 calm .. 1 violent. For wind, rain, camera shake, music.
         public static float Violence { get; private set; }
         public static float Time { get; private set; }
+        /// Out on the open sea, with the ship gone: level, calm, and no water anywhere but the sea.
+        public static bool AtSea { get; private set; }
+        static float _swell;
         /// The moment the waves are at. Alone it's the game's own time; two playing together move SeaLead so that theirs agree.
         public static float SeaTime => UnityEngine.Time.time + SeaLead;
         public static float SeaLead;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => SeaLead = 0f;
+        static void ResetStatics() { SeaLead = 0f; AtSea = false; }
         /// Current tilt from level in degrees.
         public static float TiltDegrees => Vector3.Angle(Vector3.up, WorldUp);
 
@@ -60,6 +63,7 @@ namespace Ahoy
         /// list: +1 rolls to starboard, -1 to port. trim: +1 bow goes down, -1 stern goes down.
         public static void Tick(float t, float list, float trim)
         {
+            AtSea = false;
             Time = t;
             float k = Mathf.Clamp01(t / RunClock.Length);
             Violence = Mathf.Lerp(0.35f, 1f, k);
@@ -87,6 +91,13 @@ namespace Ahoy
             HoldWater = t > RunClock.Length ? Mathf.Max(Along(FloodAt, t), SeaLevel) : Along(FloodAt, t);
         }
 
+        /// Instead of Tick, once the raft is on its own. waves: how high they are, as a share of the drawn table.
+        public static void OpenSea(float waves)
+        {
+            AtSea = true; _swell = waves; Time = -1f; Violence = 0f;
+            WorldToShip = Quaternion.identity; WorldUp = Vector3.up; SeaLevel = 0f; HoldWater = -1000f;
+        }
+
         // ---- Sea surface. The ocean shader must use exactly these waves so things float where the water is drawn.
         // Each wave: direction (x,z), amplitude, wavelength, speed. World space, before tilting.
         public static readonly Vector4[] Waves =
@@ -110,7 +121,7 @@ namespace Ahoy
         }
 
         /// Multiplies every wave's amplitude.
-        public static float WaveScale => Mathf.Lerp(0.8f, 1.35f, Violence);
+        public static float WaveScale => AtSea ? _swell : Mathf.Lerp(0.8f, 1.35f, Violence);
 
         public static Vector3 ShipToWorld(Vector3 p) => Quaternion.Inverse(WorldToShip) * p;
         public static Vector3 WorldToShipPoint(Vector3 p) => WorldToShip * p;

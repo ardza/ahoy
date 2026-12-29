@@ -1,0 +1,244 @@
+using System.Collections.Generic;
+using System.Diagnostics;
+using UnityEngine;
+
+namespace Ahoy.AtSea
+{
+    /// <summary>
+    /// The first leg in the world: steps it, or follows the host's, and puts the raft, the island and what floats where the rules say.
+    /// Lives from the moment they set sail until a restart or the menu. RunDirector ticks it, before the raft and the captain move.
+    /// </summary>
+    public sealed class LegSea : MonoBehaviour
+    {
+        public static LegSea Current { get; private set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Reset() => Current = null;
+
+        public Leg Leg { get; private set; }
+        public LegPlan Plan => Leg.Plan;
+        public ref LegState State => ref Leg.State;
+        public IslandView Island { get; private set; }
+
+        /// Longest time spent building land in one frame, in milliseconds: at first behind the dip between scenes, and after that.
+        const double HiddenMs = 7.0, BuildMs = 2.0;
+        const float Swell = 0.42f, Sheltered = 0.15f;
+
+        LegState word; LegAsk mine; readonly Queue<LegAsk> asked = new Queue<LegAsk>();
+        readonly Stopwatch clock = new Stopwatch(); float age, last0, last1, reach = LegPlan.ArmReach; bool wasAground;
+        readonly Floater[] floaters = new Floater[LegState.MostPieces]; readonly List<Object> made = new List<Object>();
+
+        // ------------------------------------------------------------ beginning and end
+
+        /// Alone or as host. haul: ids aboard; left: ids that went down with her.
+        public static LegSea Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew) => Open(Leg.Lead(seed, haul, left, crew));
+        /// Guest, once the first word has come.
+        public static LegSea Follow(in LegState first) => Open(Leg.Follow(first));
+
+        static LegSea Open(Leg leg)
+        {
+            if (Current != null) Current.End();
+            var s = new GameObject("First leg").AddComponent<LegSea>(); Current = s;
+            s.Leg = leg; s.word = LegState.New(); s.transform.position = leg.Plan.Origin;
+            s.Island = IslandView.Create(leg.Plan.Island, leg.Plan.Shape, s.transform);
+            for (int i = 0; i < leg.State.PieceCount; i++) s.floaters[i] = new Floater(s, i);
+            s.LayPrompts();
+            Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
+            s.Put(true);
+            return s;
+        }
+
+        /// Everything it made goes with it, and the sky is the ship's again.
+        public void End()
+        {
+            if (Current == this) Current = null;
+            Look.StormOverride = Look.RainOverride = null; Look.SunOverride = null; Look.Cut();
+            foreach (var f in floaters) f?.Drop();
+            foreach (var o in made) if (o != null) Destroy(o);
+            made.Clear(); gameObject.SetActive(false); Destroy(gameObject);
+        }
+
+        // ------------------------------------------------------------ what this captain does
+
+        /// Held things, every frame.
+        public void Row(bool aboard, bool paddling, int side, float push, float turn) { mine.Aboard = aboard; mine.Paddling = paddling; mine.Side = (sbyte)side; mine.Push = push; mine.Turn = turn; }
+        /// Something asked for once.
+        public void Ask(LegDeed deed, int which = 0) { if (asked.Count < 8) asked.Enqueue(new LegAsk { Deed = deed, Which = (byte)which }); }
+
+        /// How far through the stroke this captain is, and how much of one it is.
+        public float Stroke => Net.Duo.Me == 1 ? State.Stroke1 : State.Stroke0;
+
+        // ------------------------------------------------------------ every frame
+
+        public void Tick(float dt)
+        {
+            age += dt;
+            var ask = mine; if (asked.Count > 0) { var a = asked.Dequeue(); ask.Deed = a.Deed; ask.Which = a.Which; }
+            Net.Duo.Ask(ask);
+            if (Leg.Leads)
+            {
+                Leg.Do(ask, 0);
+                while (Net.Duo.FriendDeed(out var f)) Leg.Do(f, 1);
+                Leg.Step(dt, ask, Net.Duo.FriendRow);
+                Net.Duo.ShowLeg(State);
+            }
+            else if (Net.Duo.Leg(ref word)) Leg.Show(word);
+            Put(false);
+            Weather();
+            for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
+            reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
+            Splashes();
+            clock.Restart(); Island.Watch(0f); Island.Work(clock, age < 0.35f ? HiddenMs : BuildMs);
+        }
+
+        void Put(bool cut)
+        {
+            float off = Chart2.Dist(State.At, Plan.Island.At);
+            ShipMotion.OpenSea(Mathf.Lerp(Sheltered, Swell, Chart2.Smooth01((off - 65f) / 90f)));
+            var raft = Raft.Current; if (raft == null) return;
+            raft.Sail(Plan.World(State.At), State.Heading, State.Aground, Plan.Under(State.At, State.Heading), cut);
+        }
+
+        /// A clear morning. The sun stands to one side of the way ahead and climbs a little.
+        void Weather()
+        {
+            var flat = Chart2.Dir(Plan.Chart.FirstHeading + 112f); float up = Mathf.Lerp(0.36f, 0.75f, Mathf.Clamp01(State.Time / 900f));
+            Look.SunOverride = new Vector3(flat.x, up, flat.y).normalized;
+        }
+
+        /// Height of the water here, waves and all.
+        public float SeaAt(Vector3 world) => ShipMotion.SeaLevel + ShipMotion.WaveHeight(world.x, world.z, ShipMotion.SeaTime);
+
+        /// Each blade going in, and her underside meeting the sand.
+        void Splashes()
+        {
+            Blade(0, State.Stroke0, State.Effort0, ref last0); Blade(1, State.Stroke1, State.Effort1, ref last1);
+            if (State.Aground && !wasAground) { Sfx.PlayAt("land_raft", Links.Raft != null ? Links.Raft.Transform.position : Vector3.zero, 0.5f); if (OnRaft) Links.Shake(0.15f, Raft.Current.transform.position); }
+            wasAground = State.Aground;
+        }
+
+        void Blade(int who, float phase, float effort, ref float last)
+        {
+            bool dips = last < 0.08f != phase < 0.08f && phase < 0.5f && effort > 0.25f; last = phase;
+            if (!dips || State.Aground) return;
+            IPlayer p = who == Net.Duo.Me ? Links.Player : Net.Duo.Friend; if (p == null || p.Transform == null) return;
+            var at = p.Transform.position + p.Transform.forward * 0.95f; at.y = SeaAt(at);
+            Sfx.PlayAt("splash_small", at, 0.4f * effort);
+            if (who == Net.Duo.Me) Controls.Rumble(0.10f * effort, 0.05f, 0.18f);
+        }
+
+        // ------------------------------------------------------------ things to use
+
+        static bool Aboard(string id) { var c = Links.Raft?.Cargo; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i].Id == id) return true; return false; }
+
+        static bool OnRaft => Captain.Instance != null && Captain.Instance.OnRaft;
+        Transform water, food; float look;
+
+        void LayPrompts()
+        {
+            for (int i = 0; i < Plan.Spots.Length; i++)
+            {
+                int n = i; var spot = Plan.Shape.Spots[Plan.Spots[i]]; if (spot.Kind == SpotKind.Wood) continue; // the driftwood is carried, once there's a fire to carry it to
+                bool spring = spot.Kind == SpotKind.Spring; var at = Island.transform.TransformPoint(spot.At) + Vector3.up * (spring ? 0.5f : 0.9f);
+                Thing(spring ? "Drink" : "Pick fruit", () => at, 2.3f, p => State.Spots[n] > 0 && (spring ? State.Water < 0.97f : State.Food < 0.97f), p => { Ask(LegDeed.Spot, n); Sfx.PlayAt(spring ? "splash_small" : "grab", at, 0.5f); });
+            }
+            Thing("Drink", () => Stored(ref water, "water", "barrel", "sea_cask"), 1.5f, p => State.Water < 0.6f && State.Drinks > 0 && OnRaft, p => { Ask(LegDeed.Drink); Sfx.PlayAt("grab", p.Transform.position, 0.6f); });
+            Thing("Eat", () => Stored(ref food, "hardtack", "limes", "sea_crate"), 1.5f, p => State.Food < 0.6f && State.Meals > 0 && OnRaft, p => { Ask(LegDeed.Eat); Sfx.PlayAt("grab", p.Transform.position, 0.6f); });
+            Thing("Push off", ByTheSide, 1.5f, p => State.Aground && !OnRaft && !p.InWater, p => { Ask(LegDeed.PushOff); Sfx.PlayAt("land_raft", p.Transform.position, 0.6f); Captain.Instance.ClimbAboard(); });
+        }
+
+        internal LegThing Thing(string words, System.Func<Vector3> at, float reach, System.Func<IPlayer, bool> can, System.Action<IPlayer> use)
+        {
+            var g = new GameObject(words); g.transform.SetParent(transform, false); var t = g.AddComponent<LegThing>(); t.Words = words; t.At = at; t.Reach = reach; t.Can = can; t.Did = use; return t;
+        }
+
+        /// Where the food or the water stands on the raft.
+        Vector3 Stored(ref Transform at, string a, string b, string c)
+        {
+            var raft = Raft.Current; if (raft == null) return Vector3.zero;
+            if (at == null || (look -= Time.deltaTime) < 0f)
+            {
+                look = 1f; at = null;
+                foreach (var i in raft.GetComponentsInChildren<ItemObject>()) if (i.Def != null && (i.Def.Id == a || at == null && (i.Def.Id == b || i.Def.Id == c))) at = i.transform;
+            }
+            return (at != null ? at.position : raft.transform.position) + Vector3.up * 0.5f;
+        }
+
+        /// The nearest place to put a shoulder to her.
+        static Vector3 ByTheSide()
+        {
+            var raft = Raft.Current; var me = Links.Player; if (raft == null || me == null) return Vector3.zero;
+            var l = raft.transform.InverseTransformPoint(me.Transform.position); var h = ShipLayout.RaftSize * 0.5f;
+            return raft.transform.TransformPoint(new Vector3(Mathf.Clamp(l.x, -h.x, h.x), 0.25f, Mathf.Clamp(l.z, -h.y, h.y)));
+        }
+
+        /// Swimming off for ever gets nobody anywhere: far from the island the water carries them back.
+        public Vector3 Homeward(Vector3 at)
+        {
+            var off = Plan.OnChart(at) - Plan.Island.At; float d = off.magnitude; if (d < 440f) return Vector3.zero;
+            return new Vector3(-off.x, 0f, -off.y) * (Mathf.Min(7f, (d - 440f) * 0.2f) / d);
+        }
+
+        // ------------------------------------------------------------ what floats
+
+        static readonly ItemDef Cask = Def("sea_cask", "Cask", 0.55f, 0.6f, 0.7f, "8a5a34"), Crate = Def("sea_crate", "Crate", 0.6f, 0.55f, 0.75f, "a5794a"), Plank = Def("sea_plank", "Plank", 0.3f, 0.08f, 1.8f, "b88a56");
+        static ItemDef Def(string id, string name, float x, float y, float z, string tint) { ColorUtility.TryParseHtmlString("#" + tint, out var c); return new ItemDef { Id = id, Name = name, Size = ItemSize.Small, Bounds = new Vector3(x, y, z), Tint = c, Use = "" }; }
+
+        /// One thing on the water, until it's on the raft.
+        sealed class Floater
+        {
+            readonly LegSea sea; readonly int n; readonly ItemDef def; readonly ItemObject item; readonly LegThing prompt; Vector3 at; float pulled = -1f; bool done;
+
+            public Floater(LegSea s, int i)
+            {
+                sea = s; n = i; byte kind = s.State.Pieces[i].Kind;
+                def = kind == LegPlan.Cask ? Cask : kind == LegPlan.Crate ? Crate : kind == LegPlan.Plank ? Plank : ItemCatalog.All[Mathf.Clamp(kind - LegPlan.FirstItem, 0, ItemCatalog.All.Count - 1)];
+                bool own = kind < LegPlan.FirstItem; var g = new GameObject("afloat " + def.Id); g.transform.SetParent(s.transform, false);
+                Art.Spawn(own ? def.Id : "item_" + def.Id, g.transform, def.Bounds, def.Tint, new Vector3(0f, def.Bounds.y * 0.5f, 0f));
+                var body = g.AddComponent<Rigidbody>(); body.isKinematic = true; body.interpolation = RigidbodyInterpolation.None;
+                item = g.AddComponent<ItemObject>(); item.Def = def; item.Body = body; item.Held = true; // not for the hands: it goes straight aboard
+                Ride(0f);
+                prompt = s.Thing(def.Name, () => item.transform.position + Vector3.up * (def.Bounds.y + 0.2f), 2f, p => !done && s.State.Pieces[n].Bit == LegBit.Afloat && OnRaft, p => { s.Ask(LegDeed.Reach, n); Sfx.PlayAt("grab", p.Transform.position, 0.7f); });
+                if (s.State.Pieces[i].Bit == LegBit.Aboard) Stow();
+            }
+
+            public void Tick(float dt)
+            {
+                if (done) return;
+                prompt.Reach = sea.reach;
+                if (sea.State.Pieces[n].Bit == LegBit.Afloat) { Ride(dt); return; }
+                // Drawn in over the water to her side, and then up.
+                if (pulled < 0f) { pulled = 0f; Sfx.PlayAt("splash_small", at, 0.5f); }
+                pulled += dt; var raft = Raft.Current.transform; var h = ShipLayout.RaftSize * 0.5f; var l = raft.InverseTransformPoint(at);
+                var side = raft.TransformPoint(new Vector3(Mathf.Clamp(l.x, -h.x, h.x), 0f, Mathf.Clamp(l.z, -h.y, h.y))); side.y = at.y;
+                at = Vector3.MoveTowards(at, side, Mathf.Min(6.5f, 1.5f + 9f * pulled) * dt); at.y = sea.SeaAt(at);
+                item.transform.position = at - Vector3.up * (def.Bounds.y * 0.35f);
+                if ((new Vector2(at.x, at.z) - new Vector2(side.x, side.z)).sqrMagnitude < 0.12f || pulled > 2.5f) { Sfx.PlayAt("splash_small", at, 0.6f); Stow(); }
+            }
+
+            void Ride(float dt)
+            {
+                float t = sea.State.Time; at = sea.Plan.World(sea.Plan.PieceAt(n, t)); at.y = sea.SeaAt(at);
+                float ahead = sea.SeaAt(at + Vector3.forward * 0.5f), across = sea.SeaAt(at + Vector3.right * 0.5f);
+                var up = new Vector3(at.y - across, 0.5f, at.y - ahead).normalized;
+                bool cask = def == Cask; // on its side, rolling a little
+                item.transform.SetPositionAndRotation(at - Vector3.up * (cask ? 0f : def.Bounds.y * 0.4f), Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, sea.Plan.PieceYaw(n, t), 0f) * (cask ? Quaternion.Euler(0f, 0f, 78f + 14f * Mathf.Sin(t * 0.9f + n)) : Quaternion.identity));
+            }
+
+            void Stow() { done = true; item.Held = false; if (Raft.Current != null) Raft.Current.Take(item); }
+
+            public void Drop() { if (item != null) { item.gameObject.SetActive(false); Destroy(item.gameObject); } }
+        }
+    }
+
+    /// A thing to use at sea or ashore, which needs no collider and says for itself from how far off it can be had.
+    public sealed class LegThing : MonoBehaviour, IInteractable, IReachable
+    {
+        internal string Words; internal System.Func<Vector3> At; internal System.Func<IPlayer, bool> Can; internal System.Action<IPlayer> Did;
+        public float Reach { get; internal set; }
+        public string Prompt => Words;
+        public Vector3 PromptPoint => At();
+        public float HoldSeconds => 0f;
+        public bool CanUse(IPlayer p) => Can(p);
+        public void Use(IPlayer p) => Did(p);
+    }
+}

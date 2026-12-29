@@ -3,7 +3,9 @@ using UnityEngine;
 
 namespace Ahoy
 {
-    public enum RunState { Title, Prelude, Scramble, Leap, Aboard, Drowned, Haul }
+    public enum RunState { Title, Prelude, Scramble, Leap, Aboard, Drowned, Haul,
+        /// After the haul: on the raft, in open water. The ship is put away.
+        Sea }
 
     /// Times on the 60 second clock (seconds elapsed).
     public static class RunClock
@@ -42,6 +44,10 @@ namespace Ahoy
         public static Action RequestStart = () => { };
         public static Action RequestRestart = () => { };
         public static Action RequestTitle = () => { };
+        /// From the haul screen out to sea. Does nothing unless CanSail.
+        public static Action RequestSail = () => { };
+        /// Whether there is any setting sail from here: the raft has someone on it, and it's this PC's to say.
+        public static Func<bool> CanSail = () => false;
 
         public static void SetState(RunState s) { if (s == State) return; State = s; StateChanged?.Invoke(s); }
         public static void Fire(Hazard h) => HazardFired?.Invoke(h);
@@ -52,7 +58,7 @@ namespace Ahoy
         {
             State = RunState.Title; Elapsed = -99f; Attempt = 0; Paused = MenuOpen = false;
             StateChanged = null; HazardFired = null; Restarting = null;
-            RequestStart = RequestRestart = RequestTitle = () => { };
+            RequestStart = RequestRestart = RequestTitle = RequestSail = () => { }; CanSail = () => false;
         }
     }
 }

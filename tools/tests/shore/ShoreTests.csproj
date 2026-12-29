@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The captain's own movement on the raft, in the water and on the island: BaseOut=<temp folder> dotnet run -c Release, then seeds and the first one
+       The game's real CaptainMotor, Raft, LegSea and rules on the stand-in engine of tools/tests/duo, with a simple ground (Ground.cs):
+       the island's height and the raft's boards. Not in it: Unity's own physics, trees and rocks to bump into, input, camera, looks. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);GROUND</DefineConstants>
+    <NoWarn>CS8632;CS0649;CS0169;CS0414;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../duo/Engine.cs;../duo/EngineMaths.cs;../duo/Standins.cs;../duo/SeaBot.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Items/**/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Ship/**/*.cs" Exclude="../../../Assets/Scripts/Ship/CrewBody.cs" />
+    <Compile Include="../../../Assets/Scripts/Net/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Net/Logic/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/**/*.cs" Exclude="../../../Assets/Scripts/Sea/IslandView.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Logic/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/CaptainMotor.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/CaptainHands.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/CaptainPose.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/CarryPose.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/FriendCaptain.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/PaddlePose.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/ShipProbe.cs" />
+  </ItemGroup>
+</Project>

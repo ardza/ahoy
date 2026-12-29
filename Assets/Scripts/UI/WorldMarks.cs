@@ -26,7 +26,7 @@ namespace Ahoy.UI
         public void Tick(float dt)
         {
             var p = Links.Player;
-            bool play = Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Prelude;
+            bool play = Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Prelude || Run.State == RunState.Sea;
             var f = play && p != null ? p.Focus : null;
             if (f is Object o && o == null) f = null; // destroyed since last frame
             bool ready = false; Vector2 at = Vector2.zero;

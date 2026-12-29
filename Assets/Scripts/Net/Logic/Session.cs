@@ -91,6 +91,7 @@ namespace Ahoy.Net
             TickClocks(dt);
             if (IsHost) TakeOverStrays(dt);
             StepTracks(dt);
+            StepLeg(dt);
             if (FriendHere) Speak(dt);
             else if (IsHost) SettleUp();
             if (Phase != SessionPhase.Alone && Phase != SessionPhase.Ended) _link.Flush();
@@ -170,6 +171,7 @@ namespace Ahoy.Net
             if (IsHost) SettleUp();
             if (Due(ref _captainIn, dt, CaptainEvery)) SendCaptain();
             if (Due(ref _bodiesIn, dt, BodiesEvery)) SendBodies();
+            SpeakOfLeg(dt);
             if (IsHost && Due(ref _pulseIn, dt, PulseEvery)) SendPulse();
             if (Due(ref _pingIn, dt, PingEvery)) { _w.Begin(Msg.Ping); _w.UInt(Stamp); SendLatest(); }
             if (_dropped) { _dropped = false; Part(Fault.LostTouch, true); }
@@ -199,6 +201,8 @@ namespace Ahoy.Net
                 if (!SendReliable()) return true;
                 Go(SessionPhase.Together);
                 if (_truth.Fates[1] == Fate.Absent || _truth.Stage == Stage.Lobby) _truth.Fates[1] = Fate.Watching;
+                // At sea there is no waiting for the next one: they come straight aboard, if there's a place.
+                if (_truth.Stage == Stage.Sea) _truth.Fates[1] = _truth.RoomForFriend ? Fate.Playing : Fate.Watching;
                 StartSpeaking();
                 SendState(true);
                 FriendCame?.Invoke();
@@ -244,6 +248,9 @@ namespace Ahoy.Net
                 case Msg.Op: return IsHost && ReadOp();
                 case Msg.Again: if (!IsHost || !_r.Done) return false; _askedAgain = true; return true;
                 case Msg.State: return !IsHost && ReadState(false);
+                case Msg.Leg: return !IsHost && ReadLeg();
+                case Msg.Row: return IsHost && ReadRow();
+                case Msg.Deed: return IsHost && ReadDeed();
                 case Msg.Pulse: return !IsHost && ReadPulse();
                 default: return false;
             }

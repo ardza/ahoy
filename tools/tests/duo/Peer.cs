@@ -29,6 +29,7 @@ public static class Peer
         switch (what)
         {
             case "host": Together.Host(_pipe); break; case "join": Together.Join(_pipe, "TEST"); break; case "leave": Together.Leave(); break;
+            case "sea": Ahoy.AtSea.OpenSea.Enabled = true; break; case "nosea": Ahoy.AtSea.OpenSea.Enabled = false; break; case "sail": Run.RequestSail(); break; case "idle": Captain.Idle = true; break; case "busy": Captain.Idle = false; break; case "again": Captain.Instance.AtSeaAgain(); break;
             case "begin": Together.Begin(); break; case "solo": Run.RequestStart(); break; case "restart": Run.RequestRestart(); break; case "title": Run.RequestTitle(); break;
             default: Captain.Plan = what; break;
         }
@@ -47,6 +48,18 @@ public static class Peer
             case "survived": return HaulResult.Survived + ""; case "result": return HaulResult.Survived + " " + HaulResult.Score + " " + HaulResult.LeftBehind; case "ending": return HaulResult.Ending + ""; case "score": return HaulResult.Score + "";
             case "fates": return Duo.On ? string.Join(",", Duo.World.Fates) : ""; case "did": return $"took {c.Took} missed {c.Lost} threw {c.Threw}"; case "objects": return Resources_Count() + ""; case "mates": return Duo.On ? string.Join(",", Duo.World.Mates.Select(m => m.Phase)) : ""; case "spot": return V(c.transform.position);
             case "away": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.Mind.Away).Select(f => f.Mind.Id));
+            case "cansail": return Run.CanSail() + ""; case "atsea": return ShipMotion.AtSea + "";
+            case "ship": return string.Join(" ", RunDirector.Current.transform.Cast<Transform>().Select(t => t.name + (t.gameObject.activeSelf ? "" : ":off")).OrderBy(x => x));
+            case "tidy": return $"{ShipMotion.AtSea} {Look.SunOverride == null && Look.StormOverride == null && Look.RainOverride == null} {Ahoy.AtSea.LegSea.Current == null} {Raft.Current.Cargo.Count} {Raft.Current.GetComponentsInChildren<ItemObject>(true).Count(i => !i.gameObject.Dead)}";
+            case "legat": { var l = Ahoy.AtSea.LegSea.Current; return l == null ? "" : $"{l.State.At.x:R} {l.State.At.y:R} {l.State.Heading:R}"; }
+            case "leg": { var l = Ahoy.AtSea.LegSea.Current; if (l == null) return ""; var g = l.State; return string.Join("", g.Pieces.Take(g.PieceCount).Select(x => x.Kind + (x.Bit == 0 ? "-" : "+" + x.By) + " ")) + "/ " + string.Join(" ", g.Spots.Take(g.SpotCount)) + " / " + g.Drinks + " " + g.Meals + " " + g.Planks + " " + g.Wood; }
+            case "seed": return Ahoy.AtSea.LegSea.Current?.State.Seed + ""; case "aground": return Ahoy.AtSea.LegSea.Current?.State.Aground + ""; case "part": return c.Leg + ""; case "onraft": return c.OnRaft + ""; case "did_": return $"used {c.Used} rowed {c.Rowed:0}s";
+            case "legtime": return (Ahoy.AtSea.LegSea.Current?.State.Time ?? 0f).ToString("R"); case "speed": return (Ahoy.AtSea.LegSea.Current?.State.Velocity.magnitude ?? 0f).ToString("R");
+            case "isle": { var l = Ahoy.AtSea.LegSea.Current; return l == null ? "0" : Ahoy.AtSea.Chart2.Dist(l.State.At, l.Plan.Island.At).ToString("R"); }
+            case "meon": { var p = c.OnRaft ? Raft.Current.transform.InverseTransformPoint(c.transform.position) : c.transform.position; return $"{(c.OnRaft ? 1 : 0)} {p.x:R} {p.y:R} {p.z:R} {(c.OnRaft ? c.transform.eulerAngles.y - Raft.Current.transform.eulerAngles.y : c.transform.eulerAngles.y):R}"; }
+            case "friendon": { var f = Duo.Friend; if (f == null) return ""; var p = f.Aboard ? Raft.Current.transform.InverseTransformPoint(f.transform.position) : f.transform.position; return $"{(f.Aboard ? 1 : 0)} {p.x:R} {p.y:R} {p.z:R} {(f.Aboard ? f.transform.eulerAngles.y - Raft.Current.transform.eulerAngles.y : f.transform.eulerAngles.y):R}"; }
+            case "attempt": return Duo.On ? Duo.World.Attempt + "" : "";
+            case "aboutship": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.transform.localScale.x > 0f).Select(f => f.Mind.Id).OrderBy(x => x));
             case "crewstate": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Select(f => f.Mind.Id + ":" + f.Mind.Now.Phase).OrderBy(x => x));
         }
         return "?";

@@ -89,6 +89,7 @@ namespace Ahoy
             // Graphics drivers can drop these when the window changes; paint afresh if so.
             for (int i = 0; i < 3; i++) if (!_maps[i].IsCreated()) { _maps[i].Create(); _strip = -1; }
 
+            if (Look.Recut) { Look.Recut = false; _strip = -1; }
             if (_strip < 0)
             {
                 Freeze(g);

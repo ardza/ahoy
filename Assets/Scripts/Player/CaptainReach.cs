@@ -90,7 +90,7 @@ namespace Ahoy
             {
                 if (!use.CanUse(who)) return;
                 // Jobs and people come before loose cargo lying next to them.
-                float s = Score(chest, feet, facing, view, use.PromptPoint, b, t, 5.4f); // high enough for someone up the mast
+                float s = Score(chest, feet, facing, view, use.PromptPoint, b, t, 5.4f, use is IReachable r ? r.Reach : Reach); // high enough for someone up the mast
                 if (s <= 0f) return;
                 s += 0.35f + (ReferenceEquals(use, keep) ? Sticky : 0f);
                 if (s > bestScore) { bestScore = s; best = use; bestItem = null; }
@@ -103,19 +103,19 @@ namespace Ahoy
         static bool Dead(IInteractable i) => i == null || (i is Object o && o == null);
 
         /// 0 = out of the question. Nearer and more in front is better.
-        static float Score(Vector3 chest, Vector3 feet, Vector3 facing, Vector3 view, Vector3 point, Bounds b, Transform t, float highest)
+        static float Score(Vector3 chest, Vector3 feet, Vector3 facing, Vector3 view, Vector3 point, Bounds b, Transform t, float highest, float reach = Reach)
         {
             var near = b.size.sqrMagnitude > 0f ? b.ClosestPoint(chest) : point;
             var flat = near - chest; float rise = near.y - feet.y; flat.y = 0f;
             float d = flat.magnitude;
-            if (d > Reach || rise < -1.1f || rise > highest) return 0f;
+            if (d > reach || rise < -1.1f || rise > highest) return 0f;
             // At your feet, direction hardly matters.
             var to = point - chest; to.y = 0f;
             float front = to.sqrMagnitude < 0.04f ? 1f : Mathf.Max(Vector3.Dot(to.normalized, facing), Vector3.Dot(to.normalized, view) * 0.85f);
             float loose = 1f - Mathf.InverseLerp(0.3f, 1.1f, d);
             if (front < Mathf.Lerp(0.1f, -0.8f, loose)) return 0f;
             if (ShipProbe.Blocked(chest, point, t)) return 0f;
-            return 0.2f + (1f - d / Reach) * 1.2f + (front + 1f) * 0.6f;
+            return 0.2f + (1f - d / reach) * 1.2f + (front + 1f) * 0.6f;
         }
     }
 }

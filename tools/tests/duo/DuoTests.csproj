@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Plays whole runs for two, without Unity or a network: BaseOut=<temp folder> dotnet run -c Release (in tools/tests/duo)
        The game's own code, loaded twice, each copy with its own statics, on a small stand-in for the engine (Engine*.cs).
-       Not in it: the real physics, the captain's own movement, the camera, the screens, sound and Look. -->
+       Not in it: the real physics, the island's ground, the captain's own movement, the camera, the screens, sound and Look. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
@@ -15,12 +15,14 @@
     <Compile Include="../../../Assets/Scripts/Items/**/*.cs" />
     <Compile Include="../../../Assets/Scripts/Ship/**/*.cs" Exclude="../../../Assets/Scripts/Ship/CrewBody.cs" />
     <Compile Include="../../../Assets/Scripts/Net/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/**/*.cs" Exclude="../../../Assets/Scripts/Sea/IslandView.cs" />
     <Compile Include="../../../Assets/Scripts/Net/Logic/*.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Logic/*.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CaptainHands.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CaptainPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CarryPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/FriendCaptain.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/PaddlePose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/ShipProbe.cs" />
   </ItemGroup>
 </Project>

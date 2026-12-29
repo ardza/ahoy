@@ -40,6 +40,16 @@ Main menu: Play, Play together, Settings, Quit. Play together: Host, or Join.
 - If the guest drops out, the host carries on alone and what the guest held falls to the deck. If the host drops out, the guest gets a short message and the menu.
 - Second captain: same model, different coat and hat colours, so you can tell who is who at thirty metres.
 
+## Two at sea
+
+- Only the host steps the voyage. Twenty times a second it sends the whole of `LegState`, so a lost message costs nothing. The guest sends what it holds
+  (paddling, rope) as often as it can, and what it does once (reach, eat, push off) so that it is sure to arrive.
+- The guest's own paddling moves the raft at once: from the host's last word it works forward to now with its own strokes, and slides out any difference.
+- Captains on the raft are sent by their place and facing on it, so both stand still on the same moving deck.
+- The friend can join in the middle of it, unless all three crew are aboard: then they wait at the menu for the next run.
+- If the line goes quiet, held paddling stops after half a second. If the friend leaves, the other sails on alone.
+- A change to any message raises `Protocol.Version`. Different versions refuse each other with a plain message.
+
 ## Shape of the code
 
 - `Assets/Scripts/Net/Logic`: messages, snapshots, clock steering, smoothing, item claims, session steps. No Unity services, no scene access. Fully tested without Unity.

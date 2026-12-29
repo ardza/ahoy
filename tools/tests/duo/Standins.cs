@@ -19,7 +19,7 @@ namespace Ahoy
 
     /// A captain who knows no walls and plays by rote, with the game's real hands.
     [DefaultExecutionOrder(50)]
-    public sealed class Captain : MonoBehaviour, IPlayer
+    public sealed partial class Captain : MonoBehaviour, IPlayer
     {
         public static Captain Instance; internal int Warps; public CaptainHands Hands; public static string Plan = "early"; public static int Seed;
         readonly System.Random _rng = new System.Random(Seed); Vector3 _v; bool _control = true, _swim, _raft; float _stumble, _wait, _busy; ItemObject _goal; Lashing _knot; int _mate; public int Lost, Took, Threw;
@@ -27,7 +27,7 @@ namespace Ahoy
         void Awake() { Instance = this; Links.Player = this; var cc = gameObject.AddComponent<CharacterController>(); Hands = new CaptainHands(cc); var p = new GameObject("body").transform; p.SetParent(transform, false); Hands.Attach(new CaptainStandIn(p)); Run.Restarting += () => { Hands.Forget(); _goal = null; _mate = 0; Warps++; Teleport(Duo.StartSpot, 180f); }; }
         public void Stumble(Vector3 i, float s) { _v += i; _stumble = Mathf.Max(_stumble, s); Hands.DropHands(_v, _raft, 1f); }
         public void ControlEnabled(bool on) => _control = on; public void Teleport(Vector3 p, float yaw) { transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0)); _v = default; Warps++; } public void DropAll() => Hands.DropAll(_v, _raft, 1f);
-        internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Speed = _v.magnitude; Hands.Tell(ref s); }
+        internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Speed = _v.magnitude; TellPaddle(ref s); Hands.Tell(ref s); }
         static float Up(ItemDef d) => d.Bounds.y * 0.5f;
 
         void Update()
@@ -36,11 +36,11 @@ namespace Ahoy
             var raft = Raft.Current; var p = transform.position; bool was = _raft;
             if (Run.State == RunState.Aboard) { transform.position = raft.transform.TransformPoint(RaftRules.CaptainSeat(Duo.Me)); _raft = true; _v = default; return; }
             if (was) p += raft.Deck.DeltaAt(p);
-            Vector3 want = default; if (_stumble > 0) _stumble -= dt; else if (_control && !Run.MenuOpen && (Run.State == RunState.Scramble || Run.State == RunState.Leap)) want = Think(ref p, dt);
+            Vector3 want = default; if (_stumble > 0) _stumble -= dt; else if (_control && !Run.MenuOpen && (Run.State == RunState.Scramble || Run.State == RunState.Leap)) want = Think(ref p, dt); else if (Run.State == RunState.Sea) want = Sail(ref p, dt);
             if (_stumble <= 0) { _v.x = want.x; _v.z = want.z; }
-            _v.y += -9.8f * dt; p += _v * dt; bool over = raft.Contains(p, 0f);
-            float floor = over ? raft.transform.TransformPoint(raft.transform.InverseTransformPoint(p) is var q ? new Vector3(q.x, 0, q.z) : default).y : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y + 0.7f) : -1000f, sea = ShipSolids.SeaHeight(p.x, p.z) - 1.1f;
-            _raft = false; _swim = false; if (p.y <= floor) { p.y = floor; _v.y = 0; _raft = over; } else if (p.y < sea && !over && !ShipSolids.OverHull(p)) { p.y = sea; _v.y = 0; _swim = true; } transform.position = p; if (want.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(new Vector3(want.x, 0, want.z));
+            _v.y += -9.8f * dt; p += _v * dt; bool over = raft.Contains(p, 0f), out_ = ShipMotion.AtSea && Ahoy.AtSea.LegSea.Current != null;
+            float floor = over ? raft.transform.TransformPoint(raft.transform.InverseTransformPoint(p) is var q ? new Vector3(q.x, 0, q.z) : default).y : out_ ? Ground(p) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y + 0.7f) : -1000f, sea = (out_ ? Ahoy.AtSea.LegSea.Current.SeaAt(p) : ShipSolids.SeaHeight(p.x, p.z)) - 1.1f;
+            _raft = false; _swim = false; if (p.y <= floor) { p.y = floor; _v.y = 0; _raft = over; } else if (p.y < sea && !over && (out_ || !ShipSolids.OverHull(p))) { p.y = sea; _v.y = 0; _swim = true; } transform.position = p; if (want.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(new Vector3(want.x, 0, want.z));
         }
         Vector3 To(Vector3 p, Vector3 to, float pace = 5.5f) { var d = to - p; d.y = 0; return d.magnitude < 0.05f ? default : d.normalized * Mathf.Min(pace, d.magnitude * 8f); }
 

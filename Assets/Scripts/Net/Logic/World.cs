@@ -7,9 +7,9 @@ namespace Ahoy.Net
     /// Flying: thrown and still in the air, moved by Who. Aboard: on the raft, in the order they came. Sunk: gone.
     public enum Place : byte { Lashed, Loose, Held, Flying, Aboard, Sunk }
 
-    public enum Stage : byte { Lobby, Prelude, Scramble, Leap, Haul }
+    public enum Stage : byte { Lobby, Prelude, Scramble, Leap, Haul, Sea }
 
-    /// Watching: came in after the run began, and plays from the next one.
+    /// Watching: came in after the run began, and plays from the next one. Playing, at sea: on the voyage.
     public enum Fate : byte { Absent, Watching, Playing, Aboard, Swam, Lost }
 
     public enum MatePhase : byte { Waiting, Going, Aboard, Lost }
@@ -37,7 +37,7 @@ namespace Ahoy.Net
         {
             w.Byte((byte)((int)Place | Who << 4)); w.Byte(Turn);
             if (Place == Place.Aboard) w.Byte(Order);
-            if (Place == Place.Lashed || Place == Place.Loose || Place == Place.Flying) { w.Pos(Pos); w.Rot(Rot); }
+            if (Place == Place.Lashed || Place == Place.Loose || Place == Place.Flying) { w.Far(Pos); w.Rot(Rot); }
             if (Place == Place.Loose || Place == Place.Flying) w.Vel(Vel);
         }
 
@@ -49,7 +49,7 @@ namespace Ahoy.Net
             if (place > (int)Place.Sunk || (owned ? who > 1 : who != Nobody)) { r.Fail(); return default; }
             t.Turn = r.Byte();
             if (t.Place == Place.Aboard) t.Order = r.Byte();
-            if (t.Place == Place.Lashed || t.Place == Place.Loose || t.Place == Place.Flying) { t.Pos = r.Pos(); t.Rot = r.Rot(); }
+            if (t.Place == Place.Lashed || t.Place == Place.Loose || t.Place == Place.Flying) { t.Pos = r.Far(); t.Rot = r.Rot(); }
             if (t.Place == Place.Loose || t.Place == Place.Flying) t.Vel = r.Vel();
             return t;
         }
@@ -70,11 +70,11 @@ namespace Ahoy.Net
         public Fate Fate;
         internal uint Id;
 
-        internal void Write(Writer w, byte run) { w.Begin(Msg.Op); w.Byte(run); w.UInt(Id); w.Byte((byte)Kind); w.Byte(Index); w.Byte((byte)Fate); w.Pos(Pos); w.Vel(Vel); w.Rot(Rot); }
+        internal void Write(Writer w, byte run) { w.Begin(Msg.Op); w.Byte(run); w.UInt(Id); w.Byte((byte)Kind); w.Byte(Index); w.Byte((byte)Fate); w.Far(Pos); w.Vel(Vel); w.Rot(Rot); }
         internal static bool Read(Reader r, out byte run, out Op o)
         {
             o = default; run = r.Byte(); o.Id = r.UInt(); o.Kind = (OpKind)r.Byte((int)OpKind.Finish); o.Index = r.Byte(); o.Fate = (Fate)r.Byte((int)Fate.Lost);
-            o.Pos = r.Pos(); o.Vel = r.Vel(); o.Rot = r.Rot();
+            o.Pos = r.Far(); o.Vel = r.Vel(); o.Rot = r.Rot();
             return r.Done;
         }
     }
@@ -86,7 +86,7 @@ namespace Ahoy.Net
     public sealed class World
     {
         /// Things and crew this can hold: more than the ship has, and few enough that all of it fits one message.
-        public const int MostThings = 40, MostMates = 8;
+        public const int MostThings = 36, MostMates = 8;
         /// Crew the raft takes, and what one captain can carry: two hands and three pockets.
         public const int MateSeats = 2, Hands = 5;
 
@@ -119,6 +119,8 @@ namespace Ahoy.Net
         // ------------------------------------------------------------------ what it adds up to
 
         public bool Underway => Stage == Stage.Prelude || Stage == Stage.Scramble || Stage == Stage.Leap;
+        /// Things can be picked up, thrown and stowed: on the ship, and again ashore.
+        public bool InPlay => Underway || Stage == Stage.Sea;
         public static bool Made(Fate f) => f == Fate.Aboard || f == Fate.Swam;
         public bool AnyoneMade => Made(Fates[0]) || Made(Fates[1]);
         /// Nobody is still at it: time to show the haul.
@@ -127,6 +129,8 @@ namespace Ahoy.Net
         public int MatesSaved { get { int n = 0; foreach (var m in Mates) if (m.Phase == MatePhase.Aboard) n++; return n; } }
         /// One for each thing and each person, if either captain is there to tell of it.
         public int Score => AnyoneMade ? Saved + MatesSaved : 0;
+        /// Four people fit on the raft, so a friend can only come along if no more than two of the crew have.
+        public bool RoomForFriend => MatesSaved <= MateSeats;
         public int Carrying(int who) { int n = 0; foreach (var t in Things) if (t.Place == Place.Held && t.Who == who) n++; return n; }
 
         // ------------------------------------------------------------------ the rules
@@ -135,9 +139,9 @@ namespace Ahoy.Net
         /// Must depend on nothing but the world and the op: both PCs run it and must get the same answer.
         public bool Apply(byte who, in Op op, ref ulong changed)
         {
-            if (!Underway || who > 1) return false;
-            if (op.Kind == OpKind.Finish) return Finish(who, op, ref changed);
-            if (op.Kind == OpKind.SendMate) return SendMate(who, op.Index);
+            if (!InPlay || who > 1) return false;
+            if (op.Kind == OpKind.Finish) return Underway && Finish(who, op, ref changed);
+            if (op.Kind == OpKind.SendMate) return Underway && SendMate(who, op.Index);
             if (op.Index >= Things.Length) return false;
 
             ref var t = ref Things[op.Index];
@@ -209,8 +213,16 @@ namespace Ahoy.Net
 
         // Only the host's PC may do these.
 
-        internal bool HostStow(int i) { ref var t = ref Things[i]; if (!Underway || t.Place != Place.Loose && t.Place != Place.Flying) return false; Stow(ref t); return true; }
-        internal bool HostSink(int i) { ref var t = ref Things[i]; if (!Underway || t.Place != Place.Loose && t.Place != Place.Flying) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
+        internal bool HostStow(int i) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; Stow(ref t); return true; }
+        /// Lies here now, wherever it was, unless somebody has hold of it.
+        internal bool HostWash(int i, Vector3 at, Quaternion rot) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place == Place.Held || t.Place == Place.Flying) return false; t.Set(Place.Loose, Thing.Nobody); t.Pos = at; t.Vel = Vector3.zero; t.Rot = Pack.Sound(rot); return true; }
+        /// Off the raft and out of everyone's reach until it is washed up again.
+        internal bool HostSnatch(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Aboard) return false; t.Set(Place.Lashed, Thing.Nobody); return true; }
+        /// Out of the hands and tied up here, until it is washed up again.
+        internal bool HostHang(int i, Vector3 at, Quaternion rot) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held) return false; t.Set(Place.Lashed, Thing.Nobody); t.Pos = at; t.Rot = Pack.Sound(rot); return true; }
+        /// Used up, straight out of the hands if need be.
+        internal bool HostBurn(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held && t.Place != Place.Loose) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
+        internal bool HostSink(int i) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
         internal void HostTake(int i, Vector3 pos, Vector3 vel, Quaternion rot) { ref var t = ref Things[i]; t.Set(Place.Loose, Thing.Nobody); t.Pos = pos; t.Vel = vel; t.Rot = rot; }
 
         // ------------------------------------------------------------------ on the wire
@@ -228,7 +240,7 @@ namespace Ahoy.Net
         /// Reads over the top of this copy, so read into a spare one and keep it only if the reader says all was well.
         internal void Read(Reader r, bool whole)
         {
-            Run = r.Byte(); Revision = r.UInt(); Attempt = r.UShort(); Seed = r.Int(); Variant = r.Byte(); Stage = (Stage)r.Byte((int)Stage.Haul);
+            Run = r.Byte(); Revision = r.UInt(); Attempt = r.UShort(); Seed = r.Int(); Variant = r.Byte(); Stage = (Stage)r.Byte((int)Stage.Sea);
             int f = r.Byte(); if ((f & 15) > (int)Fate.Lost || f >> 4 > (int)Fate.Lost) { r.Fail(); return; }
             Fates[0] = (Fate)(f & 15); Fates[1] = (Fate)(f >> 4);
             Hazards = r.UInt(); int raft = r.Byte(3); RaftCloser = (raft & 1) != 0; RaftAway = (raft & 2) != 0; NextOrder = r.Byte();

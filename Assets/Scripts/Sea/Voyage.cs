@@ -66,6 +66,7 @@ namespace Ahoy.AtSea
         static readonly FindKind[] Once = { FindKind.Whale, FindKind.SaintOrla, FindKind.OtherRaft, FindKind.FogBank };
         readonly float[] due = { SeaTuning.DayLength + 70f, SeaTuning.DayLength + 240f, SeaTuning.DayLength + SeaTuning.NightStarts, 2f * SeaTuning.DayLength + 60f };
 
+        Voyage(SeaChart chart) { Chart = chart; dice = new Rng(Hash.Mix(chart.Seed, 0x5EAu)); Now = Chart.Weather.At(0f); }
         Voyage(uint seed) { Chart = new SeaChart(seed); dice = new Rng(Hash.Mix(seed, 0x5EAu)); Now = Chart.Weather.At(0f); }
 
         /// haul: ids on the raft at the leap. left: ids that went down with the ship.
@@ -152,7 +153,7 @@ namespace Ahoy.AtSea
 
         public void Step(float dt, in VoyageHands h)
         {
-            if (Over) return;
+            if (Over || FirstLeg) return;
             float t0 = Time; Time += dt; Now = Chart.Weather.At(Time); IslandHere = Chart.IslandAt(Nav.At);
 
             bool busy = Site != null && Site.Busy, diving = busy && Site.Find.Kind == FindKind.Wreck;

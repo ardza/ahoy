@@ -14,10 +14,10 @@ namespace Ahoy.UI
     {
         sealed class Entry { public string Sprite, Name, Crew; public ItemDef Def; public ItemObject Obj; public RectTransform Rt; public float X; public bool Down; }
 
-        readonly UiRoot _ui; readonly StageCamera _stage; readonly RectTransform _root, _tag, _count, _again, _bestBox; readonly CanvasGroup _lostGroup, _group, _tagGroup, _againGroup, _bestGroup;
-        readonly RectTransform _lost; readonly Text _lostText, _leftText, _tagText, _againText, _bestText, _behindText, _waitText; readonly Image _tagIcon, _shade; readonly DigitsView _digits; readonly GlyphView _glyph;
+        readonly UiRoot _ui; readonly StageCamera _stage; readonly RectTransform _root, _tag, _count, _again, _bestBox; readonly CanvasGroup _lostGroup, _group, _tagGroup, _againGroup, _bestGroup, _sailGroup;
+        readonly RectTransform _lost; readonly Text _lostText, _leftText, _tagText, _againText, _bestText, _behindText, _waitText; readonly Image _tagIcon, _shade; readonly DigitsView _digits; readonly GlyphView _glyph, _sailGlyph; readonly RectTransform _sail; readonly Text _sailText;
         readonly List<Entry> _list = new List<Entry>();
-        float _time, _alpha, _step, _squeeze = 1f; int _at; bool _on, _hurry, _leaving, _survived, _done; int _landed; Spring _tagPop, _countPop = new Spring(1f), _press = new Spring(1f);
+        float _time, _alpha, _step, _squeeze = 1f; int _at; bool _on, _hurry, _leaving, _survived, _done; int _landed; Spring _tagPop, _countPop = new Spring(1f), _press = new Spring(1f), _sailPress = new Spring(1f); float _apart; bool _sailing;
 
         const float First = 1.0f, Beat = 0.95f;
         /// Each one comes a little sooner than the last, so fourteen things take about as long to enjoy as eight.
@@ -51,6 +51,10 @@ namespace Ahoy.UI
             Kit.Plate("select", _again, Layout.AgainHeight);
             _glyph = new GlyphView(_again, Layout.AgainGlyph);
             _againText = Kit.Words("Again", _again, Kit.Display, Layout.AgainText, Kit.Ink, TextAnchor.MiddleLeft, left, left, Vector2.zero, false);
+            _sail = Kit.Box("Set sail", _root, bottom, bottom, new Vector2(0f, Layout.AgainY), new Vector2(300f, Layout.AgainHeight)); _sailGroup = Kit.Group(_sail, 0f);
+            Kit.Plate("select", _sail, Layout.AgainHeight);
+            _sailGlyph = new GlyphView(_sail, Layout.AgainGlyph);
+            _sailText = Kit.Words("Set sail", _sail, Kit.Display, Layout.AgainText, Kit.Ink, TextAnchor.MiddleLeft, left, left, Vector2.zero, false);
             _waitText = Kit.Words("", _root, Kit.Body, Layout.OverSmallText, Kit.Cream, TextAnchor.MiddleCenter, bottom, bottom, new Vector2(0f, Layout.AgainY + 24f));
         }
 
@@ -60,14 +64,14 @@ namespace Ahoy.UI
         {
             if (s != RunState.Haul) { _on = false; return; }
             Clear();
-            _on = true; _hurry = _leaving = false; _done = false; _time = 0f; _step = 0f; _at = -1; _landed = 0; _press.Snap(1f); _countPop.Snap(1f);
+            _on = true; _hurry = _leaving = _sailing = false; _apart = 0f; _sailPress.Snap(1f); _done = false; _time = 0f; _step = 0f; _at = -1; _landed = 0; _press.Snap(1f); _countPop.Snap(1f);
             // If the captain went under there is nothing to count.
             _survived = HaulResult.Survived;
             if (_survived) Gather();
             else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew); }
             var them = Net.Duo.On ? Net.Duo.World.Fates[1 - Net.Duo.Me] : Net.Fate.Absent;
             _behindText.text = !_survived ? "" : HaulResult.LeftBehind ? "You went down with the ship. Your friend got away." : them == Net.Fate.Lost ? "Your friend went down with the ship." : "";
-            _waitText.text = Net.Duo.Guest ? "Waiting for your friend to go again" : "";
+            _waitText.text = Net.Duo.Guest ? AtSea.OpenSea.Enabled ? "Waiting for your friend" : "Waiting for your friend to go again" : "";
             _bestText.text = !_survived ? "" : HaulResult.NewBest ? "New best" : HaulResult.Best > 0 ? "Best  " + HaulResult.Best : "";
             _bestBox.sizeDelta = new Vector2(_bestText.preferredWidth + 52f, Layout.BestHeight);
             _digits.Set(0);
@@ -126,6 +130,16 @@ namespace Ahoy.UI
             bool guest = Net.Duo.Guest; // going again is the host's to say
             var mouse = Mouse.current;
             bool click = !guest && mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(_again, mouse.position.ReadValue(), null);
+            // Out to sea, once everything has been counted. Until then the same button hurries that along.
+            bool over = mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(_sail, mouse.position.ReadValue(), null);
+            if (_done && Run.CanSail() && (over || Controls.GrabDown))
+            {
+                _leaving = _sailing = true; _sailPress.Velocity = -9f;
+                Sfx.PlayUi("ui_start", 1f);
+                Run.RequestSail();
+                if (Run.State == RunState.Haul) _leaving = _sailing = false;
+                return;
+            }
             // Anything but Again hurries the list along.
             if (Controls.GrabDown || mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && !click) { _hurry = true; _step = Mathf.Min(_step, 0.05f); if (_time < First) _time = First; }
             if (!guest && (Controls.ConfirmDown || click))
@@ -205,7 +219,18 @@ namespace Ahoy.UI
                 float x = 12f; _glyph.Rect.anchoredPosition = new Vector2(x, 0f); x += _glyph.Width + 16f;
                 _againText.rectTransform.anchoredPosition = new Vector2(x, 1f); _again.sizeDelta = new Vector2(x + _againText.preferredWidth + 36f, Layout.AgainHeight);
             }
-            float press = _press.Step(1f, 3.2f, 0.45f, dt), breathe = _done ? 0.03f * Mathf.Sin(_time * 4f) : 0f;
+            _apart = Mathf.MoveTowards(_apart, _sailing || _on && _done && Run.CanSail() ? 1f : 0f, dt * 3.2f);
+            _sailGroup.Show(Ease.InOut(_apart));
+            if (_apart > 0f)
+            {
+                _sailGlyph.Set(Act.Grab);
+                float x = 12f; _sailGlyph.Rect.anchoredPosition = new Vector2(x, 0f); x += _sailGlyph.Width + 16f;
+                _sailText.rectTransform.anchoredPosition = new Vector2(x, 1f); _sail.sizeDelta = new Vector2(x + _sailText.preferredWidth + 36f, Layout.AgainHeight);
+                _sail.localScale = Vector3.one * (_sailPress.Step(1f, 3.2f, 0.45f, dt) + 0.03f * Mathf.Sin(_time * 4f));
+            }
+            // The two stand side by side, the way on to the right.
+            float aside = Ease.InOut(_apart); _again.anchoredPosition = new Vector2(-aside * (_sail.sizeDelta.x * 0.5f + 18f), Layout.AgainY); _sail.anchoredPosition = new Vector2(_again.sizeDelta.x * 0.5f + 18f, Layout.AgainY);
+            float press = _press.Step(1f, 3.2f, 0.45f, dt), breathe = _done && _apart <= 0f ? 0.03f * Mathf.Sin(_time * 4f) : 0f;
             _again.localScale = Vector3.one * (press + breathe);
         }
     }

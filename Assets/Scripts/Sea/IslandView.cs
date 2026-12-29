@@ -30,7 +30,7 @@ namespace Ahoy.AtSea
         public static IslandView Create(Find f, IslandShape shape, Transform parent)
         {
             var v = new GameObject("Island " + f.Island).AddComponent<IslandView>();
-            v.transform.SetParent(parent, false); v.transform.SetPositionAndRotation(new Vector3(f.At.x, 0f, f.At.y), Quaternion.Euler(0f, f.Facing, 0f));
+            v.transform.SetParent(parent, false); v.transform.localPosition = new Vector3(f.At.x, 0f, f.At.y); v.transform.localRotation = Quaternion.Euler(0f, f.Facing, 0f);
             v.Find = f; v.Shape = shape; v.far = new IslandMesher(shape, true);
             return v;
         }

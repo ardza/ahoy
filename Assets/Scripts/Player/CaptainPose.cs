@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Ahoy
 {
     /// Whole-body things the captain can be doing, most of them one clip each.
-    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer }
+    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle }
 
     /// <summary>What the captain's body should show this frame. Filled by Captain, read by whichever body is in use.</summary>
     public struct CaptainPose

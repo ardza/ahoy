@@ -27,6 +27,47 @@ namespace Ahoy
         const float Thick = 0.32f, Settle = 0.38f;
         const float CatchMargin = 0.3f, CatchMarginCrewed = 1.0f, HookReach = 2.4f, HookEvery = 1.3f;
 
+        /// Out at sea, by LegSea: where on the water she is, which way she points, and the highest ground under her.
+        internal void Sail(Vector3 at, float yaw, bool aground, float ground, bool cut)
+        {
+            _sail = at; _sailYaw = yaw; _sailGround = ground; Beached = aground;
+            if (cut) { CastOff = ComeCloser = false; _bob = _bobV = _riseV = _dipV = 0f; _slopeV = Vector2.zero; _settled = aground ? 1f : 0f; Deck.Cut(); RideSea(0f, true); }
+        }
+        /// Resting on the bottom.
+        public bool Beached { get; private set; }
+        Vector3 _sail; float _sailYaw, _sailGround, _settled;
+
+        /// The same swell and the same weight as beside the ship. On the sand she lies still and follows only its height.
+        void RideSea(float dt, bool snap)
+        {
+            float t = ShipMotion.SeaTime, a = _sailYaw * Mathf.Deg2Rad, hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
+            Vector3 bow = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)), side = new Vector3(bow.z, 0f, -bow.x);
+            float At(Vector3 p) => ShipMotion.WaveHeight(p.x, p.z, t);
+            float mid = At(_sail), e = At(_sail + side * hx), w = At(_sail - side * hx), n = At(_sail + bow * hz), s = At(_sail - bow * hz);
+            _settled = snap ? _settled : Mathf.MoveTowards(_settled, Beached ? 1f : 0f, dt * 1.6f);
+            float still = Mathf.SmoothStep(0f, 1f, _settled), heft = RaftRules.Heft(Load), board = RaftRules.Freeboard(Load, _crew.Count);
+            float rise = (mid * 2f + e + w + n + s) / 6f * (1f - 0.85f * still);
+            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + _heavy * (1f - still);
+            if (snap) { _rise = rise; _slope = slope; _dip = board; }
+            else
+            {
+                _rise = Mathf.SmoothDamp(_rise, rise, ref _riseV, 0.15f + 0.13f * heft, Mathf.Infinity, dt);
+                _slope = Vector2.SmoothDamp(_slope, slope, ref _slopeV, 0.2f + 0.25f * heft, Mathf.Infinity, dt);
+                _dip = Mathf.SmoothDamp(_dip, board, ref _dipV, 0.5f, Mathf.Infinity, dt);
+                float stiff = Mathf.Lerp(60f, 22f, heft);
+                for (float left = dt; left > 0f; left -= 0.01f) { float step = Mathf.Min(left, 0.01f); _bobV += (-_bob * stiff - _bobV * (7f - 2.5f * heft)) * step; _bob += _bobV * step; }
+            }
+            // Her underside stays on the sand, not in it.
+            float level = _rise + _dip + _bob * (1f - 0.7f * still), over = _sailGround + Thick - 0.1f - level;
+            level += 0.5f * (over + Mathf.Sqrt(over * over + 0.0064f)); // a soft 'at least'
+            var normal = new Vector3(-_slope.x, 1f, -_slope.y).normalized; // across and along her
+            var rot = Quaternion.Euler(0f, _sailYaw, 0f) * Quaternion.FromToRotation(Vector3.up, normal);
+            var was = transform.position; var pos = new Vector3(_sail.x, level, _sail.z);
+            Drift = snap || dt <= 0f ? Vector3.zero : Vector3.ClampMagnitude(new Vector3(pos.x - was.x, 0f, pos.z - was.z) / dt, 4f);
+            Deck.MoveTo(pos, rot, dt);
+            Physics.SyncTransforms();
+        }
+
         public Transform Transform => transform;
         public IReadOnlyList<ItemDef> Cargo => _cargo;
         public IReadOnlyList<string> Crew => _crew;
@@ -88,7 +129,7 @@ namespace Ahoy
             _dip = RaftRules.Freeboard(0, 0); _dipV = 0f;
             _slope = _slopeV = _heavy = Vector2.zero;
             _hook = HookEvery;
-            ComeCloser = CastOff = false;
+            ComeCloser = CastOff = Beached = false;
             Drift = Vector3.zero;
             Deck.Cut();
             Ride(0f, true);
@@ -107,6 +148,7 @@ namespace Ahoy
 
         void Ride(float dt, bool snap)
         {
+            if (ShipMotion.AtSea) { RideSea(dt, snap); return; }
             var was = _spot;
             _spot = RaftRules.Place(Run.State == RunState.Title ? 0f : Mathf.Max(0f, ShipMotion.Time));
             if (Net.Duo.On) Meet(dt);

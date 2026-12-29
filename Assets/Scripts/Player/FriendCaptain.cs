@@ -17,6 +17,8 @@ namespace Ahoy
 
         ICaptainBody _body;
         CarryPose _carry;
+        PaddlePose _paddle;
+        CaptainPose _pose;
         Transform _pivot;
         CaptainState _s;
         Quaternion _lean = Quaternion.identity;
@@ -27,6 +29,8 @@ namespace Ahoy
 
         /// There is somebody to see.
         public bool Shown { get; private set; }
+        /// Standing on the raft.
+        public bool Aboard => Shown && _s.OnRaft;
         /// Whistled since the crew last listened.
         internal bool Whistled;
         /// Middle of the chest, for a camera to look at.
@@ -58,11 +62,12 @@ namespace Ahoy
             _body = CaptainModel.TryLoad(_pivot, true);
             if (_body == null) _body = new CaptainStandIn(_pivot, true);
             _carry = new CarryPose(transform, _body);
+            _paddle = new PaddlePose(_pivot);
             _body.Snap();
             _pivot.gameObject.SetActive(false);
         }
 
-        void OnDestroy() => _body?.Dispose();
+        void OnDestroy() { _paddle?.Clear(); _body?.Dispose(); }
 
         void Update()
         {
@@ -80,18 +85,23 @@ namespace Ahoy
 
             // On the raft they go where the raft has gone since their place on it was worked out.
             var raft = Links.Raft?.Transform;
-            transform.SetPositionAndRotation(_s.OnRaft && raft != null ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw, 0f));
+            bool riding = _s.OnRaft && raft != null;
+            float turned = riding ? Pack.Between(Pack.Heading(rig.RaftThen.Rot), Pack.Heading(raft.rotation)) : 0f;
+            transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
-            var act = (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Cheer);
+            var act = (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Paddle);
+            // The arms keep the time that the raft moves by here.
+            if (act == BodyAct.Paddle) _s.ActTime = rig.S.FriendStroke;
             Sounds(act);
             _act = act;
-            _body.Tick(new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride }, dt);
+            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride };
+            _body.Tick(_pose, dt);
         }
 
         void Sounds(BodyAct act)
         {
             var p = transform.position;
-            bool wet = ShipProbe.Depth(p) > 0.03f;
+            bool wet = Run.State != RunState.Sea && ShipProbe.Depth(p) > 0.03f;
             if (act != _act)
             {
                 if (act == BodyAct.Swim) Sfx.PlayAt("splash_big", p, 0.8f);
@@ -112,7 +122,10 @@ namespace Ahoy
                 float upright = _s.InWater || _s.OnRaft ? 1f : _act == BodyAct.Slide || _act == BodyAct.Climb ? 0f : 0.6f;
                 var want = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, ShipMotion.WorldUp), upright);
                 _lean = Quaternion.Slerp(want, _lean, Mathf.Exp(-9f * dt));
+                _pivot.localPosition = Vector3.zero;
                 _pivot.rotation = _lean * transform.rotation;
+                var sea = AtSea.LegSea.Current;
+                _paddle.Tick(_pose, sea != null && sea.State.Oar, dt);
             }
             Carry(dt);
         }

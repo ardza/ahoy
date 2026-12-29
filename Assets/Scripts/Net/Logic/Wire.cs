@@ -25,10 +25,18 @@ namespace Ahoy.Net
 
         public void Fixed(float v, float scale) => Short((short)Pack.Whole(v * scale, -32767, 32767));
         public void Pos(Vector3 v) { Fixed(v.x, Pack.PosScale); Fixed(v.y, Pack.PosScale); Fixed(v.z, Pack.PosScale); }
+        /// As fine as Pos, but good for 20 km: for anyone who may be out at sea.
+        public void Far(Vector3 v) { Wide(v.x); Wide(v.y); Wide(v.z); }
+        void Wide(float v) { int n = Pack.Whole(v * Pack.PosScale, -Pack.MostWide, Pack.MostWide); UShort((ushort)n); Byte((byte)(n >> 16)); }
         public void Vel(Vector3 v) { Fixed(v.x, Pack.VelScale); Fixed(v.y, Pack.VelScale); Fixed(v.z, Pack.VelScale); }
         public void Turn(float degrees) => UShort((ushort)Pack.Whole(Pack.Wrap(degrees, 360f) * (65536f / 360f), 0, 65535));
         /// 0..1 in a byte.
         public void Part(float v) => Byte((byte)Pack.Whole(v * 255f, 0, 255));
+
+        /// 0..1 in two bytes.
+        public void Fine(float v) => UShort((ushort)Pack.Whole(v * 65535f, 0, 65535));
+        /// Exactly as it is.
+        public void Real(float v) => Int(BitConverter.SingleToInt32Bits(v));
 
         /// Leaves out the largest of the four numbers, which the other three give away. 32 bits, good to about a tenth of a degree.
         public void Rot(Quaternion q)
@@ -85,9 +93,14 @@ namespace Ahoy.Net
 
         public float Fixed(float scale) => Short() / scale;
         public Vector3 Pos() { float x = Fixed(Pack.PosScale), y = Fixed(Pack.PosScale); return new Vector3(x, y, Fixed(Pack.PosScale)); }
+        public Vector3 Far() { float x = Wide(), y = Wide(); return new Vector3(x, y, Wide()); }
+        float Wide() { int low = UShort(); return (low | (sbyte)Byte() << 16) / Pack.PosScale; }
         public Vector3 Vel() { float x = Fixed(Pack.VelScale), y = Fixed(Pack.VelScale); return new Vector3(x, y, Fixed(Pack.VelScale)); }
         public float Turn() => UShort() * (360f / 65536f);
         public float Part() => Byte() / 255f;
+        public float Fine() => UShort() / 65535f;
+        /// A number no further from 0 than this.
+        public float Real(float most) { float v = BitConverter.Int32BitsToSingle(Int()); if (v >= -most && v <= most) return v; Ok = false; return 0f; }
 
         public Quaternion Rot()
         {
@@ -110,6 +123,7 @@ namespace Ahoy.Net
     {
         /// Quarter of a centimetre, out to 80 m. A 500th of a metre a second, out to 65.
         public const float PosScale = 400f, VelScale = 500f, Root2 = 1.41421356f;
+        public const int MostWide = 8388607;
 
         /// Nearest whole number within limits. Anything that isn't a number becomes 0, or the nearest limit to it.
         public static int Whole(float v, int min, int max)
@@ -149,6 +163,9 @@ namespace Ahoy.Net
             float s = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0f ? -t : t, r = 1f - t;
             return Sound(new Quaternion(a.x * r + b.x * s, a.y * r + b.y * s, a.z * r + b.z * s, a.w * r + b.w * s));
         }
+
+        /// Which way something faces, in degrees, however else it leans.
+        public static float Heading(Quaternion q) => Wrap(Mathf.Atan2(2f * (q.w * q.y + q.x * q.z), 1f - 2f * (q.x * q.x + q.y * q.y)) * Mathf.Rad2Deg, 360f);
 
         public static Quaternion Undo(Quaternion q) => new Quaternion(-q.x, -q.y, -q.z, q.w);
     }

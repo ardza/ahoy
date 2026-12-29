@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace Ahoy.AtSea
 {
-    public enum IslandKind { CaveSpring, CrabBeach, Hut, Lookout, Large }
-    public enum SpotKind { Landing, Spring, Fruit, Wood, Timber, BlockedCave, CrabPile, Hut, View, Beacon, Camp, Crabs, Boar, Climb }
+    public enum IslandKind { CaveSpring, CrabBeach, Hut, Lookout, Large, Green }
+    public enum SpotKind { Landing, Spring, Fruit, Wood, Timber, BlockedCave, CrabPile, Hut, View, Beacon, Camp, Crabs, Boar, Climb, Store, RopePost }
 
     /// A place on an island where something can be done.
     public struct IslandSpot { public SpotKind Kind; public Vector3 At; public float Yaw; }
@@ -46,7 +46,7 @@ namespace Ahoy.AtSea
             Kind = kind; Seed = seed;
             var r = new Rng(seed);
             Mirror = r.Chance(0.5f);
-            LandRadius = kind == IslandKind.Large ? 74f : 21f;
+            LandRadius = kind == IslandKind.Large ? 74f : kind == IslandKind.Green ? 31f : 21f;
             ReefOut = kind == IslandKind.Large ? 21f : 14f;
             GapHalf = kind == IslandKind.Large ? 9f : 7f;
             Extent = LandRadius + ReefOut + (kind == IslandKind.Large ? 20f : 16f);
@@ -56,6 +56,7 @@ namespace Ahoy.AtSea
                 case IslandKind.CrabBeach: CrabBeach(ref r); break;
                 case IslandKind.Hut: Hut(ref r); break;
                 case IslandKind.Lookout: Lookout(ref r); break;
+                case IslandKind.Green: Green(ref r); break;
                 default: Large(ref r); break;
             }
             SettleSpots();
@@ -81,6 +82,30 @@ namespace Ahoy.AtSea
             Spot(SpotKind.Spring, 3, 6.3f); Spot(SpotKind.Fruit, -9.5f, 5); Spot(SpotKind.Fruit, 10, -8);
             Spot(SpotKind.Wood, -8, -11.5f); Spot(SpotKind.Crabs, 8, -13);
         }
+
+        /// The first one you ever land on. One round green hill set well back, a lower one beside it, a meadow before them and beach nearly
+        /// all the way round, with no reef: wherever you run her up, you can walk about and get her off again. The hilltop looks down on
+        /// the whole meadow, and the foot of the lower hill has a level place cut into it for the store.
+        void Green(ref Rng r)
+        {
+            Land(0, 0, 30); Land(10, 7, 20); Land(-12, 8, 18);
+            float top = J(ref r, 12.5f, 0.06f);
+            Raise(4, 13, J(ref r, 13, 0.05f), J(ref r, 10.5f, 0.05f), r.Range(-10f, 10f), top, 3.2f, 0.12f);
+            Raise(StoreX, 14, 9, 8.5f, r.Range(-12f, 12f), J(ref r, 6.4f), 2.6f, 0.12f);
+            Level(StoreX, StoreZ, 1.7f, -1.6f, 3.3f, 2.4f); Level(RopeX, RopeZ, 1.1f, -2.2f, 0.6f, 2.4f);
+            Beach(0);
+            Walk(1.5f, V(0, -25), 1.2f, V(-3, -19), 2f, V(-9, -13), 2.4f, V(-14, -7), 2.4f, V(-19, -2), 2.4f);
+            Walk(1.2f, V(-14, -7), 2.4f, V(StoreX - 1f, -2), 2.4f, V(StoreX, StoreZ - 1f), 2.4f);
+            Walk(1.3f, V(-3, -19), 2f, V(9, -17.5f), 2.3f, V(19, -9), 2.8f, V(23.5f, 2), 3.8f, V(22, 13), 5.8f, V(14, 21), 8.2f, V(5, 20.5f), 10.6f, V(3.5f, 14), top);
+            Spot(SpotKind.Spring, -21, -3); Spot(SpotKind.Fruit, 13, -21); Spot(SpotKind.Fruit, -24, 6); Spot(SpotKind.Fruit, 24.5f, 9);
+            Spot(SpotKind.Wood, 7, -26.5f); Spot(SpotKind.Wood, -15, -21); Spot(SpotKind.Wood, 27, -6);
+            Spot(SpotKind.View, 3.5f, 8.5f); Spot(SpotKind.Beacon, 6, 14); Spot(SpotKind.Store, StoreX, StoreZ); Spot(SpotKind.RopePost, RopeX, RopeZ);
+        }
+        const float StoreX = -15f, StoreZ = 6f, RopeX = -11.6f, RopeZ = 0.6f;
+        /// The green island's meadow, where the cairns stand: its middle and half its size, in the island's own space.
+        public static readonly Vector2 Meadow = new Vector2(4.5f, -8.5f), MeadowHalf = new Vector2(11f, 7f);
+        /// Which way the green island is turned about: its x runs the other way when mirrored.
+        public float Side => M;
 
         /// A claw of land: two rocky pincers round a bay. The crabs here take things, and they keep a pile.
         void CrabBeach(ref Rng r)
@@ -174,6 +199,20 @@ namespace Ahoy.AtSea
 
         // ------------------------------------------------------------ building blocks
 
+        /// A level place, square to the island: half as wide as hx, from z0 to z1 beside the point, with short banks round it.
+        struct Pad { public float X, Z, Hx, Z0, Z1, Y; }
+        readonly List<Pad> pads = new List<Pad>();
+        void Level(float x, float z, float hx, float z0, float z1, float y) => pads.Add(new Pad { X = x * M, Z = z, Hx = hx, Z0 = z0, Z1 = z1, Y = y });
+        float Levelled(float h, float x, float z)
+        {
+            foreach (var p in pads)
+            {
+                float out_ = Mathf.Max(Mathf.Abs(x - p.X) - p.Hx, Mathf.Max(p.Z0 - (z - p.Z), z - p.Z - p.Z1));
+                h = Mathf.Lerp(p.Y, h, Chart2.Smooth01(out_ / 0.9f));
+            }
+            return h;
+        }
+
         float M => Mirror ? -1f : 1f;
         static Vector2 V(float x, float z) => new Vector2(x, z);
         void Land(float x, float z, float r) => land.Add(new Blob { X = x * M, Z = z, R = r });
@@ -247,7 +286,7 @@ namespace Ahoy.AtSea
             float floor = Mathf.Max(0.13f * s, -3.1f), past = -s - ReefOut;   // past: 0 on the reef
             // Knuckles of coral that just break the surface at low tide, with chinks between them.
             float lump = Noise.Smooth(Seed + 3u, x / 6f, z / 6f), wide = 1f + 0.5f * Noise.Smooth(Seed + 6u, x / 13f, z / 13f);
-            float reef = Mathf.Exp(-past * past / (7f * wide)) * Chart2.Smooth01(0.95f + 1.1f * lump);
+            float reef = Kind == IslandKind.Green ? 0f : Mathf.Exp(-past * past / (7f * wide)) * Chart2.Smooth01(0.95f + 1.1f * lump);
             float open = z < Landing.y ? Chart2.Smooth01((Mathf.Abs(x - Landing.x) - GapHalf) / 4f) : 1f;
             float h = floor;
             if (past > 0f) h -= Mathf.Min(past * past * 0.06f, past * 0.7f);
@@ -302,9 +341,9 @@ namespace Ahoy.AtSea
         public float SkinHeight(float x, float z)
         {
             float h = RawHeight(x, z), w = OnPath(x, z, out float y);
-            if (w <= 0f) return h;
+            if (w <= 0f) return Levelled(h, x, z);
             h = Mathf.Lerp(h, y, w);
-            return h + 1.2f * w * (1f - w) * Mathf.Sin(h * 2.1f);      // carry the ledges down the banks
+            return Levelled(h + 1.2f * w * (1f - w) * Mathf.Sin(h * 2.1f), x, z); // carry the ledges down the banks
         }
 
         /// Height you stand on.
@@ -364,7 +403,7 @@ namespace Ahoy.AtSea
 
         void SettleSpots()
         {
-            for (int i = 0; i < Spots.Count; i++) { var s = Spots[i]; s.At.y = Height(s.At.x, s.At.z); s.Yaw = Chart2.Heading(Landing - V(s.At.x, s.At.z)); Spots[i] = s; }
+            for (int i = 0; i < Spots.Count; i++) { var s = Spots[i]; s.At.y = Height(s.At.x, s.At.z); s.Yaw = s.Kind == SpotKind.Store ? 180f : s.Kind == SpotKind.RopePost ? Chart2.Heading(V(s.At.x - StoreX * M, s.At.z - StoreZ + 2f)) : Chart2.Heading(Landing - V(s.At.x, s.At.z)); Spots[i] = s; }
             Spots.Insert(0, new IslandSpot { Kind = SpotKind.Landing, At = new Vector3(Landing.x, 0f, Landing.y), Yaw = 0f });
             foreach (var h in hills) Top = Mathf.Max(Top, SkinHeight(h.X, h.Z));
         }
@@ -381,7 +420,7 @@ namespace Ahoy.AtSea
                     case SpotKind.CrabPile: Put(ref r, "isle_crab_pile", s.At, 1f); break;
                     case SpotKind.BlockedCave: Put(ref r, "isle_rockfall", s.At, 1f); break;
                     case SpotKind.Hut: Props.Add(new IslandProp { Name = "isle_hut", At = s.At, Yaw = 180f, Scale = 1f }); break;
-                    case SpotKind.Beacon: Put(ref r, "isle_beacon", s.At, 1f); break;
+                    case SpotKind.Beacon: if (Kind != IslandKind.Green) Put(ref r, "isle_beacon", s.At, 1f); break; // the green one's comes with the fire
                     case SpotKind.Crabs: Put(ref r, "isle_crab_holes", s.At, 1f); break;
                 }
             }
@@ -389,22 +428,22 @@ namespace Ahoy.AtSea
             if (Kind == IslandKind.Hut) Props.Add(new IslandProp { Name = "isle_jetty", At = new Vector3(Landing.x + 5f, 0f, Landing.y - 1f), Yaw = 0f, Scale = 1f });
             if (IsLarge) Props.Add(new IslandProp { Name = "isle_wreck_ribs", At = new Vector3(-41f * M, -0.6f, -16f), Yaw = 60f * M, Scale = 1f });
 
-            int palms = IsLarge ? 60 : Kind == IslandKind.CrabBeach ? 6 : 9, tries = palms * 30;
+            int palms = IsLarge ? 60 : Kind == IslandKind.CrabBeach ? 6 : Kind == IslandKind.Green ? 20 : 9, tries = palms * 30;
             for (int i = 0; i < tries && palms > 0; i++)
             {
                 float a = r.Range(0f, 360f), rad = r.Range(0.35f, 1.05f) * LandRadius; var d = Chart2.Dir(a) * rad;
                 float s = Shore(d.x, d.y), h = Height(d.x, d.y);
                 bool jungle = IsLarge && h > 3f && h < 15f;
-                if (h < 0.7f || (!jungle && (s > 12f || h > 4f)) || Slope(d.x, d.y) > 24f || !Free(d, IsLarge ? 3.4f : 2.8f)) continue;
+                if (h < 0.7f || (!jungle && (s > 12f || h > 4f)) || Slope(d.x, d.y) > 24f || !Free(d, IsLarge ? 3.4f : 2.8f) || InMeadow(d, 2f)) continue;
                 Props.Add(new IslandProp { Name = r.Chance(0.7f) ? "isle_palm" : "isle_palm_bent", At = new Vector3(d.x, h - 0.1f, d.y), Yaw = a + r.Range(-40f, 40f), Scale = r.Range(0.85f, 1.25f) });
                 palms--;
             }
-            int rest = IsLarge ? 90 : 20;
+            int rest = IsLarge ? 90 : Kind == IslandKind.Green ? 50 : 20;
             for (int i = 0; i < rest * 6 && rest > 0; i++)
             {
                 var d = Chart2.Dir(r.Range(0f, 360f)) * (Mathf.Sqrt(r.Value) * (LandRadius + 3f));
                 float h = Height(d.x, d.y), sl = Slope(d.x, d.y);
-                if (h < -0.6f || !Free(d, 1.9f)) continue;
+                if (h < -0.6f || !Free(d, 1.9f) || InMeadow(d, 0f) && r.Chance(0.75f)) continue;
                 string name = h < 1.4f ? "isle_boulder" : sl < 32f ? (r.Chance(0.55f) ? "isle_bush" : r.Chance(0.5f) ? "isle_fern" : "isle_boulder") : null;
                 if (name == null || (name == "isle_boulder" && r.Chance(0.35f))) continue;
                 Props.Add(new IslandProp { Name = name, At = new Vector3(d.x, h - 0.12f, d.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.7f, 1.35f) });
@@ -414,6 +453,8 @@ namespace Ahoy.AtSea
 
         void Put(ref Rng r, string name, Vector3 at, float scale) => Props.Add(new IslandProp { Name = name, At = at, Yaw = r.Range(0f, 360f), Scale = scale });
 
+        bool InMeadow(Vector2 p, float more) => Kind == IslandKind.Green && Mathf.Abs(p.x * M - Meadow.x) < MeadowHalf.x + more && Mathf.Abs(p.y - Meadow.y) < MeadowHalf.y + more;
+
         /// Keep paths, the landing, the cave and other things clear.
         bool Free(Vector2 p, float gap)
         {
@@ -421,6 +462,7 @@ namespace Ahoy.AtSea
             if (Mathf.Abs(p.x - Landing.x) < 4.5f && p.y < Landing.y + 9f) return false;
             // The dark mouth of a cave has to show from the beach.
             if (Hollow.Any) { CavePoint(p.x, p.y, out float al, out float sd); if (al > -14f && al < Hollow.Length + 1f && Mathf.Abs(sd) < Hollow.Half + 1.8f) return false; }
+            foreach (var s in Spots) { float room = s.Kind == SpotKind.Store ? 4.2f : s.Kind == SpotKind.RopePost ? 2.6f : s.Kind == SpotKind.Beacon ? 2.6f : s.Kind == SpotKind.View && Kind == IslandKind.Green ? 4f : 0f; if (Chart2.Dist(V(s.At.x, s.At.z), p) < room) return false; }
             foreach (var o in Props) if (Mathf.Abs(o.At.x - p.x) < gap && Mathf.Abs(o.At.z - p.y) < gap) return false;
             return true;
         }

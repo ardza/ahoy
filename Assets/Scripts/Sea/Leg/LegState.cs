@@ -1,0 +1,293 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Ahoy.AtSea
+{
+    // The first leg: what one PC needs to know to show it, and what a captain can ask for. No objects, no words, only numbers.
+
+    public enum LegBit : byte { Afloat, Aboard }
+
+    /// Something bobbing nearby. Where it is comes from the seed and the time (LegPlan.PieceAt), so it isn't here.
+    public struct LegPiece
+    {
+        /// LegPlan.Cask, Crate or Plank; from LegPlan.FirstItem on, that plus the thing's place in ItemCatalog.All.
+        public byte Kind;
+        public LegBit Bit;
+        /// Who has it aboard: 0 the host or a lone captain, 1 the guest. Nothing while afloat.
+        public byte By;
+    }
+
+    /// Which of the later parts of the island are switched on. The guest goes by the host's.
+    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16 }
+
+    public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
+
+    /// One of the three that come for the cargo.
+    public struct LegCrab
+    {
+        public LegCrabPhase Phase;
+        /// What it has: 0 nothing, otherwise the thing's number plus one. The same numbers as ItemObject.Number.
+        public byte Carries;
+        /// On the chart, and which way it faces in degrees.
+        public Vector2 At; public float Heading;
+    }
+
+    /// <summary>Everything that is true at sea in the first leg. Make one with New; copy it with CopyFrom, which makes no garbage.</summary>
+    public struct LegState
+    {
+        public const int MostPieces = 8, MostSpots = 8, CrabCount = 3, CairnCount = 12;
+        /// A cairn dug right down.
+        public const byte Dug = 100;
+
+        public uint Seed;
+        /// Seconds since she set sail.
+        public float Time;
+
+        // ---- the raft. Metres and degrees on the chart; LegPlan.World turns them into places in the world.
+        public Vector2 At, Velocity;
+        /// 0 is +Z, 90 is +X. Any number of turns.
+        public float Heading, Turning;
+        /// How the water and the breeze carry her here, m/s.
+        public Vector2 Drift;
+        public bool Aground;
+        /// Laden: 0 bare, 1 about ten load, seldom over 3. And whether there is an oar to paddle with.
+        public float Ride; public bool Oar;
+        /// Where each captain is in the stroke, 0..1, and how far into it their weight is, 0..1.
+        public float Stroke0, Stroke1, Effort0, Effort1;
+
+        // ---- stores and needs, shared by everyone aboard
+        /// 1 full .. 0 empty. SeaBody.Stage says when it matters.
+        public float Food, Water;
+        public byte Drinks, Meals, Planks, Wood;
+
+        // ---- what is about. Only the first PieceCount and SpotCount mean anything.
+        public byte PieceCount, SpotCount;
+        public LegPiece[] Pieces;
+        /// How often each of the island's spots can still be used, in the order of LegPlan.Spots. 255: always.
+        public byte[] Spots;
+
+
+        // ---- more to do ashore. What is washed up, and the driftwood, are ordinary things: they aren't here.
+        public LegMore More;
+        /// How far each cairn is dug, 0 .. Dug. Stays as it was left. Which one is right comes from the seed.
+        public byte[] Cairns;
+        /// Who leans on the rope of the store: 0 nobody, 1 the host, 2 the guest, 3 a thing set on its end. Then RopeThing is that thing's number plus one.
+        public byte RopeBy, RopeThing;
+        /// How far the hatch stands open, 0 .. 1.
+        public float Hatch;
+        /// Pieces of driftwood in the ring of stones, and whether it burns.
+        public byte FireWood; public bool FireLit;
+        public LegCrab[] Crabs;
+
+        public static LegState New() => new LegState { Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
+
+        public void CopyFrom(in LegState s)
+        {
+            var p = Pieces ?? new LegPiece[MostPieces]; var b = Spots ?? new byte[MostSpots]; var c = Crabs ?? new LegCrab[CrabCount]; var d = Cairns ?? new byte[CairnCount];
+            System.Array.Copy(s.Pieces, p, MostPieces); System.Array.Copy(s.Spots, b, MostSpots); System.Array.Copy(s.Crabs, c, CrabCount); System.Array.Copy(s.Cairns, d, CairnCount);
+            this = s; Pieces = p; Spots = b; Crabs = c; Cairns = d;
+        }
+    }
+
+    /// Something asked for once. Which: the piece for Reach, the spot for Spot, the thing's number for Stack (driftwood on the fire)
+    /// and Weigh (on the end of the rope), the crab for Boot.
+    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh }
+
+    /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
+    public enum LegHold : byte { None, Dig, Rope, Heave }
+
+    /// <summary>What one captain is doing and asking for this frame.</summary>
+    public struct LegAsk
+    {
+        // ---- held: true for as long as it goes on
+        /// On the raft. While nobody is, she waits where she is.
+        public bool Aboard;
+        public bool Paddling;
+        /// Which edge they kneel at, seen from aft: -1 port, 1 starboard.
+        public sbyte Side;
+        /// 1 forward .. -1 back, and 1 bow to the right .. -1 to the left.
+        public float Push, Turn;
+        public LegHold Hold; public byte At;
+        // ---- once
+        public LegDeed Deed; public byte Which;
+
+        public LegAsk Held { get { var a = this; a.Deed = LegDeed.None; a.Which = 0; return a; } }
+    }
+
+    /// <summary>
+    /// How paddling moves her in open water. The one truth uses it, and so can a PC that wants to see its own stroke at once.
+    /// A stroke is a long smooth pull and a short rest; two captains add up, and on opposite sides they cancel each other's pull to the side.
+    /// </summary>
+    public static class LegMotion
+    {
+        /// Seconds from one stroke to the next, and the share of it spent pulling.
+        public const float StrokeSeconds = 1.15f, Pulling = 0.62f;
+        const float Hands = 0.50f, WithOar = 0.64f;                // m/s2 at the height of an even pull, spread over the stroke
+        const float Rough = 0.235f, Smooth = 0.07f, SideDrag = 1.7f; // what the water takes
+        const float Swing = 30f, Veer = 5f, SwingDrag = 1.15f;     // degrees
+        const float Finest = 1f / 60f;
+
+        public static void Step(ref LegState s, in LegAsk one, in LegAsk two, float dt)
+        {
+            while (dt > 1e-6f) { float h = Mathf.Min(dt, Finest); Fine(ref s, one, two, h); dt -= h; }
+        }
+
+        /// The push of a stroke at this point in it. Averages 1 over a whole stroke.
+        public static float Pull(float phase) { if (phase >= Pulling) return 0f; float w = Mathf.Sin(Mathf.PI * phase / Pulling); return w * w * (2f / Pulling); }
+
+        static void Fine(ref LegState s, in LegAsk a, in LegAsk b, float dt)
+        {
+            s.Time += dt;
+            float heavy = 0.9f + 0.1f * Mathf.Min(s.Ride, 3f), push = 0f, turn = 0f, veer = 0f;
+            Stroke(ref s.Stroke0, ref s.Effort0, a, s.Oar, dt, ref push, ref turn, ref veer);
+            Stroke(ref s.Stroke1, ref s.Effort1, b, s.Oar, dt, ref push, ref turn, ref veer);
+            if (s.Aground) { s.Velocity = Vector2.zero; s.Turning = 0f; return; }
+
+            Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x), through = s.Velocity - s.Drift;
+            float u = Chart2.Dot(through, bow), v = Chart2.Dot(through, side);
+            u += (push - (Rough * u * Mathf.Abs(u) + Smooth * u)) * (dt / heavy);
+            v -= (Rough * v * Mathf.Abs(v) + Smooth * v) * SideDrag * (dt / heavy);
+            s.Velocity = s.Drift + bow * u + side * v;
+            s.Turning += ((turn * Swing + veer * Veer) / heavy - SwingDrag * s.Turning) * dt;
+            s.At += s.Velocity * dt;
+            s.Heading += s.Turning * dt;
+        }
+
+        static void Stroke(ref float phase, ref float effort, in LegAsk a, bool oar, float dt, ref float push, ref float turn, ref float veer)
+        {
+            float want = Mathf.Clamp01(Mathf.Max(Mathf.Abs(a.Push), Mathf.Abs(a.Turn)));
+            bool on = a.Paddling && want > 0.05f;
+            // A stroke once begun is finished, gently; a new one starts from the beginning.
+            effort = Mathf.MoveTowards(effort, on ? want : 0f, dt * (on ? 6f : 3f));
+            if (!on && effort <= 0f) { phase = 0f; return; }
+            phase += dt / StrokeSeconds; if (phase >= 1f) phase -= 1f;
+            float pull = Pull(phase) * effort * (oar ? WithOar : Hands), ahead = Mathf.Clamp(a.Push, -1f, 1f), about = Mathf.Clamp(a.Turn, -1f, 1f);
+            // Pulling on the left takes her bow to the right easily. The other way is a sweep: it works, but it costs some of the push.
+            float with = -a.Side * about;
+            push += pull * ahead * (ahead < 0f ? 0.7f : 1f) * (1f - 0.25f * Mathf.Abs(about));
+            turn += Pull(phase) * effort * about * (a.Side == 0 ? 0.8f : with >= 0f ? 1f : 0.72f) * (oar ? 1.1f : 0.95f);
+            // Left alone it only wags her nose a little, stroke by stroke. Two on opposite sides don't even do that.
+            veer -= a.Side * ahead * (Pull(phase) - 1f) * effort;
+        }
+
+        /// <summary>
+        /// Turns the way a captain pushes the stick, seen in the world, into forward, back and turn: she goes where they push.
+        /// Straight back backs her, without swinging round first.
+        /// </summary>
+        public static void Aim(Vector2 way, float heading, out float push, out float turn)
+        {
+            float size = Mathf.Min(1f, way.magnitude); push = turn = 0f;
+            if (size < 0.1f) return;
+            float off = Chart2.Turn(heading, Chart2.Heading(way)), far = Mathf.Abs(off);
+            if (far <= 125f) { push = size * Mathf.Clamp01(Mathf.InverseLerp(100f, 35f, far)); turn = size * Mathf.Clamp(off / 32f, -1f, 1f); }
+            else { push = -size * Mathf.InverseLerp(125f, 150f, far); turn = size * Mathf.Clamp(-Mathf.Sign(off) * (180f - far) / 40f, -1f, 1f); }
+        }
+    }
+
+    /// <summary>What the seed lays out for the first leg: one island in plain sight and a few things on the way. The same on every PC.</summary>
+    public sealed class LegPlan
+    {
+        public const byte Cask = 0, Crate = 1, Plank = 2, FirstItem = 16;
+        /// Without an oar or a rope; with an oar; with a rope. From the captain's hands to the thing.
+        public const float ArmReach = 2.3f, OarReach = 4.2f, RopeReach = 7.5f;
+
+        public readonly uint Seed; public readonly SeaChart Chart; public readonly Find Island; public readonly IslandShape Shape;
+        /// Which of the island's spots can be used in this leg, as places in Shape.Spots.
+        public readonly int[] Spots;
+        readonly Vector2[] home = new Vector2[LegState.MostPieces]; readonly float[] sway = new float[LegState.MostPieces];
+        public const int PieceCount = 7;
+
+        public LegPlan(uint seed)
+        {
+            Seed = seed; Chart = new SeaChart(seed, true); Island = Chart.FirstDay[0]; Shape = Chart.Shape(Island);
+            var spots = new List<int>();
+            for (int i = 0; i < Shape.Spots.Count && spots.Count < LegState.MostSpots; i++) if (UsesOf(Shape.Spots[i].Kind) > 0) spots.Add(i);
+            Spots = spots.ToArray();
+            var r = new Rng(Hash.Mix(seed, 0x1E6u)); Vector2 on = Chart2.Dir(Chart.FirstHeading), across = new Vector2(on.y, -on.x);
+            float s = r.Sign, gap = Chart.LegDistance - Island.Radius;
+            // Four close by, then one every so often along the way, first to one side and then to the other.
+            Lay(0, r.Range(8f, 10f), s * r.Range(2.5f, 4f)); Lay(1, r.Range(14f, 17f), -s * r.Range(3f, 5.5f));
+            Lay(2, r.Range(21f, 24f), s * r.Range(1f, 4f)); Lay(3, r.Range(29f, 34f), -s * r.Range(2f, 6f));
+            Lay(4, gap * r.Range(0.36f, 0.42f), s * r.Range(3f, 9f)); Lay(5, gap * r.Range(0.56f, 0.63f), -s * r.Range(3f, 9f)); Lay(6, gap * r.Range(0.78f, 0.84f), s * r.Range(2f, 8f));
+            void Lay(int i, float ahead, float aside) { home[i] = on * ahead + across * aside; sway[i] = r.Range(0f, 6.28f); }
+        }
+
+        /// What is at each place, for a voyage that left these behind.
+        public byte KindOf(int i, int leftBehind) => i == 0 ? Cask : i == 1 || i == 5 ? Crate : i == 3 && leftBehind >= 0 ? (byte)(FirstItem + leftBehind) : Plank;
+
+        /// Riding the swell in one spot. They don't drift off: the raft is what moves.
+        public Vector2 PieceAt(int i, float time) { float t = time * 0.35f + sway[i]; return home[i] + new Vector2(Mathf.Sin(t) * 0.35f, Mathf.Sin(t * 1.31f) * 0.3f); }
+        public float PieceYaw(int i, float time) => sway[i] * 57.3f + 14f * Mathf.Sin(time * 0.3f + sway[i]);
+
+        public static byte UsesOf(SpotKind k) => k == SpotKind.Spring ? (byte)255 : k == SpotKind.Fruit ? (byte)3 : k == SpotKind.Wood ? (byte)1 : (byte)0;
+
+        /// <summary>
+        /// The chart lies well away from the ship, which stays put at the middle of the world: nothing out here can be mistaken for being
+        /// on her decks or inside her hull. Beyond the island is further off still.
+        /// </summary>
+        public Vector3 Origin { get { var d = Chart2.Dir(Chart.FirstHeading) * 1200f; return new Vector3(d.x, 0f, d.y); } }
+        public Vector3 World(Vector2 p, float y = 0f) { var o = Origin; return new Vector3(o.x + p.x, y, o.z + p.y); }
+        public Vector2 OnChart(Vector3 world) { var o = Origin; return new Vector2(world.x - o.x, world.z - o.z); }
+
+        /// The highest ground anywhere under the raft; far down where there's no land near.
+        public float Under(Vector2 at, float heading)
+        {
+            if (Chart2.Dist(at, Island.At) > Island.Radius) return -40f;
+            Vector2 bow = Chart2.Dir(heading), side = new Vector2(bow.y, -bow.x); float high = -40f;
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
+                {
+                    var l = Island.ToLocal(at + side * (x * ShipLayout.RaftSize.x * 0.5f) + bow * (z * ShipLayout.RaftSize.y * 0.5f));
+                    high = Mathf.Max(high, Shape.Height(l.x, l.y));
+                }
+            return high;
+        }
+
+        /// In the island's own space to the chart.
+        public Vector2 ToChart(Vector3 local) => Island.ToChart(new Vector2(local.x, local.z));
+    }
+
+    /// <summary>
+    /// The first leg as it is lived on one PC. Alone or as host: Lead, then each frame Do for whatever has been asked and Step.
+    /// As guest: Follow, then Show for each word from the host. Everyone reads State and Plan.
+    /// </summary>
+    public sealed class Leg
+    {
+        /// Null on the guest's PC: only the host has a voyage.
+        public Voyage Voyage { get; private set; }
+        public LegPlan Plan { get; private set; }
+        public bool Leads => Voyage != null;
+        public ref LegState State => ref state;
+        LegState state = LegState.New();
+
+        /// haul and left: item ids, as for Voyage.
+        public static Leg Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew)
+        {
+            var g = new Leg { Plan = new LegPlan(seed) };
+            g.Voyage = Voyage.ForLeg(g.Plan, haul, left, crew);
+            g.Voyage.Tell(ref g.state);
+            return g;
+        }
+
+        public static Leg Follow(in LegState first)
+        {
+            var g = new Leg { Plan = new LegPlan(first.Seed) }; g.state.CopyFrom(first); return g;
+        }
+
+        /// Guest: how things are now.
+        public void Show(in LegState s) { if (s.Seed == Plan.Seed) state.CopyFrom(s); }
+
+        /// Whoever leads: something asked for once. who: 0 host, 1 guest. False if it can't be had, or the other was first.
+        public bool Do(in LegAsk ask, int who)
+        {
+            if (Voyage == null || ask.Deed == LegDeed.None) return false;
+            bool done = Voyage.Do(ask, who); Voyage.Tell(ref state); return done;
+        }
+
+        /// Whoever leads: time passes. two is default when there is no friend.
+        public void Step(float dt, in LegAsk one, in LegAsk two)
+        {
+            if (Voyage == null || dt <= 0f) return;
+            Voyage.StepLeg(dt, one, two); Voyage.Tell(ref state);
+        }
+    }
+}

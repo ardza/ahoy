@@ -15,7 +15,7 @@ namespace Ahoy.AtSea
         public bool Guest, Again; public Vector2 Drift; public float Leaves = -1f; public Loot[] Cargo;
         public bool IsIsland => Kind == FindKind.SmallIsland || Kind == FindKind.LargeIsland;
         /// How far out its edge is.
-        public float Radius => Kind == FindKind.LargeIsland ? 115f : Kind == FindKind.SmallIsland ? 51f : Kind == FindKind.FogBank ? 75f : Kind == FindKind.Whale ? 9f : 7f;
+        public float Radius => Kind == FindKind.LargeIsland ? 115f : Kind == FindKind.SmallIsland ? (Island == IslandKind.Green ? 64f : 51f) : Kind == FindKind.FogBank ? 75f : Kind == FindKind.Whale ? 9f : 7f;
         /// What it looks like from afar, so neighbours never look alike.
         public int Look => Kind == FindKind.SmallIsland ? 100 + (int)Island : Kind == FindKind.Wreck ? 200 + (int)Ship : (int)Kind;
 
@@ -39,10 +39,21 @@ namespace Ahoy.AtSea
         readonly Dictionary<long, int> looks = new Dictionary<long, int>();
         readonly Dictionary<long, IslandShape> shapes = new Dictionary<long, IslandShape>();
 
-        public SeaChart(uint seed)
+        /// Only the first leg: one green island and open water. Everything else is held off.
+        public readonly bool FirstLeg;
+        /// How far off that island is.
+        public readonly float LegDistance;
+
+        public SeaChart(uint seed, bool firstLeg = false)
         {
-            Seed = seed; Weather = new Weather(seed);
+            Seed = seed; Weather = new Weather(seed); FirstLeg = firstLeg;
             var r = new Rng(Hash.Mix(seed, 77u));
+            if (firstLeg)
+            {
+                FirstHeading = r.Range(0f, 360f); LegDistance = r.Range(208f, 232f);
+                FirstDay.Add(new Find { Id = -100, Kind = FindKind.SmallIsland, Island = IslandKind.Green, At = Chart2.Dir(FirstHeading) * LegDistance, Facing = FirstHeading + r.Range(-18f, 18f), Seed = r.Next() });
+                return;
+            }
             FirstHeading = Weather.WindTo(60f) + r.Range(-25f, 25f);
             float s = r.Sign;
             // Where a raft left to itself would go. The first day is strung along it, so bare hands are enough to reach any of it.
@@ -137,6 +148,7 @@ namespace Ahoy.AtSea
 
         public Find InChunk(int x, int z)
         {
+            if (FirstLeg) return null;
             long key = Key(x, z);
             if (chunks.TryGetValue(key, out var f)) return f;
             int look = LookAt(x, z);

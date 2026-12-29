@@ -35,14 +35,16 @@ namespace UnityEngine
         public void SetActive(bool on) { if (_on == on) return; _on = on; Engine.WakeAll(transform); }
         public T AddComponent<T>() where T : Component { var c = (T)Activator.CreateInstance(typeof(T), true); c.gameObject = this; c.name = name; All.Add(c); if (c is Rigidbody b) Engine.Bodies.Add(b); if (c is MonoBehaviour m) { m.Kind = Engine.KindOf(typeof(T)); Engine.Scripts.Add(m); Engine.Sorted = false; Engine.Wake(m); } return c; }
         public T GetComponent<T>() { foreach (var c in All) if (!c.Dead && c is T t) return t; return default; }
+        public T GetComponentInChildren<T>(bool inactive = false) { var l = GetComponentsInChildren<T>(inactive); return l.Length > 0 ? l[0] : default; }
         public T[] GetComponentsInChildren<T>(bool inactive = false) { var l = new List<T>(); Find(transform, l, inactive, true); return l.ToArray(); }
         static void Find<T>(Transform t, List<T> l, bool all, bool top) { if (!all && !(top ? t.gameObject.activeInHierarchy : t.gameObject._on)) return; foreach (var c in t.gameObject.All) if (!c.Dead && c is T x) l.Add(x); foreach (var k in t.Kids) Find(k, l, all, false); }
         public static GameObject CreatePrimitive(PrimitiveType p) { var g = new GameObject(p.ToString()); g.AddComponent<BoxCollider>(); g.AddComponent<MeshRenderer>(); return g; }
     }
     public enum PrimitiveType { Cube, Sphere, Capsule, Cylinder } public enum Space { World, Self }
-    public sealed class Transform : Component
+    public sealed class Transform : Component, System.Collections.IEnumerable
     {
         internal readonly List<Transform> Kids = new List<Transform>(); Transform _p; Vector3 _pos, _scale = Vector3.one; Quaternion _rot = Quaternion.identity;
+        public System.Collections.IEnumerator GetEnumerator() => Kids.ToArray().GetEnumerator();
         public Transform parent { get => _p; set => SetParent(value, true); } public int childCount => Kids.Count; public Transform GetChild(int i) => Kids[i];
         public Vector3 localPosition { get => _pos; set => _pos = Good(value); } public Quaternion localRotation { get => _rot; set => _rot = value.normalized; } public Vector3 localScale { get => _scale; set => _scale = value; } public Vector3 lossyScale => _p is null ? _scale : Vector3.Scale(_p.lossyScale, _scale);
         static Vector3 Good(Vector3 v) { if (float.IsNaN(v.x + v.y + v.z)) throw new Exception("a place that is not a number"); return v; }
@@ -58,7 +60,10 @@ namespace UnityEngine
     }
     public class PhysicsMaterial : Object { public PhysicsMaterial(string n) { } public float staticFriction, dynamicFriction, bounciness; public PhysicsMaterialCombine frictionCombine, bounceCombine; } public enum PhysicsMaterialCombine { Average, Minimum, Multiply, Maximum }
     public class Collider : Component { public bool enabled = true, isTrigger; public PhysicsMaterial sharedMaterial; public Rigidbody attachedRigidbody => GetComponentInParent<Rigidbody>(); public Bounds bounds => new Bounds(transform.position, Vector3.one); }
-    public sealed class BoxCollider : Collider { public Vector3 center, size = Vector3.one; } public sealed class CapsuleCollider : Collider { public Vector3 center; public float radius, height; public int direction; } public sealed class MeshCollider : Collider { public bool convex; public Mesh sharedMesh; } public sealed class CharacterController : Collider { public float height, radius; }
+    public sealed class BoxCollider : Collider { public Vector3 center, size = Vector3.one; } public sealed class CapsuleCollider : Collider { public Vector3 center; public float radius, height; public int direction; } public sealed class MeshCollider : Collider { public bool convex; public Mesh sharedMesh; }
+#if !GROUND // tools/tests/shore has ground to walk on and brings its own
+    public sealed class CharacterController : Collider { public float height, radius; }
+#endif
     public enum RigidbodyInterpolation { None, Interpolate, Extrapolate } public enum CollisionDetectionMode { Discrete, Continuous, ContinuousDynamic, ContinuousSpeculative } public enum ForceMode { Force, Acceleration, Impulse, VelocityChange }
     public sealed class Rigidbody : Component
     {
@@ -77,10 +82,12 @@ namespace UnityEngine
         }
     }
     public sealed class Collision { public Transform transform; public GameObject gameObject => transform.gameObject; public Collider collider; public Vector3 relativeVelocity; } public struct RaycastHit { public float distance; public Vector3 point, normal; public Collider collider; public Rigidbody rigidbody; } public enum QueryTriggerInteraction { UseGlobal, Ignore, Collide }
-    public static class Physics
+    public static partial class Physics
     {
         public const int AllLayers = -1; public static Vector3 gravity = new Vector3(0, -9.81f, 0); public static void SyncTransforms() { } public static void IgnoreCollision(Collider a, Collider b, bool i) { if (a == null || b == null) throw new Exception("ignoring nothing"); }
+#if !GROUND
         public static int RaycastNonAlloc(Vector3 a, Vector3 d, RaycastHit[] h, float l, int m, QueryTriggerInteraction q) => 0; public static int SphereCastNonAlloc(Vector3 a, float r, Vector3 d, RaycastHit[] h, float l, int m, QueryTriggerInteraction q) => 0; public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float r, Collider[] h, int m, QueryTriggerInteraction q) => 0;
+#endif
     }
     public enum TextureFormat { RGBA32, Alpha8, RGB24 } public enum TextureWrapMode { Clamp, Repeat } public enum FilterMode { Point, Bilinear, Trilinear } public sealed class Texture2D : Texture { public Texture2D(int w, int h, TextureFormat f = 0, bool m = false) { } public TextureWrapMode wrapMode; public FilterMode filterMode; public void SetPixel(int x, int y, Color c) { } public void SetPixels(Color[] c) { } public void Apply(bool a = true, bool b = false) { } }
     public class Mesh : Object { public Vector3[] vertices, normals; public Vector2[] uv; public int[] triangles; public Color[] colors; public void SetVertices(List<Vector3> v) { } public void SetTriangles(List<int> t, int s) { } public void RecalculateNormals() { } public void RecalculateBounds() { } } public class Shader : Object { public static Shader Find(string n) => new Shader(); public static int PropertyToID(string n) => n.GetHashCode(); } public class Texture : Object { }

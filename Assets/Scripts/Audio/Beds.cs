@@ -6,7 +6,7 @@ namespace Ahoy.Audio
     sealed class Beds
     {
         readonly AudioRoot _root; readonly AudioSource _wind, _rain, _sea, _flood, _groan, _deep; readonly AudioLowPassFilter _windCut, _rainCut, _seaCut;
-        float _below, _strain, _lastTilt, _creakIn = 3f, _calm = 1f;
+        float _below, _strain, _lastTilt, _creakIn = 3f, _calm = 1f, _open;
 
         public Beds(AudioRoot root)
         {
@@ -30,11 +30,13 @@ namespace Ahoy.Audio
             // Drowned: the world goes away and leaves room for the Bell.
             _calm = Mathf.MoveTowards(_calm, lost ? 0.12f : film ? 0.6f : 1f, dt * (lost ? 1.6f : 0.8f));
             _below = Mathf.MoveTowards(_below, _root.Below ? 1f : 0f, dt * 3.5f);
+            // Out at sea there is no ship to creak and no rain, and the wind drops.
+            _open = Mathf.MoveTowards(_open, ShipMotion.AtSea ? 1f : 0f, dt * 0.9f);
             float v = ShipMotion.Violence, air = gain * _calm * (1f - 0.85f * _root.Under), cut = Mathf.Lerp(20000f, 720f, Mathf.Sqrt(_below));
 
-            _wind.volume = air * Mathf.Lerp(0.30f, 0.78f, v) * Mathf.Lerp(1f, 0.45f, _below); _wind.pitch = 0.94f + 0.16f * v;
-            _rain.volume = air * Mathf.Lerp(0.34f, 0.62f, v) * Mathf.Lerp(1f, 0.55f, _below);
-            _sea.volume = air * Mathf.Lerp(0.50f, 0.85f, v) * Mathf.Lerp(1f, 0.6f, _below);
+            _wind.volume = Mathf.Lerp(1f, 0.38f, _open) * air * Mathf.Lerp(0.30f, 0.78f, v) * Mathf.Lerp(1f, 0.45f, _below); _wind.pitch = 0.94f + 0.16f * v;
+            _rain.volume = (1f - _open) * air * Mathf.Lerp(0.34f, 0.62f, v) * Mathf.Lerp(1f, 0.55f, _below);
+            _sea.volume = Mathf.Lerp(1f, 0.8f, _open) * air * Mathf.Lerp(0.50f, 0.85f, v) * Mathf.Lerp(1f, 0.6f, _below);
             Cut(_windCut, cut); Cut(_rainCut, Mathf.Lerp(20000f, 1500f, Mathf.Sqrt(_below))); Cut(_seaCut, cut);
 
             // Water in the hold: starts as a jet, ends as a room full of sea.
@@ -48,10 +50,10 @@ namespace Ahoy.Audio
             // Timber complains about how far she leans and, more, about how fast that changes.
             float tilt = ShipMotion.TiltDegrees, rate = dt > 0f ? Mathf.Abs(tilt - _lastTilt) / dt : 0f; _lastTilt = tilt;
             _strain = Mathf.Lerp(Mathf.Clamp01(tilt / 26f) * 0.7f + Mathf.Clamp01(rate / 14f) * 0.5f, _strain, Mathf.Exp(-2.5f * dt));
-            _groan.volume = gain * _calm * Mathf.Lerp(0.10f, 0.95f, _strain) * Mathf.Lerp(0.75f, 1.15f, _below); _groan.pitch = Mathf.Lerp(1.04f, 0.84f, _strain);
+            _groan.volume = (1f - _open) * gain * _calm * Mathf.Lerp(0.10f, 0.95f, _strain) * Mathf.Lerp(0.75f, 1.15f, _below); _groan.pitch = Mathf.Lerp(1.04f, 0.84f, _strain);
             _deep.volume = gain * _root.Under * 0.9f;
 
-            if (film || lost) return;
+            if (film || lost || ShipMotion.AtSea) return;
             if ((_creakIn -= dt) > 0f) return;
             _creakIn = Mathf.Lerp(7f, 1.6f, _strain) * Random.Range(0.6f, 1.5f);
             var at = new Vector3(Random.value < 0.5f ? -3.4f : 3.4f, Random.Range(-1.8f, 0.8f), Random.Range(ShipLayout.DeckAft, 9f));

@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Ahoy.Net;
 using UnityEngine;
 
-static class NetTests
+static partial class NetTests
 {
     static int _run, _failed; static readonly object Gate = new object();
     static void Check(bool ok, string what)
@@ -19,7 +19,7 @@ static class NetTests
     static int Main(string[] args)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); int size = args.Length > 0 ? int.Parse(args[0]) : 2;
-        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()) };
+        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish) };
         for (int k = 0; k < 8; k++) { int n = k; parts.Add(("fuzz " + k, () => Fuzz(n, 250000 * size))); parts.Add(("hostile " + k, () => Hostile(n, 25 * size))); }
         for (int w = 0; w < Weather.All.Length; w++) for (int k = 0; k < 4; k++) { int a = w, b = k; parts.Add(("play", () => Play(a, b, 25 * size))); parts.Add(("cuts", () => Cuts(a, b, 25 * size))); }
         Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 2 }, p => { try { p.Item2(); } catch (Exception e) { Check(false, p.Item1 + " threw " + e); } });
@@ -51,6 +51,9 @@ static class NetTests
             r.Begin(w.Data, w.Length).Byte(); var p = r.Pos(); float t = r.Turn(), s = r.Part(); var q = r.Rot();
             Check(r.Done && Pack.Sane(p) && Pack.Sane(t) && Pack.Sane(s) && Pack.Sane(q.x + q.y + q.z + q.w), "a silly number arrives as a sensible one: " + bad);
         }
+        for (int i = 0; i < 5000; i++) { var p = new Vector3(F(rng, 3000), F(rng, 40), F(rng, 3000)); w.Begin(Msg.Shot); w.Far(p); r.Begin(w.Data, w.Length).Byte(); if ((r.Far() - p).magnitude > 0.003f || !r.Done) { Check(false, "places far out at sea survive the trip " + p); break; } }
+        foreach (float bad in new[] { float.NaN, float.PositiveInfinity, -1e30f, 25000f }) { w.Begin(Msg.Shot); w.Far(new Vector3(bad, bad, bad)); r.Begin(w.Data, w.Length).Byte(); var p = r.Far(); Check(r.Done && Pack.Sane(p) && Mathf.Abs(p.x) < 21000f && (bad != 25000f || p.x > 20000f), "too far or silly arrives as the furthest there is: " + bad); }
+        for (int i = 0; i < 360; i += 7) Near(Pack.Between(Pack.Heading(new Quaternion(0f, Mathf.Sin(i * Mathf.Deg2Rad / 2), 0f, Mathf.Cos(i * Mathf.Deg2Rad / 2))), i), 0, 0.01, "which way it faces");
         var small = new Writer(4); small.Begin(Msg.Shot); small.UInt(1); small.UInt(2); Check(!small.Ok && small.Length <= 4, "running out of room is noticed, not thrown");
         r.Begin(new byte[2], 2); r.UInt(); Check(!r.Ok, "reading past the end is noticed"); r.Begin(new byte[2], 99); Check(!r.Ok, "a length that lies is noticed"); r.Begin(null, 5); Check(!r.Ok, "nothing at all is noticed");
     }
@@ -307,8 +310,44 @@ static class NetTests
         var net = new FakeNet(1, Weather.All[0]); var g = net.Join(); var a = new Session(net.Host, 1, World.MostThings, World.MostMates); var b = new Session(g, 1, World.MostThings, World.MostMates); var t = new Thing[World.MostThings];
         for (int i = 0; i < t.Length; i++) t[i] = Thing.At(new Vector3(i, 1, 1), Quaternion.identity, false); void Go(int n) { for (int i = 0; i < n; i++) { net.Now += 1 / 60.0; a.Tick(net.Now, 1 / 60f); b.Tick(net.Now, 1 / 60f); } }
         Go(60); a.Start(1, 1, 1, t); a.SetStage(Stage.Scramble); Go(60); for (int i = 0; i < Session.MostBodies; i++) a.SetBody(i, new BodyPose { Pos = Vector3.one * i, Rot = Quaternion.identity }); Go(30);
-        Check(b.World.Hash() == a.World.Hash() && b.World.Things[39].Place == Place.Loose, "the most there can be still fits in one message"); bool all = true; for (int i = 0; i < Session.MostBodies; i++) all &= b.Body(i, out var p) && (p.Pos - Vector3.one * i).magnitude < 0.02f || i == World.MostThings; Check(all, "and all of it can move at once");
+        Check(b.World.Hash() == a.World.Hash() && b.World.Things[World.MostThings - 1].Place == Place.Loose, "the most there can be still fits in one message"); bool all = true; for (int i = 0; i < Session.MostBodies; i++) all &= b.Body(i, out var p) && (p.Pos - Vector3.one * i).magnitude < 0.02f || i == World.MostThings; Check(all, "and all of it can move at once");
         Note($"everything at once: longest message {net.Longest} bytes of {Protocol.MaxMessage}");
+    }
+
+    static Quaternion Facing(float a) => new Quaternion(0f, Mathf.Sin(a * Mathf.Deg2Rad / 2), 0f, Mathf.Cos(a * Mathf.Deg2Rad / 2));
+
+    /// Hundreds of metres out, on a raft that moves and turns, in all weathers: each is shown where they stand on it, facing the right way, and off it as well.
+    static void FarOut()
+    {
+        foreach (var sky in Weather.All)
+        {
+            var net = new FakeNet(9, sky); var g = net.Join(); var a = new Session(net.Host, 1, 4, 3); var b = new Session(g, 1, 4, 3); int began = 0, sailed = 0; b.RunBegan += () => began++; b.StageChanged += s => { if (s == Stage.Sea) sailed++; };
+            var t = new Thing[4]; for (int i = 0; i < 4; i++) t[i] = Thing.At(new Vector3(i, 1, 1), Quaternion.identity, false); double apart = 0, turned = 0, step = 0; Vector3 was = default; bool any = false; bool aboard = true; float sea = 0;
+            // The guest's raft is a little behind the host's, as it would be.
+            RaftFrame Raft(double s) => new RaftFrame { Pos = new Vector3((float)s * 1.6f + 500f, (float)Math.Sin(s) * 0.2f, -700f + 60f * (float)Math.Sin(s * 0.05)), Rot = Facing((float)s * 25f) };
+            Vector3 On(double s) => new Vector3(Mathf.Sin((float)s * 1.3f), 0.2f, 0.6f * Mathf.Cos((float)s * 0.9f)); Vector3 Move(double s) => new Vector3(1.3f * Mathf.Cos((float)s * 1.3f), 0f, -0.54f * Mathf.Sin((float)s * 0.9f)); float Face(double s) => 40f * Mathf.Sin((float)s);
+            Vector3 Swim(double s) => new Vector3(-812f + (float)s, 0f, 640f + 3f * (float)Math.Sin(s));
+            void Go(double secs)
+            {
+                for (double e = net.Now + secs; net.Now < e;)
+                {
+                    net.Now += 1 / 60.0; double n = net.Now; var ra = Raft(n); var rb = Raft(n - 0.12); a.SetRaft(ra.Pos, ra.Rot); b.SetRaft(rb.Pos, rb.Rot); float h = Pack.Heading(ra.Rot);
+                    a.ShowCaptain(aboard ? new CaptainState { Pos = ra.Out(On(n)), Vel = ra.Rot * Move(n), Yaw = Face(n) + h, LookYaw = Face(n) + h + 90f, OnRaft = true } : new CaptainState { Pos = Swim(n), Vel = new Vector3(1f, 0f, 3f * (float)Math.Cos(n)), Yaw = 10f, InWater = true });
+                    a.SetBody(Session.FirstProp, new BodyPose { Pos = Vector3.one, Rot = Quaternion.identity }); a.Tick(n, 1 / 60f); b.Tick(n, 1 / 60f);
+                    if (sea < 1f || !b.Friend(out var f)) { any = false; continue; }
+                    double then = n - sky.Delay - b.ShownBehind; var at = aboard ? rb.In(f.Pos) : f.Pos; var want = aboard ? On(then) : Swim(then);
+                    apart = Math.Max(apart, (at - want).magnitude); turned = Math.Max(turned, Math.Abs(aboard ? Pack.Between(Face(then) + Pack.Heading(rb.Rot), f.Yaw) : Pack.Between(10f, f.Yaw))); if (any) step = Math.Max(step, (at - was).magnitude); was = at; any = true;
+                }
+            }
+            Go(4); a.SetSail(); Check(a.World.Stage == Stage.Lobby, "nobody sails from the menu"); a.Start(1, 1, 1, t); a.SetSail(); Check(a.World.Stage == Stage.Prelude, "nor in the middle of a run"); a.SetStage(Stage.Scramble); Go(1); a.SetStage(Stage.Haul); Go(1); a.SetSail(); Go(3 + sky.Loss * 10);
+            string who = sky.Name; Check(sailed == 1 && b.World.Stage == Stage.Sea && a.World.Fates[1] == Fate.Playing && b.World.Fates[1] == Fate.Playing, "the friend is taken to sea, " + who); sea = 1; Go(1); apart = turned = step = 0; Go(40);
+            double loose = sky.Loss > 0.2 ? 0.45 : 0.25; Check(apart < loose && turned < loose * 100, $"shown on their own place on the raft, {who}: {apart:0.00} m, {turned:0} degrees"); Check(step < loose, $"without a jump, {who}: {step:0.00}");
+            aboard = false; sea = 0; Go(1.5); sea = 1; apart = turned = step = 0; Go(20); Check(apart < loose * 2 && turned < 1 && step < loose, $"and in the water a kilometre out, {who}: {apart:0.00} m");
+            // Gone, and back again while the other sails on.
+            b.Leave(); Go(1); Check(a.World.Stage == Stage.Sea && a.World.Fates[1] == Fate.Absent && !a.FriendHere, "the host sails on alone, " + who); b = new Session(net.Join(), 1, 4, 3); began = 0; b.RunBegan += () => began++; Go(4 + sky.Loss * 10);
+            Check(began == 1 && b.World.Stage == Stage.Sea && b.World.Fates[1] == Fate.Playing, "someone who comes back comes aboard at sea, " + who); b.Leave(); Go(1); for (int i = 0; i < 3; i++) a.SetMate(i, MatePhase.Aboard); b = new Session(net.Join(), 1, 4, 3); began = 0; Go(4 + sky.Loss * 10);
+            Check(b.FriendHere && b.World.Fates[1] == Fate.Watching, "with all three of the crew aboard there is no place, " + who); a.Start(2, 2, 1, t); Go(1 + sky.Loss * 8); Check(b.World.Stage == Stage.Prelude && b.World.Fates[1] == Fate.Playing, "until the next run, " + who); Check(a.BadMessages == 0 && b.BadMessages == 0, "nothing said was nonsense at sea, " + who);
+        }
     }
 
     static void Garbage()
@@ -335,7 +374,7 @@ static class NetTests
             {
                 case Msg.Captain: if (CaptainState.Read(r, Player.Things, out _, out _, out _, out var c)) { taken++; if (!Pack.Sane(c.Pos) || !Pack.Sane(c.Vel) || c.Act > CaptainState.MostActs || c.Right > Player.Things) Check(false, "a mad captain got in"); } break;
                 case Msg.Op: if (Op.Read(r, out _, out var o)) { taken++; if (o.Kind > OpKind.Finish || !Pack.Sane(o.Pos)) Check(false, "a mad op got in"); } break;
-                case Msg.State: r.Bool(); r.UInt(); int no = r.Byte(32); for (int k = 0; k < no; k++) r.UInt(); r.UInt(); r.Int(); w.Read(r, false); if (r.Done) { taken++; if (w.Stage > Stage.Haul || w.Fates[0] > Fate.Lost) Check(false, "a mad world got in"); foreach (var t in w.Things) if (t.Place > Place.Sunk || !Pack.Sane(t.Pos)) { Check(false, "a mad thing got in"); break; } } break;
+                case Msg.State: r.Bool(); r.UInt(); int no = r.Byte(32); for (int k = 0; k < no; k++) r.UInt(); r.UInt(); r.Int(); w.Read(r, false); if (r.Done) { taken++; if (w.Stage > Stage.Sea || w.Fates[0] > Fate.Lost) Check(false, "a mad world got in"); foreach (var t in w.Things) if (t.Place > Place.Sunk || !Pack.Sane(t.Pos)) { Check(false, "a mad thing got in"); break; } } break;
                 case Msg.Pulse: if (Pulse.Read(r, out _)) taken++; break;
                 case Msg.Shot: if (OneShot.Read(r, out _, out _, out _)) taken++; break;
                 case Msg.Hello: Protocol.ReadHello(r, 1); break;
@@ -353,7 +392,7 @@ static class NetTests
             int seed = part * 1000 + g; var rng = new System.Random(seed); var p = new Pair(seed + 70000, Weather.All[1]); bool some = g % 2 == 0; int broke = 0;
             p.Net.Meddle = d => { if (rng.NextDouble() < (some ? 0.01 : 0.2)) { broke++; for (int k = rng.Next(1, 4); k > 0; k--) d[rng.Next(d.Length)] = (byte)rng.Next(256); } return true; };
             p.For(3); p.Host.StartRun(g); int sent = 0;
-            p.For(20, () => { if (rng.Next(some ? 40 : 4) != 0) return; var d = new byte[rng.Next(1, 60)]; rng.NextBytes(d); d[0] = (byte)rng.Next(1, 14); sent++; if (rng.Next(2) == 0) p.Net.Host.Inject(d); else p.GuestEnd.Inject(d); });
+            p.For(20, () => { if (rng.Next(some ? 40 : 4) != 0) return; var d = new byte[rng.Next(1, 60)]; rng.NextBytes(d); d[0] = (byte)rng.Next(1, 17); sent++; if (rng.Next(2) == 0) p.Net.Host.Inject(d); else p.GuestEnd.Inject(d); });
             Interlocked.Add(ref _fuzzed, sent + broke); var w = p.Host.S.World; foreach (var t in w.Things) if (!Pack.Sane(t.Pos) || t.Place > Place.Sunk) { Check(false, "the host's world is spoiled"); break; }
             Check(Pack.Sane(p.Guest.S.Clock) && Pack.Sane((float)p.Guest.S.SharedTime), "clocks survive"); if (p.Guest.S.Friend(out var f)) Check(Pack.Sane(f.Pos) && Pack.Sane(f.Yaw), "the friend survives");
             if (!some) Check(p.Host.S.Phase != SessionPhase.Together || p.Guest.S.Phase != SessionPhase.Together, "someone talking nonsense is hung up on");

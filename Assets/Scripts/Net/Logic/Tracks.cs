@@ -154,17 +154,19 @@ namespace Ahoy.Net
             _body.Step(time, dt, raft);
             int i = _count - 1; while (i > 0 && _all[i].Time > time) i--;
             ref var a = ref _all[i];
-            var s = a.S;
+            var s = a.S; float faces = Pack.Heading(raft.Rot);
             if (i + 1 < _count && time > a.Time)
             {
                 ref var b = ref _all[i + 1]; float t = Mathf.Clamp01((float)((time - a.Time) / (b.Time - a.Time)));
-                s.Yaw = Pack.Wrap(s.Yaw + Pack.Between(s.Yaw, b.S.Yaw) * t, 360f); s.LookYaw = Pack.Wrap(s.LookYaw + Pack.Between(s.LookYaw, b.S.LookYaw) * t, 360f);
+                // Stepping on or off the raft is a change of what the angles are measured from, not a turn.
+                float from = s.OnRaft == b.S.OnRaft ? 0f : s.OnRaft ? -faces : faces;
+                s.Yaw = Pack.Wrap(s.Yaw + Pack.Between(s.Yaw, b.S.Yaw + from) * t, 360f); s.LookYaw = Pack.Wrap(s.LookYaw + Pack.Between(s.LookYaw, b.S.LookYaw + from) * t, 360f);
                 s.LookPitch = Mathf.Lerp(s.LookPitch, b.S.LookPitch, t); s.Speed = Mathf.Lerp(s.Speed, b.S.Speed, t); s.Vel = Vector3.LerpUnclamped(s.Vel, b.S.Vel, t);
                 s.Stride = Pack.Wrap(s.Stride + Pack.Between(s.Stride * 360f, b.S.Stride * 360f) / 360f * t, 1f);
             }
             if (s.Act != _act || _actSince == 0) { _act = s.Act; _actSince = time; }
             s.ActTime = Mathf.Max(0f, (float)(time - _actSince));
-            if (s.OnRaft) s.Vel = raft.Rot * s.Vel;
+            if (s.OnRaft) { s.Vel = raft.Rot * s.Vel; s.Yaw = Pack.Wrap(s.Yaw + faces, 360f); s.LookYaw = Pack.Wrap(s.LookYaw + faces, 360f); }
             s.Pos = _body.Pos;
             _now = s;
         }

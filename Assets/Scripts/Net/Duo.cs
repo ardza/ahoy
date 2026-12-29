@@ -1,4 +1,5 @@
 using UnityEngine;
+using Ahoy.AtSea;
 
 namespace Ahoy.Net
 {
@@ -27,6 +28,8 @@ namespace Ahoy.Net
         public static World World => S.World;
         /// The number of the run, the same on both PCs: the host's.
         public static int Attempt => Guest ? S.World.Attempt : Run.Attempt & 0xffff;
+        /// How many captains the run about to begin is for. A host whose friend has left is alone again.
+        public static int Captains => On && (Guest || S.FriendHere) ? 2 : 1;
         /// The guest's Run.Elapsed.
         public static float Clock => S.Clock;
         /// The friend's captain, while there is one to see. Otherwise null.
@@ -57,9 +60,15 @@ namespace Ahoy.Net
         /// Time for the haul: both stories are told. The host works it out, the guest is told.
         public static bool Over(bool crewComing) => Rig.Over(crewComing);
         /// Guest: the host is showing the haul.
-        public static bool HaulCalled => Guest && S.World.Stage == Stage.Haul;
+        public static bool HaulCalled => Guest && S.World.Stage >= Stage.Haul;
         /// Host: the haul begins, and nothing changes any more. Guest: everything as it was in the end.
         public static void Close() { if (On) Rig.CloseRun(); }
+        /// Host: from the haul out to sea, and the friend with them.
+        public static void SetSail() { if (Host) S.SetSail(); }
+        /// Guest: the host has set sail, or was at sea already when this PC joined.
+        public static bool SailCalled => Guest && S.World.Stage == Stage.Sea;
+        /// The friend is on the voyage too. Alone, or once they've left, false.
+        public static bool FriendAtSea => On && S.FriendHere && S.World.Stage == Stage.Sea && FriendPlaying;
         /// Back at the menu. The line stays open.
         public static void ToTitle() { if (Rig != null) Rig.ToTitle(); }
 
@@ -70,6 +79,28 @@ namespace Ahoy.Net
             var f = S.World.Fates[S.Them];
             return f == Fate.Aboard ? Ending.Aboard : f == Fate.Swam ? Ending.Swam : own;
         }
+
+        // ------------------------------------------------------------------ at sea
+
+        /// Host: how it all stands, each frame after stepping it.
+        public static void ShowLeg(in LegState s) { if (Host) S.ShowLeg(s); }
+        /// Guest: how to show it, each frame before the raft is placed. Smooth already, with this captain's own strokes in it. False before
+        /// the first word. into: one made with LegState.New.
+        public static bool Leg(ref LegState into) => Guest && S.Leg(ref into);
+        /// Both, every frame at sea: what this captain is doing. The guest's deeds go to the host, once each; the host does its own itself.
+        public static void Ask(in LegAsk a) { if (On) S.Ask(a); }
+        /// Host: the next thing the friend has asked for once. Call until it's false.
+        public static bool FriendDeed(out LegAsk a) { a = default; return Host && S.FriendDeed(out a); }
+        /// Host: what the friend is doing now. Nothing if there is no friend.
+        public static LegAsk FriendRow => Host && FriendAtSea ? S.FriendRow : default;
+        /// Host, ashore. Lies here now, whether it had sunk, was carried off or rode the raft.
+        public static void WashUp(int number, Vector3 pos, Quaternion rot) { if (Host) S.WashUp(number, pos, rot); }
+        /// Host: off the raft and out of everyone's reach until it is washed up again.
+        public static void Snatch(int number) { if (Host) S.Snatch(number); }
+        /// Host: used up, straight out of the hands if need be.
+        public static void Burn(int number) { if (Host) S.Burn(number); }
+        /// Host: out of somebody's hands, and tied here.
+        public static void Hang(int number, Vector3 pos, Quaternion rot) { if (Host) S.Hang(number, pos, rot); }
 
         // ------------------------------------------------------------------ things
 
