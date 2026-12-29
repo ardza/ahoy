@@ -140,6 +140,16 @@ static class PlayerLogicTests
         st = default; Check(Walk(0f, Vector2.right, 0.2f, ref st).x > 4.4f, "gets going quickly");
         st = default; Near(Walk(0f, Vector2.zero, 0.5f, ref st, v: new Vector2(5.5f, 0)).magnitude, 0f, 0.05f, "stops quickly");
         st = default; float up = Walk(20f, Vector2.right, 1f, ref st).x; Check(up > 1.8f && up < 3.8f && !st.Sliding, $"20 degrees uphill is slow but possible ({up:0.0})");
+        st = default; float steps = Walk(12f, Vector2.right, 1f, ref st, grip: true).x; float plank; st = default; plank = Walk(12f, Vector2.right, 1f, ref st).x;
+        Check(steps > plank + 0.4f && steps < 5.5f, $"stairs grip on a tilting ship ({steps:0.0} against {plank:0.0})");
+        Near(DeckFooting.StairFactor(-1f), 1f, 1e-4f, "stairs cost nothing going down"); Near(DeckFooting.StairFactor(0.7f), 0.82f, 1e-4f, "stairs cost a little going up");
+        // The probe reading for a resting capsule, worked out from the shapes, for every slope that can be walked.
+        for (float a = 0f; a < 50f; a += 2f)
+        {
+            float R = 0.33f, skin = 0.03f, ball = R * 0.92f, tan = Mathf.Tan(a * Mathf.Deg2Rad), cos = Mathf.Cos(a * Mathf.Deg2Rad);
+            float centre = (R + skin) / cos, touch = ball / cos; // heights above the ramp, straight under the middle
+            Near(DeckFooting.RestGap(cos, skin, R, ball), centre - touch - (R - ball), 1e-4f, $"at rest on {a:0} degrees");
+        }
         st = default; float dn = Walk(12f, Vector2.left, 1f, ref st).x; Check(dn < -5.8f && !st.Sliding, $"downhill is faster ({dn:0.0})");
         st = default; float still = Walk(15f, Vector2.zero, 1f, ref st).x; Check(still < -0.2f && still > -1.2f && !st.Sliding, $"standing still drifts ({still:0.00})");
         st = default; float slide = Walk(31f, Vector2.zero, 1.2f, ref st).x; Check(st.Sliding && slide < -4f, $"31 degrees slides ({slide:0.0})");

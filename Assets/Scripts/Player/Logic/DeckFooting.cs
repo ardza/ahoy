@@ -59,6 +59,13 @@ namespace Ahoy
             return s > 0f ? Mathf.Max(0.34f, 1f - 1.25f * s) : 1f - 0.45f * s;
         }
 
+        /// Share of level speed kept going up stairs. `rise` is metres up per metre forward.
+        public static float StairFactor(float rise) => Mathf.Lerp(1f, 0.82f, Mathf.InverseLerp(0f, 0.6f, rise));
+
+        /// How far below a standing capsule the ground probe reads on a slope. A round foot on a ramp touches off to one side,
+        /// so the drop straight down is never zero there; pulling it closed would drag the captain back down the stairs.
+        public static float RestGap(float normalY, float skin, float radius, float ball) => (skin + radius - ball) / Mathf.Max(0.5f, normalY) - (radius - ball);
+
         /// Next deck velocity.
         public static Vector2 Step(ref State st, Vector2 v, in Input i, float dt)
         {
@@ -96,7 +103,9 @@ namespace Ahoy
 
             float len = Mathf.Min(1f, i.Stick.magnitude);
             var dir = len > 1e-3f ? i.Stick / i.Stick.magnitude : Vector2.zero;
-            var want = dir * (i.Speed * len * SlopeFactor(dir, i.WorldUpFlat));
+            float hill = SlopeFactor(dir, i.WorldUpFlat);
+            if (i.GoodGrip && hill < 1f) hill = Mathf.Lerp(hill, 1f, 0.6f); // a tread to push off beats a wet plank
+            var want = dir * (i.Speed * len * hill);
             // Drift: a tilt you'd shrug off standing still starts to walk you down it.
             float drift = Mathf.InverseLerp(7f, 27f, angle) * (i.GoodGrip ? 0.25f : 1f) * (i.Ducking ? 0.2f : 1f);
             want += down * (drift * (1.1f + 0.9f * i.Burden));

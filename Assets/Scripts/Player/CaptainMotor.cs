@@ -202,6 +202,8 @@ namespace Ahoy
             }
 
             bool stairs = OnStairs(_t.position);
+            if (stairs && _hasGround && _ground.normal.y > 0.5f && wish.sqrMagnitude > 0.01f)
+                speed *= DeckFooting.StairFactor(-(_ground.normal.x * wish.x + _ground.normal.z * wish.y) / (_ground.normal.y * wish.magnitude));
             if (_stumble > 0f) { flat = DeckFooting.Damp(flat, wish * 1.2f, 3.2f, dt); _feet = default; }
             else if (_rail) { flat = DeckFooting.Damp(flat, Vector2.zero, 20f, dt); _feet = default; }
             else
@@ -227,10 +229,12 @@ namespace Ahoy
                 var n = _ground.normal;
                 if (n.y > 0.5f) slope = -(n.x * move.x + n.z * move.z) / n.y;
                 gap = Mathf.Max(0.01f, _ground.distance - 0.02f);
+                if (slope > 1e-5f) gap = Mathf.Max(0f, _ground.distance - DeckFooting.RestGap(n.y, _cc.skinWidth, Radius, Radius * 0.92f));
             }
             move.y = slope - gap;
             var before = _t.position;
             Move(move);
+            if (slope > 1e-5f) FinishClimb(move, slope, before);
             if (OnRaft) KeepOnRaft(o);
             var moved = _t.position - before;
             float surprise = moved.y - slope;
@@ -278,6 +282,18 @@ namespace Ahoy
             var f = _cc.Move(d);
             _touchedSide = (f & CollisionFlags.Sides) != 0;
             return f;
+        }
+
+        /// Going uphill the controller can graze the ramp and lose part of the step. Ask once more for what is missing,
+        /// and don't mistake a ramp that let us through for a wall.
+        void FinishClimb(Vector3 wanted, float rise, Vector3 before)
+        {
+            float length = new Vector2(wanted.x, wanted.z).magnitude;
+            if (length < 1e-5f) return;
+            var dir = new Vector3(wanted.x / length, 0f, wanted.z / length);
+            float missing = length - Vector3.Dot(_t.position - before, dir);
+            if (missing > length * 0.02f) Move(dir * missing + Vector3.up * (rise * missing / length));
+            if (Vector3.Dot(_t.position - before, dir) > length * 0.9f) _touchedSide = false;
         }
 
         /// Take the speed the world allowed, so running into a wall stops the legs as well as the body.
