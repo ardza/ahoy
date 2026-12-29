@@ -61,7 +61,7 @@ def hand(J, C, s=1., tris=1900, stub=-.05):
     b, m, t = L(.022, .043, .012), L(.056, .074, .024), L(.090, .083, .027); fi['thumb'] = (b, m, t)
     pr += [cap(b, m, .0195 * s, .0168 * s, tag='thumb', k=.014), cap(m, t, .0168 * s, .0145 * s, tag='thumb', k=.006)]
     for q, (b, m, t) in fi.items(): J[q + '_1_L'], J[q + '_2_L'], J[q + '_t_L'] = b, m, t
-    J['palm_n'], J['palm_u'], J['palm_d'] = n, u, d; S = Shape(pr, .012); V, F = mesh(S, .0024 * s)
+    J['palm_n'], J['palm_u'], J['palm_d'], J['hand_scale'] = n, u, d, s; S = Shape(pr, .012); V, F = mesh(S, .0024 * s)
     def wt(P):
         dp = S.tagd(P, 'palm'); names = list(fi); D = np.stack([S.tagd(P, q) for q in names], 1); i = D.argmin(1); out = {'hand_L': np.ones(len(P))}
         for j, q in enumerate(names):
@@ -90,8 +90,8 @@ def boots(J, C, b=1., tris=1500, top=.305):
         y = P[:, 1]; f = sstep(a[1] + .055, a[1] - .02, y); t = sstep(-.022, .022, (P - toe) @ ax) * f; r = leg_w(J, P)['thigh_L'] * .35; return {'thigh_L': r * (1 - f), 'shin_L': (1 - r) * (1 - f), 'foot_L': f - t, 'toe_L': t}
     p = Part('boot_L', V, F, 'leather', col, pro, wt, tris=tris); return [p, p.flip()]
 
-def trousers(J, C, hip, thigh, tris=1500):
-    h, k, a = J['thigh_L'], J['shin_L'], J['foot_L']; dn = k + (a - k) * .35; pr = [ell(A(0, h[1] + .035, h[2] - .003), hip, tag='torso', k=.05), ell(A(0, h[1] - .01, h[2] - .02), hip * A(.9, .8, 1.), tag='torso', k=.05)]
+def trousers(J, C, hip, thigh, tris=1500, down=.35):
+    h, k, a = J['thigh_L'], J['shin_L'], J['foot_L']; dn = k + (a - k) * down; pr = [ell(A(0, h[1] + .035, h[2] - .003), hip, tag='torso', k=.05), ell(A(0, h[1] - .01, h[2] - .02), hip * A(.9, .8, 1.), tag='torso', k=.05)]
     for s, t in ((A(1, 1, 1), 'leg_L'), (MX, 'leg_R')): pr.append(path([h * s + A(0, .01, 0), (h * .45 + k * .55) * s + A(0, 0, .004), k * s, dn * s], [thigh[0], thigh[1], thigh[2], thigh[2] * .9], tag=t, k=.035))
     def post(P, d):
         t = (h[1] - P[:, 1]) / (h[1] - k[1]); d = d + .0030 * np.sin(P[:, 1] * 150 + 3.0 * np.sin(P[:, 0] * 22) + P[:, 2] * 25) * sstep(.55, .95, t) * sstep(1.35, 1.1, t) - .004 * np.exp(-((t - .85) / .12) ** 2); return smax(d, P[:, 1] - h[1] - .125, .004)

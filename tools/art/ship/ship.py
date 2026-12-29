@@ -526,6 +526,7 @@ def hold(k):
     cask(k, (-3.02, B, 3.55), .33, .82, 12, fine=False, bung=False); cask(k, (-2.98, B, 2.75 + .15), .29, .72, 12, fine=False, bung=False); cask(k, (3.05, B, 3.7), .33, .82, 12, fine=False, bung=False); crate(k, (3.02, B, 2.85), (.68, .60, .68), yaw=.08); crate(k, (3.06, B + .61, 2.88), (.5, .42, .5), yaw=-.2)
     crate(k, (2.86, B, F - .45), (.80, .66, .66), yaw=.05); crate(k, (-2.92, B, F - .42), (.66, .56, .6), yaw=-.06); sack(k, (2.95, B + .67, F - .45), .26, .42); sack(k, (-2.30, B, F - .36), .27, .50); sack(k, (-2.55, B, A + .42), .27, .48); sack(k, (2.75, B, A + .40), .28, .5); sack(k, (2.32, B, A + .50), .2, .34)
     coil(k, (3.02, B, .55), .30, .035, 3, 3, 'ropebig'); coil(k, (-3.18, B + 1.2, 4.75), .20, .02, 3, 1, axis=(1, 0, 0), tail=False); coil(k, (3.05, B, -.75), .26, .03, 3, 2, 'ropebig')
+PUMP_PIVOT = V(2.98, -1.96, -4.65)      # ship space; the lever turns about the ship's side-to-side axis
 def store(k):
     """Oda's domain: tools and powder. The Bell was dragged in here under a tackle nobody has taken down."""
     A, F, B, W = -8.5, -3.76, -2.8, 3.4; below(k, A, F, step=1.05); bulkhead(k, A - .06, W + .58, n=Z)
@@ -536,9 +537,11 @@ def store(k):
     for i in range(3): x = -.09 + i * .075; k.plank(o + V(x, .02, .04), o + V(x, .24 - .02 * i, .04), .03, .03, 'plank', up=Z, seg=1, bev=.01); k.plank(o + V(x, -.16 + .03 * i, .035), o + V(x, .03, .035), .022 + .008 * i, .009, 'iron', up=Z, seg=1, bev=.002, end='iron')
     [k.plank(o + V(*a, .024), o + V(*b, .024), .016, .006, 'paper', up=Z, seg=1, bev=.002, end='paper', warp=0) for a, b in (((.36, -.24), (.36, .12)), ((.42, -.24), (.42, .12)), ((.36, -.24), (.42, -.24)), ((.27, .12), (.53, .12)), ((.27, .12), (.27, .22)), ((.27, .22), (.53, .22)), ((.53, .12), (.53, .22)))]
     # bilge pump, starboard side amidships
-    c = V(2.98, B, -4.75); k.box(c + Y * .05, (.62, .10, .62), 'beam', bev=.03, bs=2); k.lathe([(.20, 0), (.18, .08), (.155, .15), (.15, .85), (.19, .90), (.19, .98), (.14, 1.0), (.10, 1.0)], c + Y * .08, 'honey', n=16); [k.hoop(c + Y * y, .163, .06, .014, 'iron', n=16) for y in (.32, .62, .90)]
-    k.lathe([(.055, 0), (.055, .30), (.075, .32), (.06, .34)], c + V(-.12, .82, 0), 'iron', unit(V(-1, -.25, 0)), 10); k.box(c + V(0, 1.22, .10), (.08, .42, .08), 'iron', bev=.02, bs=2, end='iron'); k.lathe([(.018, 0), (.018, .5)], c + V(0, .95, 0), 'iron', n=8)
-    k.sweep([c + V(0, 1.42, .75), c + V(0, 1.46, .3), c + V(0, 1.42, 0), c + V(0, 1.30, -.40)], rect(.06, .07, .02, 2), 'iron', end='iron'); k.lathe([(.03, 0), (.035, .1), (.035, .3), (.03, .4)], c + V(-.2, 1.42, .75), 'plank', X, 10); k.torus(c + V(0, 1.42, .10), .05, .018, 'brass', X, 10, 6)
+    # worked at chest to hip height. The lever is its own model, prop_pump_handle, and turns on PUMP_PIVOT between the two iron cheeks
+    c = V(2.98, B, -4.82); k.box(c + Y * .05, (.60, .10, .54), 'beam', bev=.03, bs=2); k.lathe([(.185, 0), (.165, .07), (.148, .13), (.143, .40), (.168, .45), (.168, .52), (.150, .54), (.112, .54), (.105, .42), (0, .42)], c + Y * .08, 'honey', n=18); [k.hoop(c + Y * y, .156, .055, .013, 'iron', n=18) for y in (.25, .43)]
+    k.lathe([(.050, 0), (.048, .15), (.064, .17), (.060, .20), (.045, .20), (.040, .14)], c + V(-.12, .37, 0), 'iron', unit(V(-1, -.28, 0)), 12)
+    p = PUMP_PIVOT
+    for x in (-1, 1): k.box(p + V(x * .048, -.135, 0), (.022, .37, .062), 'iron', bev=.008, bs=2, end='iron', axis=1); k.nail(p + V(x * .058, 0, 0), X * x, .026, 'brass', 10, .5); [k.nail(p + V(x * .058, y, 0), X * x, .010, 'iron', 6) for y in (-.12, -.24)]
     # her stool by the pump, reseated with sailcloth
     c = V(2.52, B, -5.45); [k.plank(c + V(math.cos(a) * .17, 0, math.sin(a) * .17), c + V(math.cos(a) * .09, .40, math.sin(a) * .09), .05, .05, 'plank', up=Z, seg=1, bev=.014) for a in (.4, 2.5, 4.6)]; k.lathe([(.17, 0), (.18, .02), (.18, .05), (.16, .07)], c + Y * .38, 'honey', n=14); k.lathe([(.155, 0), (.165, .025), (.12, .055), (0, .06)], c + Y * .445, 'sack', n=14); patch(k, c + V(.03, .505, .02), Y, X, .10, .10, 'linen', .008, False)
     # tackle rigged over the Bell, its strap cut in a hurry, and the scars it left being dragged in

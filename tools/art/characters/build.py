@@ -1,9 +1,9 @@
-"""build.py <captain|pip> [geo] [bake] [anim]  - sculpt and reduce, paint textures, animate and export.
+"""build.py <captain|pip|oda|doc> [geo] [bake] [anim]  - sculpt and reduce, paint textures, animate and export.
 Steps are cached in $CHR_TMP so animation can be redone without rebaking."""
 import sys, os, time, pickle, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, bpy, kit; from kit import *; from sdf import nrm, sstep
 who = sys.argv[1]; steps = sys.argv[2:] or ['geo', 'bake', 'anim']; GEO = OUT + '/%s_geo.pkl' % who; HI = OUT + '/%s_hi.pkl' % who; T0 = time.time(); say = lambda *a: print('[%5.0fs]' % (time.time() - T0), *a, flush=True)
-SMOOTH = {'coat': 3, 'trousers': 3, 'shirt': 3, 'arm': 2, 'head': 1, 'hair': 2, 'scarf': 2, 'boot': 1, 'hand': 1, 'tail': 1}
+SMOOTH = {'coat': 3, 'trousers': 3, 'shirt': 3, 'arm': 2, 'head': 1, 'hair': 2, 'scarf': 2, 'boot': 1, 'hand': 1, 'tail': 1, 'apron': 1, 'beard': 2}
 
 def tris(V, F):
     out = []
@@ -163,7 +163,7 @@ def anim():
     say('rigged', len(ad.bones), 'bones'); order = [b[0] for b in S.S]; rest = {b: np.array(ad.bones[b].matrix_local)[:3, :3] for b in order}; ad_ = arm.animation_data_create(); rep = {}
     for pb in arm.pose.bones: pb.rotation_mode = 'QUATERNION'
     from mathutils import Matrix as Mx
-    for cl in clips.CLIPS[who]:
+    for cl in clips.clips_of(who):
         S.miss = 0; fr, rep[cl.name] = cl.solve(S); rep[cl.name]['miss'] = S.miss; act = bpy.data.actions.new(cl.name); act.use_fake_user = True; ad_.action = act; nf = len(fr); X = np.arange(nf, dtype=float); FC = act.fcurves
         if ad_.action_slot is None: slot = act.slots.new(id_type='OBJECT', name=who + '_rig'); ad_.action_slot = slot
         for b in order:
@@ -176,7 +176,7 @@ def anim():
                 for k in range(A_.shape[1]):
                     c = FC.new('pose.bones["%s"].%s' % (b, path), index=k, action_group=b); c.keyframe_points.add(nf); c.keyframe_points.foreach_set('co', np.stack([X, A_[:, k]], 1).ravel()); c.keyframe_points.foreach_set('interpolation', np.ones(nf, int)); c.update()
         act.use_frame_range = True; act.frame_start = 0; act.frame_end = nf - 1; act.use_cyclic = cl.loop
-    say('clips', len(rep), 'unreached foot targets, mm:', {k: round(v['miss'] * 1000) for k, v in rep.items()}); pickle.dump(rep, open(OUT + '/%s_rep.pkl' % who, 'wb')); ad_.action = bpy.data.actions[clips.CLIPS[who][0].name]; export(arm, ob)
+    say('clips', len(rep), 'unreached foot targets, mm:', {k: round(v['miss'] * 1000) for k, v in rep.items()}); pickle.dump(rep, open(OUT + '/%s_rep.pkl' % who, 'wb')); ad_.action = bpy.data.actions[clips.clips_of(who)[0].name]; export(arm, ob)
 
 def export(arm, ob):
     import io_scene_fbx.export_fbx_bin as fx     # take names should be 'run', not 'captain_rig|run'

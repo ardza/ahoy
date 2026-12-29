@@ -41,7 +41,7 @@ Models `Characters/oda` and `Characters/doc`, with textures as Pip's. Clips, 30 
 
 | | Clips |
 |---|---|
-| Oda | `work` (pumping, loop, handle 1.42 m up, two hands), `turn` (lets go and wipes hands, 0.6 s, no loop), `run`, `leap`, `sit`, `cheer`, `down` (sat down hard then up, 1.2 s, no loop), `swim`, `refuse` (short head shake and a nod towards the raft, 1.5 s) |
+| Oda | `work` (pumping, loop, both hands on the handle, which follows them: `PumpHandle.cs`), `turn` (lets go and wipes hands, 0.6 s, no loop), `run`, `leap`, `sit`, `cheer`, `down` (sat down hard then up, 1.2 s, no loop), `swim`, `refuse` (short head shake and a nod towards the raft, 1.5 s) |
 | Doc | `work` (packing at a table 0.9 m high, loop), `turn`, `run` (a stiff hurried walk that fits 3.3 m/s), `leap`, `sit`, `cheer` (small), `down`, `swim`, `refuse` |
 
 The clip that starts a leap has its take-off at 0.6 s like Pip's.

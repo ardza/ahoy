@@ -18,7 +18,7 @@ def pchip(x, y, t, per=None):
     return (2 * u**3 - 3 * u**2 + 1) * y[i] + (u**3 - 2 * u**2 + u) * H * m[i] + (-2 * u**3 + 3 * u**2) * y[i + 1] + (u**3 - u**2) * H * m[i + 1]
 
 class Clip:
-    def __init__(s, name, n, loop, wind=(0, 0, 0), soft=1., note='', **ch): s.name, s.n, s.loop, s.wind, s.soft, s.note, s.ch = name, n, loop, wind, soft, note, ch; s.poses = s.ctrl()
+    def __init__(s, name, n, loop, wind=(0, 0, 0), soft=1., note='', hook=None, **ch): s.hook = hook; s.name, s.n, s.loop, s.wind, s.soft, s.note, s.ch = name, n, loop, wind, soft, note, ch; s.poses = s.ctrl()
     def ctrl(s):
         t = np.arange(s.n + 1.); out = {}
         for k, v in s.ch.items():
@@ -28,6 +28,7 @@ class Clip:
             out[k] = a
         return [{k: (a[i, 0] if a.shape[1] == 1 else a[i]) for k, a in out.items()} for i in range(s.n + 1)]
     def solve(s, S):
+        if s.hook: s.hook(S, s.poses)      # hands that must meet something in the world
         fr = [S.pose(c) for c in s.poses]; w = s.wind if callable(s.wind) else (lambda i: s.wind); fr = rig.simulate(S, fr, s.loop, w, soft=s.soft)
         if s.loop:      # first and last pose are the same pose
             fr[-1] = {k: (v[0].copy(), v[1].copy()) for k, v in fr[0].items()}
@@ -139,3 +140,6 @@ def pip():
         hand={0: (-.02, -.16, .15), 4: (.06, -.26, -.04), 9: (.20, .20, .12), 11: (.18, .315, .04), 15: (.27, .12, .10), 18: (.12, -.20, -.06), 21: (.20, .22, .10), 23: (.18, .32, .04), 28: (.26, .10, .12), 34: (-.12, -.10, .155), 40: (-.155, -.115, .120), 48: (-.150, -.120, .120)}, elbow={0: (1, -.5, -.2), 4: (.6, 0, -1), 11: (1, -.4, -.2), 28: (1, -.4, -.2), 36: (.9, -.6, .15), 50: (.9, -.6, .1)}, wrist={0: (0, 20, 0), 11: (0, -10, 0), 36: (-20, 40, 0), 50: (-20, 40, 0)}, curl={0: .5, 9: 0, 28: 0, 38: .5}, spread={0: 0, 9: 1.2, 28: 1, 38: .3}, thumb={0: .3, 10: -.3, 30: -.2, 38: .2}, shrug={0: 10, 11: 26, 28: 18, 38: 18, 50: 12}, blink={0: 0, 8: 0, 10: .9, 13: 0, 30: 0, 34: 1, 48: 1, 51: 0}, squint={0: 0, 10: 1, 13: .3, 34: 1, 48: 1, 52: 0}, jaw={0: 2, 9: 18, 28: 16, 36: -4, 48: -4}, smile={0: .7, 10: 1, 40: .8}, brow={0: .6, 10: .9, 36: .5}, browa=-14))
     return C
 CLIPS = {'captain': captain(), 'pip': pip()}
+def clips_of(who):
+    if who not in CLIPS: import crewclips; CLIPS[who] = getattr(crewclips, who)()
+    return CLIPS[who]

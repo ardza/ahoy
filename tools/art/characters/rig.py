@@ -8,7 +8,8 @@ FING = ('index', 'middle', 'ring', 'pinky', 'thumb')
 def skeleton(J, who):
     """[(name, parent, head, tail, direction the bone's Z axis should lean to)], parents first."""
     up = A(0, .06, 0); F = A(0, 0, 1); B = [('hips', None, J['hips'], J['spine'], F), ('spine', 'hips', J['spine'], J['chest'], F), ('chest', 'spine', J['chest'], J['neck'], F), ('neck', 'chest', J['neck'], J['head'], F), ('head', 'neck', J['head'], J['head'] + up * 3, F),
-        ('jaw', 'head', J['jaw'], J['jaw_t'], A(0, 1, 0)), ('carry', 'chest', J['carry'], J['carry'] + up * 2, F), ('scarf', 'chest', J['scarf'], J['scarf_t'], F)]
+        ('jaw', 'head', J['jaw'], J['jaw_t'], A(0, 1, 0)), ('carry', 'chest', J['carry'], J['carry'] + up * 2, F)]
+    if 'scarf' in J: B += [('scarf', 'chest', J['scarf'], J['scarf_t'], F)]
     for s in 'LR':
         m = 1 if s == 'L' else -1; f = A(0, 0, .05); g = lambda k: J[k + '_' + s]
         B += [('mouth_' + s, 'head', g('mouth'), g('mouth') + f * .5, A(0, 1, 0)), ('brow_' + s, 'head', g('brow'), g('brow') + f * .5, A(0, 1, 0)), ('eye_' + s, 'head', g('eye'), g('eye') + f, A(0, 1, 0)), ('lid_up_' + s, 'head', g('eye'), g('eye') + f * .8, A(0, 1, 0)), ('lid_lo_' + s, 'head', g('eye'), g('eye') + f * .7, A(0, 1, 0))]
@@ -16,18 +17,30 @@ def skeleton(J, who):
         B += [('clavicle_' + s, 'chest', g('clavicle'), g('upper_arm'), F), ('upper_arm_' + s, 'clavicle_' + s, g('upper_arm'), e, F), ('forearm_' + s, 'upper_arm_' + s, e, w, F), ('forearm_twist_' + s, 'forearm_' + s, e + (w - e) * .4, w, F), ('hand_' + s, 'forearm_' + s, w, w + d * .07, n)]
         for q in FING: B += [('%s_1_%s' % (q, s), 'hand_' + s, g(q + '_1'), g(q + '_2'), n), ('%s_2_%s' % (q, s), '%s_1_%s' % (q, s), g(q + '_2'), g(q + '_t'), n)]
         B += [('thigh_' + s, 'hips', g('thigh'), g('shin'), F), ('shin_' + s, 'thigh_' + s, g('shin'), g('foot'), F), ('foot_' + s, 'shin_' + s, g('foot'), g('toe'), A(0, 1, 0)), ('toe_' + s, 'foot_' + s, g('toe'), g('toe_t'), A(0, 1, 0))]
-        if who == 'captain':
-            for c in 'FSB': B += [('coat_%s_1_%s' % (c, s), 'hips', g('coat_%s_1' % c), g('coat_%s_2' % c), F), ('coat_%s_2_%s' % (c, s), 'coat_%s_1_%s' % (c, s), g('coat_%s_2' % c), g('coat_%s_t' % c), F)]
-            B += [('hair_S_1_' + s, 'head', g('hair_S_1'), g('hair_S_2'), F), ('hair_S_2_' + s, 'hair_S_1_' + s, g('hair_S_2'), g('hair_S_t'), F)]
-        else: B += [('hair_S_1_' + s, 'head', g('hair_S_1'), g('hair_S_t'), F)]
-    if who == 'captain': B += [('hair_B_1', 'head', J['hair_B_1'], J['hair_B_2'], F), ('hair_B_2', 'hair_B_1', J['hair_B_2'], J['hair_B_t'], F), ('hat', 'head', J['hat'], J['hat_t'], F), ('feather_1', 'hat', J['feather_1'], J['feather_2'], F), ('feather_2', 'feather_1', J['feather_2'], J['feather_3'], F), ('feather_3', 'feather_2', J['feather_3'], J['feather_t'], F), ('sash_1', 'hips', J['sash_1'], J['sash_2'], F), ('sash_2', 'sash_1', J['sash_2'], J['sash_t'], F)]
-    else: B += [('hair_T_1', 'head', J['hair_T_1'], J['hair_T_t'], F), ('hair_B_1', 'head', J['hair_B_1'], J['hair_B_t'], F)]
+        for c in 'FSB':
+            if 'coat_%s_1_L' % c in J: B += [('coat_%s_1_%s' % (c, s), 'hips', g('coat_%s_1' % c), g('coat_%s_2' % c), F), ('coat_%s_2_%s' % (c, s), 'coat_%s_1_%s' % (c, s), g('coat_%s_2' % c), g('coat_%s_t' % c), F)]
+        if 'hair_S_2_L' in J: B += [('hair_S_1_' + s, 'head', g('hair_S_1'), g('hair_S_2'), F), ('hair_S_2_' + s, 'hair_S_1_' + s, g('hair_S_2'), g('hair_S_t'), F)]
+        elif 'hair_S_1_L' in J: B += [('hair_S_1_' + s, 'head', g('hair_S_1'), g('hair_S_t'), F)]
+    def strand(par, *k):      # a run of bones, if this character has it
+        if k[0] in J:
+            for i in range(len(k) - 1): B.append((k[i], k[i - 1] if i else par, J[k[i]], J[k[i + 1]], F))
+    strand('head', 'hair_T_1', 'hair_T_t')
+    if 'hair_B_2' in J: strand('head', 'hair_B_1', 'hair_B_2', 'hair_B_t')
+    else: strand('head', 'hair_B_1', 'hair_B_t')
+    strand('head', 'hat', 'hat_t'); strand('hat', 'feather_1', 'feather_2', 'feather_3', 'feather_t'); strand('hips', 'sash_1', 'sash_2', 'sash_t'); strand('jaw', 'beard_1', 'beard_2', 'beard_t')
+    if 'tool' in J: B.append(('tool', 'hand_L', J['tool'], J['tool'] + J['palm_u'] * .07, J['palm_n']))      # Doc's probe: lives in the roll in his left hand
     return B
 
 def axis(v, a):
     v = nrm(v); K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 def between(a, b):
     a, b = nrm(a), nrm(b); c = np.cross(a, b); s = np.linalg.norm(c); return np.eye(3) if s < 1e-8 else axis(c, np.arctan2(s, a @ b))
+def part_of(a, b, k):
+    """The rotation a fraction k of the way from a to b."""
+    q = a.T @ b; an = np.arccos(np.clip((np.trace(q) - 1) / 2, -1, 1)); v = A(q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]); return b if k >= 1 or an < 1e-6 or np.linalg.norm(v) < 1e-9 else a @ axis(v, an * k)
+def twist(q, d):
+    """How far a rotation turns about axis d, in radians."""
+    w = np.sqrt(max(0, 1 + np.trace(q))) / 2; v = A(q[2, 1] - q[1, 2], q[0, 2] - q[2, 0], q[1, 0] - q[0, 1]) / max(4 * w, 1e-6); return 2 * np.arctan2(v @ d, w)
 def E(v): return euler(v[0] * D2R, v[1] * D2R, v[2] * D2R)       # degrees: x leans forward, y turns to the character's left, z tips to their right
 
 def limb(a, t, l1, l2, pole, d1r, d2r):
@@ -55,7 +68,10 @@ class Solver:
             if w[0]: tg = tg + w[0] * A(*G('handw', Z3))
             if w[1]: tg = tg + w[1] * (M @ P['head'][1] + M @ P['head'][0] @ M @ A(*G('handh', Z3)))
             m, e, R1, R2 = limb(a, tg, l1, l2, Dq @ A(*G('elbow', A(.35, -.2, -1))), d1, d2)
-            tw, fx, dv = G('wrist', Z3); d, u, n = J['palm_d'], J['palm_u'], J['palm_n']; Rh = R2 @ axis(d, tw * D2R) @ axis(-u, fx * D2R) @ axis(n, dv * D2R); Rt = R2 @ axis(d, tw * .8 * D2R); ps = {'clavicle': (Dcl, a0), 'upper_arm': (R1, a), 'forearm': (R2, m), 'forearm_twist': (Rt, m + R2 @ ((j('hand') - j('forearm')) * .4)), 'hand': (Rh, e)}
+            tw, fx, dv = G('wrist', Z3); d, u, n = J['palm_d'], J['palm_u'], J['palm_n']; Rh = R2 @ axis(d, tw * D2R) @ axis(-u, fx * D2R) @ axis(n, dv * D2R); ow = G('orient', 0.)
+            if ow:      # hold the hand to a direction in the world: fingers along the first three numbers, palm facing the last three
+                o6 = G('face', None); dw = nrm(o6[:3]); nw = nrm(o6[3:] - dw * (o6[3:] @ dw)); Rw = np.stack([dw, np.cross(nw, dw), nw], 1) @ np.stack([d, u, n], 1).T; Rh = part_of(Rh, Rw, ow); tw = np.degrees(twist(R2.T @ Rh, d))
+            Rt = R2 @ axis(d, tw * .8 * D2R); ps = {'clavicle': (Dcl, a0), 'upper_arm': (R1, a), 'forearm': (R2, m), 'forearm_twist': (Rt, m + R2 @ ((j('hand') - j('forearm')) * .4)), 'hand': (Rh, e)}
             cu, th, sr = G('curl', .25), G('thumb', .2), G('spread', 0.)
             for i, q in enumerate(FING):
                 b, k = j(q + '_1'), j(q + '_2'); o = e + Rh @ (b - j('hand'))
@@ -70,9 +86,11 @@ class Solver:
             P['thigh_' + sd] = (M @ R1 @ M, M @ hp); P['shin_' + sd] = (M @ R2 @ M, M @ m); P['foot_' + sd] = (M @ Rf @ M, M @ e); P['toe_' + sd] = (M @ Rf @ axis(A(1, 0, 0), toe * D2R) @ M, M @ (e + Rf @ (j('toe') - j('foot')))); s.miss = max(s.miss, np.linalg.norm(e - an))
         put('jaw', E(A(g('jaw'), 0, 0)))
         for sd, m in (('L', 1), ('R', -1)):
-            G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, (.003 if s.who == 'captain' else -.008) * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
+            G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, J.get('brow_z', .003 if s.who == 'captain' else -.008) * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
             Y = axis(A(0, 1, 0), J['yaw_' + sd]); lk = g('look', A(0, 0)); put('eye_' + sd, E(A(-lk[1], lk[0], 0))); L = Y @ axis(A(0, 0, 1), J['tilt_' + sd]); bl = G('blink'); wd = G('wide'); cl = J['lid_close'][sd]; put('lid_up_' + sd, L @ axis(A(1, 0, 0), (bl * cl[0] - wd * 14) * D2R) @ L.T); put('lid_lo_' + sd, L @ axis(A(1, 0, 0), -(bl * cl[1] + G('squint') * 14 - wd * 8) * D2R) @ L.T)
-        if s.who == 'captain': put('hat', E(g('hat', Z3)), up * g('hatup'))
+        if 'hat' in J: put('hat', E(g('hat', Z3)), up * g('hatup'))
+        if 'tool' in J:      # slides along the roll, swings out and turns; the hand that holds it is aimed by the clip
+            u, n = J['palm_u'], J['palm_n']; q = g('tool', Z3); put('tool', axis(n, q[2] * D2R), u * q[0] + n * q[1])
         for b in s.par:
             if b not in P: put(b)
         return P
@@ -80,20 +98,22 @@ class Solver:
 
 def chains(who):
     """bones, stiffness, damping, gravity, drag"""
-    c = [(['scarf'], .10, .80, .5, .5)]      # how far each may swing from its pose is in LIMIT
+    one = who in ('captain', 'oda')      # how far each may swing from its pose is in LIMIT
+    c = [(['scarf'], .10, .80, .5, .5)]
     for s in 'LR':
-        if who == 'captain': c += [(['coat_%s_1_%s' % (q, s), 'coat_%s_2_%s' % (q, s)], .030, .86, .9, .55) for q in 'FSB']; c += [(['hair_S_1_' + s, 'hair_S_2_' + s], .11, .80, .35, .30)]
-        else: c += [(['hair_S_1_' + s], .22, .80, .1, .20)]
+        c += [(['coat_%s_1_%s' % (q, s), 'coat_%s_2_%s' % (q, s)], *((.016, .80, 1.7, .22) if who == 'oda' else (.030, .86, .9, .55))) for q in 'FSB']; c += [(['hair_S_1_' + s, 'hair_S_2_' + s], .11, .80, .35, .30)] if one else [(['hair_S_1_' + s], .22, .80, .1, .20)]
     if who == 'captain': c += [(['hair_B_1', 'hair_B_2'], .10, .80, .35, .30), (['feather_1', 'feather_2', 'feather_3'], .13, .84, .1, .40), (['sash_1', 'sash_2'], .030, .86, .8, .6)]
-    else: c += [(['hair_T_1'], .20, .82, .1, .22), (['hair_B_1'], .22, .80, .1, .20)]
+    if who == 'doc': c += [(['beard_1', 'beard_2'], .09, .80, .5, .35)]
+    if who == 'pip': c += [(['hair_T_1'], .20, .82, .1, .22), (['hair_B_1'], .22, .80, .1, .20)]
     return c
 
-LIMIT = dict(scar=38, coat=75, hair=34, feat=30, sash=80)
+LIMIT = dict(scar=38, coat=75, hair=34, feat=30, sash=80, bear=48)
 def simulate(sol, frames, loop, wind, dt=1 / 30, sub=6, soft=1.):
     """Springy follow-through. frames: list of poses, changed in place. wind(i): air speed in m/s seen by the character."""
     n = len(frames); steps = (n - 1) if loop else n; seq = list(range(steps)) * max(4, int(np.ceil(110 / steps))) if loop else [0] * 45 + list(range(steps)); keep = len(seq) - steps; out = {}
-    legs = [(('thigh_' + s, 'shin_' + s, 'foot_' + s), .104, .118) for s in 'LR'] if sol.who == 'captain' else []
+    legs = [(('thigh_' + s, 'shin_' + s, 'foot_' + s), *sol.J.get('leg_r', (.104, .118))) for s in 'LR'] if 'coat_F_1_L' in sol.J else []
     for bones, k, dm, gr, dr in chains(sol.who):
+        if bones[0] not in sol.head: continue
         rest = [sol.head[b] for b in bones] + [sol.tail[bones[-1]]]; L = [np.linalg.norm(rest[i + 1] - rest[i]) for i in range(len(bones))]; coat = bones[0][:4] in ('coat', 'sash'); X = V = None; prev = None; h = dt / sub; spring = k * soft * 1100; keepv = dm ** (2 / sub)
         rad = nrm(A(rest[0][0], 0, rest[0][2])) if coat else None
         for q, i in enumerate(seq):
@@ -111,11 +131,13 @@ def simulate(sol, frames, loop, wind, dt=1 / 30, sub=6, soft=1.):
                             t = np.clip((new - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1); e = new - a - (b - a) * t; al = e @ o_; pr2 = max(e @ e - al * al, 0)
                             if pr2 < r * r: new = new + o_ * max(np.sqrt(r * r - pr2) - al, 0) if al > -r * 1.2 else new
                         rel = (new - X[0]) @ o_; new = new + o_ * max(-.010 * m - rel, 0)
+                    if bones[0] == 'beard_1':      # rests on the waistcoat, never inside it
+                        Pa = frames[i0]['spine'][1] * (1 - w) + frames[i]['spine'][1] * w; Pb = frames[i0]['neck'][1] * (1 - w) + frames[i]['neck'][1] * w; ch = frames[i]['chest'][0] @ A(0, 0, 1); t = np.clip((new - Pa) @ (Pb - Pa) / ((Pb - Pa) @ (Pb - Pa)), 0, 1); al = (new - Pa - (Pb - Pa) * t) @ ch; new = new + ch * max(.150 - al, 0)
                     tr = T[m] - T[m - 1]; e = new - X[m - 1]; lm = LIMIT[bones[0][:4]] * D2R; tn, en = nrm(tr), nrm(e); an = np.arccos(np.clip(tn @ en, -1, 1))
                     if an > lm: side = nrm(en - tn * (tn @ en)); new = X[m - 1] + tn * np.cos(lm) + side * np.sin(lm)
                     e = new - X[m - 1]; new = X[m - 1] + e / max(np.linalg.norm(e), 1e-9) * L[m - 1]
-                    if coat and new[1] < .035:      # cloth lies along the deck instead of going through it
-                        dy = np.clip(.035 - X[m - 1][1], -L[m - 1], L[m - 1]); fl = A(new[0] - X[m - 1][0], 0, new[2] - X[m - 1][2]); fl = nrm(fl) if np.linalg.norm(fl) > 1e-5 else D @ rad; new = X[m - 1] + fl * np.sqrt(max(L[m - 1] ** 2 - dy ** 2, 0)) + A(0, dy, 0)
+                    if coat and new[1] < sol.J.get('cloth_floor', .035):      # cloth lies along the deck instead of going through it
+                        dy = np.clip(sol.J.get('cloth_floor', .035) - X[m - 1][1], -L[m - 1], L[m - 1]); fl = A(new[0] - X[m - 1][0], 0, new[2] - X[m - 1][2]); fl = nrm(fl) if np.linalg.norm(fl) > 1e-5 else D @ rad; new = X[m - 1] + fl * np.sqrt(max(L[m - 1] ** 2 - dy ** 2, 0)) + A(0, dy, 0)
                     V[m] = (new - X[m]) / h; X[m] = new
             if q >= keep:
                 D = Db; o = []

@@ -216,3 +216,5 @@ def pip():
 def sole(p): p.V = p.V - A(0, p.V[:, 1].min() - .0005, 0)      # soles exactly on the deck
 def crack(x, y): return np.clip(sum(sstep(.05, .02, np.abs((x - .15) * np.sin(a) - (y + .1) * np.cos(a) + .03 * np.sin(9 * x + a))) * (((x - .15) * np.cos(a) + (y + .1) * np.sin(a)) > -.02) for a in (.4, 1.9, 3.3, 4.6)), 0, 1)
 def nrm_rows(v): return v / np.maximum(np.linalg.norm(v, axis=1), 1e-9)[:, None]
+
+from crew import oda, doc      # Oda Finch and Doc Tansy

@@ -8,7 +8,7 @@ namespace Ahoy
     /// </summary>
     public sealed class PostMind : CrewMind
     {
-        /// Where each stands to work, and which way they face. Their clips put the hands on the pump's handle, 1.42 m up, and on
+        /// Where each stands to work, and which way they face. Their clips put the hands on the pump's handle and on
         /// the table from exactly here: the numbers are the same in tools/art/characters/crewclips.py.
         public static readonly Vector3 PumpSpot = new Vector3(2.571f, ShipLayout.HoldFloorY, -4.269f), TableSpot = new Vector3(2.5f, 0f, -10.05f);
         const float PumpYaw = 45f, TableYaw = 90f;

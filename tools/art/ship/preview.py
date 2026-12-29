@@ -43,6 +43,7 @@ def shoot(path, eye, to, fov=55, w=1280, h=720, spp=40, up=None, exp=.0):
 SHIP = ['ship_hull', 'ship_deck', 'ship_cabin', 'ship_galley', 'ship_hold', 'ship_stairs_stern', 'ship_stairs_hold', 'ship_store', 'ship_berth', 'ship_stairs_aft']
 def ship(hold='ship_stairs_hold', mast=True, pieces=SHIP):
     for s in pieces: spawn(s)
+    if 'ship_store' in pieces and os.path.exists(f'{OUT}/prop_pump_handle.fbx'): spawn('prop_pump_handle', (2.98, -1.96, -4.65))
     if mast: spawn('ship_mast', (0, 0, -3))
     if 'ship_deck' in pieces and os.path.exists(f'{OUT}/prop_wheel.fbx'): spawn('prop_wheel', (0, 2.8, -11.4)); spawn('prop_chest', (-3.2, 0, -16.2)); spawn('ship_door', (-.75, 0, -9.1), -105); spawn('prop_cannon', (2.92, 0, 3.74), 90); [spawn('prop_barrel', (x, 0, z), a) for x, z, a in ((1.55, 6.55, 10), (2.35, 6.55, 60), (1.95, -.95, 200))]; spawn('prop_crate', (1.75, 0, -2.), 12); [spawn('prop_lantern', p) for p in ((-1.12, 1.95, -8.82), (1.12, 1.95, -8.82), (0, -.3, 8.5), (-2, -.3, 2.2), (2, -.3, -2.4), (.6, -.3, -6.4), (0, 2.55, -10.4), (0, 2.25, 9.2))]; loose()
 def loose():

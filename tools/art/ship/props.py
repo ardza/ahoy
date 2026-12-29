@@ -46,6 +46,13 @@ def cannon(k):
 def barrel(k): cask(k, O, .345, .92, 16, 'honey', 'iron', 'plank', hoops=(.06, .25, .75, .94))
 def p_crate(k): crate(k, O, (.82, .76, .82), 'honey', 'plank', 4); [k.rope([(s * .43, .50, .10), (s * .475, .42, .06), (s * .48, .37, 0), (s * .475, .42, -.06), (s * .43, .50, -.10)], .018, 'rope', 7) for s in (-1, 1)]
 def p_lantern(k): lantern(k, (0, -.045, 0), 1., body='brass')
+def pump_handle(k):
+    """lever of the bilge pump: origin at its pivot, level, grip .65 m ahead (+z) and reaching to port of the arm. Turns about X, + is grip down in Unity"""
+    k.sweep([(0, 0, -.185), (0, 0, -.08), (0, 0, 0), (0, 0, .20), (0, 0, .45), (0, 0, .665)], rect(.042, .058, .012, 2), 'iron', up=Y, end='iron', scale=[[.85, .75], [1, 1], [1.12, 1.25], [1, 1.05], [.95, .9], [.95, .85]])
+    k.lathe([(.040, -.034), (.046, -.028), (.046, .028), (.040, .034), (0, .034)], O, 'brass', X, 16); k.lathe([(0, -.034), (.040, -.034)], O, 'brass', X, 16)
+    k.lathe([(0, 0), (.026, .002), (.032, .014), (.030, .05), (.0335, .13), (.0335, .20), (.030, .27), (.031, .305)], V(-.315, 0, .65), 'honey', X, 14); k.lathe([(.037, 0), (.040, .006), (.040, .066), (.037, .072), (0, .074)], V(-.036, 0, .65), 'iron', X, 14, end='iron'); k.lathe([(.0345, 0), (.0365, .004), (.0365, .020), (.0345, .024)], V(-.300, 0, .65), 'iron', X, 14)
+    for i in range(4): k.torus((-.170 + .013 * i, 0, .65), .0335, .0062, 'rope', X, 14, 6)      # where the varnish went she served it with line
+    k.box((0, -.012, -.170), (.062, .070, .046), 'iron', bev=.010, bs=2, end='iron'); k.nail((.031, -.008, -.170), X, .012, 'brass', 8); k.nail((-.031, -.008, -.170), -X, .012, 'brass', 8); k.lathe([(0, 0), (.015, 0), (.015, .28), (0, .28)], (0, -.32, -.170), 'iron', n=10)
 def wheel(k):
     """steering wheel on its stand, faces fore and aft"""
     c = V(0, .80, .07); r = .40; m = 8
@@ -321,7 +328,7 @@ B2 = {'blanket': (blanket, (.5, .2, .4)), 'rum': (rum, (.3, .4, .3)), 'tar': (ta
 def along(k):
     for i in range(len(k.P)): q = k.P[i]; k.P[i] = np.stack([-q[:, 1], q[:, 0], q[:, 2]], 1)
 def _mk(id): fn, sz = B2[id]; return lambda k: (fn(k), along(k) if id in ('saw', 'cutlass') else None, fit(k, id, sz))
-UNIQUE = {'prop_cannon': (cannon, 1024, .9), 'prop_barrel': (barrel, 1024, 1.2), 'prop_crate': (p_crate, 1024, .9), 'prop_lantern': (p_lantern, 512, .5), 'prop_wheel': (wheel, 1024, .7), 'prop_chest': (chest, 1024, 1.), 'ship_door': (door, 1024, 1.2),
+UNIQUE = {'prop_cannon': (cannon, 1024, .9), 'prop_barrel': (barrel, 1024, 1.2), 'prop_crate': (p_crate, 1024, .9), 'prop_lantern': (p_lantern, 512, .5), 'prop_wheel': (wheel, 1024, .7), 'prop_pump_handle': (pump_handle, 512, .5), 'prop_chest': (chest, 1024, 1.), 'ship_door': (door, 1024, 1.2),
           'item_water': (water, 1024, 1.), 'item_hardtack': (hardtack, 512, .6), 'item_limes': (limes, 512, .4), 'item_hammer': (hammer, 512, .5), 'item_lantern': (i_lantern, 512, .5), 'item_rope': (i_rope, 512, .5), 'item_sailcloth': (sailcloth, 1024, 1.1), 'item_oar': (oar, 512, .8), 'item_keg': (keg, 1024, 1.), 'item_pillow': (pillow, 512, .6), 'item_portrait': (portrait, 1024, 1.2), 'item_bell': (bell, 1024, 2.3)}
 UNIQUE.update({'item_' + i: (_mk(i), 1024 if i in ('barrel', 'hats', 'docbag') else 512, .8) for i in B2})
 LOOSE = {'loose_chart': (l_chart, (.60, .034, .42)), 'loose_book': (l_book, (.2, .07, .28)), 'loose_bottle': (l_bottle, (.12, .30, .12)), 'loose_pan': (l_pan, (.3, .19, .3)), 'loose_plate': (l_plate, (.22, .028, .22))}

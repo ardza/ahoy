@@ -34,9 +34,9 @@ def png(path):
 def items():
     s = open(ROOT + '/Assets/Scripts/Core/Items.cs').read(); return {a: tuple(float(x) for x in b) for a, *b in re.findall(r'I\("(\w+)",.*?ItemSize\.\w+, Zone\.\w+, \w+, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f', s)}
 IT = items(); assert len(IT) >= 12
-BOX = {'prop_wheel': (1.1, 1.4, .5), 'prop_chest': (.95, .65, .60), 'raft': (3.6, None, 3.0), 'prop_barrel': (.72, .92, .72), 'prop_crate': (.88, .78, .84), 'prop_cannon': (.86, None, 1.75)}; BOX.update({'item_' + k: v for k, v in IT.items()})
+BOX = {'prop_wheel': (1.1, 1.4, .5), 'prop_pump_handle': (.36, None, .86), 'prop_chest': (.95, .65, .60), 'raft': (3.6, None, 3.0), 'prop_barrel': (.72, .92, .72), 'prop_crate': (.88, .78, .84), 'prop_cannon': (.86, None, 1.75)}; BOX.update({'item_' + k: v for k, v in IT.items()})
 BUD = lambda n: 40000 if n == 'raft' else 15500 if n[:4] in ('prop', 'item', 'loos') or n == 'ship_door' else 130000
-NAMES = 'ship_hull ship_deck ship_cabin ship_galley ship_hold ship_store ship_berth ship_stairs_stern ship_stairs_hold ship_stairs_aft ship_net ship_mast ship_mast_stump ship_door prop_cannon prop_barrel prop_crate prop_lantern prop_wheel prop_chest raft'.split() + ['item_' + k for k in IT] + ['loose_' + k for k in ('chart', 'book', 'bottle', 'pan', 'plate')]
+NAMES = 'ship_hull ship_deck ship_cabin ship_galley ship_hold ship_store ship_berth ship_stairs_stern ship_stairs_hold ship_stairs_aft ship_net ship_mast ship_mast_stump ship_door prop_cannon prop_barrel prop_crate prop_lantern prop_wheel prop_pump_handle prop_chest raft'.split() + ['item_' + k for k in IT] + ['loose_' + k for k in ('chart', 'book', 'bottle', 'pan', 'plate')]
 M = {}; tot = 0; shipt = 0; size = 0
 for n in NAMES:
     if not os.path.exists(f'{OUT}/{n}.fbx'): fail(n + ' missing'); continue
@@ -56,7 +56,7 @@ for n in NAMES:
     if n in BOX:
         b = BOX[n]; d = hi - lo; c = (hi + lo) / 2; tol = .035 if n[:4] == 'item' else .06
         ok(all(x is None or -(tol * 1.6 if k != 1 else .045) <= d[k] - x <= tol for k, x in enumerate(b)), f'{n}: size {d.round(3)} wants {b}')
-        if n not in ('raft', 'prop_wheel', 'prop_cannon'): ok(abs(c[0]) < .03 and abs(c[2]) < .03 and abs(lo[1]) < .012, f'{n}: origin off, centre {c.round(3)} base {lo[1]:.3f}')
+        if n not in ('raft', 'prop_wheel', 'prop_cannon', 'prop_pump_handle'): ok(abs(c[0]) < .03 and abs(c[2]) < .03 and abs(lo[1]) < .012, f'{n}: origin off, centre {c.round(3)} base {lo[1]:.3f}')
 # ---- walkable surfaces, by dropping rays from head height
 def tree(names):
     V_, T_ = [], []; k = 0

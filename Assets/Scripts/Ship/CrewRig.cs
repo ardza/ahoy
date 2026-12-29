@@ -42,6 +42,7 @@ namespace Ahoy
             var doc = Make<CrewPost>("Doc");
             doc.Build(home, PostMind.Doc(_places), CrewLook.Doc, "Fetch Doc", 0.9f, 0.3f);
             _all = new CrewFigure[] { _pip, oda, doc };
+            PumpHandle.Build(home, oda);
         }
 
         T Make<T>(string name) where T : Component
