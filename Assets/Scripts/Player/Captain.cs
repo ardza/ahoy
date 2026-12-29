@@ -46,7 +46,7 @@ namespace Ahoy
         Transform _pivot;
         Renderer[] _renderers;
         bool _control = true, _shown = true, _holdSpent, _rescan;
-        float _stateTime, _grabBuffer, _hold, _stride, _squash = 1f, _squashSpeed, _faceTime, _actTime, _throwIn = -1f, _scrape; bool _aimedThrow;
+        float _stateTime, _grabBuffer, _hold, _stride, _squash = 1f, _squashSpeed, _faceTime, _actTime, _throwIn = -1f, _scrape; float _nextThrow; bool _aimedThrow, _loading;
         IInteractable _holding;
         BodyAct _act;
 
@@ -192,6 +192,7 @@ namespace Ahoy
 
             _faceTime -= dt;
             var face = Aiming || _faceTime > 0f || Rig.FirstPerson && steer ? ahead : Vector3.zero;
+            if (_loading && _faceTime > 0f && Links.Raft?.Transform != null) face = Flat(Links.Raft.Transform.position - transform.position).normalized;
             if (_holding != null) face = Flat(_holding.PromptPoint - transform.position);
             _motor.Tick(new CaptainMotor.Order
             {
@@ -214,11 +215,15 @@ namespace Ahoy
             Feedback(dt);
         }
 
+        void FixedUpdate() { if (!Run.Paused) _aim.Guide(Time.fixedDeltaTime); }
+
         void LateUpdate()
         {
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.05f);
             if (dt > 0f) Lean(dt);
             _hands.Follow(dt);
+            var raft = Links.Raft?.Transform;
+            if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
             Rig.Tick(Run.Paused || Run.State == RunState.Title || Run.State == RunState.Haul ? Vector2.zero : Controls.Look, dt);
             if (Run.Paused) return;
             _aim.Draw(Aiming, _motor.Swimming || _throwIn >= 0f || !(Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap) ? null : _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
@@ -283,11 +288,14 @@ namespace Ahoy
             if (!press) return;
             var item = _hands.Active;
             if (item == null) return;
-            if (Controls.ThrowDown && !_motor.Swimming)
+            // At the raft's side of the ship, keep the button down and everything carried goes across, one after another.
+            _nextThrow -= dt;
+            bool more = InputReader.ThrowHeld && _aim.Ready && !Aiming && _nextThrow <= 0f;
+            if ((Controls.ThrowDown || more) && !_motor.Swimming)
             {
                 // A short wind-up: long enough to see, too short to feel.
                 _throwIn = item.Def.Size == ItemSize.Heavy ? 0.16f : 0.09f;
-                _faceTime = 0.4f; _aimedThrow = Aiming;
+                _faceTime = 0.4f; _aimedThrow = Aiming; _loading = !Aiming && _aim.Ready;
                 _body.Throw(_throwIn);
             }
             else if (Controls.DropDown)
@@ -305,9 +313,14 @@ namespace Ahoy
             if (item == null || _motor.Stumbling) return;
             var look = Rig.LookRotation * Vector3.forward;
             // Not lined up: if the raft is in reach and in front, it goes there. Otherwise it goes where the camera looks.
-            if (_aimedThrow || !_aim.Quick(item, look, transform.position, _motor.OnRaft, out var plan))
+            CaptainAim.Plan plan = default;
+            bool home = !_aimedThrow && _aim.Quick(item, look, transform.position, _motor.OnRaft, out plan);
+            if (!home && _loading) return; // it would have gone in the sea: keep hold of it
+            if (!home)
                 plan = _aim.Solve(item, Rig.transform.position, look, transform.position, _motor.OnRaft);
             _hands.Throw(item, plan.Origin, plan.Velocity, plan.Time);
+            if (home) _aim.SeeHome(item, plan.Time);
+            _nextThrow = 0.18f;
             float w = item.Def.Size == ItemSize.Heavy ? 1f : item.Def.Size == ItemSize.Big ? 0.6f : 0.25f;
             Sfx.PlayAt("throw", plan.Origin, 0.6f + 0.4f * w);
             Controls.Rumble(0.2f + 0.6f * w, 0.5f, 0.1f + 0.15f * w);

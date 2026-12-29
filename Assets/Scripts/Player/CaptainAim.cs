@@ -38,6 +38,8 @@ namespace Ahoy
         Vector3 _raftAt, _raftSpeed; bool _raftKnown;
 
         public Plan Current { get; private set; }
+        /// While aiming: how firmly the view should ride along with the raft, 0..1.
+        public float Grip { get; private set; }
         /// Not aiming, but a throw right now would land on the raft. Shown as a gold ring on its deck.
         public bool Ready { get; private set; }
 
@@ -94,7 +96,7 @@ namespace Ahoy
             if (_root != null) Object.Destroy(_root);
         }
 
-        public void Hide() { _show = 0f; Ready = false; if (_root != null) _root.SetActive(false); InputReader.LookFriction = 1f; }
+        public void Hide() { _show = 0f; Grip = 0f; Ready = false; _flights.Clear(); if (_root != null) _root.SetActive(false); InputReader.LookFriction = 1f; }
 
         // ------------------------------------------------------------------ working it out
 
@@ -116,7 +118,7 @@ namespace Ahoy
             var g = ShipMotion.Gravity;
             var drift = Vector3.zero;
             var raft = Links.Raft?.Transform;
-            InputReader.LookFriction = 1f;
+            InputReader.LookFriction = 1f; Grip = 0f;
             if (raft != null && !onRaft)
             {
                 var half = ShipLayout.RaftSize * 0.5f;
@@ -143,6 +145,7 @@ namespace Ahoy
                         drift = _raftSpeed * pull;
                     }
                     InputReader.LookFriction = AimAssist.Friction(AimAssist.Outside(aim, half), strength);
+                    Grip = AimAssist.Grip(AimAssist.Outside(aim, half), strength);
                 }
             }
             var plan = new Plan { Origin = _hands.ReleasePoint(def, target - feet) };
@@ -157,17 +160,40 @@ namespace Ahoy
         {
             plan = default;
             var raft = Links.Raft?.Transform;
-            if (item == null || raft == null || onRaft || ControlSettings.AimAssistStrength <= 0f) return false;
+            if (item == null || raft == null || onRaft) return false;
             var def = item.Def; var turn = Quaternion.Inverse(raft.rotation);
+            bool alongside = AimAssist.Alongside(feet); float range = alongside ? AimAssist.LoadingRange(def) : def.ThrowRange;
             var from = turn * (feet - raft.position); var facing = turn * new Vector3(look.x, 0f, look.z);
-            if (!AimAssist.Quick(new Vector2(from.x, from.z), new Vector2(facing.x, facing.z), ShipLayout.RaftSize * 0.5f, def.ThrowRange, out var spot)) return false;
+            if (!AimAssist.Quick(new Vector2(from.x, from.z), new Vector2(facing.x, facing.z), ShipLayout.RaftSize * 0.5f, range, alongside, out var spot)) return false;
             var target = raft.position + raft.rotation * new Vector3(spot.x, def.Bounds.y * 0.5f, spot.y);
             var g = ShipMotion.Gravity;
             plan.Origin = _hands.ReleasePoint(def, target - feet);
-            var shot = ThrowArc.SolveMoving(plan.Origin, target, _raftSpeed, g, def.Size, def.ThrowRange);
+            var shot = ThrowArc.SolveMoving(plan.Origin, target, _raftSpeed, g, def.Size, range);
+            _spot = new Vector3(spot.x, def.Bounds.y * 0.5f, spot.y);
             plan.Velocity = shot.Velocity; plan.Time = shot.Time;
             Trace(ref plan, def, g);
             return plan.Lands == Landing.Raft;
+        }
+
+        struct Flight { public ItemObject Item; public Vector3 Spot; public float Left; }
+        readonly System.Collections.Generic.List<Flight> _flights = new System.Collections.Generic.List<Flight>();
+        Vector3 _spot;
+
+        /// See the last quick throw home: the raft rises and falls while the thing is in the air.
+        public void SeeHome(ItemObject item, float seconds) => _flights.Add(new Flight { Item = item, Spot = _spot, Left = seconds });
+
+        public void Guide(float dt)
+        {
+            var raft = Links.Raft?.Transform;
+            for (int i = _flights.Count - 1; i >= 0; i--)
+            {
+                var f = _flights[i]; f.Left -= dt;
+                bool flying = raft != null && f.Item != null && !f.Item.Held && !f.Item.Aboard && f.Item.Body != null && !f.Item.Body.isKinematic;
+                if (!flying || f.Left < 0.08f) { _flights.RemoveAt(i); continue; }
+                var middle = f.Item.transform.TransformPoint(Vector3.up * (f.Item.Def.Bounds.y * 0.5f));
+                f.Item.Body.linearVelocity = AimAssist.Homing(middle, raft.position + raft.rotation * f.Spot, ShipMotion.Gravity, f.Left);
+                _flights[i] = f;
+            }
         }
 
         /// What the middle of the screen is pointing at: something solid, or the sea.
@@ -232,7 +258,7 @@ namespace Ahoy
         public void Draw(bool aiming, ItemObject item, Vector3 eye, Vector3 look, Vector3 feet, bool onRaft, float dt)
         {
             bool on = aiming && item != null;
-            Ready = false;
+            Ready = false; Grip = 0f;
             if (on) Current = Solve(item, eye, look, feet, onRaft);
             else
             {

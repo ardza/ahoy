@@ -122,11 +122,23 @@ static class PlayerLogicTests
         Near(p.x, half.x + 2.5f, 1e-4f, "a wild throw is not touched");
         float last = float.MaxValue;
         for (float x = half.x; x < half.x + 3f; x += 0.1f) { AimAssist.Pull(new Vector2(x, 0f), half, 0.6f, out pull); Check(pull <= last + 1e-5f && pull <= 0.6f, "pull fades with distance"); last = pull; }
+        Near(AimAssist.Grip(0f, 0.75f), 1f, 1e-4f, "an aim over the raft rides with it"); Near(AimAssist.Grip(2f, 1f), 0f, 1e-4f, "and lets go beside it"); Near(AimAssist.Grip(0f, 0f), 0f, 1e-4f, "or with aim help off");
         // Quick throws, from the ship's side of the raft (+x in its frame), looking at it (-x).
-        bool Q(float x, float z, Vector2 look, float range) => AimAssist.Quick(new Vector2(x, z), look, half, range, out var s) && (s - new Vector2(x, z)).magnitude <= range + 1e-4f && AimAssist.Outside(s, half - Vector2.one * 0.5f) <= 0f;
+        bool Q(float x, float z, Vector2 look, float range) => AimAssist.Quick(new Vector2(x, z), look, half, range, false, out var s) && (s - new Vector2(x, z)).magnitude <= range + 1e-4f && AimAssist.Outside(s, half - Vector2.one * 0.5f) <= 0f;
         Check(Q(6f, 0f, Vector2.left, 6f) && Q(9f, 2f, Vector2.left, 12f), "facing the raft in range goes aboard");
         Check(!Q(9f, 0f, Vector2.left, 6f) && !Q(6f, 0f, Vector2.left, 2f), "too far does not");
         Check(!Q(6f, 0f, Vector2.right, 12f) && !Q(6f, 0f, Vector2.up, 12f), "facing away does not");
+        Check(AimAssist.Quick(new Vector2(6f, 0f), Vector2.right, half, 14f, true, out _), "at the raft's side it doesn't matter where you look");
+        Check(AimAssist.Alongside(new Vector3(-3.4f, 0f, 0.5f)) && !AimAssist.Alongside(new Vector3(0f, 0f, 0.5f)) && !AimAssist.Alongside(new Vector3(-3f, ShipLayout.HoldFloorY, 0f)), "alongside means at the port rail, not below");
+        // Homing: the raft jumps about in the flight and the thing still comes down on it, clear of the rail on the way.
+        for (float far = 2f; far <= 11f; far += 1f)
+        {
+            var g = new Vector3(0.6f, -17.8f, 1.5f); var pos = new Vector3(-3.5f, 1.65f, 0f); Vector3 Deck(float t) => new Vector3(-3.5f - far, -2f + 0.9f * Mathf.Sin(t * 2.4f + far), 0.5f * t);
+            var shot = ThrowArc.Solve(pos, Deck(0f), g, ItemSize.Big, 14f); var v = shot.Velocity; float left = shot.Time, now = 0f, atRail = 99f; const float dt = 0.02f;
+            while (left > 0.08f) { now += dt; left -= dt; if (left < 0.08f) break; v = AimAssist.Homing(pos, Deck(now), g, left); v += g * dt; pos += v * dt; if (pos.x > -4.2f) atRail = Mathf.Min(atRail, pos.y); }
+            Check((pos + v * left + g * (0.5f * left * left) - Deck(now)).magnitude < 0.45f, $"homes in on a heaving raft {far:0} m off ({(pos + v * left - Deck(now)).magnitude:0.00})");
+            Check(atRail > 1.45f, $"and still clears the rail ({atRail:0.00})");
+        }
         Check(Q(3.2f, 0f, Vector2.left, 2.05f), "a heavy shove from the edge reaches the near side");
         Near(AimAssist.Friction(5f, 1f), 1f, 1e-4f, "no stick drag away from the raft");
     }

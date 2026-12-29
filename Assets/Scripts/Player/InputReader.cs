@@ -18,6 +18,8 @@ namespace Ahoy
 
         /// Space or Cross is down now. Lets a held jump go higher and climbs without a second press.
         public static bool JumpHeld { get; private set; }
+        /// Throw is down now: keeps loading at the raft's side.
+        public static bool ThrowHeld { get; private set; }
         /// Set by the aim code: slows the stick as the raft passes under the marker. 1 = normal.
         public static float LookFriction = 1f;
         /// Swaps to the experimental first-person view.
@@ -99,7 +101,7 @@ namespace Ahoy
 
             // Keyboard and mouse
             var move = Vector2.zero; var look = Vector2.zero;
-            bool jump = false, jumpHeld = false, sprint = false, grab = false, grabHeld = false, drop = false, aim = false, thr = false,
+            bool jump = false, jumpHeld = false, sprint = false, grab = false, grabHeld = false, drop = false, aim = false, thr = false, thrHeld = false,
                 brace = false, whistle = false, pause = false, confirm = false, back = false;
             bool keyPress = false; float travel = 0f;
             DebugViewDown = false;
@@ -125,7 +127,7 @@ namespace Ahoy
                 var delta = mouse.delta.ReadValue();
                 travel = delta.magnitude;
                 aim = mouse.rightButton.isPressed;
-                thr = mouse.leftButton.wasPressedThisFrame;
+                thr = mouse.leftButton.wasPressedThisFrame; thrHeld = mouse.leftButton.isPressed;
                 keyPress |= mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
                 if (_skipMouse > 0) _skipMouse--;
                 else if (Cursor.lockState == CursorLockMode.Locked) look += delta * (MouseDegrees * ControlSettings.MouseSensitivity);
@@ -145,7 +147,7 @@ namespace Ahoy
                 grab |= _pad.buttonWest.wasPressedThisFrame; grabHeld |= _pad.buttonWest.isPressed;
                 drop |= _pad.buttonEast.wasPressedThisFrame;
                 aim |= _pad.leftTrigger.ReadValue() > 0.25f;
-                thr |= _pad.rightTrigger.wasPressedThisFrame;
+                thr |= _pad.rightTrigger.wasPressedThisFrame; thrHeld |= _pad.rightTrigger.isPressed;
                 brace |= _pad.leftShoulder.isPressed;
                 whistle |= _pad.rightShoulder.wasPressedThisFrame;
                 pause |= _pad.startButton.wasPressedThisFrame;
@@ -159,7 +161,7 @@ namespace Ahoy
             Controls.SprintHeld = sprint;
             Controls.GrabDown = grab; Controls.GrabHeld = grabHeld;
             Controls.DropDown = drop;
-            Controls.AimHeld = aim; Controls.ThrowDown = thr;
+            Controls.AimHeld = aim; Controls.ThrowDown = thr; ThrowHeld = thrHeld;
             Controls.BraceHeld = brace; Controls.WhistleDown = whistle;
             Controls.PauseDown = pause; Controls.ConfirmDown = confirm; Controls.BackDown = back;
 
@@ -226,7 +228,7 @@ namespace Ahoy
             Controls.Move = Controls.Look = Vector2.zero;
             Controls.JumpDown = Controls.SprintHeld = Controls.GrabDown = Controls.GrabHeld = Controls.DropDown = Controls.AimHeld = false;
             Controls.ThrowDown = Controls.BraceHeld = Controls.WhistleDown = Controls.PauseDown = Controls.ConfirmDown = Controls.BackDown = false;
-            JumpHeld = DebugViewDown = false;
+            JumpHeld = ThrowHeld = DebugViewDown = false;
         }
 
         // ------------------------------------------------------------------ cursor

@@ -73,6 +73,25 @@ namespace Ahoy
             return FirstPerson ? _first : _orbit;
         }
 
+        const float MostTurn = 90f; // degrees a second
+        Vector2 _bearing; bool _following;
+
+        /// Turns the view with a moving thing, so a player who has it in their sights keeps it there while the ship and the sea
+        /// heave about. grip: 0 not at all .. 1 completely. Call before Tick, every frame.
+        public void Follow(Vector3 head, Vector3 thing, float grip, float dt)
+        {
+            if (grip <= 0f || dt <= 0f) { _following = false; return; }
+            var d = Quaternion.Inverse(Quaternion.FromToRotation(Vector3.up, Up)) * (thing - head);
+            var now = new Vector2(Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+            if (_following)
+            {
+                float most = MostTurn * dt;
+                Yaw = Mathf.Repeat(Yaw + Mathf.Clamp(Mathf.DeltaAngle(_bearing.x, now.x), -most, most) * grip, 360f);
+                Pitch = Mathf.Clamp(Pitch + Mathf.Clamp(now.y - _bearing.y, -most, most) * grip, -42f, 74f);
+            }
+            _bearing = now; _following = true;
+        }
+
         public void Tick(Vector2 look, float dt)
         {
             Up = _snap ? ShipMotion.WorldUp : DeckFooting.Damp(Up, ShipMotion.WorldUp, 14f, dt).normalized;
