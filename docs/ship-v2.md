@@ -54,3 +54,18 @@ Best things low, so going below early is a gamble worth taking. Things on top ca
 New ids beyond the 22: `blanket` (S), `rum` (S), `tar` (tar bucket, S), `barrel` (empty barrel, B). Places shuffle within a zone, and about a quarter of the items may swap to a neighbouring zone so runs differ.
 
 Haul targets out of 26: newcomer 5-8, strong player 11-14, perfect machine play never everything.
+
+## Above deck: a real ship, not just a deck
+
+Owner: "There should be a captain's quarters on the deck. Make sure it's more than just the deck of a boat."
+
+Every place must be recognisable at a glance through its door, and have its own light, colour and sound.
+
+| Place | What makes it that place |
+|---|---|
+| **Captain's quarters** (the cabin, z -17 to -9) | The grandest room aboard: wide stern windows with the sea rising behind the glass, a big desk with charts sliding off it, an unmade box bed, a portrait of its owner, a wardrobe with too many coats, a locked-looking chest, a swinging lamp, a rug. It belongs to someone who wants to look like a great captain. In one corner, a bill of sale for timber |
+| **Galley** (under the foredeck) | Stove still lit, pans swinging and falling, one long table, herbs and onions hanging, Biscuit's perch |
+| **Quarterdeck** (upper deck, aft) | The wheel turning by itself, stern lantern, signal flags, a rail to look over: the best view of the raft and the bow going under |
+| **Foredeck** (over the galley) | Anchor and chain, ship's bell, the bowsprit, first place the sea takes |
+| **Main deck** | Cannon, lashed cargo, ship's boat cradle (empty: the boat is long gone), pump, rigging to the rails |
+| **Mast** | Crow's nest with signs of someone who naps there |
