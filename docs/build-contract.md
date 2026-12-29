@@ -53,6 +53,8 @@ Animation clip names (captain): `idle run sprint carry_idle carry_run aim throw 
 
 ## Measurements
 
+**The ship has been made bigger: `docs/ship-v2.md` overrides older numbers here and in `gameplay.md`.**
+
 `Assets/Scripts/Core/ShipLayout.cs` is the truth. Art and colliders must agree with it to within 2 cm on walkable surfaces.
 
 ## Sound ids
