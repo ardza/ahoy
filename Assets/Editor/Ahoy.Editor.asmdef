@@ -1,0 +1,7 @@
+{
+  "name": "Ahoy.Editor",
+  "rootNamespace": "Ahoy.EditorTools",
+  "references": ["Ahoy.Runtime", "Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}
