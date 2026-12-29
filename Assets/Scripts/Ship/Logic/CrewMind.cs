@@ -13,6 +13,8 @@ namespace Ahoy
         public readonly string Id;
         protected readonly CrewPlaces Places;
         public CrewState Now;
+        /// Not on the ship at all this run.
+        public bool Away;
 
         /// On the deck beside the gap in the port rail.
         static readonly Vector3 Gangway = new Vector3(-3.55f, 0f, 0.9f);
@@ -54,6 +56,8 @@ namespace Ahoy
         /// Would setting off work if asked now? This is also whether they have a prompt.
         public abstract bool CanCome { get; }
         public abstract void Reset();
+        /// Back to the start of a run, if they are in it.
+        public void Restart() { Reset(); if (Away) Lose(); }
         protected abstract void Think(CrewWorld w, float dt);
 
         public void Tick(CrewWorld w, float dt)
@@ -89,7 +93,7 @@ namespace Ahoy
 
         protected void Go(CrewPhase phase) { Now.Phase = phase; Now.Time = 0f; }
 
-        /// Holds a place on the raft from now on. False if both are taken.
+        /// Holds a place on the raft from now on. False if there is none.
         protected bool TakePlace()
         {
             if (!Places.Claim(Id, out int place)) return false;

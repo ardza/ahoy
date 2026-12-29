@@ -72,7 +72,7 @@ namespace Ahoy.UI
             Add("aim", Act.Aim, "Hold to aim", () => Free && _hands > 0 && !_p.Aiming && !_p.ThrowReady && (!Practice.Active || Practice.Step == PracticeStep.Throw), () => _aimed, 1.2f, 14f, 2);
             Add("drop", Act.Drop, "Drop", () => Playing && _hands > 0 && _p.Focus != null && !_p.Focus.CanUse(_p), () => _dropped, 0.8f, 9f);
             Add("sprint", Act.Sprint, "Run", () => Playing && _onTheMove > 1.6f && !_heavy && !Controls.SprintHeld, () => Playing && Controls.SprintHeld && _onTheMove > 0.4f, 0f, 25f);
-            Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && !PipSafe && !RaftFull && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
+            Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && PipWaiting && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
         }
 
         void Add(string id, Act act, string words, Func<bool> now, Func<bool> did, float wait, float stuck, int need = 1) =>
@@ -102,8 +102,7 @@ namespace Ahoy.UI
             get { var c = Links.Raft?.Crew; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i] == "pip") return true; return false; }
         }
 
-        /// No room left for him, so nothing to whistle for.
-        static bool RaftFull => CrewRig.Current != null && CrewRig.Current.Full;
+        static bool PipWaiting => CrewRig.Current != null && CrewRig.Current.PipWaiting;
 
         void Watch(float dt)
         {

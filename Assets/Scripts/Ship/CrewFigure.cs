@@ -29,9 +29,9 @@ namespace Ahoy
         /// Back to the start of a run, with nothing said or heard about it.
         public virtual void Restart()
         {
-            Mind.Reset();
+            Mind.Restart();
             transform.SetParent(_home, false);
-            transform.localScale = Vector3.one;
+            transform.localScale = Mind.Away ? Vector3.zero : Vector3.one;
             Phase = Mind.Now.Phase;
             _splash = _pace = 0f;
             transform.SetPositionAndRotation(Mind.Now.At, Quaternion.Euler(0f, Mind.Now.Yaw, 0f));

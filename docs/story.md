@@ -28,7 +28,7 @@ It gave them exactly that: **sixty seconds**. The countdown is Wren's own wish.
 2. The Bell tolls wherever it is. Left in the hold, it swings on the seabed. Carried off, it swings on the raft.
 3. It cannot toll if it is held still, sunk by its ringer's own choice, or turned **mouth up**.
 4. Wren and Biscuit remember every run. The crew keep only residue: a flinch, a nickname, a grudge with no source.
-5. The raft carries three bodies. Wren is normally one of them, hence two crew.
+5. The raft carries four bodies: Wren and all three crew, if there is time to fetch them. (Changed by the owner. The parts below that turn on it holding three still need rewriting: Oda's secret and the endings that count two crew.)
 
 **Carrying the Bell.** It is the size of a washtub: a slow two-handed carry that costs most of the countdown. Aboard the raft it draws worse weather and brings the lantern lights of the abandoned up under the boards. Wren can ring it for a few seconds of flat calm, and each ring makes the next storm worse. The survival design owns the numbers.
 
@@ -168,7 +168,6 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `rescued` | Pip | "I wasn't stuck." / "My hands wouldn't open." |
 | | Oda | "Who tied this?" |
 | | Doc | "Is anybody hurt? Let me see." |
-| `full` | Oda | "It takes three. I built it. Go on." |
 | | Doc | "There isn't room, is there. No. Off you go, Captain." |
 | | Pip | "There's no room. I can count. Go!" |
 | `throw_good` | Wren | "Good. Next." / "Stay there." |
@@ -178,7 +177,7 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `wave` | Wren | "Hold on!" / "Big one, grab something!" |
 | `stumble` | Wren | (breath knocked out) / "Up. Get up." |
 | `aboard` | Wren | "I'm on. I'm on, cut it loose." |
-| | Pip | "Where's everyone else?" |
+| | Pip | "Is that everyone?" |
 | `haul_good` | Wren | "All right. We can live on that." |
 | `haul_poor` | Wren | "Is that all of it?" |
 | | Pip | "I can fish. I've seen people fish." |
@@ -186,7 +185,7 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `restart` | Wren | "I was just..." / "Same rain." / "All right. Again." |
 | | Biscuit | "Again." (quiet, the only time he is) |
 
-When Oda's and Doc's lines are spoken is in `docs/crew.md`. `rescued` and `full` are only ever said by the person they happen to.
+When Oda's and Doc's lines are spoken is in `docs/crew.md`. `rescued` is only ever said by the person they happen to.
 
 ### Later phases (draft, to be cut down when those phases are played)
 

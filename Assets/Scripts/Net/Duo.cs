@@ -25,6 +25,8 @@ namespace Ahoy.Net
         /// 0 for the host or a lone captain, 1 for the guest.
         public static int Me => Rig != null ? S.Me : 0;
         public static World World => S.World;
+        /// The number of the run, the same on both PCs: the host's.
+        public static int Attempt => Guest ? S.World.Attempt : Run.Attempt & 0xffff;
         /// The guest's Run.Elapsed.
         public static float Clock => S.Clock;
         /// The friend's captain, while there is one to see. Otherwise null.

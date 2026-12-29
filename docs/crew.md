@@ -5,12 +5,12 @@ This overrides older notes on fetching crew. `docs/quality-bar.md` applies in fu
 
 ## The choice
 
-- Three crew, and the raft takes **two** of them. You can also save one, or nobody. Never forced, never scolded.
+- The raft takes **four people**, captains included. Time is the only limit: everyone you find on the ship can be saved.
+- Alone, all three crew are on the ship. Playing together, only **two** are, and which one is away changes from run to run.
+- You can save any number of them, or nobody. Never forced, never scolded.
 - A place is taken the moment someone sets off, not when they arrive. If they are lost on the way it is free again.
-- With two places taken, the third has no prompt. When the captain comes near they say one line, once, and stay at what they were doing.
-  Nothing else explains it. No counter, no message.
 - Each one saved scores one, like Pip.
-- Nobody dies on screen. When their room fills, the third is simply hidden by water and dark, and gone from then on.
+- Nobody dies on screen. When their room fills, whoever is left is simply hidden by water and dark, and gone from then on.
 
 ## Where and how
 
@@ -58,6 +58,3 @@ Trigger names are `<trigger>`; speaker folder `oda` or `doc`. Lines show as subt
 | `doc_go` | Doc | "Yes. Yes, all right. I'm going." |
 | `rescued` | Oda | "Who tied this?" |
 | `rescued` | Doc | "Is anybody hurt? Let me see." |
-| `full` | Oda | "It takes three. I built it. Go on." |
-| `full` | Doc | "There isn't room, is there. No. Off you go, Captain." |
-| `full` | Pip | "There's no room. I can count. Go!" |

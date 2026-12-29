@@ -47,7 +47,7 @@ No inventory screen. The captain has two hands and a coat with three pockets.
 | **B** Big | Two | 70% | No ladders; use the cargo ramp | 2 |
 | **H** Heavy | Two | 45% | As big, no jumping; slides with the tilt | 4 |
 
-- **Three bodies fit on the raft** (confirmed by the owner: the one room limit in the game), normally the captain and two crew. A fourth dips it under and the last aboard slides off.
+- **Four people fit on the raft** (the owner's change, see `crew.md`). An older idea, kept for reference: with three aboard, a fourth dips it under and the last aboard slides off.
 - **Time is the limit, never space** (owner's rule). The raft always has room for whatever reaches it: nothing is refused and nothing falls off for being too much.
 - **Weight is a trade-off** (owner's rule). Every item has a weight you can feel when carrying it, and the total changes how the raft behaves. Neither end is simply better:
 

@@ -29,13 +29,16 @@ namespace Ahoy
     }
 
     /// <summary>
-    /// The rule of two: the raft has room for two of the crew. A place goes to whoever claims it first, from the moment they
-    /// set off, and is free again if they are lost. Nothing else decides who may come.
+    /// Four people fit on the raft, captains included: all three of the crew with one captain, two of them with two. A place goes
+    /// to whoever claims it first, from the moment they set off, and is free again if they are lost. Nothing else decides who
+    /// may come.
     /// </summary>
     public sealed class CrewPlaces
     {
-        public const int Room = 2;
-        readonly string[] _who = new string[Room];
+        public const int People = 4, Most = 3;
+        /// Places for the crew this run.
+        public int Room { get; private set; } = Most;
+        readonly string[] _who = new string[Most];
 
         public bool Full { get { for (int i = 0; i < Room; i++) if (_who[i] == null) return false; return true; } }
         public int PlaceOf(string id) { for (int i = 0; i < Room; i++) if (_who[i] == id) return i; return -1; }
@@ -60,7 +63,11 @@ namespace Ahoy
         }
 
         public void Free(string id) { int i = PlaceOf(id); if (i >= 0) _who[i] = null; }
-        public void Clear() { for (int i = 0; i < Room; i++) _who[i] = null; }
+        /// Which of the three isn't on the ship, or -1. Worked out from the run's number, so two PCs agree.
+        public static int Away(int attempt, int captains) => captains > 1 ? attempt % Most : -1;
+
+        /// Everyone off, and room for however many the captains leave.
+        public void Clear(int captains = 1) { for (int i = 0; i < Most; i++) _who[i] = null; Room = Mathf.Clamp(People - captains, 0, Most); }
     }
 
     /// What the crew need to know of a captain.
@@ -84,7 +91,7 @@ namespace Ahoy
         /// Where Pip's perch has got to, if the mast has moved.
         public Vector3 Perch = ShipLayout.PipPerch;
         public Vector3 Raft = ShipLayout.RaftStart;
-        public readonly Vector3[] Seats = new Vector3[CrewPlaces.Room];
+        public readonly Vector3[] Seats = new Vector3[CrewPlaces.Most];
         public readonly CaptainView[] Captains = new CaptainView[MostCaptains];
         public int CaptainCount;
         public readonly Roller[] Rollers = new Roller[MostRollers];

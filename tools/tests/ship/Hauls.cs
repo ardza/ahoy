@@ -306,7 +306,7 @@ namespace Ahoy.Tests
         static void Crew(int shuffles)
         {
             var plan = new SpawnPlan(5); var all = Enumerable.Range(0, shuffles).Select(_ => plan.Next(ItemCatalog.All)).ToList(); const int goes = 3;
-            foreach (var crew in new[] { "", "pip", "oda", "doc", "pip oda", "pip doc", "oda doc" }) foreach (bool passing in new[] { false, true })
+            foreach (var crew in new[] { "", "pip", "oda", "doc", "pip oda", "pip doc", "oda doc", "pip oda doc" }) foreach (bool passing in new[] { false, true })
             {
                 if (crew == "" && passing) continue;
                 int a = 0, b = 0, got = 0; int[] low = { 99, 99 }, high = { 0, 0 }; var gate = new object();

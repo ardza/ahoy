@@ -12,7 +12,7 @@ namespace Ahoy.Tests
         static Action<bool, string> _check;
         static void Check(bool ok, string what) => _check(ok, what);
 
-        public static void Run(Action<bool, string> check) { _check = check; Places(); Seats(); Posts(); Asking(); PipJumps(); Journeys(); Barrels(); Orders(); Garbage(); }
+        public static void Run(Action<bool, string> check) { _check = check; Places(); Mustered(); Seats(); Posts(); Asking(); PipJumps(); Journeys(); Barrels(); Orders(); Garbage(); }
 
         const float Dt = 1 / 30f;
 
@@ -33,7 +33,7 @@ namespace Ahoy.Tests
                 W.MastFalling = T >= RunClock.MastFalls && T < RunClock.MastFalls + 1.05f; W.MastDown = T >= RunClock.MastFalls + 1.05f; W.Playing = T >= 0;
                 if (W.MastDown) { var f = FallenMast.PointAt(FallenMast.Length, 0); W.Lift = Mathf.MoveTowards(W.Lift, FallenMast.LiftFor(ShipSolids.SeaHeight(f.x, f.z)), 20 * Dt); W.Perch = FallenMast.PointAt(4, 0); }
                 W.DoorShut = Door && _jammed && !_burst;
-                var r = RaftRules.Place(T); r.y = ShipSolids.SeaHeight(r.x, r.z) + .2f; W.Raft = r; for (int i = 0; i < CrewPlaces.Room; i++) W.Seats[i] = r + RaftRules.CrewSeat(i);
+                var r = RaftRules.Place(T); r.y = ShipSolids.SeaHeight(r.x, r.z) + .2f; W.Raft = r; for (int i = 0; i < CrewPlaces.Most; i++) W.Seats[i] = r + RaftRules.CrewSeat(i);
                 W.RollerCount = 0; foreach (var b in _cargo) if (!b.Overboard) W.Rollers[W.RollerCount++] = new Roller { At = b.Pos, Speed = b.Vel, Radius = b.Radius };
             }
             public void Step(params CrewMind[] crew)
@@ -75,25 +75,46 @@ namespace Ahoy.Tests
             var ids = new[] { "oda", "doc", "pip" }; var rng = new Random(4);
             for (int run = 0; run < 3000; run++)
             {
-                var p = new CrewPlaces(); var has = new Dictionary<string, int>();
+                var p = new CrewPlaces(); int room = run % 2 == 0 ? 3 : 2; p.Clear(4 - room); var has = new Dictionary<string, int>();
                 for (int i = 0; i < 14; i++)
                 {
                     var id = ids[rng.Next(3)]; int what = rng.Next(12);
                     if (what < 6)
                     {
-                        bool could = has.ContainsKey(id) || has.Count < 2; Check(p.Open(id) == could, "says whether there is room"); bool got = p.Claim(id, out int at); Check(got == could, "a claim works exactly when there is room");
-                        if (got) { Check(at >= 0 && at < 2 && (!has.TryGetValue(id, out int old) || old == at), "the same place if asked twice"); has[id] = at; } else Check(at == -1, "no place");
+                        bool could = has.ContainsKey(id) || has.Count < room; Check(p.Open(id) == could, "says whether there is room"); bool got = p.Claim(id, out int at); Check(got == could, "a claim works exactly when there is room");
+                        if (got) { Check(at >= 0 && at < room && (!has.TryGetValue(id, out int old) || old == at), "the same place if asked twice"); has[id] = at; } else Check(at == -1, "no place");
                     }
                     else if (what < 11) { p.Free(id); has.Remove(id); }
-                    else { p.Clear(); has.Clear(); }
-                    Check(has.Count <= 2 && has.Values.Distinct().Count() == has.Count, "never two in one place"); Check(p.Full == (has.Count == 2), "full at two");
+                    else { p.Clear(4 - room); has.Clear(); }
+                    Check(has.Count <= room && has.Values.Distinct().Count() == has.Count, "never two in one place"); Check(p.Full == (has.Count == room), "full when every place is taken");
                 }
+            }
+        }
+
+        static void Mustered()
+        {
+            var seen = new HashSet<int>();
+            for (int a = 0; a < 9; a++) { Check(CrewPlaces.Away(a, 1) == -1, "alone, everyone is aboard"); int away = CrewPlaces.Away(a, 2); Check(away >= 0 && away < 3 && away != CrewPlaces.Away(a + 1, 2), "for two, one is away, and another next time"); seen.Add(away); }
+            Check(seen.Count == 3, "each of them is away sometimes");
+            for (int away = 0; away < 3; away++)
+            {
+                var places = new CrewPlaces(); places.Clear(2); var pip = new PipMind(places); var all = new CrewMind[] { pip, PostMind.Oda(places), PostMind.Doc(places) }; var ship = new Ship(SinkVariant.All[0], 3, 1);
+                for (int i = 0; i < 3; i++) { all[i].Away = i == away; all[i].Restart(); }
+                ship.W.CaptainCount = 1; var spots = new[] { ShipLayout.PipCatchSpot, PostMind.PumpSpot, PostMind.TableSpot };
+                for (int i = 0; i < 3; i++) { bool sent = i == 0 ? pip.Ask(ship.W, spots[0]) : ((PostMind)all[i]).Send(); Check(sent == (i != away), all[i].Id + " can be saved exactly when aboard the ship"); }
+                while (ship.T < 60) { ship.W.Captains[0] = new CaptainView { At = spots[away], FreeArms = true, Forward = new Vector3(0, 0, 1) }; ship.Step(all); Check(all[away].Now.Phase == CrewPhase.Gone && all.All(c => c.Now.Phase != CrewPhase.Refusing), "nobody is found who can't come"); }
+                Check(all.Count(c => c.Aboard) == 2, "both of the others are saved"); all[away].Away = false; places.Clear(); foreach (var c in all) c.Restart(); ShipMotion.Tick(0, -1, 1); Time.time = 0; Check(all.All(c => c.CanCome), "and back to three alone");
             }
         }
 
         static void Seats()
         {
-            var all = new[] { RaftRules.CrewSeat(0), RaftRules.CrewSeat(1), RaftRules.CaptainSeat(0), RaftRules.CaptainSeat(1) }; const float h = RaftRules.SeatHalf;
+            foreach (var all in new[] { new[] { RaftRules.CrewSeat(0), RaftRules.CrewSeat(1), RaftRules.CaptainSeat(0), RaftRules.CaptainSeat(1) }, new[] { RaftRules.CrewSeat(0), RaftRules.CrewSeat(1), RaftRules.CrewSeat(2), RaftRules.CaptainSeat(0) } }) SeatsOf(all);
+        }
+
+        static void SeatsOf(Vector3[] all)
+        {
+            const float h = RaftRules.SeatHalf;
             for (int i = 0; i < 4; i++)
             {
                 for (int j = i + 1; j < 4; j++) Check(Vector3.Distance(all[i], all[j]) >= 2 * h - .001f, $"seats {i} and {j} apart");
@@ -124,6 +145,7 @@ namespace Ahoy.Tests
         static void Asking()
         {
             var places = new CrewPlaces(); var oda = PostMind.Oda(places); var doc = PostMind.Doc(places); var pip = new PipMind(places); var ship = new Ship(SinkVariant.All[0], 1, 2, false);
+            Check(oda.Send() && doc.Send() && pip.Ask(ship.W, ShipLayout.PipCatchSpot) && pip.Now.Seat == 2 && places.Full, "one captain can bring all three"); places.Clear(2); oda.Reset(); doc.Reset(); pip.Reset(); // two captains from here on
             void Run(float s) { for (float t = 0; t < s; t += Dt) ship.Step(oda, doc, pip); }
             Run(1); Check(oda.Now.Phase == CrewPhase.Working && oda.CanCome && doc.CanCome && pip.CanCome, "everyone can be asked at first");
             // On deck right over her head doesn't count as near.
@@ -137,8 +159,8 @@ namespace Ahoy.Tests
             doc.Lose(); Check(pip.CanCome && doc.Now.Phase == CrewPhase.Gone && !doc.Coming && !doc.Send(), "a lost place is free again, and Doc doesn't come back");
             Check(pip.Ask(ship.W, ShipLayout.PipCatchSpot) && pip.Now.Phase == CrewPhase.Dropping && pip.Now.Seat == 1, "so Pip can have it");
             // Two captains at once, one place left.
-            places.Clear(); oda.Reset(); doc.Reset(); pip.Reset(); oda.Send(); bool a = doc.Send(), b = pip.Ask(ship.W, ShipLayout.PipCatchSpot); Check(a && !b, "only the first of two captains gets the last place");
-            places.Clear(); oda.Reset(); doc.Reset(); pip.Reset(); Check(oda.CanCome && doc.CanCome && pip.CanCome && oda.Now.Seat == -1 && oda.Now.At.x == PostMind.PumpSpot.x, "a restart puts everyone back");
+            places.Clear(2); oda.Reset(); doc.Reset(); pip.Reset(); oda.Send(); bool a = doc.Send(), b = pip.Ask(ship.W, ShipLayout.PipCatchSpot); Check(a && !b, "only the first of two captains gets the last place");
+            places.Clear(2); oda.Reset(); doc.Reset(); pip.Reset(); Check(oda.CanCome && doc.CanCome && pip.CanCome && oda.Now.Seat == -1 && oda.Now.At.x == PostMind.PumpSpot.x, "a restart puts everyone back");
             // The third at their post, asked in the same instant the last place went.
             pip.Ask(ship.W, ShipLayout.PipCatchSpot); doc.Send(); Check(!oda.Send() && oda.Now.Phase == CrewPhase.Refusing, "Oda says no"); ship.W.CaptainCount = 0; Run(2); Check(oda.Now.Phase == CrewPhase.Working, "and goes back to work");
         }
@@ -157,7 +179,7 @@ namespace Ahoy.Tests
             // Left up there, the mast throws him down; full or not decides whether he can be helped.
             foreach (bool full in new[] { true, false })
             {
-                var places = new CrewPlaces(); var pip = new PipMind(places); if (full) { places.Claim("oda", out _); places.Claim("doc", out _); }
+                var places = new CrewPlaces(); var pip = new PipMind(places); places.Clear(2); if (full) { places.Claim("oda", out _); places.Claim("doc", out _); }
                 var ship = new Ship(SinkVariant.All[0], 3, 40); while (ship.T < 46) ship.Step(pip); Check(pip.Now.Phase == CrewPhase.Winded, "thrown down, winded"); Check(pip.CanCome == !full && pip.Ask(ship.W, pip.Now.At) == !full, "helped up only if there's a place");
                 if (full) continue; float t0 = ship.T; while (ship.T < t0 + 20 && !pip.Aboard) ship.Step(pip); Check(pip.Aboard, "and then he's off");
             }
@@ -221,16 +243,16 @@ namespace Ahoy.Tests
             var rng = new Random(9); int most = 0, runs = 0;
             for (int run = 0; run < 300; run++, runs++)
             {
-                var places = new CrewPlaces(); var oda = PostMind.Oda(places); var doc = PostMind.Doc(places); var pip = new PipMind(places); var all = new CrewMind[] { oda, doc, pip }; var ship = new Ship(SinkVariant.All[run % 4], run, 0);
+                var places = new CrewPlaces(); int room = run / 4 % 2 == 0 ? 3 : 2; places.Clear(4 - room); var oda = PostMind.Oda(places); var doc = PostMind.Doc(places); var pip = new PipMind(places); var all = new CrewMind[] { oda, doc, pip }; var ship = new Ship(SinkVariant.All[run % 4], run, 0);
                 var when = all.Select(_ => (float)rng.NextDouble() * 50).ToArray(); int lose = rng.Next(5); float loseAt = (float)rng.NextDouble() * 55, restart = rng.Next(6) == 0 ? (float)rng.NextDouble() * 50 : 99; ship.W.CaptainCount = 1;
                 while (ship.T < 85)
                 {
                     ship.W.Captains[0] = new CaptainView { At = ShipLayout.PipCatchSpot, FreeArms = true, Forward = new Vector3(0, 0, 1) };
                     for (int i = 0; i < 3; i++) if (ship.T >= when[i] && ship.T < when[i] + 1.5f) { if (i == 2) pip.Ask(ship.W, ship.W.Captains[0].At); else ((PostMind)all[i]).Send(); }
                     if (lose < 3 && ship.T >= loseAt && all[lose].Coming) { all[lose].Lose(); lose = 9; }
-                    if (ship.T >= restart) { restart = 99; places.Clear(); foreach (var c in all) c.Reset(); Check(!places.Full && all.All(c => c.Now.Seat < 0 && !c.Coming), "a restart forgets everything"); }
+                    if (ship.T >= restart) { restart = 99; places.Clear(4 - room); foreach (var c in all) c.Reset(); Check(!places.Full && all.All(c => c.Now.Seat < 0 && !c.Coming), "a restart forgets everything"); }
                     ship.Step(all);
-                    int holding = all.Count(c => c.Now.Seat >= 0); most = Math.Max(most, holding); Check(holding <= 2, "never more than two on the way or aboard"); Check(all.Where(c => c.Now.Seat >= 0).Select(c => c.Now.Seat).Distinct().Count() == holding, "each in their own place");
+                    int holding = all.Count(c => c.Now.Seat >= 0); most = Math.Max(most, holding); Check(holding <= room, "never more on the way or aboard than there is room for"); Check(all.Where(c => c.Now.Seat >= 0).Select(c => c.Now.Seat).Distinct().Count() == holding, "each in their own place");
                     foreach (var c in all) { Check(!(c.Coming || c.Aboard) || c.Now.Seat >= 0, c.Id + " has a place if on the way"); if (places.Full && c.Now.Seat < 0) Check(!c.CanCome, c.Id + " can't be asked when it's full"); }
                 }
                 Check(all.All(c => !c.Coming), "everyone has ended up somewhere by 1:25: " + string.Join(", ", all.Select(c => c.Id + " " + c.Now.Phase)));

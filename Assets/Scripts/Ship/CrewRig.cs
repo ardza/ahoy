@@ -22,7 +22,10 @@ namespace Ahoy
         static void ResetStatics() => Current = null;
 
         internal static bool Playing => Run.State == RunState.Scramble || Run.State == RunState.Leap || Net.Duo.Playing;
-        /// Both places on the raft are taken.
+        /// Pip is somewhere he can be fetched from.
+        public bool PipWaiting => _pip.Mind.CanCome;
+        public bool PipHere => !_pip.Mind.Away;
+        /// Every place the crew can have on the raft is taken.
         public bool Full => _places.Full;
         /// Somebody is on the way to the raft and needs nothing more from a captain.
         public bool Coming { get { foreach (var f in _all) if (f.Mind.Coming) return true; return false; } }
@@ -51,10 +54,15 @@ namespace Ahoy
         void OnDestroy() { if (Current == this) Current = null; }
 
         /// Everyone back where they were, and off the raft. Call before the raft is cleared.
-        public void ResetCrew()
+        public void ResetCrew() => Muster(0, 1);
+
+        /// Who is on the ship for the run about to begin. With one captain, all three. With two, only two, so that everyone they
+        /// find can be saved and there are never more than four on the raft; the one who is away changes from run to run.
+        public void Muster(int attempt, int captains)
         {
-            _places.Clear();
-            foreach (var f in _all) f.Restart();
+            _places.Clear(captains);
+            int away = CrewPlaces.Away(attempt, captains);
+            for (int i = 0; i < _all.Length; i++) { _all[i].Mind.Away = i == away; _all[i].Restart(); }
         }
 
         /// The run is over and nobody is watching the ship. Whoever isn't on the raft by now has either just about made it or been left.
@@ -146,7 +154,7 @@ namespace Ahoy
             var raft = Links.Raft?.Transform;
             if (raft == null) return;
             w.Raft = raft.position;
-            for (int i = 0; i < CrewPlaces.Room; i++) w.Seats[i] = raft.TransformPoint(RaftRules.CrewSeat(i));
+            for (int i = 0; i < CrewPlaces.Most; i++) w.Seats[i] = raft.TransformPoint(RaftRules.CrewSeat(i));
         }
 
         // ------------------------------------------------------------------ for the things that might run into them

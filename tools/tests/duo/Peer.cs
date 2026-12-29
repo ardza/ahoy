@@ -46,6 +46,7 @@ public static class Peer
             case "me": { var p = c.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; } case "friend": { var f = Duo.Friend; if (f == null) return ""; var p = f.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; } case "friendholds": return Duo.Friend == null ? "-" : string.Join(" ", Duo.Friend.Held.Select(d => d.Id).OrderBy(x => x)); case "holds": return string.Join(" ", c.Hands.Held.Select(d => d.Id).OrderBy(x => x));
             case "survived": return HaulResult.Survived + ""; case "result": return HaulResult.Survived + " " + HaulResult.Score + " " + HaulResult.LeftBehind; case "ending": return HaulResult.Ending + ""; case "score": return HaulResult.Score + "";
             case "fates": return Duo.On ? string.Join(",", Duo.World.Fates) : ""; case "did": return $"took {c.Took} missed {c.Lost} threw {c.Threw}"; case "objects": return Resources_Count() + ""; case "mates": return Duo.On ? string.Join(",", Duo.World.Mates.Select(m => m.Phase)) : ""; case "spot": return V(c.transform.position);
+            case "away": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.Mind.Away).Select(f => f.Mind.Id));
             case "crewstate": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Select(f => f.Mind.Id + ":" + f.Mind.Now.Phase).OrderBy(x => x));
         }
         return "?";

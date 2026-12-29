@@ -57,7 +57,7 @@ static class Program
     static void Solo()
     {
         var p = new Pc("solo", "early", 3, 5, 1 / 60d, () => false, b => 0, (d, n, r) => { }); void For(double s) { for (double t = 0; t < s; t += p.Step) p.Frame(p.Step); }
-        For(1); Check(p["state"] == "Title", "solo starts at the menu: " + p["state"]); for (int i = 0; i < 2; i++) { if (i == 0) p.Do("solo"); else p.Do("restart"); For(90); Check(p["state"] == "Haul", "solo run ends: " + p["state"]); Check(p["on"] == "False", "solo is solo"); Console.WriteLine($"solo: {p["result"]}, {p["did"]}, crew {p["crew"]}"); }
+        For(1); Check(p["state"] == "Title", "solo starts at the menu: " + p["state"]); for (int i = 0; i < 2; i++) { if (i == 0) p.Do("solo"); else p.Do("restart"); For(90); Check(p["away"] == "", "alone, all three are on the ship"); Check(p["state"] == "Haul", "solo run ends: " + p["state"]); Check(p["on"] == "False", "solo is solo"); Console.WriteLine($"solo: {p["result"]}, {p["did"]}, crew {p["crew"]}"); }
         Clean(p, "solo");
     }
 
@@ -75,7 +75,7 @@ static class Program
         var w = new Pair(seed, pa, pb, 0.01 + 0.03 * (seed % 4), 0.02 * (seed % 3), 0.02 * (seed % 3)); string where = $"run {seed} ({pa}/{pb})";
         w.For(1); w.Connect(); if (!Check(w.For(10, () => w.A["phase"] == "Together" && w.B["phase"] == "Together"), where + ": they meet, " + w.A["phase"] + " " + w.B["phase"])) { Clean(w.A, where); Clean(w.B, where); return; }
         w.For(1); w.A.Do("begin");
-        int objects = 0;
+        int objects = 0; string lastAway = "";
         for (int go = 0; go < 3; go++)
         {
             string at = where + " go " + go; float clock = 0, friend = 0, raft = 0, things = 0, sea = 0; var apart = new List<float>(); var strewn = new List<float>(); int seen = 0, held = 0; string lastA = "", lastB = ""; int holds = 0; double next = 0;
@@ -88,6 +88,7 @@ static class Program
             };
             bool ended = w.For(95, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"); w.Each = () => { }; Check(ended, $"{at}: both reach the haul, {w.A["state"]} {w.B["state"]} clock {w.A["clock"]} fates {w.A["fates"]}"); w.For(1.5);
             apart.Sort(); strewn.Sort(); if (apart.Count > 0) friend = apart[apart.Count * 8 / 10]; if (strewn.Count > 0) things = strewn[strewn.Count * 9 / 10]; if (talk) Console.WriteLine($"{at}: {w.A["score"]}, crew {w.A["crew"]}, cargo {w.A["load"]}; host {w.A["did"]}, guest {w.B["did"]}; clock {clock * 1000:0} ms, sea {sea * 1000:0} ms, raft {raft:0.00} m, friend {friend:0.0} m, things {things:0.00} m, hands agree {held}/{holds}, {w.A["fates"]}, {w.A["crewstate"]}");
+            string away = w.A["away"]; Check(away != "" && !away.Contains(' ') && w.B["away"] == away, $"{at}: one of the crew is away, the same on both: {away} / {w.B["away"]}"); Check(away != lastAway, at + ": somebody else than last time"); lastAway = away; Check(w.A["crewstate"].Contains(away + ":Gone") && w.B["crewstate"].Contains(away + ":Gone") && !w.A["crew"].Contains(away), at + ": and not seen: " + w.B["crewstate"]);
             foreach (var x in new[] { "variant", "cargo", "crew", "sunk", "survived", "score", "fates", "mates" }) Same(w, x, at);
             Check(clock < 0.25f, at + $": clocks {clock:0.00} s apart"); Check(sea < 0.3f, at + $": waves {sea:0.00} s apart"); Check(raft < 0.6f, at + $": raft {raft:0.00} m apart"); Check(friend < 1.8f, at + $": the friend is shown {friend:0.0} m from where they are"); Check(things < 0.8f, at + $": loose things lie {things:0.00} m apart"); Check(seen > 50, at + ": they see each other"); Check(holds < 20 || held > holds * 0.6, at + $": hands agree {held} of {holds}");
             Clean(w.A, at); Clean(w.B, at); int n = int.Parse(w.B["objects"]); if (go == 1) objects = n; else if (go == 2) Check(n < objects + 150, $"{at}: objects pile up, {objects} then {n}");

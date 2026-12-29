@@ -170,6 +170,7 @@ namespace Ahoy
             // Close enough to ease across; otherwise cut, behind the title's fade.
             _blendFrom = Mathf.Abs(_motion - Run.Elapsed) < 4f ? _motion : Run.Elapsed;
             _blend = 0f;
+            _crew.Muster(Net.Duo.Attempt, Net.Duo.On ? 2 : 1);
             bool practise = Practice.Wanted && !Net.Duo.On;
             if (practise) { Run.Elapsed = PracticeClock; Practice.Begin(_items); }
             if (Links.Player != null) Links.Player.ControlEnabled(practise);

@@ -1,6 +1,6 @@
 # Recording the voices
 
-There are 52 short lines, about half an hour's work. The game runs without them: each line shows as a subtitle until you record it, and starts playing as soon as its file is in place. Do a few, play, do a few more.
+There are 51 short lines, about half an hour's work. The game runs without them: each line shows as a subtitle until you record it, and starts playing as soon as its file is in place. Do a few, play, do a few more.
 
 **Change any wording that doesn't sound like something you would say.** These are a starting point. If a line comes out differently and it feels right, keep the take, and update the words in `docs/story.md` so the subtitle matches.
 
@@ -91,10 +91,10 @@ Blunt and stubborn. Scared, and would rather drown than say so. Never pleading.
 | 35 | "Ow. Good. Go." | The captain has just caught Pip. | `pip/pip_catch_1.wav` |
 | 36 | "I wasn't stuck." | You have just landed on the raft, safe, and are not making a fuss of it. | `pip/rescued_1.wav` |
 | 37 | "My hands wouldn't open." | You have just landed on the raft, safe, and are not making a fuss of it. | `pip/rescued_2.wav` |
-| 38 | "There's no room. I can count. Go!" | Both places for the crew are taken. You are staying, and you know it. | `pip/full_1.wav` |
+| 38 | "There's no room. I can count. Go!" | You have just landed on the raft, safe, and are not making a fuss of it. | `pip/rescued_1.wav` |
 | 39 | "Got it! Send another!" | Something you threw landed on the raft. | `pip/throw_good_1.wav` |
 | 40 | "It's floating! I can nearly..." | It went in the sea. | `pip/throw_miss_1.wav` |
-| 41 | "Where's everyone else?" | Made it onto the raft. | `pip/aboard_1.wav` |
+| 41 | "Is that everyone?" | Made it onto the raft. | `pip/aboard_1.wav` |
 | 42 | "I can fish. I've seen people fish." | Looking at what you saved. There is not enough. | `pip/haul_poor_1.wav` |
 
 ### Oda
@@ -107,7 +107,6 @@ Gives instructions.
 | 44 | "It'll hold a minute. Go." | You let go of the pump and make for the raft. | `oda/oda_go_1.wav` |
 | 45 | "Good. I'm away." | You let go of the pump and make for the raft. | `oda/oda_go_2.wav` |
 | 46 | "Who tied this?" | You have just landed on the raft, safe, and are not making a fuss of it. | `oda/rescued_1.wav` |
-| 47 | "It takes three. I built it. Go on." | Both places for the crew are taken. You are staying, and you know it. | `oda/full_1.wav` |
 
 ### Doc
 
@@ -115,8 +114,8 @@ Polite because he is frightened.
 
 | # | Say | When | File name |
 |---|---|---|---|
-| 48 | "Captain. One moment, I'm nearly packed." | The captain has found you packing your instruments. | `doc/doc_found_1.wav` |
-| 49 | "My bag's below, by the beds. If you're passing." | The captain has found you packing your instruments. | `doc/doc_found_2.wav` |
-| 50 | "Yes. Yes, all right. I'm going." | A hand on your shoulder: time to leave. | `doc/doc_go_1.wav` |
-| 51 | "Is anybody hurt? Let me see." | You have just landed on the raft, safe, and are not making a fuss of it. | `doc/rescued_1.wav` |
-| 52 | "There isn't room, is there. No. Off you go, Captain." | Both places for the crew are taken. You are staying, and you know it. | `doc/full_1.wav` |
+| 47 | "Captain. One moment, I'm nearly packed." | The captain has found you packing your instruments. | `doc/doc_found_1.wav` |
+| 48 | "My bag's below, by the beds. If you're passing." | The captain has found you packing your instruments. | `doc/doc_found_2.wav` |
+| 49 | "Yes. Yes, all right. I'm going." | A hand on your shoulder: time to leave. | `doc/doc_go_1.wav` |
+| 50 | "Is anybody hurt? Let me see." | You have just landed on the raft, safe, and are not making a fuss of it. | `doc/rescued_1.wav` |
+| 51 | "There isn't room, is there. No. Off you go, Captain." | You have just landed on the raft, safe, and are not making a fuss of it. | `doc/rescued_1.wav` |

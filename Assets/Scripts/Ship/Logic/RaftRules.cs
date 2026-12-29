@@ -33,7 +33,8 @@ namespace Ahoy
 
         /// Four people sit in a row along the side facing the ship: crew at the ends, captains between them. Raft space.
         /// `place` is the one CrewPlaces gave them.
-        public static Vector3 CrewSeat(int place) => new Vector3(SeatX, 0f, place == 0 ? 0.99f : -0.69f);
+        /// The third sits where a second captain would, and there is never both.
+        public static Vector3 CrewSeat(int place) => place == 2 ? CaptainSeat(1) : new Vector3(SeatX, 0f, place == 0 ? 0.99f : -0.69f);
         public static Vector3 CaptainSeat(int captain) => new Vector3(SeatX, 0f, captain == 0 ? 0.43f : -0.13f);
         const float SeatX = 1.29f;
         /// Half the room each of them has.

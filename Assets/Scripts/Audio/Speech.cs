@@ -152,7 +152,7 @@ namespace Ahoy.Audio
         public void OnHazard(Hazard h)
         {
             if (Run.State != RunState.Scramble) return;
-            if (h == Hazard.MastWarning) Bark("pip", "mast_warning"); else if (h == Hazard.BigRoll) Bark("wren", "wave");
+            if (h == Hazard.MastWarning) Bark(CrewRig.Current == null || CrewRig.Current.PipHere ? "pip" : "wren", "mast_warning"); else if (h == Hazard.BigRoll) Bark("wren", "wave");
         }
 
         /// The game already announces throws and splashes as sounds, so listen for those.

@@ -34,7 +34,7 @@ Main menu: Play, Play together, Settings, Quit. Play together: Host, or Join.
 
 - Each captain counts only for themselves: one can get off while the other goes under. The run ends when both are aboard or lost, or time is up.
   One shared haul and one shared total. Game over only if neither makes it. The raft doesn't leave while the clock runs.
-- Two of the three crew fit, as in solo.
+- Only two of the three crew are on the ship, a different pair from run to run. Both can be saved, so there are never more than four aboard and nobody is found who can't come.
 - Captains don't block or push each other. No taking things out of each other's hands.
 - Pausing opens the menu but the ship keeps sinking. Restart and main menu are the host's; the guest can leave.
 - If the guest drops out, the host carries on alone and what the guest held falls to the deck. If the host drops out, the guest gets a short message and the menu.
