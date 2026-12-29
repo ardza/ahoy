@@ -43,6 +43,6 @@ The owner: "No cheesy AI slop for designs, systems or even dialogue." Also: feat
 
 1. **First run starts gently.** Before the clock, the captain is on deck and is shown three things by doing them: move, grab something, throw it to the raft. About 20-30 seconds, skippable, never shown again unless asked for. Then the ship is hit and the sixty seconds start.
 2. **One short hint, once, when it first matters:** the button and two or three words ("Hold to aim", "Grab the rail"). It goes once the player has done it. If they struggle, it comes back.
-3. **Nothing vital is a secret.** What an item is for shows when it is held. Tricks and combinations are extra, for people who like finding them.
+3. **Teach the controls, not the game.** Hints cover buttons only. The more you play, the more you learn: which items are worth it, combinations, crew secrets, what the Bell does, the clever way into a wreck and the best routes are all left to discover. A held item shows its name, not advice. The world gives fair clues, and the basic way to do anything is easy to see, so nobody is stuck, just not told everything.
 4. **Controls page** in the pause menu, for both devices. Hints can be switched off or reset.
 5. **The first raft day teaches one job at a time,** with room to breathe before the first real threat.
