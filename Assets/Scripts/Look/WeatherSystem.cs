@@ -7,7 +7,7 @@ namespace Ahoy
     sealed class WeatherSystem
     {
         const int Drops = 5200, Crowns = 700;
-        static readonly int Amount = Shader.PropertyToID("_AhoyRainAmount"), Wind = Shader.PropertyToID("_AhoyWind"), Decks = Shader.PropertyToID("_AhoyDecks"), Hatch = Shader.PropertyToID("_AhoyHatch");
+        static readonly int Amount = Shader.PropertyToID("_AhoyRainAmount"), Wind = Shader.PropertyToID("_AhoyWind"), Decks = Shader.PropertyToID("_AhoyDecks"), Hatch = Shader.PropertyToID("_AhoyHatch"), AftHatch = Shader.PropertyToID("_AhoyAftHatch");
 
         readonly GameObject _rain;
         // points along each side of the ship, just below the rail, where waves break
@@ -31,7 +31,7 @@ namespace Ahoy
             _rain = go;
             for (int i = 0; i < _probes.Length; i++)
             {
-                float side = i % 2 == 0 ? -1f : 1f, z = Mathf.Lerp(-11.5f, 11.5f, (i / 2) / 8f);
+                float side = i % 2 == 0 ? -1f : 1f, z = Mathf.Lerp(-15.5f, 11.5f, (i / 2) / 8f);
                 float bow = Mathf.Clamp01((z - 5f) / 8.75f);
                 _probes[i] = new Vector3(side * (4.25f * Mathf.Pow(1f - bow * bow, 0.65f) + 0.15f), -0.8f, z);
             }
@@ -115,6 +115,8 @@ namespace Ahoy
             Shader.SetGlobalVector(Decks, new Vector4(ShipLayout.DeckAft, ShipLayout.DeckFore, ShipLayout.QuarterdeckY, ShipLayout.ForedeckY));
             var h = ShipLayout.Hatch;
             Shader.SetGlobalVector(Hatch, new Vector4(h.xMin, h.yMin, h.xMax, h.yMax));
+            h = ShipLayout.AftHatch;
+            Shader.SetGlobalVector(AftHatch, new Vector4(h.xMin, h.yMin, h.xMax, h.yMax));
             if (dt <= 0f) return;
 
             var up = ShipMotion.WorldUp;
@@ -147,7 +149,7 @@ namespace Ahoy
                 while (_emberDebt > 1f)
                 {
                     _emberDebt -= 1f;
-                    Fx.Ember(new Vector3(Random.Range(-3f, 3f), ShipLayout.QuarterdeckY + 0.3f, Random.Range(-12f, -6f)));
+                    Fx.Ember(new Vector3(Random.Range(-3f, 3f), ShipLayout.QuarterdeckY + 0.3f, Random.Range(-16f, -10f)));
                 }
             }
         }

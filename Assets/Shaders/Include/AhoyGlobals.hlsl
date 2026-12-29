@@ -15,7 +15,7 @@ float4 _AhoySunColor;       // linear, already multiplied by intensity
 float4 _AhoyFlash;          // lightning: direction in sea space, w = strength
 float4 _AhoyLamps;          // how lit the cabin, galley and hold are, 0..1
 float4 _AhoyState;          // unused, water running over the deck 0..1, camera under water 0..1, sum of wave amplitudes
-float4 _AhoyBoxMin[3];      // cabin, galley, hold interiors in ship space (dry, dark, lamp-lit)
+float4 _AhoyBoxMin[3];      // cabin, galley, below-deck interiors in ship space (dry, dark, lamp-lit)
 float4 _AhoyBoxMax[3];
 float4 _AhoyHull;           // half width amidships, z where the bow starts to curve in, bow tip z, stern z
 float4 _AhoyRaft;           // raft centre in sea space, w = 1 when there is a raft
@@ -46,7 +46,7 @@ float AhoyHullHalfWidth(float z, float y)
 {
     float tip = _AhoyHull.z + min(y, 0.0) * 0.40;
     float bow = saturate((z - _AhoyHull.y) / (tip - _AhoyHull.y));
-    float stern = saturate((-5.0 - z) / 8.0);
+    float stern = saturate((_AhoyHull.w + 8.2 - z) / 8.0);
     float keel = saturate((-2.6 - y) / 2.2);
     return _AhoyHull.x * pow(max(1.0 - bow * bow, 0.0), 0.65) * (1.0 - 0.04 * stern * stern) * (1.0 - 0.95 * pow(keel, 1.7));
 }

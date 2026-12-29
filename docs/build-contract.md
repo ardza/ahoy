@@ -46,7 +46,7 @@ Flow: `Title` -> `RequestStart` -> `Prelude` (about 6 s first time, 2 s after) -
 | `ship_mast_stump` | What is left after it falls | base of the mast |
 | `ship_door`, `prop_cannon`, `prop_barrel`, `prop_crate`, `prop_lantern` (hangs, origin at the hook), `prop_wheel`, `prop_chest` | Movable set pieces | base centre; door at its hinge |
 | `raft` | The raft, 3.6 x 3.0 m | centre of its top surface |
-| `item_<id>` | The 12 items in `ItemCatalog` | base centre |
+| `item_<id>` | The 26 items in `ItemCatalog` | base centre |
 | `Characters/captain`, `Characters/pip` | Skinned, with clips | between the feet |
 
 Animation clip names (captain): `idle run sprint carry_idle carry_run aim throw brace stumble fall swim grab cheer slide`. Pip: `cling wave leap run sit cheer`. Loops at 30 fps, in place, no root motion. Bone names use `hand_L`, `hand_R`, `head`, `chest`, `hips`, `carry` (a bone in front of the chest where big items attach).

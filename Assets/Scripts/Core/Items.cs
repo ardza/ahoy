@@ -25,7 +25,7 @@ namespace Ahoy
         public float Mass => Size == ItemSize.Pocket ? 0.5f : Size == ItemSize.Small ? 2f : Size == ItemSize.Big ? 12f : 45f;
     }
 
-    /// The first playable's items. Model for each is Resources/Models/item_{Id}.
+    /// What is aboard the ship every run: 26 things, more than anyone can save in a minute. Model for each is Resources/Models/item_{Id}.
     public static class ItemCatalog
     {
         public static readonly List<ItemDef> All = new List<ItemDef>
@@ -33,15 +33,29 @@ namespace Ahoy
             I("water", "Water cask", ItemSize.Big, Zone.Galley, false, 0.6f, 0.8f, 0.6f, "8c5630", "Fresh water for the raft"),
             I("hardtack", "Hardtack tin", ItemSize.Small, Zone.Galley, true, 0.35f, 0.25f, 0.35f, "b9a16b", "Food, and bait"),
             I("limes", "Net of limes", ItemSize.Pocket, Zone.Galley, false, 0.28f, 0.28f, 0.28f, "8fbf3f", "Perks a tired crew up"),
-            I("hammer", "Hammer and nails", ItemSize.Small, Zone.Hold, true, 0.45f, 0.2f, 0.25f, "7d858c", "Repairs that stay repaired"),
+            I("hammer", "Hammer and nails", ItemSize.Small, Zone.Store, true, 0.45f, 0.2f, 0.25f, "7d858c", "Repairs that stay repaired"),
             I("lantern", "Lantern", ItemSize.Small, Zone.Hold, true, 0.3f, 0.45f, 0.3f, "ffb347", "See the waves, draw the fish"),
             I("rope", "Rope coil", ItemSize.Small, Zone.Deck, false, 0.5f, 0.22f, 0.5f, "c9a878", "Lash cargo, reach swimmers"),
             I("sailcloth", "Sailcloth", ItemSize.Big, Zone.Hold, false, 1.1f, 0.35f, 0.4f, "e6d3ae", "A sail, or shade"),
             I("oar", "Oar", ItemSize.Big, Zone.Deck, false, 0.25f, 0.12f, 2.2f, "c08a4a", "Steer, and discourage sharks"),
-            I("keg", "Powder keg", ItemSize.Heavy, Zone.Hold, true, 0.65f, 0.75f, 0.65f, "5d3622", "One very big bang"),
+            I("keg", "Powder keg", ItemSize.Heavy, Zone.Store, true, 0.65f, 0.75f, 0.65f, "5d3622", "One very big bang"),
             I("pillow", "Pip's pillow", ItemSize.Small, Zone.Mast, false, 0.5f, 0.2f, 0.35f, "f0e6d2", "Plugs a leak. Matters to Pip"),
             I("portrait", "Portrait of the captain", ItemSize.Big, Zone.Stern, false, 0.9f, 1.15f, 0.1f, "d9921f", "A perfect raft board"),
-            I("bell", "The Drowned Bell", ItemSize.Heavy, Zone.Hold, true, 0.8f, 0.85f, 0.8f, "4f8f7a", "Better left alone"),
+            I("bell", "The Drowned Bell", ItemSize.Heavy, Zone.Store, true, 0.8f, 0.85f, 0.8f, "4f8f7a", "Better left alone"),
+            I("spyglass", "Spyglass", ItemSize.Pocket, Zone.Mast, true, 0.12f, 0.12f, 0.5f, "b8863b", "Spot land and squalls early"),
+            I("pot", "Cooking pot", ItemSize.Small, Zone.Galley, true, 0.48f, 0.34f, 0.42f, "3f4347", "Bails, boils and stews"),
+            I("saw", "Saw", ItemSize.Small, Zone.Hold, true, 0.2f, 0.08f, 0.78f, "9aa1a6", "Turns flotsam into boards"),
+            I("harpoon", "Harpoon", ItemSize.Big, Zone.Deck, false, 0.18f, 0.12f, 2.1f, "7c6a55", "Big fish, held at a distance"),
+            I("cutlass", "Cutlass", ItemSize.Small, Zone.Stern, true, 0.18f, 0.1f, 0.9f, "c9b26a", "Cuts lines, worries sharks"),
+            I("docbag", "Doc's bag", ItemSize.Small, Zone.Berth, false, 0.5f, 0.36f, 0.28f, "6e3b26", "Bandages, and what's left of the rum"),
+            I("concertina", "Concertina", ItemSize.Small, Zone.Berth, false, 0.34f, 0.26f, 0.32f, "a8323a", "Crew work to a tune"),
+            I("candlestick", "Silver candlestick", ItemSize.Small, Zone.Stern, true, 0.24f, 0.5f, 0.24f, "cfd6dc", "Very shiny. Lightning agrees"),
+            I("hats", "Stack of four hats", ItemSize.Small, Zone.Berth, false, 0.46f, 0.46f, 0.46f, "33414f", "Sharks like hats"),
+            I("spoon", "Spoon", ItemSize.Pocket, Zone.Galley, true, 0.12f, 0.06f, 0.4f, "b9bfc4", "It's a spoon"),
+            I("blanket", "Wool blanket", ItemSize.Small, Zone.Berth, false, 0.5f, 0.2f, 0.4f, "7d8a5c", "Warms someone, or smothers a fire"),
+            I("rum", "Rum jug", ItemSize.Small, Zone.Galley, false, 0.3f, 0.4f, 0.3f, "a8692f", "For wounds, cold nights and flames"),
+            I("tar", "Tar bucket", ItemSize.Small, Zone.Store, true, 0.36f, 0.36f, 0.36f, "2a2522", "Seals cracks before they spread"),
+            I("barrel", "Empty barrel", ItemSize.Big, Zone.Hold, false, 0.7f, 0.9f, 0.7f, "8f5f36", "Floats, and holds rain"),
         };
 
         public static ItemDef Get(string id) => All.Find(d => d.Id == id);

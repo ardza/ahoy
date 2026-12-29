@@ -17,7 +17,6 @@ namespace Ahoy
         sealed class Stowed
         {
             public ItemObject Item;
-            public int Key;
             public Vector3 FromPos, ToPos;
             public Quaternion FromRot, ToRot;
             public float T, Hop;
@@ -228,12 +227,12 @@ namespace Ahoy
             from.localScale = Vector3.one;
             from.SetParent(_hold, true);
 
-            var slot = _grid.Add(++_key, d.Bounds, d.Size == ItemSize.Heavy);
-            float skew = (_key * 37 % 7 - 3) * 1.2f; // stowed by hand, not by ruler
+            var slot = _grid.Add(d);
+            float skew = (++_key * 37 % 7 - 3) * 1.2f; // stowed by hand, not by ruler
             float dist = Vector3.Distance(from.localPosition, new Vector3(slot.X, slot.Y, slot.Z));
             _stowed.Add(new Stowed
             {
-                Item = item, Key = _key, FromPos = from.localPosition, FromRot = from.localRotation,
+                Item = item, FromPos = from.localPosition, FromRot = from.localRotation,
                 ToPos = new Vector3(slot.X, slot.Y, slot.Z), ToRot = Quaternion.Euler(0f, (slot.Turned ? 90f : 0f) + skew, 0f), Hop = Mathf.Min(0.9f, 0.15f + dist * 0.25f),
             });
             _cargo.Add(d);

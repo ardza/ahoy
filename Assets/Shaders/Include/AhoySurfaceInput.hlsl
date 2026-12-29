@@ -14,6 +14,7 @@ half _OcclusionStrength;
 half _MaskOn;
 half _LampDriven;
 half _MaskGlow;
+half _VertexTint;
 half _Skin;
 half _Cloth;
 half _Through;

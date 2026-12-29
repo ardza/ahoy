@@ -20,6 +20,7 @@ Shader "Ahoy/Rain"
             float4 _AhoyWind;         // sea space velocity of the rain, metres a second
             float4 _AhoyDecks;        // main deck aft z, main deck fore z, quarterdeck height, foredeck height
             float4 _AhoyHatch;        // x min, z min, x max, z max
+            float4 _AhoyAftHatch;
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; float2 kind : TEXCOORD1; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 uvAge : TEXCOORD0; float2 look : TEXCOORD1; };
 
@@ -60,6 +61,7 @@ Shader "Ahoy/Rain"
                     {
                         p.y = p.z < _AhoyDecks.x ? _AhoyDecks.z : (p.z > _AhoyDecks.y ? _AhoyDecks.w : 0.0);
                         if (p.y == 0.0 && p.x > _AhoyHatch.x && p.x < _AhoyHatch.z && p.z > _AhoyHatch.y && p.z < _AhoyHatch.w) return o;
+                        if (p.y == 0.0 && p.x > _AhoyAftHatch.x && p.x < _AhoyAftHatch.z && p.z > _AhoyAftHatch.y && p.z < _AhoyAftHatch.w) return o;
                         world = AhoyToSea(p);
                     }
                     else

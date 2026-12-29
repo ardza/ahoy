@@ -4,6 +4,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Ahoy.EditorTools
 {
@@ -17,7 +18,7 @@ namespace Ahoy.EditorTools
         static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit" };
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;
         public override int GetPostprocessOrder() => 100;   // after URP's own material setup
 
         bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);
@@ -93,6 +94,8 @@ namespace Ahoy.EditorTools
             if (normal != null) material.SetTexture("_BumpMap", normal);
             if (mask != null) material.SetTexture("_MaskMap", mask);
             material.SetFloat("_MaskOn", mask != null ? 1f : 0f);
+            // Glow comes from the mask's blue channel: full size, no extra texture. <model>_glow.png holds the same
+            // light at a quarter of the size, so it is not used; using both would double the glow.
             material.SetFloat("_Painted", albedo != null ? 0.25f : 0.8f);
             material.SetFloat("_LampDriven", file.StartsWith("ship_", StringComparison.OrdinalIgnoreCase) ? 1f : 0f);
 
@@ -113,6 +116,30 @@ namespace Ahoy.EditorTools
                 material.SetFloat("_Cull", 0f);
             }
         }
+
+        // Ship pieces carry a tint per plank (RGB, linear, stored at half strength) and soft shade between parts (A) in their vertex colours.
+        void OnPostprocessModel(GameObject root)
+        {
+            if (!Ours || Character) return;
+            var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
+            var coloured = new HashSet<Material>();
+            foreach (var r in renderers)
+                if (HasColours(r)) foreach (var m in r.sharedMaterials) if (m != null && m.HasProperty("_VertexTint")) coloured.Add(m);
+            foreach (var m in coloured) m.SetFloat("_VertexTint", 1f);
+            // A plain part sharing a material with coloured ones gets a neutral tint (half: the shader doubles it), so nothing rests on what a platform makes up.
+            foreach (var r in renderers)
+            {
+                if (HasColours(r) || !Array.Exists(r.sharedMaterials, m => m != null && coloured.Contains(m))) continue;
+                var mesh = Mesh(r);
+                if (mesh == null) continue;
+                var white = new Color32[mesh.vertexCount];
+                for (int i = 0; i < white.Length; i++) white[i] = new Color32(128, 128, 128, 255);
+                mesh.colors32 = white;
+            }
+        }
+
+        static Mesh Mesh(MeshRenderer r) { var f = r.GetComponent<MeshFilter>(); return f != null ? f.sharedMesh : null; }
+        static bool HasColours(MeshRenderer r) { var m = Mesh(r); return m != null && m.HasVertexAttribute(VertexAttribute.Color); }
 
         Texture2D Beside(string folder, string file, string slot, string suffix)
         {

@@ -13,7 +13,7 @@ namespace Ahoy
         static int Id(string n) => Shader.PropertyToID("_Ahoy" + n);
 
         // ship_hull's outline (tools/art/ship/ship.py, hw/zst/zsn): half width, where the bow curves in, stem and stern at deck height
-        static readonly Vector4 HullShape = new Vector4(4.2f, 5f, 13.75f, -13.2f);
+        static readonly Vector4 HullShape = new Vector4(4.2f, 5f, 13.75f, -17.2f);
 
         readonly Vector4[] _waves = new Vector4[4];
         readonly Vector4[] _boxMin = new Vector4[3], _boxMax = new Vector4[3];
@@ -33,7 +33,7 @@ namespace Ahoy
             float floor = ShipLayout.HoldFloorY - 0.1f, w = ShipLayout.DeckHalfWidth + 0.15f;
             _boxMin[0] = new Vector4(-w, -0.05f, ShipLayout.SternAft - 0.3f); _boxMax[0] = new Vector4(w, ShipLayout.QuarterdeckY - 0.05f, ShipLayout.DeckAft - 0.03f);
             _boxMin[1] = new Vector4(-w, -0.05f, ShipLayout.DeckFore + 0.03f); _boxMax[1] = new Vector4(w, ShipLayout.ForedeckY - 0.05f, ShipLayout.GalleyFore + 0.4f);
-            _boxMin[2] = new Vector4(-ShipLayout.HoldHalfWidth - 0.2f, floor, ShipLayout.HoldAft - 0.2f); _boxMax[2] = new Vector4(ShipLayout.HoldHalfWidth + 0.2f, -0.12f, ShipLayout.HoldFore + 0.2f);
+            _boxMin[2] = new Vector4(-ShipLayout.HoldHalfWidth - 0.2f, floor, ShipLayout.StoreAft - 0.2f); _boxMax[2] = new Vector4(ShipLayout.HoldHalfWidth + 0.2f, -0.12f, ShipLayout.BerthFore + 0.2f);
         }
 
         public void Clear() { _surge = 0f; Under = 0f; }

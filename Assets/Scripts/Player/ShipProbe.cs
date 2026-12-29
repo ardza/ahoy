@@ -31,15 +31,31 @@ namespace Ahoy
         }
 
         static bool OverHold(Vector3 p) =>
-            Mathf.Abs(p.x) < ShipLayout.HoldHalfWidth + 0.3f && p.z > ShipLayout.HoldAft - 0.3f && p.z < ShipLayout.HoldFore + 0.3f;
+            ShipLayout.Below(p.x, p.z, 0.3f);
+
+        static bool OverHatch(Vector3 p) { var at = new Vector2(p.x, p.z); return ShipLayout.Hatch.Contains(at) || ShipLayout.AftHatch.Contains(at); }
+
+        /// Swimming towards an opening between the rooms below deck whose top is under water: how far to one side its
+        /// middle is. The way through is to duck under.
+        public static bool Lintel(Vector3 p, Vector3 wish, out float side)
+        {
+            side = 0f;
+            if (p.y > -1f) return false;
+            float berth = (ShipLayout.HoldFore + ShipLayout.BerthAft) * 0.5f - p.z, store = (ShipLayout.StoreFore + ShipLayout.HoldAft) * 0.5f - p.z;
+            bool first = Mathf.Abs(berth) < Mathf.Abs(store);
+            float off = first ? berth : store, half = (first ? ShipLayout.BerthDoorWidth : ShipLayout.StoreDoorWidth) * 0.5f - 0.45f;
+            if (Mathf.Abs(off) > 1.4f || Mathf.Abs(p.x) > half + 1.2f || Mathf.Abs(off) > 0.5f && off * wish.z <= 0.05f) return false;
+            side = Mathf.Clamp(p.x, -half, half) - p.x;
+            return true;
+        }
 
         /// How far under water p is, whichever water applies there. Negative = dry.
         public static float Depth(Vector3 p)
         {
             if (BelowDecks(p)) return OverHold(p) ? ShipMotion.HoldDepth(p) : -10f;
             float d = ShipMotion.SeaDepth(p);
-            // The flooded hold brims over at the hatch.
-            if (p.y < 0.3f && p.y > -1f && ShipLayout.Hatch.Contains(new Vector2(p.x, p.z))) d = Mathf.Max(d, ShipMotion.HoldDepth(p));
+            // The flood brims over at the hatches.
+            if (p.y < 0.3f && p.y > -1f && OverHatch(p)) d = Mathf.Max(d, ShipMotion.HoldDepth(p));
             return d;
         }
 
@@ -51,9 +67,7 @@ namespace Ahoy
             if (p.y < -0.6f && OverHold(p))
             {
                 // Under the open hatch there is headroom.
-                var h = ShipLayout.Hatch;
-                bool hatch = h.Contains(new Vector2(p.x, p.z));
-                return hatch ? Mathf.InverseLerp(-0.6f, -2.4f, p.y) * 0.75f : 1f;
+                return OverHatch(p) ? Mathf.InverseLerp(-0.6f, -2.4f, p.y) * 0.75f : 1f;
             }
             if (p.y > -0.3f && p.y < ShipLayout.ForedeckY - 0.4f)
             {

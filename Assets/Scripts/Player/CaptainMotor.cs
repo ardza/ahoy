@@ -309,7 +309,7 @@ namespace Ahoy
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
-        static bool OnStairs(Vector3 p) => Along(p, ShipLayout.SternStairsBottom, ShipLayout.SternStairsTop) || Along(p, ShipLayout.HoldStairsBottom, ShipLayout.HoldStairsTop);
+        static bool OnStairs(Vector3 p) => Along(p, ShipLayout.SternStairsBottom, ShipLayout.SternStairsTop) || Along(p, ShipLayout.HoldStairsBottom, ShipLayout.HoldStairsTop) || Along(p, ShipLayout.AftStairsBottom, ShipLayout.AftStairsTop);
 
         static bool Along(Vector3 p, Vector3 a, Vector3 b)
         {
@@ -409,6 +409,13 @@ namespace Ahoy
                 if (WaterDepth < FloatDepth + 0.5f && TryLedge(ahead, 0.5f, 2.15f)) return;
             }
             if (_buffer > 0f && WaterDepth < FloatDepth + 0.25f && !o.Sinking) { _buffer = 0f; rise = 4.2f; JustSplashed = 0.5f; }
+
+            if (WaterDepth > FloatDepth - 0.3f && !o.Sinking && ShipProbe.Lintel(_t.position, wish, out float side))
+            {
+                float low = ShipLayout.HoldFloorY + ShipLayout.BulkheadDoorHeight - Height - 0.08f;
+                rise = Mathf.Min(rise, Mathf.Clamp((low - _t.position.y) * 6f, -2.6f, 2f));
+                flat.x += Mathf.Clamp(side * 4f, -2f, 2f);
+            }
 
             Velocity = flat + up * rise;
             var before = _t.position;

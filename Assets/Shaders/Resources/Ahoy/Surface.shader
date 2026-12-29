@@ -7,14 +7,15 @@ Shader "Ahoy/Surface"
         [MainColor] _BaseColor("Colour", Color) = (1,1,1,1)
         [Normal] _BumpMap("Normal", 2D) = "bump" {}
         _BumpScale("Normal strength", Range(0,2)) = 1
-        _MaskMap("Mask (R metal, G occlusion, A smoothness)", 2D) = "white" {}
+        _MaskMap("Mask (R metal, G occlusion, B glow, A smoothness)", 2D) = "white" {}
         [Toggle] _MaskOn("Use mask", Float) = 0
         _Metallic("Metallic", Range(0,1)) = 0
         _Smoothness("Smoothness", Range(0,1)) = 0.35
         _OcclusionStrength("Occlusion", Range(0,1)) = 1
         [HDR] _EmissionColor("Glow", Color) = (0,0,0,1)
         _EmissionMap("Glow map", 2D) = "white" {}
-        _MaskGlow("Glow from mask B", Float) = 6
+        _MaskGlow("Glow from mask B", Float) = 2.6
+        [HideInInspector] _VertexTint("Vertex colours: RGB tint, A occlusion (set on import)", Float) = 0
         [Toggle] _LampDriven("Glow follows the ship's lamps", Float) = 0
         _Skin("Skin", Range(0,1)) = 0
         _Cloth("Cloth", Range(0,1)) = 0
@@ -58,6 +59,7 @@ Shader "Ahoy/Surface"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
+                float4 color : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Varyings
@@ -68,6 +70,7 @@ Shader "Ahoy/Surface"
                 float3 normalWS : TEXCOORD2;
                 float4 tangentWS : TEXCOORD3;
                 float3 local : TEXCOORD4;
+                half4 tint : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -87,6 +90,8 @@ Shader "Ahoy/Surface"
                 // object space at real scale, so painted strokes stay put on things that move
                 float3x3 m = (float3x3)GetObjectToWorldMatrix();
                 o.local = i.positionOS.xyz * float3(length(m._m00_m10_m20), length(m._m01_m11_m21), length(m._m02_m12_m22));
+                // painted per plank by the exporter, in linear light; ignored unless the import rules found colours
+                o.tint = _VertexTint > 0.5 ? half4((half3)i.color.rgb * 2, (half)i.color.a) : half4(1, 1, 1, 1);
                 o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
                 return o;
             }
@@ -102,10 +107,10 @@ Shader "Ahoy/Surface"
                 s.pos = i.positionWS;
                 s.normal = AhoyMappedNormal(i.uv, i.normalWS, i.tangentWS, front);
                 s.geoNormal = normalize(i.normalWS) * ((front || _FlipBack < 0.5) ? 1.0 : -1.0);
-                s.albedo = base.rgb;
+                s.albedo = base.rgb * i.tint.rgb;
                 s.metallic = mask.r;
                 s.rough = 1.0 - mask.a;
-                s.occlusion = lerp(1.0, mask.g, _OcclusionStrength);
+                s.occlusion = lerp(1.0, mask.g * i.tint.a, _OcclusionStrength);
                 s.skin = _Skin; s.cloth = _Cloth; s.through = _Through; s.rim = _Rim;
                 s.indoors = AhoyIndoors(s.pos + s.geoNormal * 0.12);   // which side of the wall is this face on?
 
@@ -124,6 +129,7 @@ Shader "Ahoy/Surface"
                 float dist = length(toEye);
                 float3 v = toEye / dist;
                 AhoyWeather(s, _Porous, _WetResponse, dist);
+                AhoyCalmSparkle(s);
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = s.pos;

@@ -7,7 +7,7 @@ namespace Ahoy
     public static class RaftRules
     {
         /// The load that counts as fully laden: everything on the ship. Nothing is ever refused or lost for weighing too much.
-        public const float Laden = 21f;
+        public const float Laden = 35f;
 
         // Share of the way from RaftStart to RaftEnd. Heavy shoves (2 m) reach until about 0:25 and big throws (6 m)
         // until about 0:40, then the falling mast's splash pushes it off and the frayed rope lets it go.
@@ -25,7 +25,7 @@ namespace Ahoy
         public static Vector3 Place(float t) => Vector3.Lerp(ShipLayout.RaftStart, ShipLayout.RaftEnd, Drift01(t));
 
         /// Height of the boards above the water: visibly lower with each load, never awash.
-        public static float Freeboard(int load, int crew) => Mathf.Max(0.05f, 0.38f - 0.0115f * (load + crew * 1.5f));
+        public static float Freeboard(int load, int crew) => Mathf.Max(0.05f, 0.38f - 0.0082f * (load + crew * 1.5f));
 
         /// 0 bare .. 1 fully laden. A laden raft answers the swell slowly and hardly bobs. For show: it changes
         /// neither the drift nor what can be thrown aboard.
@@ -42,6 +42,7 @@ namespace Ahoy
     /// <summary>
     /// Packs cargo on the raft in raft space (x to starboard, z to the bow, metres from its centre).
     /// Heavy things go amidships, the rest line the edges, and the side facing the ship stays clear for people.
+    /// When the boards run out, small things sit on top of broad flat ones. There is always somewhere.
     /// </summary>
     public sealed class CargoGrid
     {
@@ -52,104 +53,130 @@ namespace Ahoy
         /// With a crowded raft people make do with a narrower strip.
         public const float TightMinX = 1.0f;
         readonly int _nx, _nz;
-        readonly bool[] _used;
-        readonly List<Slot> _placed = new List<Slot>();
-        readonly List<Vector3> _sizes = new List<Vector3>();
-        readonly List<int> _keys = new List<int>();
+        /// How high the cargo stands in each cell, and whether its top will carry something else.
+        readonly float[] _top;
+        readonly bool[] _flat;
+
+        /// Everything that takes two hands has its own place, kept for it whatever comes aboard first: the rest is
+        /// packed round them.
+        static Dictionary<string, Slot> _places;
+        readonly HashSet<string> _here = new HashSet<string>();
 
         public CargoGrid()
         {
             _nx = Mathf.RoundToInt(ShipLayout.RaftSize.x / Cell);
             _nz = Mathf.RoundToInt(ShipLayout.RaftSize.y / Cell);
-            _used = new bool[_nx * _nz];
+            _top = new float[_nx * _nz];
+            _flat = new bool[_nx * _nz];
+            if (_places != null) return;
+            var plan = new Dictionary<string, Slot>();
+            var big = ItemCatalog.All.FindAll(d => d.Hands == 2);
+            big.Sort((p, q) => Rank(q).CompareTo(Rank(p)));
+            foreach (var d in big)
+                if (OnBoards(d.Bounds, d.Size == ItemSize.Heavy, TightMinX, 0f, out var s)) { plan[d.Id] = s; Fill(s, d.Bounds, Kept, false); }
             Clear();
+            _places = plan;
         }
 
-        public void Clear()
-        {
-            _placed.Clear(); _sizes.Clear(); _keys.Clear();
-            Repaint();
-        }
+        /// Long things first, for the edges, then the heavy ones for the middle.
+        static float Rank(ItemDef d) => Mathf.Max(d.Bounds.x, d.Bounds.z) > 1.6f ? 100f : d.Size == ItemSize.Heavy ? 50f : d.Bounds.x * d.Bounds.z;
 
-        public Slot Add(int key, Vector3 size, bool heavy)
+        public void Clear() { _here.Clear(); for (int i = 0; i < _top.Length; i++) { _top[i] = 0f; _flat[i] = false; } }
+
+        /// Broad, steady things that others can be stood on.
+        static bool Carries(string id) => id == "water" || id == "keg" || id == "barrel" || id == "hardtack" || id == "docbag" || id == "sailcloth" || id == "rope" || id == "blanket" || id == "pillow" || id == "tar" || id == "concertina" || id == "pot";
+
+        public Slot Add(ItemDef d)
         {
-            var best = new Slot();
-            float bestCost = float.PositiveInfinity;
-            float hx = ShipLayout.RaftSize.x * 0.5f - Edge, hz = ShipLayout.RaftSize.y * 0.5f - Edge;
-            for (int squeeze = 0; squeeze < 2 && float.IsPositiveInfinity(bestCost); squeeze++)
+            var size = d.Bounds;
+            bool heavy = d.Size == ItemSize.Heavy;
+            if (!_places.TryGetValue(d.Id, out var s) || !Bare(s, size))
             {
-                if (squeeze == 1) Repaint(TightMinX);
-                for (int turn = 0; turn < 2; turn++)
-                {
-                    float w = (turn == 0 ? size.x : size.z) * 0.5f, d = (turn == 0 ? size.z : size.x) * 0.5f;
-                    for (float x = -hx + w; x <= hx - w + 1e-3f; x += Cell)
-                        for (float z = -hz + d; z <= hz - d + 1e-3f; z += Cell)
-                        {
-                            if (!Free(x, z, w + (squeeze == 0 ? Gap : 0f), d + (squeeze == 0 ? Gap : 0f))) continue;
-                            float cost;
-                            if (heavy) cost = (x + 0.35f) * (x + 0.35f) + z * z;
-                            else cost = Mathf.Min(x - w + hx, Mathf.Min(hz - d - z, z - d + hz)) * 3f + (x + hx) * 0.25f + (turn == 1 ? 0.05f : 0f);
-                            if (cost < bestCost) { bestCost = cost; best = new Slot { X = x, Z = z, Turned = turn == 1 }; }
-                        }
-                }
+                Keep(true);
+                bool found = OnBoards(size, heavy, CrewMinX, Gap, out s) || OnBoards(size, heavy, TightMinX, 0f, out s) || OnTop(size, 0.8f, 0.5f, out s)
+                             || OnTop(size, 0.8f, 9f, out s) || OnTop(size, 0.6f, 9f, out s) || OnTop(size, 0.45f, 9f, out s)
+                             || OnTop(size, 0.5f, 9f, out s, true) || OnTop(size, 0f, 9f, out s, true);
+                Keep(false);
             }
-            if (float.IsPositiveInfinity(bestCost))
+            _here.Add(d.Id);
+            Fill(s, size, s.Y + size.y, Carries(d.Id));
+            return s;
+        }
+
+        /// Marks, or unmarks, the places of what isn't here yet.
+        void Keep(bool on)
+        {
+            foreach (var d in ItemCatalog.All)
+                if (!_here.Contains(d.Id) && _places.TryGetValue(d.Id, out var s)) Fill(s, d.Bounds, on ? Kept : 0f, false);
+        }
+        const float Kept = 50f;
+
+        void Fill(Slot s, Vector3 size, float top, bool flat)
+        {
+            Span(s, size, out int a, out int b, out int c, out int e);
+            for (int x = a; x <= b; x++) for (int z = c; z <= e; z++) { _top[x + z * _nx] = top; _flat[x + z * _nx] = flat; }
+        }
+
+        bool Bare(Slot s, Vector3 size) { float w = (s.Turned ? size.z : size.x) * 0.5f, d = (s.Turned ? size.x : size.z) * 0.5f; return Bare(s.X, s.Z, w, d); }
+
+        void Span(Slot s, Vector3 size, out int a, out int b, out int c, out int d)
+        {
+            float w = (s.Turned ? size.z : size.x) * 0.5f, l = (s.Turned ? size.x : size.z) * 0.5f;
+            Span(s.X - w, s.X + w, s.Z - l, s.Z + l, out a, out b, out c, out d);
+        }
+
+        bool OnBoards(Vector3 size, bool heavy, float crewMinX, float gap, out Slot best)
+        {
+            best = default;
+            float cost = float.PositiveInfinity, hx = ShipLayout.RaftSize.x * 0.5f - Edge, hz = ShipLayout.RaftSize.y * 0.5f - Edge;
+            for (int turn = 0; turn < 2; turn++)
             {
-                // No room on the boards: on top of the lowest thing it fits on.
-                float low = float.PositiveInfinity;
-                for (int i = 0; i < _placed.Count; i++)
-                {
-                    float top = _placed[i].Y + _sizes[i].y + Stacked(i);
-                    if (top >= low) continue;
-                    low = top;
-                    float w = Mathf.Min(hx, (_placed[i].Turned ? size.z : size.x) * 0.5f), d = Mathf.Min(hz, (_placed[i].Turned ? size.x : size.z) * 0.5f);
-                    best = new Slot { X = Mathf.Clamp(_placed[i].X, w - hx, hx - w), Z = Mathf.Clamp(_placed[i].Z, d - hz, hz - d), Y = top, Turned = _placed[i].Turned };
-                }
+                float w = (turn == 0 ? size.x : size.z) * 0.5f, d = (turn == 0 ? size.z : size.x) * 0.5f;
+                for (float x = -hx + w; x <= hx - w + 1e-3f; x += Cell)
+                    for (float z = -hz + d; z <= hz - d + 1e-3f; z += Cell)
+                    {
+                        if (InTheWay(x, z, w, d, crewMinX) || !Bare(x, z, w + gap, d + gap)) continue;
+                        float k = heavy ? (x + 0.35f) * (x + 0.35f) + z * z
+                            : Mathf.Min(x - w + hx, Mathf.Min(hz - d - z, z - d + hz)) * 3f + (x + hx) * 0.25f + turn * 0.05f;
+                        if (k < cost) { cost = k; best = new Slot { X = x, Z = z, Turned = turn == 1 }; }
+                    }
             }
-            _placed.Add(best); _sizes.Add(size); _keys.Add(key);
-            Repaint();
-            return best;
+            return cost < float.PositiveInfinity;
         }
 
-        public void Remove(int key)
+        /// The lowest place to stand it where at least `steady` of its base rests on something made to carry it.
+        bool OnTop(Vector3 size, float steady, float highest, out Slot best, bool anything = false)
         {
-            int i = _keys.IndexOf(key);
-            if (i < 0) return;
-            _placed.RemoveAt(i); _sizes.RemoveAt(i); _keys.RemoveAt(i);
-            Repaint();
+            best = default;
+            float cost = float.PositiveInfinity, hx = ShipLayout.RaftSize.x * 0.5f - Edge, hz = ShipLayout.RaftSize.y * 0.5f - Edge;
+            for (int turn = 0; turn < 2; turn++)
+            {
+                float w = (turn == 0 ? size.x : size.z) * 0.5f, d = (turn == 0 ? size.z : size.x) * 0.5f;
+                for (float x = -hx + w; x <= hx - w + 1e-3f; x += Cell)
+                    for (float z = -hz + d; z <= hz - d + 1e-3f; z += Cell)
+                    {
+                        if (InTheWay(x, z, w, d, TightMinX)) continue;
+                        Span(x - w, x + w, z - d, z + d, out int a, out int b, out int c, out int e);
+                        float y = 0f;
+                        for (int i = a; i <= b; i++) for (int j = c; j <= e; j++) y = Mathf.Max(y, _top[i + j * _nx]);
+                        if (y >= Kept || y > highest) continue;
+                        int under = 0, all = (b - a + 1) * (e - c + 1);
+                        for (int i = a; i <= b; i++) for (int j = c; j <= e; j++) if (_top[i + j * _nx] > y - 0.03f && (_flat[i + j * _nx] || anything)) under++;
+                        float rests = under / (float)all;
+                        if (rests < steady) continue;
+                        float k = y + (1f - rests) * 0.6f;
+                        if (k < cost) { cost = k; best = new Slot { X = x, Z = z, Y = y, Turned = turn == 1 }; }
+                    }
+            }
+            return cost < float.PositiveInfinity;
         }
 
-        float Stacked(int i)
-        {
-            float h = 0f;
-            for (int j = 0; j < _placed.Count; j++)
-                if (j != i && _placed[j].Y > _placed[i].Y && Mathf.Abs(_placed[j].X - _placed[i].X) < 0.5f && Mathf.Abs(_placed[j].Z - _placed[i].Z) < 0.5f) h += _sizes[j].y;
-            return h;
-        }
+        static bool InTheWay(float x, float z, float w, float d, float crewMinX) => x + w > crewMinX && x - w < CrewMaxX && z + d > CrewMinZ && z - d < CrewMaxZ;
 
-        void Repaint(float crewMinX = CrewMinX)
-        {
-            for (int i = 0; i < _used.Length; i++) _used[i] = false;
-            Fill(crewMinX, CrewMaxX, CrewMinZ, CrewMaxZ);
-            for (int i = 0; i < _placed.Count; i++) Paint(_placed[i], _sizes[i]);
-        }
-
-        void Paint(Slot s, Vector3 size)
-        {
-            float w = (s.Turned ? size.z : size.x) * 0.5f, d = (s.Turned ? size.x : size.z) * 0.5f;
-            Fill(s.X - w, s.X + w, s.Z - d, s.Z + d);
-        }
-
-        void Fill(float x0, float x1, float z0, float z1)
-        {
-            Span(x0, x1, z0, z1, out int a, out int b, out int c, out int d);
-            for (int x = a; x <= b; x++) for (int z = c; z <= d; z++) _used[x + z * _nx] = true;
-        }
-
-        bool Free(float x, float z, float w, float d)
+        bool Bare(float x, float z, float w, float d)
         {
             Span(x - w, x + w, z - d, z + d, out int a, out int b, out int c, out int e);
-            for (int i = a; i <= b; i++) for (int j = c; j <= e; j++) if (_used[i + j * _nx]) return false;
+            for (int i = a; i <= b; i++) for (int j = c; j <= e; j++) if (_top[i + j * _nx] > 0f) return false;
             return true;
         }
 

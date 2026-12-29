@@ -36,18 +36,19 @@ namespace Ahoy
         public void Respawn()
         {
             foreach (var i in GetComponentsInChildren<ItemObject>(true)) Remove(i);
+            foreach (var l in GetComponentsInChildren<Lashing>(true)) { l.gameObject.SetActive(false); Destroy(l.gameObject); }
             foreach (var i in _live) if (i != null) Remove(i); // those riding the raft
             _live.Clear();
             _lashed.Clear();
             Sunk.Clear();
-            foreach (var place in _plan.Next(ItemCatalog.All)) _live.Add(Make(place));
+            foreach (var place in _plan.Next(ItemCatalog.All)) { var i = Make(place); _live.Add(i); Lashing.Tie(i, transform); }
         }
 
-        /// Lashes everything down but one thing, for the practice: seen, but not to be taken yet. Returns that one.
+        /// Keeps hands off everything but one thing, for the practice: seen, but not to be taken yet. Returns that one.
         internal ItemObject Only(string id)
         {
             ItemObject one = null;
-            foreach (var i in _live) if (i.Def.Id == id) one = i; else Lash(i, true);
+            foreach (var i in _live) if (i.Def.Id == id) one = i; else if (SpawnPlan.Knot(i.Def.Size) <= 0f) Lash(i, true);
             return one;
         }
 

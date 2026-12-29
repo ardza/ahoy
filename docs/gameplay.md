@@ -61,7 +61,7 @@ No inventory screen. The captain has two hands and a coat with three pockets.
 | Landing on islands | Skims over the reef, easy to drag up the beach | Needs the gap in the reef or high tide; stays put once beached |
 
   Shown by the raft itself: how low it sits, how it moves, how it sounds. No number on screen. The player can change it at any time: throw things over, burn or use them up, tow something floating, or build the raft bigger. Middle weights are forgiving; only the extremes are felt strongly, and no haul is ever unwinnable.
-- **Nobody can save everything.** Even a perfect run leaves things behind. A good first run lands 6-8 things, an expert 11-13 of the 26 aboard. If a route is ever found that saves it all, add distance or items, not a cargo limit.
+- **Nobody can save everything.** Even a perfect run leaves things behind. A good first run lands 5-8 things, an expert 11-15 of the 26 aboard. If a route is ever found that saves it all, add distance or items, not a cargo limit.
 
 ### Throwing
 
@@ -74,13 +74,15 @@ No inventory screen. The captain has two hands and a coat with three pockets.
 
 | Zone | Round trip | Feel | Risk |
 |---|---|---|---|
-| Main deck | 5-6 s | Quick, exposed | Sliding cargo, falling mast |
-| Mast | 8-10 s | Pip and his things | Sways wider every roll; gone at 0:42 |
-| Galley | 8-10 s | Most food | Loose stove spreads fire |
-| Stern: cabin and surgery | 10-12 s | Doc; valuables and daft treasure | Door jams at 0:35 |
-| Hold | 15-18 s | Oda, best tools, the Bell | Water from 0:05, ladder breaks at 0:45 |
+| Main deck | 3-6 s | Quick, exposed | Sliding cargo, falling mast |
+| Mast | 3-5 s | Pip and his things | Sways wider every roll; gone at 0:42 |
+| Galley | 5-8 s | Most food | Loose stove spreads fire |
+| Stern: captain's quarters | 7-11 s | Valuables and daft treasure | Door jams at 0:35 |
+| Hold | 6-9 s | Sailcloth, barrel, lantern | Water from 0:12, fore stairs break at 0:45 |
+| Berth, forward of the hold | 7-11 s | Where the crew sleep; Doc's bag | First to flood: water from 0:07, swimming by 0:30 |
+| Store, aft of the hold | 7-10 s | Oda's tools, powder, the Bell | Water from 0:16; its own stairs, which hold |
 
-A good first run lands 6-8 things; an expert lands 11-13.
+Times are from the port rail and back with one small thing, for a strong player and a newcomer, worked out from the layout rather than measured on people. A good first run lands 5-8 things; an expert lands 11-15.
 
 ### Rescues and trust
 
@@ -93,7 +95,7 @@ Crew run to the raft alone once fetched. Learning a crew member's secret on the 
 | Doc, in the surgery | He packs slowly; take the bag and steer him out | "Ah. You again." Same speed | Meets you at the door |
 | Biscuit, new place each run | Grab him; he rides the shoulder | Waiting on the island, furious | Same |
 
-**The Bell** is always in the hold: heavy, washtub-sized, about 40 s from hold to rail. Shoved **mouth down** it needs the raft under it; tipped **mouth up** it floats and can be towed. Saving it and all three crew takes a near-perfect route with strangers, a good one with trust.
+**The Bell** is always in the store: heavy, washtub-sized, lashed down, and 8-11 s from there to the rail. It has to go over before about 0:25, while the raft is close enough to shove it to. Shoved **mouth down** it needs the raft under it; tipped **mouth up** it floats and can be towed. Saving it and all three crew takes a near-perfect route with strangers, a good one with trust.
 
 ### Hazards on the clock
 
@@ -101,13 +103,13 @@ The world tells the time: bell strikes, water height, music and tilt.
 
 | Elapsed | Event |
 |---|---|
-| 0:05 | Hold starts flooding |
+| 0:07 | The berth starts flooding, then the hold and the store |
 | 0:12 | First big roll; barrels slide across the deck |
 | 0:20 | Lamps go out below; the lantern matters |
 | 0:28 | Cannon breaks loose; smashes a shortcut or blocks a stair |
 | 0:35 | Cabin door jams; a charge or cutlass opens it |
 | 0:42 | **Mast falls.** Its shadow warns for 2 s. Blocks the deck, but bridges towards the raft |
-| 0:45 | Hold ladder breaks; the hatch net is the only way out |
+| 0:45 | Fore stairs break; climb the net under them, or use the aft stairs |
 | 0:52 | Raft rope frays; stern lifts, everything slides forward |
 | 1:00 | The deck goes under |
 
@@ -396,8 +398,8 @@ The owner may record lines. The 60 lines in `story.md` (twelve per character) ar
 
 ### Milestone 1: first playable, ship phase only
 
-- One ship with all five zones, simply dressed; full 60 s clock, tilt, flooding and mast fall
-- Movement, carry, throw, brace; the 12 starred items, the Bell among them, with shuffled places
+- One ship with every zone in `ship-v2.md`, simply dressed; full 60 s clock, tilt, flooding and mast fall
+- Movement, carry, throw, brace; the 26 things listed in `ship-v2.md`, the Bell among them, with shuffled places
 - One rescue (Pip: the catch is the best test of feel), Biscuit as audio only
 - Third person only, both control schemes, quick restart, one sinking variant
 - Ends on the raft with a **haul shot**: camera orbits what you saved

@@ -25,6 +25,7 @@ namespace Ahoy
         CannonRig _cannon;
         DoorRig _door;
         HoldRig _hold;
+        RoomLife _rooms;
         WaveRig _waves;
         MooringLine _line;
         PipRescue _pip;
@@ -82,6 +83,8 @@ namespace Ahoy
             _mast.Landed = _cargo.Smash;
             _door = Part<DoorRig>("Cabin door");
             _door.Build(t);
+            _rooms = Part<RoomLife>("Rooms");
+            _rooms.Build(t);
             _hold = Part<HoldRig>("Hold");
             _hold.Build(t);
             _waves = Part<WaveRig>("Waves");
@@ -196,6 +199,7 @@ namespace Ahoy
             _cargo.ResetCargo();
             _door.ResetDoor();
             _hold.ResetHold();
+            _rooms.ResetRooms();
             _waves.ResetWaves();
             _line.ResetLine();
             _debris.Clear();

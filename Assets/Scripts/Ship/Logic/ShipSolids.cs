@@ -76,21 +76,34 @@ namespace Ahoy
             float d = -DeckThick;
             var h = ShipLayout.Hatch;
 
-            // Main deck, running on under the cabin and galley, with the hatch left open.
-            Box(s, "deck aft", "ship_deck", Deck, -hw, hw, d, 0f, aft, h.yMin);
+            // Main deck, running on under the cabin and galley, with both hatches left open.
+            var h2 = ShipLayout.AftHatch;
+            Box(s, "deck aft", "ship_deck", Deck, -hw, hw, d, 0f, aft, h2.yMin);
+            Box(s, "deck port of aft hatch", "ship_deck", Deck, -hw, h2.xMin, d, 0f, h2.yMin, h2.yMax);
+            Box(s, "deck starboard of aft hatch", "ship_deck", Deck, h2.xMax, hw, d, 0f, h2.yMin, h2.yMax);
+            Box(s, "deck midships", "ship_deck", Deck, -hw, hw, d, 0f, h2.yMax, h.yMin);
             Box(s, "deck port of hatch", "ship_deck", Deck, -hw, h.xMin, d, 0f, h.yMin, h.yMax);
             Box(s, "deck starboard of hatch", "ship_deck", Deck, h.xMax, hw, d, 0f, h.yMin, h.yMax);
             Box(s, "deck fore", "ship_deck", Deck, -hw, hw, d, 0f, h.yMax, fore);
             Flat(s, "deck under galley", "ship_deck", Deck, d, 0f, Bow(fore, gf));
 
-            // Hull below the deck: solid everywhere except the hold.
-            float fy = ShipLayout.HoldFloorY, hh = ShipLayout.HoldHalfWidth;
-            Box(s, "hold floor", "ship_hold", Hold, -hh, hh, KeelY, fy, ShipLayout.HoldAft, ShipLayout.HoldFore);
-            Box(s, "hull port", "ship_hull", Hull, -hw, -hh, KeelY, d, ShipLayout.HoldAft, ShipLayout.HoldFore);
-            Box(s, "hull starboard", "ship_hull", Hull, hh, hw, KeelY, d, ShipLayout.HoldAft, ShipLayout.HoldFore);
-            Box(s, "hull aft", "ship_hull", Hull, -hw, hw, KeelY, d, aft, ShipLayout.HoldAft);
-            Box(s, "hull fore", "ship_hull", Hull, -hw, hw, KeelY, d, ShipLayout.HoldFore, fore);
-            Flat(s, "hull bow", "ship_hull", Hull, KeelY, d, Bow(fore, tip));
+            // Below deck: berth, hold and store on one floor, with hull or bulkhead everywhere else.
+            float fy = ShipLayout.HoldFloorY, hh = ShipLayout.HoldHalfWidth, sa = ShipLayout.StoreAft, sf = ShipLayout.StoreFore, ho = ShipLayout.HoldAft, hf = ShipLayout.HoldFore;
+            float ba = ShipLayout.BerthAft, bf = ShipLayout.BerthFore, b0w = ShipLayout.BerthHalfWidthAft, b1w = ShipLayout.BerthHalfWidthFore, dy = fy + ShipLayout.BulkheadDoorHeight;
+            Box(s, "store floor", "ship_store", Hold, -hh, hh, KeelY, fy, sa, sf);
+            Box(s, "hold floor", "ship_hold", Hold, -hh, hh, KeelY, fy, sf, ba);
+            Flat(s, "berth floor", "ship_berth", Hold, KeelY, fy, V(-b0w, ba), V(b0w, ba), V(b1w, bf), V(-b1w, bf));
+            Box(s, "hull port", "ship_hull", Hull, -hw, -hh, KeelY, d, sa, hf);
+            Box(s, "hull starboard", "ship_hull", Hull, hh, hw, KeelY, d, sa, hf);
+            Box(s, "hull aft", "ship_hull", Hull, -hw, hw, KeelY, d, aft, sa);
+            Bulkhead(s, "store", "ship_store", Hold, sf, ho, hh, ShipLayout.StoreDoorWidth * 0.5f, fy, dy, d);
+            Bulkhead(s, "berth", "ship_berth", Hold, hf, ba, hw, ShipLayout.BerthDoorWidth * 0.5f, fy, dy, d);
+            Flat(s, "hull berth port", "ship_hull", Hull, KeelY, d, Side(-1, fore, gf, b0w, b1w));
+            Flat(s, "hull berth starboard", "ship_hull", Hull, KeelY, d, Side(1, fore, gf, b0w, b1w));
+            Box(s, "hull berth port aft", "ship_hull", Hull, -hw, -b0w, KeelY, d, ba, fore);
+            Box(s, "hull berth starboard aft", "ship_hull", Hull, b0w, hw, KeelY, d, ba, fore);
+            Box(s, "berth fore wall", "ship_berth", Hold, -b0w, b0w, KeelY, d, bf, gf);
+            Flat(s, "hull bow", "ship_hull", Hull, KeelY, d, Bow(gf, tip));
 
             // Cabin, with the quarterdeck for its roof.
             float qy = ShipLayout.QuarterdeckY, roof = qy - WallThick, front = ShipLayout.DeckAft, dw = ShipLayout.DoorWidth * 0.5f, w = WallThick;
@@ -139,8 +152,21 @@ namespace Ahoy
             var b1 = ShipLayout.HoldStairsBottom;
             var t1 = ShipLayout.HoldStairsTop;
             Slope(s, "hold stairs", "ship_stairs_hold", Stairs, h.xMin, h.xMax, b1.z, b1.y, t1.z, t1.y, fy);
+            var b2 = ShipLayout.AftStairsBottom;
+            var t2 = ShipLayout.AftStairsTop;
+            Slope(s, "aft stairs", "ship_stairs_aft", Stairs, h2.xMin, h2.xMax, t2.z, t2.y, b2.z, b2.y, fy);
+            // Boxed in on the hull side: too narrow to walk down, just wide enough to lose something in.
+            Box(s, "aft stairs casing", "ship_stairs_aft", Stairs, -hh, h2.xMin, fy, d, t2.z, b2.z);
             Furnish(s);
             return s;
+        }
+
+        /// A wall across the ship below deck with an opening in the middle.
+        static void Bulkhead(List<Solid> s, string n, string art, Color c, float z0, float z1, float half, float door, float floor, float doorTop, float top)
+        {
+            Box(s, n + " bulkhead port", art, c, -half, -door, floor - 0.1f, top, z0, z1);
+            Box(s, n + " bulkhead starboard", art, c, door, half, floor - 0.1f, top, z0, z1);
+            Box(s, n + " bulkhead lintel", art, c, -door, door, doorTop, top, z0, z1);
         }
 
         /// The big modelled furniture, so nobody walks through a stove. Each piece is closed up to its wall:
@@ -149,13 +175,13 @@ namespace Ahoy
         {
             var c = new Color(0.45f, 0.28f, 0.18f);
             float qy = ShipLayout.QuarterdeckY, fd = ShipLayout.ForedeckY, f = ShipLayout.HoldFloorY, d = -DeckThick;
-            Box(s, "desk", "ship_cabin", c, -0.88f, 0.88f, 0f, 0.84f, -11.18f, -10.32f);
-            Box(s, "chair", "ship_cabin", c, -0.28f, 0.38f, 0f, 1.3f, -11.92f, -11.18f);
-            Box(s, "bunk", "ship_cabin", c, -3.8f, -2.84f, 0f, 0.62f, -12.8f, -10.43f);
-            Box(s, "bookcase", "ship_cabin", c, 3.4f, 3.8f, 0f, 2.15f, -12.8f, -10.25f);
-            Box(s, "examination table", "ship_cabin", c, 2.84f, 3.8f, 0f, 0.9f, -7.45f, -5.2f);
-            Box(s, "wardrobe", "ship_cabin", c, -3.8f, -3.2f, 0f, 1.95f, -6.62f, -5.2f);
-            Box(s, "globe", "ship_cabin", c, -3.8f, -3.14f, 0f, 1.1f, -8.0f, -7.5f);
+            Box(s, "desk", "ship_cabin", c, -0.88f, 0.88f, 0f, 0.84f, -15.18f, -14.32f);
+            Box(s, "chair", "ship_cabin", c, -0.28f, 0.38f, 0f, 1.3f, -15.92f, -15.18f);
+            Box(s, "bunk", "ship_cabin", c, -3.8f, -2.84f, 0f, 0.62f, -16.8f, -14.43f);
+            Box(s, "bookcase", "ship_cabin", c, 3.4f, 3.8f, 0f, 2.15f, -16.8f, -14.25f);
+            Box(s, "examination table", "ship_cabin", c, 2.84f, 3.8f, 0f, 0.9f, -11.45f, -9.2f);
+            Box(s, "wardrobe", "ship_cabin", c, -3.8f, -3.2f, 0f, 1.95f, -10.62f, -9.2f);
+            Box(s, "globe", "ship_cabin", c, -3.8f, -3.14f, 0f, 1.1f, -12f, -11.5f);
 
             Box(s, "stove", "ship_galley", c, -3.5f, -2.14f, 0f, 0.95f, 8.7f, 9.78f);
             const float ca = 0.943f, sa = -0.333f, tw = 0.35f, tl = 0.775f;
@@ -171,13 +197,30 @@ namespace Ahoy
             foreach (float x in new[] { -1.35f, 1.35f })
                 foreach (float z in new[] { -0.25f, 3.9f })
                     Box(s, "hatch prop", "ship_hold", c, x - 0.11f, x + 0.11f, f, d, z - 0.11f, z + 0.11f);
-            Box(s, "bilge pump", "ship_hold", c, 2.62f, 3.4f, f, f + 1.4f, -1.25f, -0.55f);
             Box(s, "timber rack", "ship_hold", c, -3.4f, -2.9f, f, f + 1.75f, -2.1f, 0.42f);
             Box(s, "hold casks", "ship_hold", c, -3.4f, -2.66f, f, f + 0.8f, 2.55f, 3.9f);
             Box(s, "hold crates", "ship_hold", c, 2.66f, 3.4f, f, f + 1f, 2.5f, 4.05f);
-            Box(s, "fore cargo", "ship_hold", c, -1.32f, 1.36f, f, f + 0.66f, 5.7f, 6.5f);
+            Box(s, "fore cargo port", "ship_hold", c, -3.4f, -2.02f, f, f + 0.56f, 5.74f, 6.5f);
+            Box(s, "fore cargo starboard", "ship_hold", c, 2.44f, 3.4f, f, f + 0.68f, 5.7f, 6.5f);
+            Box(s, "sacks port", "ship_hold", c, -3.4f, -2.26f, f, f + 0.46f, -3.6f, -2.9f);
+            Box(s, "sacks starboard", "ship_hold", c, 2.12f, 3.4f, f, f + 0.46f, -3.6f, -2.9f);
 
-            Box(s, "skylight", "ship_deck", c, -0.76f, 0.76f, qy, qy + 0.72f, -11.4f, -10f);
+            Box(s, "pump", "ship_store", c, 2.66f, 3.4f, f, f + 1.3f, -5.1f, -3.8f);
+            Box(s, "stool", "ship_store", c, 2.34f, 2.7f, f, f + 0.48f, -5.63f, -5.27f);
+            Box(s, "powder shelf", "ship_store", c, -1.45f, 0.75f, f, f + 1.45f, -8.5f, -7.94f);
+            Box(s, "spare timber", "ship_store", c, 3.04f, 3.4f, f, f + 1.35f, -8.5f, -6.05f);
+            Box(s, "tar cask", "ship_store", c, -3.4f, -2.7f, f, f + 0.84f, -4.7f, -3.8f);
+            // Between the shelf and the stairs: a hand's breadth, and nothing should roll in after it.
+            Box(s, "behind the stairs", "ship_store", c, -1.45f, -1.3f, f, d, -7.94f, -7.6f);
+            Box(s, "tar buckets", "ship_store", c, -3.4f, -2.5f, f, f + 0.36f, -8.5f, -7.6f);
+
+            Box(s, "locker", "ship_berth", c, -1.9f, 1.9f, f, f + 0.5f, 10.35f, 11f);
+            Box(s, "Doc's chest", "ship_berth", c, -3f, -2.22f, f, f + 0.46f, 6.7f, 7.68f);
+            Box(s, "Pip's chest", "ship_berth", c, -2.5f, -1.82f, f, f + 0.42f, 9.44f, 10.35f);
+            Box(s, "Oda's bench", "ship_berth", c, 1.94f, 2.9f, f, f + 0.85f, 7f, 8.99f);
+            Box(s, "Oda's chest", "ship_berth", c, 1.88f, 2.6f, f, f + 0.45f, 9.36f, 10.35f);
+
+            Box(s, "skylight", "ship_deck", c, -0.76f, 0.76f, qy, qy + 0.72f, -15.4f, -14f);
             Box(s, "capstan", "ship_deck", c, -0.42f, 0.42f, fd, fd + 1f, 9.38f, 10.22f);
             Box(s, "galley chimney", "ship_deck", c, -2.72f, -2.18f, fd, fd + 1.1f, 8.98f, 9.52f);
         }

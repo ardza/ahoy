@@ -9,10 +9,12 @@ namespace Ahoy
     /// </summary>
     public static class ShipBuilder
     {
-        static readonly string[] Pieces = { "ship_hull", "ship_deck", "ship_cabin", "ship_galley", "ship_hold", "ship_stairs_stern", "ship_stairs_hold" };
+        static readonly string[] Pieces = { "ship_hull", "ship_deck", "ship_cabin", "ship_galley", "ship_hold", "ship_berth", "ship_store", "ship_stairs_stern", "ship_stairs_hold", "ship_stairs_aft" };
 
         /// What changes later: everything that shows the hold stairs.
         public static GameObject HoldStairs { get; private set; }
+
+        public static Transform Wheel { get; private set; }
 
         public static Transform Build(Transform parent)
         {
@@ -63,12 +65,12 @@ namespace Ahoy
                 Show(s.Name, mesh != null ? mesh : Column(s.Name, s.Plan, s.Top, s.Bottom), paint, standIn);
             }
 
-            Prop(root, "prop_wheel", new Vector3(0f, ShipLayout.QuarterdeckY, -7.4f), 0f, new Vector3(1.1f, 1.4f, 0.5f), new Color(0.6f, 0.38f, 0.2f));
-            Prop(root, "prop_chest", new Vector3(2.65f, 0f, -12.42f), 0f, new Vector3(0.95f, 0.65f, 0.6f), new Color(0.5f, 0.28f, 0.15f));
+            Wheel = Prop(root, "prop_wheel", new Vector3(0f, ShipLayout.QuarterdeckY, -11.4f), 0f, new Vector3(1.1f, 1.4f, 0.5f), new Color(0.6f, 0.38f, 0.2f));
+            Prop(root, "prop_chest", new Vector3(2.65f, 0f, -16.42f), 0f, new Vector3(0.95f, 0.65f, 0.6f), new Color(0.5f, 0.28f, 0.15f));
             return root;
         }
 
-        static void Prop(Transform parent, string name, Vector3 at, float yaw, Vector3 size, Color tint)
+        static Transform Prop(Transform parent, string name, Vector3 at, float yaw, Vector3 size, Color tint)
         {
             var middle = new Vector3(0f, size.y * 0.5f, 0f);
             var go = Art.Spawn(name, parent, size, tint, middle);
@@ -81,6 +83,7 @@ namespace Ahoy
             var box = hold.AddComponent<BoxCollider>();
             box.center = middle;
             box.size = size;
+            return go.transform;
         }
 
         public static GameObject Show(string name, Mesh mesh, Material paint, Transform parent)

@@ -33,7 +33,7 @@ namespace Ahoy
         float _alongMast;
 
         public string Prompt => State == Phase.Winded ? "Help Pip up" : "Catch Pip";
-        public Vector3 PromptPoint => State == Phase.Winded ? transform.position + Vector3.up * 0.9f : new Vector3(ShipLayout.PipCatchSpot.x, 2.35f, -1.25f);
+        public Vector3 PromptPoint => State == Phase.Winded ? transform.position + Vector3.up * 0.9f : new Vector3(ShipLayout.PipCatchSpot.x, 2.35f, ShipLayout.PipCatchSpot.z - 0.65f);
         public float HoldSeconds => 0f;
         public bool CanUse(IPlayer p) => p != null && Playing && (State == Phase.Clinging && Under(p) || State == Phase.Winded);
         public void Use(IPlayer p) { if (CanUse(p)) Answer(p); }
@@ -135,6 +135,8 @@ namespace Ahoy
                     break;
             }
             if (_reach.enabled) PlaceReach();
+            // Left aboard. The camera looks away before the end.
+            if (Run.State == RunState.Haul && !Aboard && !Coming && ShipSolids.SeaHeight(transform.position.x, transform.position.z) > 1.2f) transform.localScale = Vector3.zero;
         }
 
         // ------------------------------------------------------------------ up the mast

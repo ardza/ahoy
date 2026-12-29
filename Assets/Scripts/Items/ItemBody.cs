@@ -95,7 +95,7 @@ namespace Ahoy
             bool sane = !float.IsNaN(p.x + p.y + p.z);
             if (!sane || p.sqrMagnitude > 80f * 80f || p.y < -40f) { ItemSpawner.Sink(_item); return; }
             if (!ShipSolids.Inside(p)) return;
-            var to = p.y < -0.4f ? new Vector3(Mathf.Clamp(p.x, -2.7f, 2.7f), ShipLayout.HoldFloorY + 0.4f, Mathf.Clamp(p.z, -3.8f, -0.8f)) : DeckPlan.Nudge(new Vector3(p.x, 0.4f, p.z), 0.45f);
+            var to = p.y < -0.4f ? new Vector3(Mathf.Clamp(p.x, -1f, 1f), ShipLayout.HoldFloorY + 0.4f, Mathf.Clamp(p.z, -2f, -0.8f)) : DeckPlan.Nudge(new Vector3(p.x, 0.4f, p.z), 0.45f);
             _body.linearVelocity = Vector3.zero;
             _body.angularVelocity = Vector3.zero;
             _body.position = to;

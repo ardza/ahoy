@@ -89,6 +89,16 @@ void AhoyWeather(inout AhoySurf s, float porous, float response, float dist)
     s.wet = wet;
 }
 
+// Bevels thinner than a pixel sparkle as the camera moves. Where the normal changes a lot within a pixel, spread the
+// highlight instead (after Tokuyoshi and Kaplanyan). Pixel shaders only, outside any branch.
+void AhoyCalmSparkle(inout AhoySurf s)
+{
+    float3 dx = ddx(s.normal), dy = ddy(s.normal);
+    float kernel = min(0.5 * (dot(dx, dx) + dot(dy, dy)), 0.22);
+    float a = s.rough * s.rough;
+    s.rough = sqrt(sqrt(saturate(a * a + kernel)));
+}
+
 float3 AhoyF0(AhoySurf s) { return lerp(0.04, s.albedo, s.metallic); }
 
 // One light. atten carries distance and shadow.

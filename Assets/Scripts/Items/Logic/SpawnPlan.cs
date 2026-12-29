@@ -4,12 +4,18 @@ using UnityEngine;
 namespace Ahoy
 {
     /// <summary>
-    /// Decides where things are this run. Every item stays in its own zone and visits every place there before it
-    /// repeats one, so no run feels like the last. Remembers across restarts.
+    /// Decides where things are this run. Most things keep to their own zone and visit every place there before
+    /// repeating one; up to a quarter of them turn up next door instead. Remembers across restarts.
     /// </summary>
     public sealed class SpawnPlan
     {
-        public struct Place { public ItemDef Item; public Vector3 Point; public float Yaw; public int Index; }
+        public struct Place { public ItemDef Item; public Zone Zone; public Vector3 Point; public float Yaw; public int Index; }
+
+        /// Zones whose things may change places: next door, or up or down a deck.
+        static readonly (Zone, Zone)[] NextDoor =
+            { (Zone.Berth, Zone.Hold), (Zone.Hold, Zone.Store), (Zone.Galley, Zone.Berth), (Zone.Store, Zone.Stern), (Zone.Mast, Zone.Stern) };
+        /// At most this many pairs a run.
+        const int Swaps = 3;
 
         readonly System.Random _rng;
         readonly Dictionary<string, List<int>> _unvisited = new Dictionary<string, List<int>>();
@@ -17,93 +23,124 @@ namespace Ahoy
 
         public SpawnPlan(int seed) { _rng = new System.Random(seed); }
 
+        /// These are always where people expect them.
+        public static bool StaysPut(ItemDef d) => d.Id == "rope" || d.Id == "pillow" || d.Id == "docbag" || d.Size == ItemSize.Heavy || Long(d) > 1.6f;
+
         public List<Place> Next(IReadOnlyList<ItemDef> items)
         {
             var result = new List<Place>(items.Count);
             var taken = new HashSet<int>();
-            // Longest first: it is the hardest to seat.
             var order = new List<ItemDef>(items);
             for (int i = order.Count - 1; i > 0; i--) { int j = _rng.Next(i + 1); var t = order[i]; order[i] = order[j]; order[j] = t; }
-            order.Sort((a, b) => a.Hands != b.Hands ? b.Hands.CompareTo(a.Hands) : Long(b).CompareTo(Long(a))); // and bulky before small, so it gets the far corners
+            var away = Swap(order);
+            // Longest first: it is the hardest to seat. And bulky before small, so it gets the far corners.
+            order.Sort((a, b) => a.Hands != b.Hands ? b.Hands.CompareTo(a.Hands) : Long(b).CompareTo(Long(a)));
 
             foreach (var item in order)
             {
                 if (item.Id == "bell")
                 {
-                    result.Add(new Place { Item = item, Point = ShipLayout.BellSpot, Yaw = 0f, Index = -1 });
+                    result.Add(new Place { Item = item, Zone = item.Zone, Point = ShipLayout.BellSpot, Yaw = 0f, Index = -1 });
                     continue;
                 }
-                var points = Spots(item);
-                if (!_unvisited.TryGetValue(item.Id, out var bag)) _unvisited[item.Id] = bag = new List<int>();
-                int pick = Draw(item, bag, points.Length, taken);
-                if (pick < 0) { Refill(item, bag, points); pick = Draw(item, bag, points.Length, taken); }
-                if (pick < 0) for (int i = 0; i < points.Length; i++) if (taken.Add(Key(item.Zone, i))) { pick = i; break; }
+                bool home = !away.TryGetValue(item.Id, out var zone);
+                if (home) zone = item.Zone;
+                var points = ShipLayout.SpawnPoints(zone);
+                int pick = home ? AtHome(item, points, taken) : AnyFree(item, zone, points, taken);
                 if (pick < 0) continue; // more items than places: leave it out rather than stack it
-                _last[item.Id] = pick;
-                result.Add(new Place { Item = item, Point = Settle(item, points[pick]), Yaw = YawFor(item), Index = pick });
+                result.Add(new Place { Item = item, Zone = zone, Point = Settle(item, zone, points[pick]), Yaw = YawFor(item), Index = pick });
             }
             return result;
         }
 
-        /// Where an item may turn up. Small things can be anywhere in their zone. What takes both hands is always a
-        /// proper carry away: the far corners below, the back of the galley, the captain's end of the ship.
-        /// Indices are the layout's own, with the quarterdeck's added after them.
-        public static Vector3[] Spots(ItemDef d)
+        /// One to three pairs of the same size change places, so every zone still holds as much as before.
+        Dictionary<string, Zone> Swap(List<ItemDef> items)
         {
-            var all = ShipLayout.SpawnPoints(d.Zone);
-            if (d.Zone != Zone.Stern) return all;
-            var more = new Vector3[all.Length + Quarterdeck.Length];
-            all.CopyTo(more, 0);
-            Quarterdeck.CopyTo(more, all.Length);
-            return more;
+            var away = new Dictionary<string, Zone>();
+            int want = 1 + _rng.Next(Swaps);
+            for (int tries = 0, done = 0; tries < 12 && done < want; tries++)
+            {
+                var (one, two) = NextDoor[_rng.Next(NextDoor.Length)];
+                foreach (var a in items)
+                {
+                    if (a.Zone != one || StaysPut(a) || away.ContainsKey(a.Id)) continue;
+                    var b = items.Find(d => d.Zone == two && !StaysPut(d) && !away.ContainsKey(d.Id) && (d.Hands == 2) == (a.Hands == 2));
+                    if (b == null) continue;
+                    away[a.Id] = two;
+                    away[b.Id] = one;
+                    done++;
+                    break;
+                }
+            }
+            return away;
         }
 
-        static readonly Vector3[] Quarterdeck = { new Vector3(-2.6f, ShipLayout.QuarterdeckY, -12f), new Vector3(2.4f, ShipLayout.QuarterdeckY, -12f) };
+        /// Seconds to untie something of this size: what takes both hands is lashed down against the storm.
+        public static float Knot(ItemSize s) => s == ItemSize.Heavy ? 1.4f : s == ItemSize.Big ? 0.9f : 0f;
 
-        public static bool Suits(ItemDef d, Vector3 p)
+        /// Small things can be anywhere in their zone. What takes both hands is always a proper carry away: the
+        /// corners below, the back of the galley, the far end of the captain's quarters.
+        public static bool Suits(ItemDef d, Zone zone, Vector3 p)
         {
             if (d.Hands < 2) return true;
-            switch (d.Zone)
+            switch (zone)
             {
-                case Zone.Hold: return p.z > 4.5f || p.z < -3f;
-                case Zone.Galley: return p.z > 10f;
-                case Zone.Stern: return p.z < -8.5f;
-                case Zone.Deck: return p.x > 0f || p.z < -3f;
+                case Zone.Hold: return p.z > 4.5f || p.z < -2f;
+                case Zone.Galley: return p.z > 9.8f;
+                case Zone.Stern: return p.z < -12.5f;
+                case Zone.Deck: return p.x > 0f || p.z < -2.5f;
+                case Zone.Store: return p.z > -7f; // not beside the bell
                 default: return true;
             }
         }
 
-        int Draw(ItemDef item, List<int> bag, int count, HashSet<int> taken)
+        int AtHome(ItemDef item, Vector3[] points, HashSet<int> taken)
         {
-            for (int tries = bag.Count; tries > 0; tries--)
+            if (!_unvisited.TryGetValue(item.Id, out var bag)) _unvisited[item.Id] = bag = new List<int>();
+            int pick = Draw(item, bag, taken);
+            if (pick < 0)
             {
-                int k = _rng.Next(bag.Count), i = bag[k];
-                if (i >= count || taken.Contains(Key(item.Zone, i))) continue;
+                bag.Clear();
+                bool seen = _last.TryGetValue(item.Id, out int last);
+                for (int i = 0; i < points.Length; i++) if ((!seen || i != last) && Suits(item, item.Zone, points[i])) bag.Add(i);
+                pick = Draw(item, bag, taken);
+            }
+            if (pick < 0) pick = AnyFree(item, item.Zone, points, taken);
+            if (pick >= 0) _last[item.Id] = pick;
+            return pick;
+        }
+
+        int Draw(ItemDef item, List<int> bag, HashSet<int> taken)
+        {
+            int from = bag.Count > 0 ? _rng.Next(bag.Count) : 0;
+            for (int n = 0; n < bag.Count; n++)
+            {
+                int k = (from + n) % bag.Count, i = bag[k];
+                if (!taken.Add(Key(item.Zone, i))) continue;
                 bag.RemoveAt(k);
-                taken.Add(Key(item.Zone, i));
                 return i;
             }
-            for (int k = 0; k < bag.Count; k++)
-                if (bag[k] < count && taken.Add(Key(item.Zone, bag[k]))) { int i = bag[k]; bag.RemoveAt(k); return i; }
             return -1;
         }
 
-        void Refill(ItemDef item, List<int> bag, Vector3[] points)
+        int AnyFree(ItemDef item, Zone zone, Vector3[] points, HashSet<int> taken)
         {
-            bag.Clear();
-            bool seen = _last.TryGetValue(item.Id, out int last);
-            for (int i = 0; i < points.Length; i++) if ((!seen || i != last) && Suits(item, points[i])) bag.Add(i);
+            int from = _rng.Next(points.Length);
+            for (int n = 0; n < points.Length * 2; n++)
+            {
+                int i = (from + n) % points.Length;
+                if ((n >= points.Length || Suits(item, zone, points[i])) && taken.Add(Key(zone, i))) return i;
+            }
+            return -1;
         }
 
         /// Bulky things shuffle over a little where the furniture or the cannon is close by.
-        static Vector3 Settle(ItemDef d, Vector3 p)
+        static Vector3 Settle(ItemDef d, Zone zone, Vector3 p)
         {
-            if (Long(d) > 2f && p.x > 2.5f && p.z > 0f && p.y == 0f) p.z += p.z > CannonRun.From.z ? 0.24f : -0.24f;
-            if (d.Size == ItemSize.Big && p.z < ShipLayout.SternAft + 7f && p.x < -2.5f && p.z > -7.5f) p.x += 0.4f; // the wardrobe
-            if (d.Size == ItemSize.Big && p.z > ShipLayout.DeckFore)
+            if (zone == Zone.Deck && Long(d) > 1.6f && p.x > 2.5f && p.z > 0f) p.z += p.z > CannonRun.From.z ? 0.24f : -0.24f;
+            if (zone == Zone.Galley && d.Size == ItemSize.Big)
             {
-                if (p.z < 8.5f) p.z -= 0.2f;                    // the stove and worktable
-                else if (p.x > 1.5f) p.x -= 0.4f;
+                if (p.z < 8.5f) p.z -= 0.2f; // the stove and worktable
             }
             return p;
         }

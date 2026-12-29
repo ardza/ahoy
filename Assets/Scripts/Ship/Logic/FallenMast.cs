@@ -8,11 +8,11 @@ namespace Ahoy
     /// </summary>
     public static class FallenMast
     {
-        public const float Length = 9.3f, Radius = 0.34f, ButtGap = 0.45f;
+        public const float Length = 10.4f, Radius = 0.34f, ButtGap = 0.45f;
         /// Where the line crosses the ship's side: through the gangway's aft part, leaving room to pass and shove.
-        public const float CrossZ = -0.2f;
+        public const float CrossZ = -0.12f;
         /// The walkway is a low bank rather than a round log, so you can run over it from either side.
-        public const float DeckPart = 4.2f, DeckHalf = 1.15f, OuterHalf = 0.6f, TopHalf = 0.32f, ButtRamp = 0.8f;
+        public const float DeckPart = 4.6f, DeckHalf = 1.15f, OuterHalf = 0.6f, TopHalf = 0.32f, ButtRamp = 0.8f;
         public const float MaxLift = 36f;
 
         public static Vector3 Along

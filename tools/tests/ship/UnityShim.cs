@@ -93,6 +93,7 @@ namespace UnityEngine
     }
     public struct Rect
     {
+        public float width => xMax - xMin; public bool Contains(Vector2 p) => p.x >= xMin && p.x < xMax && p.y >= yMin && p.y < yMax;
         public float xMin, yMin, xMax, yMax;
         public static Rect MinMaxRect(float a, float b, float c, float d) => new Rect { xMin = a, yMin = b, xMax = c, yMax = d };
     }

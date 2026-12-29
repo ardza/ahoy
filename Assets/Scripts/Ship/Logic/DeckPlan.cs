@@ -20,7 +20,7 @@ namespace Ahoy
         public static bool Free(float x, float z, float radius)
         {
             if (Mathf.Abs(x) > Inner - radius || z < ShipLayout.DeckAft + radius || z > ShipLayout.DeckFore - radius) return false;
-            if (Near(ShipLayout.Hatch, x, z, radius) || Near(StairsRect, x, z, radius)) return false;
+            if (Near(ShipLayout.Hatch, x, z, radius) || Near(ShipLayout.AftHatch, x, z, radius) || Near(StairsRect, x, z, radius)) return false;
             float dx = x - ShipLayout.MastBase.x, dz = z - ShipLayout.MastBase.z, r = radius + ShipLayout.MastRadius;
             return dx * dx + dz * dz >= r * r;
         }
@@ -44,7 +44,7 @@ namespace Ahoy
 
         const float Pad = 0.36f;
 
-        /// Shortest walk across the deck round the hatch, mast and stairs. Always ends at `to`; if either end is
+        /// Shortest walk across the deck round the hatches, mast and stairs. Always ends at `to`; if either end is
         /// somewhere awkward it still returns a sensible straight line rather than nothing.
         public static List<Vector3> Route(Vector3 from, Vector3 to)
         {
@@ -56,6 +56,7 @@ namespace Ahoy
             if (!ClearLine(from, end, r))
             {
                 var h = ShipLayout.Hatch;
+                var h2 = ShipLayout.AftHatch;
                 var s = StairsRect;
                 var m = ShipLayout.MastBase;
                 float k = ShipLayout.MastRadius + Pad + 0.05f;
@@ -63,6 +64,7 @@ namespace Ahoy
                 {
                     from, end,
                     P(h.xMin - Pad, h.yMin - Pad), P(h.xMax + Pad, h.yMin - Pad), P(h.xMax + Pad, h.yMax + Pad), P(h.xMin - Pad, h.yMax + Pad),
+                    P(h2.xMin - Pad, h2.yMin - Pad), P(h2.xMax + Pad, h2.yMin - Pad), P(h2.xMax + Pad, h2.yMax + Pad), P(h2.xMin - Pad, h2.yMax + Pad),
                     P(m.x - k, m.z), P(m.x + k, m.z), P(m.x, m.z - k), P(m.x, m.z + k),
                     P(m.x - k, m.z - k), P(m.x + k, m.z - k), P(m.x - k, m.z + k), P(m.x + k, m.z + k),
                     P(s.xMin - Pad, s.yMax + Pad), P(s.xMin - Pad, s.yMin + 0.5f),
@@ -166,6 +168,7 @@ namespace Ahoy
             if (Pos.y > ShipLayout.DeckFore - Radius) Hit(0f, -1f, Pos.y - ShipLayout.DeckFore + Radius);
             if (Pos.y < ShipLayout.DeckAft + Radius) Hit(0f, 1f, ShipLayout.DeckAft + Radius - Pos.y);
             Push(ShipLayout.Hatch);
+            Push(ShipLayout.AftHatch);
             Push(DeckPlan.StairsRect);
             Away(new Vector2(ShipLayout.MastBase.x, ShipLayout.MastBase.z), ShipLayout.MastRadius);
             // Never settle across a doorway: roll on past it.

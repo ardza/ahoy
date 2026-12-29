@@ -20,7 +20,7 @@ namespace Ahoy
         public static IReadOnlyList<string> Crew => _crew;
         /// Went into the sea and stayed there.
         public static IReadOnlyList<ItemDef> Lost => _lost;
-        /// Everything saved, added up in the units of ItemDef.Load. 21 is the whole ship's worth.
+        /// Everything saved, added up in the units of ItemDef.Load. 35 is the whole ship's worth.
         public static int Weight { get; private set; }
         public static int Attempt { get; private set; }
         /// One for each thing and each person saved. Nothing if the captain didn't make it.

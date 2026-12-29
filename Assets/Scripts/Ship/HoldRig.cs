@@ -22,11 +22,14 @@ namespace Ahoy
         public void Build(Transform parent)
         {
             Current = this;
-            Hang(parent, new Vector3(-2f, -0.3f, 2.2f), true, 0f);
-            Hang(parent, new Vector3(2f, -0.3f, -2.6f), true, 0.45f);
-            Hang(parent, new Vector3(0f, 2.55f, -6.4f), false, 0f);
-            Hang(parent, new Vector3(0f, 2.25f, 9.2f), false, 0f);
-            Hang(parent, new Vector3(1.12f, 1.95f, -4.8f), false, 0f, false); // by the cabin door, clear of its swing. Look lights the doorway
+            // Forward goes dark first.
+            Hang(parent, new Vector3(0f, -0.3f, 8.5f), true, 0f, 4.6f);
+            Hang(parent, new Vector3(-2f, -0.3f, 2.2f), true, 0.35f, 7.5f, true);
+            Hang(parent, new Vector3(2f, -0.3f, -2.4f), true, 0.7f, 7.5f, true);
+            Hang(parent, new Vector3(0.6f, -0.3f, -6.4f), true, 1.1f, 4.6f);
+            Hang(parent, new Vector3(0f, 2.55f, -10.4f), false, 0f, 3.6f);
+            Hang(parent, new Vector3(0f, 2.25f, 9.2f), false, 0f, 3.6f);
+            Hang(parent, new Vector3(1.12f, 1.95f, -8.8f), false, 0f, 0f); // by the cabin door, clear of its swing. Look lights the doorway
 
             _stairs = ShipBuilder.HoldStairs;
             var a = ShipLayout.HoldStairsBottom;
@@ -43,27 +46,27 @@ namespace Ahoy
             ResetHold();
         }
 
-        void Hang(Transform parent, Vector3 hook, bool below, float dies, bool lit = true)
+        void Hang(Transform parent, Vector3 hook, bool below, float dies, float range, bool shadows = false)
         {
             var h = new GameObject("lamp").transform;
             h.SetParent(parent, false);
             h.localPosition = hook;
             Art.Spawn("prop_lantern", h, new Vector3(0.24f, 0.4f, 0.24f), new Color(1f, 0.7f, 0.3f), new Vector3(0f, -0.3f, 0f));
             foreach (var r in h.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // or it would shade its own flame
-            if (!lit) { _lamps.Add(new Lamp { Hook = h }); return; }
+            if (range <= 0f) { _lamps.Add(new Lamp { Hook = h }); return; }
             var g = new GameObject("glow");
             g.transform.SetParent(h, false);
             g.transform.localPosition = new Vector3(0f, -0.32f, 0f);
             var l = g.AddComponent<Light>();
-            // A wide cone downwards, so nothing shines up through the deck. The two below cast shadows, which keeps
-            // them inside the hold; the rest are short enough to stop at their own floor and walls.
+            // A wide cone downwards, so nothing shines up through the deck. The hold's two cast shadows, which keeps
+            // them inside it; the rest are short enough to stop at their own floor and walls.
             l.type = LightType.Spot;
             l.spotAngle = 150f;
             l.innerSpotAngle = 60f;
             g.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             l.color = new Color(1f, 0.68f, 0.34f);
-            l.range = below ? 7.5f : 3.6f;
-            l.shadows = below ? LightShadows.Soft : LightShadows.None;
+            l.range = range;
+            l.shadows = shadows ? LightShadows.Soft : LightShadows.None;
             l.shadowNearPlane = 0.1f;
             _lamps.Add(new Lamp { Hook = h, Light = l, Below = below, Dies = dies });
         }

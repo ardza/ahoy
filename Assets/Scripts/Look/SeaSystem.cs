@@ -31,7 +31,7 @@ namespace Ahoy
             Rebuild();
 
             _floodMesh = new Mesh { name = "Flood", hideFlags = HideFlags.DontSave };
-            const float r = 11f;
+            const float r = 14f;
             _floodMesh.vertices = new[] { new Vector3(-r, 0, -r), new Vector3(-r, 0, r), new Vector3(r, 0, -r), new Vector3(r, 0, r) };
             _floodMesh.triangles = new[] { 0, 1, 2, 2, 1, 3 };
             _floodMesh.bounds = new Bounds(Vector3.zero, Vector3.one * 40f);

@@ -20,7 +20,7 @@ namespace Ahoy.Tests
                 for (float s = Math.Max(0, t - 5); s <= Math.Min(60, t + 5); s += .1f) { ShipMotion.Tick(s, list, trim); mx = Math.Max(mx, ShipMotion.TiltDegrees); }
                 ShipMotion.Tick(t, list, trim);
                 float k = Mathf.Clamp01(t / 60), rx = Mathf.Lerp(-6.4f, -13f, k), rz = Mathf.Lerp(.5f, 2.5f, k);
-                Console.WriteLine($" {t,2:0} | {ShipMotion.TiltDegrees,4:0.0} | {mx,13:0.0} | {ShipMotion.SeaLevel,9:0.00} | {ShipMotion.HoldWater - ShipLayout.HoldFloorY,10:0.00} | {SeaY(-4, .5f),7:0.00} | {SeaY(4, .5f),10:0.00} | {SeaY(0, 7),11:0.00} | {SeaY(0, -5),10:0.00} | {SeaY(0, -13),5:0.00} | {SeaY(rx, rz),5:0.00}");
+                Console.WriteLine($" {t,2:0} | {ShipMotion.TiltDegrees,4:0.0} | {mx,13:0.0} | {ShipMotion.SeaLevel,9:0.00} | {ShipMotion.HoldWater - ShipLayout.HoldFloorY,10:0.00} | {SeaY(-4, .5f),7:0.00} | {SeaY(4, .5f),10:0.00} | {SeaY(0, 7),11:0.00} | {SeaY(0, -9),10:0.00} | {SeaY(0, -17),5:0.00} | {SeaY(rx, rz),5:0.00}");
             }
         }
     }

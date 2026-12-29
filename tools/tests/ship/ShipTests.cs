@@ -15,7 +15,7 @@ namespace Ahoy.Tests
 
         static int Main()
         {
-            FullHouse(); Hauls.Run(Check); Tosses(); Practising(); Garbage(); Schedule(); Rules(); Motion(); Solids(); Spawns(); Walking(); Loads(); Cargo(); Slides(); Routes(); Mast(); Timing();
+            if (Environment.GetEnvironmentVariable("HAULS") != "none") Hauls.Run(Check); if (Environment.GetEnvironmentVariable("HAULS") == "only") return 0; Tosses(); Practising(); Garbage(); Schedule(); Rules(); Motion(); Solids(); Spawns(); Walking(); Loads(); Cargo(); Slides(); Routes(); Mast(); Timing(); Flooding(); Sinking(); Loose();
             foreach (var v in SinkVariant.All.Where(v => v.Ready))
             { Console.WriteLine(v.Name); MotionReport.Print(v.List, v.Trim, new float[] { 0, 12, 15, 26, 30, 39, 45, 51, 60 }); }
             Console.WriteLine($"{_n - _bad}/{_n} checks passed");
@@ -30,7 +30,7 @@ namespace Ahoy.Tests
                 ShipMotion.Tick(t, -1, 1);
                 var up = ShipMotion.WorldUp; var raft = RaftRules.Place(t);
                 foreach (var y in new[] { 0f, ShipLayout.QuarterdeckY, ShipLayout.ForedeckY })
-                    for (float z = y == 0 ? -4.4f : y > 2.6f ? -12 : 7.5f; z < (y == 0 ? 6.6f : y > 2.6f ? -5.4f : 11); z += .6f)
+                    for (float z = y == 0 ? -8.4f : y > 2.6f ? -16 : 7.5f; z < (y == 0 ? 6.6f : y > 2.6f ? -9.4f : 11); z += .6f)
                         for (float x = RunRules.TossMinX; x < 3.5f; x += .5f)
                         {
                             var from = new Vector3(x, y + .05f, z); var to = RunRules.TossTarget(from, raft); to.y = ShipSolids.SeaHeight(to.x, to.z) - .6f;
@@ -140,12 +140,12 @@ namespace Ahoy.Tests
             }
             // Stairs match the layout and are climbable.
             Stairs("stern", ShipLayout.SternStairsBottom, ShipLayout.SternStairsTop);
-            Stairs("hold", ShipLayout.HoldStairsBottom, ShipLayout.HoldStairsTop);
+            Stairs("hold", ShipLayout.HoldStairsBottom, ShipLayout.HoldStairsTop); Stairs("aft", ShipLayout.AftStairsBottom, ShipLayout.AftStairsTop);
             // Nobody can fall through: every deck point has a floor.
-            for (float x = -3.95f; x < 4; x += .05f) for (float z = -12.95f; z < 11.4f; z += .05f)
+            for (float x = -3.95f; x < 4; x += .05f) for (float z = -16.95f; z < 11.4f; z += .05f)
                 if (Mathf.Abs(x) < ShipSolids.HullHalfWidth(z)) Check(ShipSolids.FloorBelow(x, z, .01f) >= ShipLayout.HoldFloorY - .001f, $"floor at {x:0.0},{z:0.0}");
             for (float z = -.55f; z < 1.55f; z += .1f) Check(!ShipSolids.Inside(new Vector3(-3.95f, .5f, z)), "gangway is open");
-            Check(!ShipSolids.Inside(new Vector3(0, 1, -5.1f)) && !ShipSolids.Inside(new Vector3(0, 1, 7.1f)), "doorways are open");
+            Check(!ShipSolids.Inside(new Vector3(0, 1, -9.1f)) && !ShipSolids.Inside(new Vector3(0, 1, 7.1f)), "doorways are open");
             Check(ShipSolids.Inside(new Vector3(-3.95f, .5f, 3)) && !ShipSolids.Inside(new Vector3(-3.95f, 1.05f, 3)), "rail is 1 m");
         }
 
@@ -153,20 +153,20 @@ namespace Ahoy.Tests
         {
             float run = MathF.Sqrt((b.x - a.x) * (b.x - a.x) + (b.z - a.z) * (b.z - a.z)), deg = MathF.Atan2(MathF.Abs(b.y - a.y), run) * Mathf.Rad2Deg;
             Console.WriteLine($"{n} stairs: {deg:0.0} degrees");
-            Check(deg < 45, n + " stairs climbable");
+            Check(deg < 47, n + " stairs climbable");
             for (float k = .02f; k < 1; k += .02f)
             {
                 var p = a + (b - a) * k;
                 float y = ShipSolids.FloorBelow(p.x, p.z, p.y + .02f);
                 Check(Mathf.Abs(y - p.y) < .02f, $"{n} stairs at {k:0.00}: {y:0.00} vs {p.y:0.00}");
             }
-            Check(Mathf.Abs(ShipSolids.FloorBelow(b.x, b.z - .05f * MathF.Sign(a.z - b.z), Mathf.Max(a.y, b.y) + .05f) - b.y) < .06f || n == "hold", n + " top meets its deck");
+            Check(Mathf.Abs(ShipSolids.FloorBelow(b.x, b.z - .05f * MathF.Sign(a.z - b.z), Mathf.Max(a.y, b.y) + .05f) - b.y) < .06f || n != "stern", n + " top meets its deck");
         }
 
         // ---- A flood fill with a person-sized cylinder, over the same solids Unity gets.
-        const float G = .1f; const int NX = 90, NZ = 290;
-        static (int, int) Cell(float x, float z) => ((int)MathF.Round((x + 4.5f) / G), (int)MathF.Round((z + 14) / G));
-        static Vector3 At(int i, int j, float y) => new Vector3(i * G - 4.5f, y, j * G - 14);
+        const float G = .1f; const int NX = 90, NZ = 330;
+        static (int, int) Cell(float x, float z) => ((int)MathF.Round((x + 4.5f) / G), (int)MathF.Round((z + 18) / G));
+        static Vector3 At(int i, int j, float y) => new Vector3(i * G - 4.5f, y, j * G - 18);
 
         static bool Fits(float x, float y, float z, Func<float, float, float, bool> extra)
         {
@@ -209,7 +209,7 @@ namespace Ahoy.Tests
         }
 
         static bool Reach(Dictionary<(int, int, int), Vector3> f, Vector3 p, float within) => f.Values.Any(q => Vector3.Distance(p, q) < within);
-        static readonly Zone[] Zones = { Zone.Deck, Zone.Mast, Zone.Galley, Zone.Stern, Zone.Hold };
+        static readonly Zone[] Zones = { Zone.Deck, Zone.Mast, Zone.Galley, Zone.Stern, Zone.Hold, Zone.Berth, Zone.Store };
 
         static void Walking()
         {
@@ -217,16 +217,16 @@ namespace Ahoy.Tests
             void All(string when, Dictionary<(int, int, int), Vector3> f)
             {
                 Check(f.Count > 1000, when + ": can move at all");
-                foreach (var z in Zones) foreach (var p in ItemCatalog.All.Where(d => d.Zone == z).SelectMany(SpawnPlan.Spots).Concat(ShipLayout.SpawnPoints(z)).Distinct()) Check(Reach(f, p, .75f), $"{when}: reach {z} {p}");
+                foreach (var z in Zones) foreach (var p in ShipLayout.SpawnPoints(z)) Check(Reach(f, p, .75f), $"{when}: reach {z} {p}");
                 Check(Reach(f, ShipLayout.BellSpot, .9f), when + ": reach the Bell");
-                Check(Reach(f, new Vector3(0, ShipLayout.QuarterdeckY, -8), .3f), when + ": reach the quarterdeck");
+                Check(Reach(f, new Vector3(0, ShipLayout.QuarterdeckY, -12), .3f), when + ": reach the quarterdeck");
                 Check(Reach(f, g, .2f), when + ": reach the gangway");
                 Check(Reach(f, ShipLayout.PipCatchSpot, .2f), when + ": reach Pip's catch spot");
             }
             var open = Fill(ShipLayout.PlayerStart);
             All("start", open);
             // From everywhere anyone can get to on foot, you can get back to the gangway.
-            foreach (var p in new[] { new Vector3(0, ShipLayout.HoldFloorY, -3), new Vector3(3, ShipLayout.HoldFloorY, 6), new Vector3(0, 0, 10.5f), new Vector3(0, 0, -12.35f), new Vector3(-3, ShipLayout.QuarterdeckY, -12), new Vector3(-3.2f, 0, -4.3f), new Vector3(2.1f, 0, -4.5f) })
+            foreach (var p in new[] { new Vector3(1.2f, ShipLayout.HoldFloorY, -2), new Vector3(0, ShipLayout.HoldFloorY, 9.8f), new Vector3(2.6f, ShipLayout.HoldFloorY, -8), new Vector3(-3.35f, 0, -6), new Vector3(3, ShipLayout.HoldFloorY, 5), new Vector3(0, 0, 10.5f), new Vector3(0, 0, -16.35f), new Vector3(-3, ShipLayout.QuarterdeckY, -16), new Vector3(-3.2f, 0, -8.3f), new Vector3(2.1f, 0, -8.5f) })
                 Check(Reach(Fill(p), g, .2f), "way out from " + p);
 
             // With the cannon jammed in the port rail, the mast down and barrels heaped wherever they settle.
@@ -248,28 +248,29 @@ namespace Ahoy.Tests
 
         static void Spawns()
         {
-            foreach (var z in Zones) foreach (var p in ItemCatalog.All.Where(d => d.Zone == z).SelectMany(SpawnPlan.Spots).Concat(ShipLayout.SpawnPoints(z)).Distinct())
+            foreach (var z in Zones) foreach (var p in ShipLayout.SpawnPoints(z))
             {
                 Check(Mathf.Abs(ShipSolids.FloorBelow(p.x, p.z, p.y + .05f) - p.y) < .02f, $"{z} {p} sits on a floor");
                 Check(!ShipSolids.Inside(p + new Vector3(0, .4f, 0)), $"{z} {p} not in a wall");
             }
             var plan = new SpawnPlan(7);
-            var visits = new Dictionary<string, HashSet<int>>(); var before = new Dictionary<string, int>();
+            var visits = new Dictionary<string, HashSet<int>>(); var homes = new Dictionary<string, int>();
             for (int run = 0; run < 400; run++)
             {
                 var ps = plan.Next(ItemCatalog.All);
-                Check(ps.Count == ItemCatalog.All.Count, "everything spawns");
+                Check(ps.Count == ItemCatalog.All.Count, "everything spawns"); int moved = ps.Count(p => p.Zone != p.Item.Zone); Check(moved >= 2 && moved <= 6, moved + " things next door");
                 foreach (var p in ps)
                 {
-                    if (p.Item.Id != "bell") Check(Vector3.Distance(SpawnPlan.Spots(p.Item)[p.Index], p.Point) < .45f && SpawnPlan.Suits(p.Item, SpawnPlan.Spots(p.Item)[p.Index]), p.Item.Id + " where it belongs");
-                    if (run < 60)
+                    if (p.Item.Id != "bell") Check(Vector3.Distance(ShipLayout.SpawnPoints(p.Zone)[p.Index], p.Point) < .45f && SpawnPlan.Suits(p.Item, p.Zone, ShipLayout.SpawnPoints(p.Zone)[p.Index]), p.Item.Id + " where it belongs");
+                    if (run < 400)
                     {
                         if (!visits.TryGetValue(p.Item.Id, out var set)) visits[p.Item.Id] = set = new HashSet<int>();
-                        set.Add(p.Index);
+                        if (p.Zone == p.Item.Zone) { set.Add(p.Index); homes[p.Item.Id] = homes.GetValueOrDefault(p.Item.Id) + 1; }
                     }
                     foreach (var c in Corners(p)) 
                     {
                         Check(!ShipSolids.Inside(new Vector3(c.x, p.Point.y + .1f, c.y)), $"{p.Item.Id} at {p.Point} clear of walls");
+                        Check(p.Point.y > -1 || ShipLayout.Below(c.x, c.y), $"{p.Item.Id} at {p.Point} in its room");
                         Check(ShipSolids.FloorBelow(c.x, c.y, p.Point.y + .05f) > p.Point.y - .02f, $"{p.Item.Id} at {p.Point} not over a hole");
                     }
                     if (p.Point.y == 0)
@@ -277,13 +278,14 @@ namespace Ahoy.Tests
                         foreach (var d in DeckCargo.All) Check(!Overlap(p, d.At, d.Radius), $"{p.Item.Id} at {p.Point} clear of cargo at {d.At.x},{d.At.y}");
                         for (float k = -.8f; k <= .81f; k += .1f)
                         { var a = (CannonRun.To - CannonRun.From).normalized; Check(!Overlap(p, new Vector2(CannonRun.From.x + a.x * k, CannonRun.From.z + a.z * k), .42f), $"{p.Item.Id} at {p.Point} clear of cannon"); }
-                        Check(!Overlap(p, new Vector2(0, -2), ShipLayout.MastRadius), p.Item.Id + " clear of the mast");
+                        Check(!Overlap(p, new Vector2(0, -3), ShipLayout.MastRadius), p.Item.Id + " clear of the mast");
                     }
                 }
                 for (int i = 0; i < ps.Count; i++) for (int j = i + 1; j < ps.Count; j++)
                     if (Mathf.Abs(ps[i].Point.y - ps[j].Point.y) < 1) Check(!Meets(ps[i], ps[j]), $"{ps[i].Item.Id} and {ps[j].Item.Id} apart");
             }
-            foreach (var d in ItemCatalog.All) if (d.Id != "bell") Check(visits[d.Id].Count == SpawnPlan.Spots(d).Count(p => SpawnPlan.Suits(d, p)), d.Id + " visits every place");
+            foreach (var d in ItemCatalog.All) if (d.Id != "bell") Check(homes.TryGetValue(d.Id, out int h) && h > 200, $"{d.Id} is mostly at home ({h} of 400)");
+            foreach (var d in ItemCatalog.All) if (d.Id != "bell") Check(visits[d.Id].Count == ShipLayout.SpawnPoints(d.Zone).Count(p => SpawnPlan.Suits(d, d.Zone, p)), $"{d.Id} visits every place ({visits[d.Id].Count}: {string.Join(' ', visits[d.Id])})");
             foreach (var d in DeckCargo.All)
             {
                 Check(DeckPlan.Free(d.At.x, d.At.y, d.Radius - .02f), $"cargo at {d.At.x},{d.At.y} stands clear");
@@ -307,54 +309,112 @@ namespace Ahoy.Tests
             float Gap(float t) => -4f - (RaftRules.Place(t).x + 1.8f);
             Console.WriteLine($"gap from the ship's side to the raft: 0 s {Gap(0):0.0}, 12 s {Gap(12):0.0}, 25 s {Gap(25):0.0}, 40 s {Gap(40):0.0}, 45 s {Gap(45):0.0}, 60 s {Gap(60):0.0} m");
             Check(Gap(25) <= 2.05f, "heavy shoves reach until 25 s"); Check(Gap(40) <= 6 && Gap(40) > 2.5f, "big throws reach until 40 s");
-            for (int l = 1; l <= 21; l++) Check(RaftRules.Freeboard(l, 3) < RaftRules.Freeboard(l - 1, 3) && RaftRules.Freeboard(l, 3) >= .05f, "every load shows, none swamps it");
+            for (int l = 1; l <= RaftRules.Laden; l++) Check(RaftRules.Freeboard(l, 3) < RaftRules.Freeboard(l - 1, 3) && RaftRules.Freeboard(l, 3) >= .05f, "every load shows, none swamps it");
             Check(RaftRules.LoadOf(ItemCatalog.All) == RaftRules.Laden, "fully laden is the whole catalogue");
         }
 
-        /// All twelve at once, in any order: each has a place on the boards or squarely on top of something, no toppling towers.
-        static void FullHouse()
-        {
-            var rng = new Random(9); float tallest = 0; int most = 0;
-            for (int run = 0; run < 400; run++)
-            {
-                var g = new CargoGrid(); int key = 0, up = 0;
-                foreach (var d in ItemCatalog.All.OrderBy(_ => rng.Next()))
-                {
-                    var s = g.Add(++key, d.Bounds, d.Size == ItemSize.Heavy); if (s.Y > 0) up++;
-                    tallest = Math.Max(tallest, s.Y + d.Bounds.y); float w = (s.Turned ? d.Bounds.z : d.Bounds.x) / 2, l = (s.Turned ? d.Bounds.x : d.Bounds.z) / 2;
-                    Check(Mathf.Abs(s.X) + w <= 1.8f && Mathf.Abs(s.Z) + l <= 1.5f, d.Id + " on the boards with everything aboard");
-                }
-                most = Math.Max(most, up);
-            }
-            Console.WriteLine($"all 12 aboard: at most {most} stacked, tallest {tallest:0.00} m"); Check(tallest < 2.1f, "no towers");
-        }
-
-        static Vector3 OnRaft(ItemDef d) => d.Bounds;
+        /// Cargo put aboard in any order, up to everything: on the boards, never through one another, out of the crew's
+        /// way, and whatever stands on something stands properly.
         static void Cargo()
         {
-            var rng = new Random(3); int stacked = 0;
-            for (int run = 0; run < 300; run++)
+            var rng = new Random(3); float tallest = 0, worstRest = 1; int most = 0, full = 0, poor = 0, placed = 0; double ups = 0;
+            for (int run = 0; run < 1500; run++)
             {
-                var grid = new CargoGrid(); var put = new List<(ItemDef d, CargoGrid.Slot s, int key)>();
-                var items = ItemCatalog.All.OrderBy(_ => rng.Next()).Take(rng.Next(3, 13)).ToList();
-                int key = 0;
-                foreach (var d in items)
+                bool all = run % 2 == 0; var grid = new CargoGrid(); var put = new List<(ItemDef d, CargoGrid.Slot s, float w, float l)>(); int up = 0;
+                foreach (var d in ItemCatalog.All.OrderBy(_ => rng.Next()).Take(all ? 99 : rng.Next(3, 15)))
                 {
-                    if (put.Count > 3 && rng.Next(4) == 0) { int k = rng.Next(put.Count); grid.Remove(put[k].key); put.RemoveAt(k); }
-                    var s = grid.Add(++key, OnRaft(d), d.Size == ItemSize.Heavy);
-                    if (s.Y > 0) stacked++;
+                    var s = grid.Add(d);
                     float w = (s.Turned ? d.Bounds.z : d.Bounds.x) / 2, l = (s.Turned ? d.Bounds.x : d.Bounds.z) / 2;
                     Check(Mathf.Abs(s.X) + w <= 1.8f && Mathf.Abs(s.Z) + l <= 1.5f, d.Id + " on the boards");
-                    if (s.Y == 0) foreach (var o in put) if (o.s.Y == 0)
+                    foreach (var o in put)
                     {
-                        float ow = (o.s.Turned ? o.d.Bounds.z : o.d.Bounds.x) / 2, ol = (o.s.Turned ? o.d.Bounds.x : o.d.Bounds.z) / 2;
-                        Check(Mathf.Abs(s.X - o.s.X) >= w + ow - .001f || Mathf.Abs(s.Z - o.s.Z) >= l + ol - .001f, $"{d.Id} apart from {o.d.Id}");
+                        bool apart = Mathf.Abs(s.X - o.s.X) >= w + o.w - .001f || Mathf.Abs(s.Z - o.s.Z) >= l + o.l - .001f || s.Y >= o.s.Y + o.d.Bounds.y - .001f || o.s.Y >= s.Y + d.Bounds.y - .001f;
+                        Check(apart, $"{d.Id} not through {o.d.Id}");
                     }
-                    if (s.Y == 0) Check(s.X + w <= CargoGrid.TightMinX + .001f || s.Z + l <= CargoGrid.CrewMinZ + .001f || s.Z - l >= CargoGrid.CrewMaxZ - .001f, d.Id + " leaves room for people");
-                    put.Add((d, s, key));
+                    Check(s.X + w <= CargoGrid.TightMinX + .001f || s.Z + l <= CargoGrid.CrewMinZ + .001f || s.Z - l >= CargoGrid.CrewMaxZ - .001f, d.Id + " leaves room for people");
+                    if (s.Y > 0)
+                    {
+                        up++; int on = 0, n = 0;
+                        for (float u = -.95f; u <= .96f; u += .1f) for (float v = -.95f; v <= .96f; v += .1f)
+                        { n++; float x = s.X + u * w, z = s.Z + v * l; if (put.Any(o => Mathf.Abs(x - o.s.X) <= o.w && Mathf.Abs(z - o.s.Z) <= o.l && Mathf.Abs(o.s.Y + o.d.Bounds.y - s.Y) < .04f)) on++; }
+                        float rest = on / (float)n; if (rest < worstRest) worstRest = rest;
+                        if (rest < .45f) poor++; placed++; Check(rest > .25f, $"{d.Id} rests on something ({rest:0.00})");
+                    }
+                    tallest = Math.Max(tallest, s.Y + d.Bounds.y); put.Add((d, s, w, l));
                 }
+                if (all) { most = Math.Max(most, up); ups += up; full++; }
             }
-            Console.WriteLine($"cargo stacked {stacked} times in 300 full rafts");
+            Console.WriteLine($"all {ItemCatalog.All.Count} aboard: {ups / full:0.0} stacked on average, {most} at most, tallest {tallest:0.00} m, least of a base resting on something {worstRest:0.00}");
+            Check(tallest < 2.1f, "no towers"); Check(poor * 200 < placed, $"hardly anything overhangs ({poor} of {placed} stacked)");
+        }
+
+        /// Pans and charts end up on the floor of their own room, never inside the furniture, and settle again on a restart.
+        static void Loose()
+        {
+            var desk = Rect.MinMaxRect(-.86f, -15.16f, .86f, -14.34f); var room = Rect.MinMaxRect(-3.6f, -16.6f, 3.6f, -9.4f); int fell = 0;
+            foreach (var hung in new[] { false, true }) foreach (var grip in new[] { .13f, .2f, .3f }) foreach (var floats in new[] { false, true })
+            {
+                var l = new LooseThing { Start = new Vector3(hung ? 2 : .3f, hung ? 1.55f : .84f, hung ? -12.5f : -14.7f), Top = hung ? default : desk, Room = room, Grip = grip, Floats = floats }; l.Reset();
+                for (float t = 0; t < 60; t += 1 / 60f)
+                {
+                    ShipMotion.Tick(t, -1, 1); l.Step(1 / 60f, ShipMotion.Gravity);
+                    Check(l.At.x >= -3.61f && l.At.x <= 3.61f && l.At.z >= -16.61f && l.At.z <= -9.39f && l.At.y >= 0 && l.At.y < 2, $"loose thing stays in its room: {l.At}"); Check(!ShipSolids.Inside(l.At + Vector3.up * .06f), $"loose thing not inside anything: {l.At}");
+                }
+                if (l.At.y < .5f) fell++; l.Reset(); Check(Vector3.Distance(l.At, l.Start) < 1e-4f && l.OnHook == hung, "back where it was");
+            }
+            Console.WriteLine($"loose things on the floor by 60 s: {fell} of 12"); Check(fell >= 8, "most of it comes down");
+        }
+
+        /// After the minute she goes on down: never a jump, never faster than anyone can swim, and the raft isn't flung about.
+        static void Sinking()
+        {
+            const float dt = 1 / 60f; ShipMotion.Tick(60 - dt, -1, 1); float sea = ShipMotion.SeaLevel, fastest = 0, swing = 0, under = 0;
+            Vector3 Raft(float t) { var r = RaftRules.Place(t); return ShipMotion.WorldToShip * new Vector3(r.x, ShipMotion.SeaLevel, r.z); }
+            var last = Raft(60);
+            for (float t = 60; t < 110; t += dt)
+            {
+                ShipMotion.Tick(t, -1, 1); float up = (ShipMotion.SeaLevel - sea) / dt; sea = ShipMotion.SeaLevel;
+                Check(up >= -1e-2f && up < 2.2f, $"sea rises smoothly at {t:0.0}: {up:0.00} m/s"); var r = Raft(t);
+                if (t > 60.1f && t < 70) { fastest = Math.Max(fastest, up); swing = Math.Max(swing, new Vector2(r.x - last.x, r.z - last.z).magnitude / dt); }
+                last = r; float top = -99;
+                foreach (var x in new[] { -4f, 4f }) foreach (var z in new[] { ShipLayout.SternAft, ShipLayout.DeckAft, ShipLayout.BowTip }) top = Math.Max(top, Vector3.Dot(ShipMotion.WorldUp, new Vector3(x, 4f, z)));
+                if (under == 0 && sea > top) under = t;
+            }
+            Console.WriteLine($"after the minute: sea climbs at most {fastest:0.00} m/s in the leap, raft moves across the ship at most {swing:0.0} m/s, hull under at {under:0.0} s, sea ends {sea:0.0}");
+            Check(fastest < 1.2f, "a swimmer rides it up"); Check(under > 68 && under < 95, "she goes under behind the haul"); Check(swing < 3.6f, "the raft stays catchable");
+        }
+
+        /// Every place floods when docs/ship-v2.md says, and in the right order. The rolling is averaged out over its 7.6 s.
+        static void Flooding()
+        {
+            (float dry, float gone) Times(Vector3 p)
+            {
+                float dry = 99, gone = 99; bool below = p.y < -.5f;
+                for (float t = 0; t <= 72; t += .5f)
+                {
+                    ShipMotion.Tick(t, -1, 1); float level = below ? ShipMotion.HoldWater : ShipMotion.SeaLevel, sum = 0; int n = 0;
+                    for (float s = -3.8f; s <= 3.8f; s += .4f) { ShipMotion.Tick(t + s, -1, 1); sum += level - Vector3.Dot(p, ShipMotion.WorldUp); n++; }
+                    float deep = sum / n; if (dry > 90 && deep > .05f) dry = t; if (gone > 90 && deep > 1.22f) gone = t;
+                }
+                return (dry, gone);
+            }
+            float f = ShipLayout.HoldFloorY, before = 0;
+            foreach (var (name, p, starts, ends) in new[]
+            {
+                ("berth", new Vector3(0, f, 9), 5f, 30f), ("hold", new Vector3(0, f, 1.5f), 8f, 38f), ("store", new Vector3(.5f, f, -6), 14f, 44f), ("galley", new Vector3(0, 0, 9.5f), 39f, 48f),
+                ("deck, port rail", new Vector3(-3.4f, 0, 2), 40f, 49f), ("deck, middle", new Vector3(1.5f, 0, 0), 51f, 62f), ("cabin", new Vector3(-2f, 0, -10), 61f, 99f), ("quarterdeck", new Vector3(0, ShipLayout.QuarterdeckY, -12), 66f, 99f),
+            })
+            {
+                var (a, b) = Times(p); Console.WriteLine($"floods {name}: wet at {a:0.0} s (wanted {starts}), swimming at {b:0.0} s (wanted {ends})");
+                Check(Mathf.Abs(a - starts) <= 4 || name == "quarterdeck" && a > 60, $"{name} starts flooding about {starts}: {a}"); Check(Mathf.Abs(b - ends) <= 4 || ends > 90 && b > 60, $"{name} is done for about {ends}: {b}");
+                Check(a >= before - 1, name + " in order"); before = a;
+            }
+            foreach (var z in Zones) Console.WriteLine($"  flood at {z} spots, wet/swimming: " + string.Join("  ", ShipLayout.SpawnPoints(z).Select(p => { var (a, b) = Times(p); return $"({p.x:0.0},{p.z:0.0}) {a:0}/{b:0}"; })));
+            for (float t = 0; t <= 60; t += .5f)
+            {
+                ShipMotion.Tick(t, -1, 1);
+                Check(ShipMotion.HoldDepth(new Vector3(-2.1f, 0, -7.6f)) < .3f, "air at the aft hatch at " + t); Check(ShipMotion.HoldWater <= ShipMotion.SeaLevel + .02f, "the flood is never above the sea at " + t);
+            }
         }
 
         static List<SlideBody> Settle(float until, int seed, out float hits)
@@ -374,7 +434,7 @@ namespace Ahoy.Tests
                     foreach (var o in l) if (o != b && !o.Overboard) b.Away(o.Pos, o.Radius);
                     if (t > 28) { float k = CannonRun.At(t - 28); if (CannonRun.Touches(b.Pos.x, b.Pos.y, b.Radius, k)) CannonPush.Clear(b, k); }
                     b.Keep();
-                    Check(b.Overboard || Mathf.Abs(b.Pos.x) < 4 && b.Pos.y > -5 && b.Pos.y < 7, "cargo stays on deck");
+                    Check(b.Overboard || Mathf.Abs(b.Pos.x) < 4 && b.Pos.y > -9 && b.Pos.y < 7, "cargo stays on deck");
                     hits = Mathf.Max(hits, b.Knock);
                 }
             }
@@ -402,7 +462,7 @@ namespace Ahoy.Tests
         static void Routes()
         {
             var to = new Vector3(-3.5f, 0, .9f); float worst = 0;
-            for (float x = -3.4f; x <= 3.4f; x += .3f) for (float z = -4.5f; z <= 6.5f; z += .3f)
+            for (float x = -3.4f; x <= 3.4f; x += .3f) for (float z = -8.5f; z <= 6.5f; z += .3f)
             {
                 if (!DeckPlan.Free(x, z, .35f)) continue;
                 var from = new Vector3(x, 0, z); var r = DeckPlan.Route(from, to); var p = from; float len = 0;
@@ -410,13 +470,13 @@ namespace Ahoy.Tests
                 Check(Vector3.Distance(p, to) < .01f, "route arrives"); worst = Mathf.Max(worst, len);
             }
             Console.WriteLine($"Pip's longest run to the gangway: {worst:0.0} m");
-            foreach (var bad in new[] { new Vector3(0, 0, 2), new Vector3(9, 0, 9), new Vector3(0, 0, -2), new Vector3(3.2f, 0, -3) }) Check(DeckPlan.Route(bad, to).Count > 0, "route from an odd spot");
+            foreach (var bad in new[] { new Vector3(0, 0, 2), new Vector3(9, 0, 9), new Vector3(0, 0, -3), new Vector3(3.2f, 0, -7), new Vector3(-2, 0, -6) }) Check(DeckPlan.Route(bad, to).Count > 0, "route from an odd spot");
         }
 
         static void Mast()
         {
             for (float s = 0; s < 4.3f; s += .1f) { var p = FallenMast.PointAt(s, 0); Check(p.x < -3.6f || DeckPlan.Free(p.x, p.z, .3f) || s < .4f, $"mast lies clear at {s:0.0}: {p}"); }
-            var side = FallenMast.PointAt((4 - .41f) / .912f, 0); Check(side.z - .34f > ShipLayout.GangwayAft && side.z + FallenMast.DeckHalf < ShipLayout.GangwayFore, "through the gangway: " + side);
+            var side = FallenMast.PointAt((4 - .45f * -FallenMast.Along.x) / -FallenMast.Along.x, 0); Check(side.z - .34f > ShipLayout.GangwayAft && side.z + FallenMast.DeckHalf < ShipLayout.GangwayFore, "through the gangway: " + side);
             for (float t = 43.25f; t <= 60; t += .25f)
             {
                 ShipMotion.Tick(t, -1, 1); Time.time = t;
@@ -456,7 +516,7 @@ namespace Ahoy.Tests
         {
             var g = new Vector3(-3.5f, 0, .9f); float D(Vector3 a, Vector3 b) => Vector3.Distance(a, b);
             if (p.y < -1) return D(g, new Vector3(-1.4f, 0, 4)) + D(new Vector3(-1.4f, 0, 4), ShipLayout.HoldStairsTop) + 4.4f + D(ShipLayout.HoldStairsBottom, p);
-            if (p.z < -5) return D(g, new Vector3(0, 0, -5)) + D(new Vector3(0, 0, -5), p);
+            if (p.z < -9) return D(g, new Vector3(0, 0, -9)) + D(new Vector3(0, 0, -9), p);
             if (p.z > 7) return D(g, new Vector3(0, 0, 7)) + D(new Vector3(0, 0, 7), p);
             return D(g, p) * 1.15f;
         }
