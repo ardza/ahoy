@@ -37,6 +37,7 @@ namespace Ahoy.Audio
                 case "land_raft": return Of(1f, 0.05f, 11f, 0.04f, 90);
                 case "splash_small": return Of(0.75f, 0.09f, 7f, 0.05f, 140);
                 case "splash_big": return Of(0.95f, 0.06f, 11f, 0.08f, 70);
+                case "pump": return Of(0.6f, 0.05f, 5f, 0.25f, 160);
                 case "wood_creak": return Of(0.6f, 0.10f, 7f, 0.15f, 190);
                 case "wood_crack": return Of(0.9f, 0.08f, 11f, 0.05f, 70);
                 case "mast_fall": return Of(1f, 0f, 24f, 0.5f, 5);

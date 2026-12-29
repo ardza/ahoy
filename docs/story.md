@@ -161,7 +161,16 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | | Pip | "Don't miss. Don't miss, don't miss..." |
 | `pip_catch` | Wren | "Got you. Raft. Run." |
 | | Pip | "Ow. Good. Go." |
+| `oda_found` | Oda | "Captain. Here. Take the handle." |
+| `oda_go` | Oda | "It'll hold a minute. Go." / "Good. I'm away." |
+| `doc_found` | Doc | "Captain. One moment, I'm nearly packed." / "My bag's below, by the beds. If you're passing." |
+| `doc_go` | Doc | "Yes. Yes, all right. I'm going." |
 | `rescued` | Pip | "I wasn't stuck." / "My hands wouldn't open." |
+| | Oda | "Who tied this?" |
+| | Doc | "Is anybody hurt? Let me see." |
+| `full` | Oda | "It takes three. I built it. Go on." |
+| | Doc | "There isn't room, is there. No. Off you go, Captain." |
+| | Pip | "There's no room. I can count. Go!" |
 | `throw_good` | Wren | "Good. Next." / "Stay there." |
 | | Pip | "Got it! Send another!" |
 | `throw_miss` | Wren | "No, no..." / "Damn." |
@@ -177,7 +186,7 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `restart` | Wren | "I was just..." / "Same rain." / "All right. Again." |
 | | Biscuit | "Again." (quiet, the only time he is) |
 
-Oda's and Doc's lines for the sixty seconds are in `docs/crew.md`.
+When Oda's and Doc's lines are spoken is in `docs/crew.md`. `rescued` and `full` are only ever said by the person they happen to.
 
 ### Later phases (draft, to be cut down when those phases are played)
 

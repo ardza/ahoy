@@ -525,6 +525,13 @@ namespace Ahoy
             Mathf.Clamp(local.x, -(ShipLayout.RaftSize.x * 0.5f - inset), ShipLayout.RaftSize.x * 0.5f - inset), 0.03f,
             Mathf.Clamp(local.z, -(ShipLayout.RaftSize.y * 0.5f - inset), ShipLayout.RaftSize.y * 0.5f - inset));
 
+        /// Back from the edge, and not on top of anyone already sitting there.
+        static Vector3 OnBoards(Vector3 local)
+        {
+            local = ClampToRaft(local, 0.25f);
+            return CrewRig.Current != null ? ClampToRaft(CrewRig.Current.BesideCrew(local), 0.25f) : local;
+        }
+
         /// Lands on the raft's top whether or not it has a collider there.
         void CatchOnRaft()
         {
@@ -535,14 +542,14 @@ namespace Ahoy
             if (!Grounded) JustLanded = Mathf.Max(0.01f, -Velocity.y);
             OnRaft = true; Grounded = true;
             Velocity = Flat(Velocity) * 0.4f;
-            Place(FromRaft(ClampToRaft(local, 0.25f)));
+            Place(FromRaft(OnBoards(local)));
         }
 
         /// Holds the feet to the planks and the captain back from the edge; it takes a jump to leave.
         void KeepOnRaft(in Order o)
         {
             if (Links.Raft == null || Links.Raft.Transform == null) { OnRaft = false; return; }
-            Place(FromRaft(ClampToRaft(Flatten(Links.Raft.Transform, _t.position), 0.25f)));
+            Place(FromRaft(OnBoards(Flatten(Links.Raft.Transform, _t.position))));
         }
 
         /// Carried along by however far the raft, or whatever is underfoot, has moved since last frame.

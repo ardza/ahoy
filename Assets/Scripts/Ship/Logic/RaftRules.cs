@@ -31,6 +31,14 @@ namespace Ahoy
         /// neither the drift nor what can be thrown aboard.
         public static float Heft(int load) => Mathf.Clamp01(load / Laden);
 
+        /// Four people sit in a row along the side facing the ship: crew at the ends, captains between them. Raft space.
+        /// `place` is the one CrewPlaces gave them.
+        public static Vector3 CrewSeat(int place) => new Vector3(SeatX, 0f, place == 0 ? 0.99f : -0.69f);
+        public static Vector3 CaptainSeat(int captain) => new Vector3(SeatX, 0f, captain == 0 ? 0.43f : -0.13f);
+        const float SeatX = 1.29f;
+        /// Half the room each of them has.
+        public const float SeatHalf = 0.28f;
+
         public static int LoadOf(IReadOnlyList<ItemDef> cargo)
         {
             int n = 0;
@@ -49,7 +57,7 @@ namespace Ahoy
         public struct Slot { public float X, Z, Y; public bool Turned; }
 
         const float Cell = 0.1f, Edge = 0.12f, Gap = 0.05f;
-        public const float CrewMinX = 0.5f, CrewMaxX = 1.8f, CrewMinZ = -0.75f, CrewMaxZ = 1.3f;
+        public const float CrewMinX = 0.5f, CrewMaxX = 1.8f, CrewMinZ = -1.0f, CrewMaxZ = 1.3f;
         /// With a crowded raft people make do with a narrower strip.
         public const float TightMinX = 1.0f;
         readonly int _nx, _nz;

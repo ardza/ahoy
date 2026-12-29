@@ -24,6 +24,7 @@ namespace Ahoy
         readonly System.Random _rng = new System.Random();
         bool _started;
         public CannonRig Cannon;
+        public CrewRig Crew;
 
         public void Build(Transform parent)
         {
@@ -117,6 +118,7 @@ namespace Ahoy
                     if (Cannon != null && CannonRun.Touches(b.Pos.x, b.Pos.y, b.Radius, Cannon.Along)) CannonPush.Clear(b, Cannon.Along);
                     if (mast != null && mast.State == MastRig.Phase.Down) KeepOffMast(b);
                     if (who != null) Meet(p, who, dt);
+                    KeepOffCrew(b);
                     b.Keep();
                 }
                 if (b.Overboard) { p.Fall = new Vector3(b.Vel.x - 0.8f, 1f, b.Vel.y); p.Solid.enabled = false; continue; }
@@ -139,6 +141,29 @@ namespace Ahoy
             float push = (need - Mathf.Abs(side)) * Mathf.Sign(side);
             b.Pos = new Vector2(b.Pos.x + a.z * push, b.Pos.y - a.x * push);
             b.Vel = new Vector2(0f, 0f);
+        }
+
+        /// The crew look out for barrels themselves; what is left lying in their way gives.
+        void KeepOffCrew(SlideBody b)
+        {
+            for (int i = 0; Crew != null && i < Crew.Count; i++)
+                if (Crew.Afoot(i, out var at) && at.y > -0.4f && at.y < 0.75f) b.Away(new Vector2(at.x, at.z), 0.34f);
+        }
+
+        /// What is loose on the deck now, for the crew to look out for. Returns how many.
+        public int Look(Roller[] into)
+        {
+            int n = 0;
+            foreach (var p in _all)
+                if (n < into.Length && !p.Gone && !p.Slide.Overboard) into[n++] = new Roller { At = p.Slide.Pos, Speed = p.Slide.Vel, Radius = p.Slide.Radius };
+            return n;
+        }
+
+        /// The one Look put in this place has run into someone.
+        public void Bounce(int index)
+        {
+            foreach (var p in _all)
+                if (!p.Gone && !p.Slide.Overboard && index-- == 0) p.Slide.Vel *= -0.3f;
         }
 
         static void Meet(Piece p, IPlayer who, float dt)
@@ -312,6 +337,7 @@ namespace Ahoy
         Vector3 _wasAt;
 
         public bool Jammed => _state == Phase.Jammed;
+        public CrewRig Crew;
         bool Inside => Links.Player != null && Links.Player.Transform.position.z < Hinge.z;
         public string Prompt => Inside ? "Shoulder the door" : "Force the door";
         public Vector3 PromptPoint => new Vector3(0f, 1.25f, Hinge.z + (Inside ? -0.2f : 0.2f));
@@ -350,6 +376,12 @@ namespace Ahoy
 
         static bool InDoorway(Vector3 p, float extra) => p.y > -0.5f && p.y < 2.4f && Mathf.Abs(p.x) < 0.8f + extra && Mathf.Abs(p.z - Hinge.z) < 0.3f + extra;
 
+        bool CrewInDoorway()
+        {
+            for (int i = 0; Crew != null && i < Crew.Count; i++) if (Crew.Afoot(i, out var at) && InDoorway(at, 0.45f)) return true;
+            return false;
+        }
+
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
@@ -367,7 +399,7 @@ namespace Ahoy
                 case Phase.Closing:
                 {
                     // Waits ajar rather than slamming on someone in the doorway.
-                    bool busy = who != null && InDoorway(who.Transform.position, 0.45f);
+                    bool busy = who != null && InDoorway(who.Transform.position, 0.45f) || CrewInDoorway();
                     float stop = busy ? Mathf.Max(_angle, -70f) : 0f;
                     if (busy && _angle < -70f) stop = -70f;
                     _speed = busy && _angle >= -70f ? 200f : _speed + 1400f * dt;

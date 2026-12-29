@@ -61,15 +61,18 @@ namespace Ahoy.UI
             // If the captain went under there is nothing to count.
             _survived = HaulResult.Survived;
             if (_survived) Gather();
-            else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew.Count > 0); }
+            else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew); }
             _bestText.text = !_survived ? "" : HaulResult.NewBest ? "New best" : HaulResult.Best > 0 ? "Best  " + HaulResult.Best : "";
             _bestBox.sizeDelta = new Vector2(_bestText.preferredWidth + 52f, Layout.BestHeight);
             _digits.Set(0);
         }
 
-        static string LeftWithout(int things, bool pip)
+        /// The captain didn't make it. Says who did.
+        static string LeftWithout(int things, IReadOnlyList<string> crew)
         {
-            string who = pip ? "Pip got away without you" : "The raft left without you";
+            string names = "";
+            for (int i = 0; i < crew.Count; i++) names += (i == 0 ? "" : i < crew.Count - 1 ? ", " : " and ") + Kit.SpeakerName(crew[i]);
+            string who = names.Length > 0 ? names + " got away without you" : "The raft left without you";
             return things == 0 ? who + "." : who + ", with " + things + (things == 1 ? " thing" : " things") + " aboard.";
         }
 

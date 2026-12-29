@@ -189,6 +189,7 @@ namespace Ahoy
             var wish = Rig.Heading * new Vector3(stick.x, 0f, stick.y);
             var ahead = Rig.Heading * Vector3.forward;
             TickGrab(press && !busy, steer, dt, ref wish);
+            if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
 
             _faceTime -= dt;
             var face = Aiming || _faceTime > 0f || Rig.FirstPerson && steer ? ahead : Vector3.zero;
@@ -213,6 +214,16 @@ namespace Ahoy
             if (steer && !busy && _throwIn < 0f) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
             if (press && Controls.WhistleDown) Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f);
             Feedback(dt);
+        }
+
+        /// Safe aboard: a few steps to the place kept clear of the crew and the cargo.
+        Vector3 ToSeat()
+        {
+            var raft = Links.Raft?.Transform;
+            if (raft == null) return Vector3.zero;
+            var way = Flat(raft.TransformPoint(RaftRules.CaptainSeat(0)) - transform.position);
+            float far = way.magnitude;
+            return far < 0.12f ? Vector3.zero : way / far * Mathf.Clamp(far * 0.7f, 0.12f, 0.45f);
         }
 
         void FixedUpdate() { if (!Run.Paused) _aim.Guide(Time.fixedDeltaTime); }

@@ -277,8 +277,5 @@ namespace Ahoy
             _bobV -= 1.1f;
             if (crewId != "wren" && who != null) who.SetParent(transform, true);
         }
-
-        /// Where someone sits, in the raft's own space. Kept clear of cargo.
-        public static Vector3 Seat(string crewId) => crewId == "wren" ? new Vector3(1.38f, 0f, -0.3f) : new Vector3(1.38f, 0f, 0.85f);
     }
 }

@@ -243,13 +243,26 @@ namespace Ahoy.Tests
         // ---- people
 
         /// Someone who takes what is quickest from where they stand, as far as they can tell, and gets it to the raft.
-        static int Person(List<SpawnPlan.Place> places, Way who, float muddle, float miss, float look, bool pip, Random rng)
+        static int Person(List<SpawnPlan.Place> places, Way who, float muddle, float miss, float look, bool pip, Random rng, string crew = "", bool passing = false)
         {
             var left = places.ToDictionary(p => p.Item, p => p.Point); var at = ShipLayout.PlayerStart; float t = 0; int saved = 0, rolls = 0; bool raw = muddle > .5f; var seen = new HashSet<int> { 0 };
             if (raw) t = 1.5f; // looks about
             if (pip) { t += Time(Walk(at, ShipLayout.PipCatchSpot), t, 1, false, who, 0) + 2.2f; at = ShipLayout.PipCatchSpot; }
-            while (t < 57 && left.Count > 0)
+            var toFetch = crew.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+            while (t < 57 && (left.Count > 0 || toFetch.Count > 0))
             {
+                // The crew: straight away, or when they are close by and otherwise before it gets late.
+                if (toFetch.Count > 0)
+                {
+                    var (who2, there) = toFetch.Select(c => (c, Time(Walk(at, Post(c)), t, 1, false, who, 1f))).OrderBy(x => x.Item2).First();
+                    if (!passing || there < 1.8f || t + there > Late(who2))
+                    {
+                        toFetch.Remove(who2); if (t + there > 56) continue;
+                        t += there + (who2 == "pip" ? 2.2f : who2 == "oda" ? 1.2f : .9f) + who.Pick; at = Post(who2); if (who2 == "pip") pip = true; Fetched++;
+                        if (seen.Add(Room(at))) t += look;
+                        continue;
+                    }
+                }
                 (float cost, List<ItemDef> set, float end, Vector3 pos, bool ok) pick = (99, null, 0, default, false);
                 var ways = Enumerable.Range(0, Drops).ToArray();
                 foreach (var a in left.Keys)
@@ -275,7 +288,7 @@ namespace Ahoy.Tests
                         if (cost < pick.cost) pick = (cost, set, fin, Drop[d0], true);
                     }
                 }
-                if (!pick.ok) break;
+                if (!pick.ok) { if (toFetch.Count == 0) break; passing = false; continue; }
                 t = pick.end; at = pick.pos;
                 if (seen.Add(Room(left[pick.set[0]]))) t += look; // things move from run to run, so the first time in they look round
                 while (rolls < RunClock.BigRolls.Length && t > RunClock.BigRolls[rolls]) { rolls++; if (rng.NextDouble() < muddle) t += 1.3f; }
@@ -284,9 +297,35 @@ namespace Ahoy.Tests
             return saved;
         }
 
+        static Vector3 Post(string who) => who == "pip" ? ShipLayout.PipCatchSpot : who == "oda" ? PostMind.PumpSpot : PostMind.TableSpot;
+        /// When a player who knows the ship stops putting it off: the mast, the water, the door.
+        static float Late(string who) => who == "pip" ? 30f : who == "oda" ? 28f : 26f;
+        [ThreadStatic] static int Fetched;
+
+        /// What the crew cost: things saved with nobody fetched, one and two, by the same people on the same shuffles.
+        static void Crew(int shuffles)
+        {
+            var plan = new SpawnPlan(5); var all = Enumerable.Range(0, shuffles).Select(_ => plan.Next(ItemCatalog.All)).ToList(); const int goes = 3;
+            foreach (var crew in new[] { "", "pip", "oda", "doc", "pip oda", "pip doc", "oda doc" }) foreach (bool passing in new[] { false, true })
+            {
+                if (crew == "" && passing) continue;
+                int a = 0, b = 0, got = 0; int[] low = { 99, 99 }, high = { 0, 0 }; var gate = new object();
+                System.Threading.Tasks.Parallel.For(0, all.Count, new System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 2 }, k =>
+                {
+                    for (int g = 0; g < goes; g++)
+                    {
+                        Fetched = 0; int n = Person(all[k], Newcomer, 1f, .2f, 1.4f, false, new Random(k * 100 + g), crew, passing), s = Person(all[k], Strong, .25f, .06f, .7f, false, new Random(k * 100 + g + 50), crew, passing);
+                        lock (gate) { a += n; b += s; got += Fetched; low[0] = Math.Min(low[0], n); high[0] = Math.Max(high[0], n); low[1] = Math.Min(low[1], s); high[1] = Math.Max(high[1], s); }
+                    }
+                });
+                float N = all.Count * goes; int size = crew.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+                Console.WriteLine($"CREW {size} [{(crew == "" ? "nobody" : crew)}{(crew == "" ? "" : passing ? ", in passing" : ", first thing")}]: newcomer {a / N:0.0} ({low[0]}-{high[0]}), strong {b / N:0.0} ({low[1]}-{high[1]}); fetched {got / (N * 2):0.00} of {size}");
+            }
+        }
+
         public static void Run(Action<bool, string> check)
         {
-            Prepare(); var plan = new SpawnPlan(5); bool deep = Environment.GetEnvironmentVariable("HAULS") == "deep"; int whole = ItemCatalog.All.Count;
+            Prepare(); Crew(8); if (Environment.GetEnvironmentVariable("HAULS") == "crew") return; var plan = new SpawnPlan(5); bool deep = Environment.GetEnvironmentVariable("HAULS") == "deep"; int whole = ItemCatalog.All.Count;
             var all = Enumerable.Range(0, deep ? 100 : 12).Select(_ => plan.Next(ItemCatalog.All)).ToList();
             Measure(all, out float novice, out float strong, out int most);
             if (Environment.GetEnvironmentVariable("WHATIF") != null)

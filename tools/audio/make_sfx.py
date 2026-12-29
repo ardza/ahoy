@@ -206,8 +206,15 @@ def ui_start(r):
 def tick(r, k=[0]): k[0] += 1; f = 2150 if k[0] % 2 else 1720; y = modes(.1, (f, f * 1.83, f * 2.7, f * 3.9), (.006, .005, .003, .002), (1, .8, .6, .5), r); y += bp(noise(.1, r), 2500, 9000) * np.exp(-T(.1) / .0016) * 1.2; put(y, knock(r, 640, .07), .004, .35); return tidy(verb1(y, .10, sec=.25, bright=6000, pre=.001, seed=21)[:int(.12 * SR)], -25)
 
 
+def pump(r):
+    """One stroke of the ship's pump: the handle complains going down, the leather lands, and a gulp of water comes up the pipe and slops away."""
+    y = np.zeros(int(1.25 * SR)); put(y, creak(.42, r, r.uniform(30, 40), r.uniform(70, 90), 260, 1900), 0, .55); put(y, thump(.8, r, .4, r.uniform(88, 104), .045), .40, 1.0); put(y, struck(np.r_[np.hanning(50), np.zeros(9000)], *plank(r, 260, 1400, 6, .035)), .40, .5)
+    gulp = sweep(noise(.42, r), np.interp(T(.42), [0, .2, .42], [240, 620, 380]), 3) * env(.42, [(0, 0), (.12, 1), (.42, 0)], 1.6); put(y, gulp, .36, .9); put(y, water_slap(.5, r, 260, 2600, .12), .62, .45); put(y, bubbles(.55, 34, 240, 1000, r, [2, 4, 3, 1]), .55, .20)
+    put(y, creak(.3, r, 60, 34, 260, 1700), .86, .3); return tidy(verb1(y, .12, sec=.5, bright=2200, pre=.004, seed=22)[:len(y)] * np.interp(T(1.25), [0, 1.05, 1.25], [1, 1, 0]), -22, lift=5)
+
+
 ONE = dict(step_wood=(step_wood, 8), step_wet=(step_wet, 6), land=(land, 4), jump=(jump, 4), grab=(grab, 5), drop=(drop, 4), throw=(throw, 4), splash_small=(splash_small, 5), splash_big=(splash_big, 4), land_raft=(land_raft, 5), wood_creak=(wood_creak, 7), wood_crack=(wood_crack, 5),
-           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
+           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
 
 
 # ---------- loops

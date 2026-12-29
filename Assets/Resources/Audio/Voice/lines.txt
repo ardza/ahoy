@@ -20,8 +20,19 @@ wren/pip_leap_1 | Let go! I'm right here, let go!
 pip/pip_leap_1 | Don't miss. Don't miss, don't miss...
 wren/pip_catch_1 | Got you. Raft. Run.
 pip/pip_catch_1 | Ow. Good. Go.
+oda/oda_found_1 | Captain. Here. Take the handle.
+oda/oda_go_1 | It'll hold a minute. Go.
+oda/oda_go_2 | Good. I'm away.
+doc/doc_found_1 | Captain. One moment, I'm nearly packed.
+doc/doc_found_2 | My bag's below, by the beds. If you're passing.
+doc/doc_go_1 | Yes. Yes, all right. I'm going.
 pip/rescued_1 | I wasn't stuck.
 pip/rescued_2 | My hands wouldn't open.
+oda/rescued_1 | Who tied this?
+doc/rescued_1 | Is anybody hurt? Let me see.
+oda/full_1 | It takes three. I built it. Go on.
+doc/full_1 | There isn't room, is there. No. Off you go, Captain.
+pip/full_1 | There's no room. I can count. Go!
 wren/throw_good_1 | Good. Next.
 wren/throw_good_2 | Stay there.
 pip/throw_good_1 | Got it! Send another!

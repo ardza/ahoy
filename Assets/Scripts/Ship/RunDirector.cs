@@ -28,7 +28,7 @@ namespace Ahoy
         RoomLife _rooms;
         WaveRig _waves;
         MooringLine _line;
-        PipRescue _pip;
+        CrewRig _crew;
         Debris _debris;
 
         float _in;               // seconds in this state
@@ -92,8 +92,8 @@ namespace Ahoy
             _line.Build();
             BoardingNet.Build(t, -1f, 2.6f);
             BoardingNet.Build(t, 1f, 1.2f);
-            _pip = Part<PipRescue>("Pip");
-            _pip.Build(t);
+            _crew = Part<CrewRig>("Crew");
+            _crew.Build(t, _cargo, _door);
             _items = Part<ItemSpawner>("Items");
             _built = true;
             SetStage();
@@ -191,7 +191,7 @@ namespace Ahoy
             Practice.Stop();
             _motion = -RunRules.Prelude;
             Move(0f);
-            _pip.ResetPip();     // off the raft before it is cleared
+            _crew.ResetCrew();   // off the raft before it is cleared
             _items.Respawn();
             _raft.ResetRaft();
             _mast.ResetMast();
@@ -271,8 +271,8 @@ namespace Ahoy
 
                 case RunState.Aboard:
                     Clock(dt);
-                    // Wait for Pip if he's on his way: leaving him in mid air would be a poor joke.
-                    if (_in > 2.6f && !_pip.Coming || _in > 9f) ShowHaul();
+                    // Wait for anyone on their way: leaving them in mid air would be a poor joke.
+                    if (_in > 2.6f && !_crew.Coming || _in > 12f) ShowHaul();
                     break;
 
                 case RunState.Drowned:
@@ -448,6 +448,7 @@ namespace Ahoy
 
         void ShowHaul()
         {
+            _crew.Finish(_ending == Ending.Drowned);
             _raft.CastOff = true;
             HaulResult.Settle(_ending, _timeLeft, _raft, ItemSpawner.Sunk);
             Enter(RunState.Haul);

@@ -13,8 +13,8 @@ namespace Ahoy.Audio
         public const int GoodHaul = 8;
 
         sealed class Line { public string Speaker, Words; public AudioClip Clip; public bool Looked; public string Path; }
-        sealed class Part { public string Speaker; public readonly List<Line> Lines = new List<Line>(); public int Last = -1; }
-        sealed class Topic { public readonly List<Part> Parts = new List<Part>(); public int Rank; public float Rest, Ready; }
+        sealed class Part { public string Speaker; public readonly List<Line> Lines = new List<Line>(); public int Last = -1; public float Ready; }
+        sealed class Topic { public readonly List<Part> Parts = new List<Part>(); public int Rank; public float Rest, Ready; public bool Alone; }
         struct Waiting { public Line Line; public int Rank; public float At, Until; }
 
         readonly Dictionary<string, Topic> _topics = new Dictionary<string, Topic>(); readonly List<Waiting> _queue = new List<Waiting>(); readonly AudioSource _src;
@@ -33,7 +33,7 @@ namespace Ahoy.Audio
                 var row = raw.Trim(); int bar = row.IndexOf('|'), slash = row.IndexOf('/');
                 if (row.Length == 0 || row[0] == '#' || bar < 0 || slash < 0 || slash > bar) continue;
                 string path = row.Substring(0, bar).Trim(), speaker = path.Substring(0, slash), trigger = path.Substring(slash + 1, path.LastIndexOf('_') - slash - 1);
-                if (!_topics.TryGetValue(trigger, out var t)) _topics[trigger] = t = new Topic { Rank = RankOf(trigger), Rest = RestOf(trigger) };
+                if (!_topics.TryGetValue(trigger, out var t)) _topics[trigger] = t = new Topic { Rank = RankOf(trigger), Rest = RestOf(trigger), Alone = Alone(trigger) };
                 var p = t.Parts.Find(x => x.Speaker == speaker);
                 if (p == null) t.Parts.Add(p = new Part { Speaker = speaker });
                 p.Lines.Add(new Line { Speaker = speaker, Words = row.Substring(bar + 1).Trim(), Path = "Audio/Voice/" + path });
@@ -46,8 +46,8 @@ namespace Ahoy.Audio
             switch (t)
             {
                 case "mast_warning": case "countdown_10": case "aboard": return 5;
-                case "pip_leap": case "pip_catch": case "haul_good": case "haul_poor": return 4;
-                case "countdown_60": case "countdown_30": case "rescued": case "restart": case "grab_bell": return 3;
+                case "pip_leap": case "pip_catch": case "oda_go": case "doc_go": case "haul_good": case "haul_poor": return 4;
+                case "countdown_60": case "countdown_30": case "rescued": case "full": case "oda_found": case "doc_found": case "restart": case "grab_bell": return 3;
                 case "wave": case "stumble": return 2;
                 default: return 1;
             }
@@ -67,12 +67,23 @@ namespace Ahoy.Audio
             }
         }
 
+        /// Said by the person it happens to and nobody else, so two people can each say theirs in the same breath.
+        static bool Alone(string t) => t == "rescued" || t == "full";
+
         // ------------------------------------------------------------------ being asked to speak
 
         public void Bark(string speaker, string trigger)
         {
             if (trigger == null || !_topics.TryGetValue(trigger, out var t) || _clock < t.Ready) return;
             if (speaker != null && !t.Parts.Exists(p => p.Speaker == speaker)) return;
+            if (t.Alone)
+            {
+                var own = t.Parts.Find(p => p.Speaker == speaker);
+                if (own == null || _clock < own.Ready) return;
+                own.Ready = _clock + t.Rest;
+                Say(Choose(own), t.Rank, 0f);
+                return;
+            }
             t.Ready = _clock + t.Rest;
             // The table is written in speaking order. The one who was asked always talks; one other may answer.
             int said = 0; float at = 0f;
@@ -121,7 +132,7 @@ namespace Ahoy.Audio
             return true;
         }
 
-        public void Clear() { _queue.Clear(); _left = 0f; _gap = 0f; _src.Stop(); _now = null; foreach (var t in _topics.Values) t.Ready = 0f; }
+        public void Clear() { _queue.Clear(); _left = 0f; _gap = 0f; _src.Stop(); _now = null; foreach (var t in _topics.Values) { t.Ready = 0f; foreach (var p in t.Parts) p.Ready = 0f; } }
         public void Dispose() => Listen(null);
 
         // ------------------------------------------------------------------ watching the run
@@ -153,6 +164,7 @@ namespace Ahoy.Audio
             {
                 var p = Links.Player?.Transform;
                 if (p == null || (p.position - at).sqrMagnitude < 6f) return; // that was the captain, not the cargo
+                if (CrewRig.Current != null && CrewRig.Current.Swimmer(at)) return; // nor one of the crew going in
                 _threwAt = -99f;
                 if (Random.value < 0.6f) Bark("wren", "throw_miss");
             }
@@ -208,7 +220,7 @@ namespace Ahoy.Audio
             if (_now.Clip != null)
             {
                 // Someone on the raft sounds as if they are on the raft.
-                bool far = _now.Speaker == "pip" && Run.State == RunState.Scramble && Here("pip") && _raft?.Transform != null;
+                bool far = _now.Speaker != "wren" && _now.Speaker != "biscuit" && Run.State == RunState.Scramble && Here(_now.Speaker) && _raft?.Transform != null;
                 _src.transform.position = far ? _raft.Transform.position + Vector3.up : Vector3.zero; _src.spatialBlend = far ? 0.75f : 0f;
                 _src.clip = _now.Clip; _src.volume = GameSettings.Gain(GameSettings.Voice) * GameSettings.Gain(GameSettings.Master); _src.Play();
             }

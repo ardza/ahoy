@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Ahoy
 {
-    /// <summary>The main deck seen from above: what's in the way, for Pip's route and for sliding cargo.</summary>
+    /// <summary>The main deck seen from above: what's in the way, for the crew's routes and for sliding cargo.</summary>
     public static class DeckPlan
     {
         public const float Inner = ShipLayout.DeckHalfWidth - 0.15f;
@@ -17,10 +17,13 @@ namespace Ahoy
             }
         }
 
+        /// The deck pump, just aft of the mast.
+        static readonly Rect Pump = Rect.MinMaxRect(-0.3f, -3.95f, 0.22f, -3.5f);
+
         public static bool Free(float x, float z, float radius)
         {
             if (Mathf.Abs(x) > Inner - radius || z < ShipLayout.DeckAft + radius || z > ShipLayout.DeckFore - radius) return false;
-            if (Near(ShipLayout.Hatch, x, z, radius) || Near(ShipLayout.AftHatch, x, z, radius) || Near(StairsRect, x, z, radius)) return false;
+            if (Near(ShipLayout.Hatch, x, z, radius) || Near(ShipLayout.AftHatch, x, z, radius) || Near(StairsRect, x, z, radius) || Near(Pump, x, z, radius)) return false;
             float dx = x - ShipLayout.MastBase.x, dz = z - ShipLayout.MastBase.z, r = radius + ShipLayout.MastRadius;
             return dx * dx + dz * dz >= r * r;
         }
@@ -65,8 +68,8 @@ namespace Ahoy
                     from, end,
                     P(h.xMin - Pad, h.yMin - Pad), P(h.xMax + Pad, h.yMin - Pad), P(h.xMax + Pad, h.yMax + Pad), P(h.xMin - Pad, h.yMax + Pad),
                     P(h2.xMin - Pad, h2.yMin - Pad), P(h2.xMax + Pad, h2.yMin - Pad), P(h2.xMax + Pad, h2.yMax + Pad), P(h2.xMin - Pad, h2.yMax + Pad),
-                    P(m.x - k, m.z), P(m.x + k, m.z), P(m.x, m.z - k), P(m.x, m.z + k),
-                    P(m.x - k, m.z - k), P(m.x + k, m.z - k), P(m.x - k, m.z + k), P(m.x + k, m.z + k),
+                    P(m.x - k, m.z), P(m.x + k, m.z), P(m.x, m.z + k), P(Pump.xMin - Pad, Pump.yMin - Pad), P(Pump.xMax + Pad, Pump.yMin - Pad),
+                    P(Pump.xMin - Pad, Pump.yMax), P(Pump.xMax + Pad, Pump.yMax), P(m.x - k, m.z + k), P(m.x + k, m.z + k),
                     P(s.xMin - Pad, s.yMax + Pad), P(s.xMin - Pad, s.yMin + 0.5f),
                 };
                 int n = nodes.Count;

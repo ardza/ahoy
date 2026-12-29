@@ -16,7 +16,7 @@ namespace Ahoy
         public static bool Survived => Ending == Ending.Aboard || Ending == Ending.Swam;
         /// Saved on the raft.
         public static IReadOnlyList<ItemDef> Items => _items;
-        /// Who is on the raft: "wren" and "pip".
+        /// Who is on the raft: "wren", and up to two of "pip", "oda" and "doc".
         public static IReadOnlyList<string> Crew => _crew;
         /// Went into the sea and stayed there.
         public static IReadOnlyList<ItemDef> Lost => _lost;

@@ -16,9 +16,9 @@ namespace Ahoy.EditorTools
     {
         const string Models = "Assets/Resources/Models/", LookNoise = "Assets/Shaders/Resources/Look/", SurfacePath = "Assets/Shaders/Resources/Ahoy/Surface.shader";
         static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit" };
+        { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit", "work" };
 
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
         public override int GetPostprocessOrder() => 100;   // after URP's own material setup
 
         bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);

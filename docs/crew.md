@@ -26,6 +26,7 @@ This overrides older notes on fetching crew. `docs/quality-bar.md` applies in fu
 - They find their own way round open hatches, the loose cannon, the fallen mast and rolling barrels. A barrel that hits one sits them down for a moment.
 - If the door jams with Doc inside, he waits behind it and comes on when it opens. Nobody ever gets stuck for good, walks through a wall or slides on their feet.
 - They cope with stairs, tilt, wading and swimming the last stretch if they must, and jump to the raft as Pip does. Anyone already on their way at zero gets to finish, as Pip does now.
+- With the captain gone and nobody to help, Doc has the jammed door open himself after 7 seconds.
 - If the captain leaves without someone who has set off, that person still arrives if the time allows.
 - On the raft each has their own seat; four people never overlap each other or the cargo.
 - Not in the practice.
@@ -40,7 +41,7 @@ Models `Characters/oda` and `Characters/doc`, with textures as Pip's. Clips, 30 
 
 | | Clips |
 |---|---|
-| Oda | `work` (pumping, loop, handle about 1.0 m up, two hands), `turn` (lets go and wipes hands, 0.6 s, no loop), `run`, `leap`, `sit`, `cheer`, `down` (sat down hard then up, 1.2 s, no loop), `swim`, `refuse` (short head shake and a nod towards the raft, 1.5 s) |
+| Oda | `work` (pumping, loop, handle 1.42 m up, two hands), `turn` (lets go and wipes hands, 0.6 s, no loop), `run`, `leap`, `sit`, `cheer`, `down` (sat down hard then up, 1.2 s, no loop), `swim`, `refuse` (short head shake and a nod towards the raft, 1.5 s) |
 | Doc | `work` (packing at a table 0.9 m high, loop), `turn`, `run` (a stiff hurried walk that fits 3.3 m/s), `leap`, `sit`, `cheer` (small), `down`, `swim`, `refuse` |
 
 The clip that starts a leap has its take-off at 0.6 s like Pip's.
