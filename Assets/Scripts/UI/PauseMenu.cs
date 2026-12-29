@@ -46,7 +46,7 @@ namespace Ahoy.UI
             Button(() => "Controls", () => Go(Page.Controls));
             Button(() => "Picture", () => Go(Page.Picture));
             Button(() => "Sound", () => Go(Page.Sound));
-            Button(() => Playing() ? "Quit to title" : "Quit game", () => { if (Playing()) Close(() => Run.RequestTitle()); else Quit(); });
+            Button(() => "Main menu", () => Close(() => Run.RequestTitle()), Playing);
 
             On(Page.Controls);
             Button(() => "Buttons", () => Go(Page.Buttons));
@@ -197,7 +197,15 @@ namespace Ahoy.UI
             then?.Invoke();
         }
 
-        static void Quit() => Application.Quit();
+        public static void Quit()
+        {
+            ControlSettings.Save(); GameSettings.Save();
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false; // Application.Quit does nothing in the editor
+#else
+            Application.Quit();
+#endif
+        }
 
         void LayOut()
         {

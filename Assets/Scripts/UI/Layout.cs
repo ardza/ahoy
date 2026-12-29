@@ -80,12 +80,14 @@ namespace Ahoy.UI
         public const float LogoWidth = 980f;
         public const float LogoHeight = 490f;
         public const float LogoY = 190f;
-        public const float StartY = 118f;
-        public const float StartHeight = 82f;
-        public const float StartGlyph = 58f;
-        public const float StartText = 38f;
-        public const float MiniGlyph = 40f;
-        public const float MiniText = 24f;
+        public const float MenuWidth = 420f;
+        public const float MenuRow = 84f;
+        public const float MenuTop = 340f;
+        public const float MenuPlate = 78f;
+        public const float MenuText = 44f;
+        public const float MenuGlyph = 54f;
+        public const float MenuBest = 26f;
+        public const float MenuBestY = 88f;
 
         // Pause menu
         public const float PanelWidth = 760f;

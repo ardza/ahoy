@@ -15,7 +15,7 @@ for root in[B+'/'+p for p in os.listdir(B)]+[H+'/pkgs/'+p for p in os.listdir(H+
                     m=re.search(r'guid: (\w+)',open(p+'.meta').read());G['GUID:'+m[1]]=j['name']
 REF=glob.glob(D+'/NetStandard/ref/2.1.0/*.dll')+glob.glob(D+'/NetStandard/compat/2.1.0/shims/*/*.dll')
 ENG=[f for f in glob.glob(D+'/Managed/UnityEngine/*.dll')]
-RT=[f for f in ENG if not os.path.basename(f).startswith('UnityEditor')]
+RT=[f for f in ENG if not os.path.basename(f).startswith('UnityEditor') or os.path.basename(f)=='UnityEditor.CoreModule.dll'] # scripts may use the editor under #if UNITY_EDITOR
 DEF='UNITY_6000 UNITY_6000_3 UNITY_6000_3_28 UNITY_5_3_OR_NEWER UNITY_2017_1_OR_NEWER UNITY_2018_1_OR_NEWER UNITY_2019_1_OR_NEWER UNITY_2019_3_OR_NEWER UNITY_2019_4_OR_NEWER UNITY_2020_1_OR_NEWER UNITY_2020_2_OR_NEWER UNITY_2020_3_OR_NEWER UNITY_2021_1_OR_NEWER UNITY_2021_2_OR_NEWER UNITY_2021_3_OR_NEWER UNITY_2022_1_OR_NEWER UNITY_2022_2_OR_NEWER UNITY_2022_3_OR_NEWER UNITY_2023_1_OR_NEWER UNITY_2023_2_OR_NEWER UNITY_2023_3_OR_NEWER UNITY_6000_0_OR_NEWER UNITY_6000_1_OR_NEWER UNITY_6000_2_OR_NEWER UNITY_6000_3_OR_NEWER UNITY_EDITOR UNITY_EDITOR_64 UNITY_EDITOR_WIN UNITY_STANDALONE UNITY_STANDALONE_WIN UNITY_64 ENABLE_INPUT_SYSTEM NET_STANDARD NET_STANDARD_2_0 NET_STANDARD_2_1 NETSTANDARD NETSTANDARD2_1 CSHARP_7_3_OR_NEWER ENABLE_MONO ENABLE_VR ENABLE_AR ENABLE_UNITY_COLLECTIONS_CHECKS ENABLE_PROFILER ENABLE_BURST_AOT DEBUG TRACE'.split()
 SKIP={'Unity.Burst.CodeGen','Unity.InputSystem.ForUI.Editor'}
 done={}

@@ -1,84 +1,119 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace Ahoy.UI
 {
-    /// <summary>The logo, riding a swell over the live scene, and one button.</summary>
+    /// <summary>
+    /// The main menu: the logo riding a swell over the live scene, and three things to choose from. Stick, d-pad, arrows or WASD,
+    /// and mouse. The amber plate shows where you are; a click anywhere else does nothing.
+    /// </summary>
     public sealed class TitleScreen
     {
-        readonly RectTransform _root, _logo, _start, _mini; readonly CanvasGroup _group; readonly GlyphView _glyph, _miniGlyph; readonly Text _word, _miniWord; readonly Image _glow;
-        float _time, _alpha; bool _leaving; Spring _drop = new Spring(1f), _press = new Spring(1f);
+        sealed class Row { public Text Text; public RectTransform Rect; public Action Press; public float Y; }
+
+        readonly RectTransform _root, _logo, _menu, _select; readonly CanvasGroup _group; readonly Image _glow; readonly Text _best; readonly GlyphView _glyph;
+        readonly Row[] _rows; PauseMenu _settings;
+        float _time, _alpha; bool _leaving; int _focus, _dir; Vector2 _mouse; Spring _drop = new Spring(1f), _plate, _pop = new Spring(1f);
 
         public TitleScreen(UiRoot ui)
         {
             _root = Kit.Fill("Title", ui.Canvas); _group = Kit.Group(_root, 0f);
-            var mid = new Vector2(0.5f, 0.5f);
+            var mid = new Vector2(0.5f, 0.5f); var bottom = new Vector2(0.5f, 0f); var left = new Vector2(0f, 0.5f);
             _logo = Kit.Box("Logo", _root, mid, mid, new Vector2(0f, Layout.LogoY), new Vector2(Layout.LogoWidth, Layout.LogoHeight));
             var tex = Resources.Load<Texture2D>("UI/logo");
             if (tex != null) { var raw = _logo.gameObject.AddComponent<RawImage>(); raw.texture = tex; raw.raycastTarget = false; }
 
-            _start = Kit.Box("Start", _root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, Layout.StartY), new Vector2(400f, Layout.StartHeight));
-            _glow = Kit.Pic("soft", _start, Vector2.zero, new Vector2(620f, 210f), Kit.A(Kit.Amber, 0.3f));
-            Kit.Plate("pill", _start, Layout.StartHeight);
-            _glyph = new GlyphView(_start, Layout.StartGlyph);
-            _word = Kit.Words("Start", _start, Kit.Display, Layout.StartText, Kit.Cream, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero);
+            _menu = Kit.Box("Menu", _root, bottom, bottom, Vector2.zero, new Vector2(Layout.MenuWidth, Layout.MenuTop));
+            Kit.Pic("soft", _menu, bottom, mid, new Vector2(0f, Layout.MenuTop - Layout.MenuRow), new Vector2(1300f, 620f), Kit.A(Kit.Hex("0a1620"), 0.6f));
+            _select = Kit.Box("Here", _menu, bottom, mid, Vector2.zero, new Vector2(Layout.MenuWidth, Layout.MenuPlate));
+            _glow = Kit.Pic("soft", _select, Vector2.zero, new Vector2(Layout.MenuWidth * 1.5f, 200f), Kit.A(Kit.Amber, 0.3f));
+            Kit.Plate("select", _select, Layout.MenuPlate);
+            _glyph = new GlyphView(_select, Layout.MenuGlyph);
+            _glyph.Rect.anchorMin = _glyph.Rect.anchorMax = left; _glyph.Rect.pivot = left; _glyph.Rect.anchoredPosition = new Vector2(12f, 0f);
 
-            _mini = Kit.Box("Settings", _root, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-Layout.Edge, Layout.Edge), new Vector2(200f, Layout.MiniGlyph));
-            _miniGlyph = new GlyphView(_mini, Layout.MiniGlyph);
-            _miniWord = Kit.Words("Settings", _mini, Kit.Body, Layout.MiniText, Kit.Cream, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero);
+            _rows = new[] { Add(0, "Play", Play), Add(1, "Settings", () => _settings.Open()), Add(2, "Quit", PauseMenu.Quit) };
+            _best = Kit.Words("", _menu, Kit.Body, Layout.MenuBest, Kit.Cream, TextAnchor.MiddleCenter, bottom, mid, new Vector2(0f, Layout.MenuBestY));
+            _plate = new Spring(_rows[0].Y);
+        }
+
+        Row Add(int i, string word, Action press)
+        {
+            var bottom = new Vector2(0.5f, 0f); var mid = new Vector2(0.5f, 0.5f); float y = Layout.MenuTop - i * Layout.MenuRow;
+            var rect = Kit.Box(word, _menu, bottom, mid, new Vector2(0f, y), new Vector2(Layout.MenuWidth, Layout.MenuRow));
+            return new Row { Rect = rect, Y = y, Press = press, Text = Kit.Words(word, rect, Kit.Display, Layout.MenuText, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, new Vector2(0f, 2f), false) };
         }
 
         public void OnState(RunState s)
         {
             if (s != RunState.Title) return;
-            _time = 0f; _leaving = false; _drop.Snap(1f); _press.Snap(1f);
+            _time = 0f; _leaving = false; _drop.Snap(1f); _pop.Snap(1f);
+            _focus = 0; _dir = 0; _plate.Snap(_rows[0].Y);
+            _best.text = HaulResult.Best > 0 ? "Best  " + HaulResult.Best : "";
+            if (Mouse.current != null) _mouse = Mouse.current.position.ReadValue();
+        }
+
+        void Play()
+        {
+            _leaving = true;
+            Sfx.PlayUi("ui_start", 1f);
+            Run.RequestStart();
+            // If nobody is listening yet, let the player try again rather than hang.
+            if (Run.State == RunState.Title) _leaving = false;
         }
 
         public void Tick(float dt, bool listen, PauseMenu menu)
         {
+            _settings = menu;
             bool on = Run.State == RunState.Title;
             _alpha = Mathf.MoveTowards(_alpha, on && !menu.IsOpen && !_leaving ? 1f : 0f, dt * (on ? 2.2f : 5f));
             _group.Show(Ease.InOut(_alpha));
             if (_alpha <= 0f && !on) return;
             _time += dt;
 
-            float drop = _drop.Step(0f, 0.85f, 0.55f, dt);
-            float swell = Mathf.Sin(_time * 1.1f);
+            float drop = _drop.Step(0f, 0.85f, 0.55f, dt), swell = Mathf.Sin(_time * 1.1f);
             _logo.anchoredPosition = new Vector2(0f, Layout.LogoY + drop * 700f + swell * 7f);
             _logo.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_time * 0.8f + 0.6f) * 1.3f - drop * 9f);
+            _menu.anchoredPosition = new Vector2(0f, Mathf.Lerp(-Layout.MenuTop - 80f, 0f, Ease.Out((_time - 0.5f) / 0.6f)));
 
-            LayoutRow(_glyph, _word, Act.Confirm, Layout.StartGlyph, 12f, 34f, _start, Layout.StartHeight);
-            LayoutRow(_miniGlyph, _miniWord, Act.Pause, Layout.MiniGlyph, 0f, 0f, _mini, Layout.MiniGlyph);
-            float show = Ease.Out((_time - 0.9f) / 0.5f);
-            _start.anchoredPosition = new Vector2(0f, Mathf.Lerp(Layout.StartY - 90f, Layout.StartY, show));
-            float press = _press.Step(1f, 3.2f, 0.45f, dt);
-            _start.localScale = Vector3.one * (press * show * (1f + 0.018f * Mathf.Sin(_time * 3.1f)));
-            _glow.Tint(Kit.A(Kit.Amber, 0.26f + 0.12f * Mathf.Sin(_time * 3.1f)));
+            if (on && listen && !_leaving && _time > 0.6f) Drive();
 
-            if (!on || !listen || _leaving || _time < 0.4f) return;
-            if (Controls.PauseDown) { menu.Open(); return; }
-            var mouse = Mouse.current;
-            bool click = mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.visible;
-            if (click && RectTransformUtility.RectangleContainsScreenPoint(_mini, mouse.position.ReadValue(), null)) { menu.Open(); return; }
-            click &= RectTransformUtility.RectangleContainsScreenPoint(_start, mouse.position.ReadValue(), null); // a stray click shouldn't set the clock going
-            if (Controls.ConfirmDown || click)
-            {
-                _leaving = true; _press.Velocity = -9f;
-                Sfx.PlayUi("ui_start", 1f);
-                Run.RequestStart();
-                // If nobody is listening yet, let the player try again rather than hang.
-                if (Run.State == RunState.Title) { _leaving = false; }
-            }
+            float y = _plate.Step(_rows[_focus].Y, 5.5f, 0.8f, dt), pop = _pop.Step(1f, 3f, 0.45f, dt);
+            _select.anchoredPosition = new Vector2(0f, y);
+            _select.localScale = new Vector3(pop, 1f - (pop - 1f) * 0.5f, 1f);
+            _glow.Tint(Kit.A(Kit.Amber, 0.24f + 0.1f * Mathf.Sin(_time * 3.1f)));
+            _glyph.Set(Act.Confirm);
+            foreach (var r in _rows) r.Text.Tint(Color.Lerp(Kit.Cream, Kit.Ink, Mathf.Clamp01(1f - Mathf.Abs(y - r.Y) / (Layout.MenuRow * 0.6f))));
         }
 
-        static void LayoutRow(GlyphView g, Text t, Act act, float size, float pad, float end, RectTransform box, float height)
+        void Drive()
         {
-            if (!g.Set(act) && box.sizeDelta.y == height && t.rectTransform.anchoredPosition.x > 0f) return;
-            float gap = size * 0.28f;
-            g.Rect.anchoredPosition = new Vector2(pad, 0f);
-            t.rectTransform.anchoredPosition = new Vector2(pad + g.Width + gap, 0f);
-            box.sizeDelta = new Vector2(pad + g.Width + gap + t.preferredWidth + end, height);
+            if (Controls.PauseDown) { _settings.Open(); return; }
+
+            float v = Controls.Move.y; var pad = Gamepad.current;
+            if (pad != null) { float d = pad.dpad.ReadValue().y; if (Mathf.Abs(d) > Mathf.Abs(v)) v = d; }
+            int dir = v > 0.5f ? 1 : v < -0.5f ? -1 : 0;
+            if (dir != _dir) { _dir = dir; if (dir != 0) Focus((_focus - dir + _rows.Length) % _rows.Length); }
+
+            bool click = false; var m = Mouse.current;
+            if (m != null && Cursor.visible)
+            {
+                var p = m.position.ReadValue(); bool moved = (p - _mouse).sqrMagnitude > 1f, down = m.leftButton.wasPressedThisFrame; _mouse = p;
+                if (moved || down)
+                    for (int i = 0; i < _rows.Length; i++)
+                        if (RectTransformUtility.RectangleContainsScreenPoint(_rows[i].Rect, p, null)) { Focus(i); click = down; break; }
+            }
+            if (!click && !Controls.ConfirmDown) return;
+            _pop.Velocity -= 5f;
+            _rows[_focus].Press();
+        }
+
+        void Focus(int i)
+        {
+            if (i == _focus) return;
+            _focus = i; _pop.Velocity += 1.6f;
+            Sfx.PlayUi("ui_move", 0.7f);
         }
     }
 }

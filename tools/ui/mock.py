@@ -160,11 +160,15 @@ def clean(im, boxes):
 
 def title(bg):
     s = Screen(bg); im = Image.open(RES + 'logo.png').convert('RGBA'); im = res(im, L.LogoWidth, L.LogoHeight).rotate(1.0, Image.BICUBIC); s.blit(im, W / 2 - L.LogoWidth / 2, H / 2 - L.LogoY - L.LogoHeight / 2)
-    button(s, 'pill', W / 2, L.StartY, L.StartHeight, 'Enter', L.StartGlyph, 'Start', L.StartText, CREAM, 12, 34, L.StartGlyph * .28, True, True)
-    gw = glyph(s, 'Esc', 0, 0, L.MiniGlyph, True); w = gw + L.MiniGlyph * .28 + width('Settings', 'b', L.MiniText); x = W - L.Edge - w; cy = H - L.Edge - L.MiniGlyph / 2; glyph(s, 'Esc', x, cy, L.MiniGlyph); text(s, 'Settings', x + gw + L.MiniGlyph * .28, cy, 'b', L.MiniText); return s
+    pic(s, 'soft', W / 2, H - (L.MenuTop - L.MenuRow), 1300, 620, a=.6, tint=(10, 22, 32))
+    for i, t in enumerate(('Play', 'Settings', 'Quit')):
+        cy = H - L.MenuTop + i * L.MenuRow
+        if i == 0: pic(s, 'soft', W / 2, cy, L.MenuWidth * 1.5, 200, a=.3, tint=AMBER); bar(s, 'select', W / 2 - L.MenuWidth / 2, cy - L.MenuPlate / 2, L.MenuWidth, L.MenuPlate); glyph(s, 'Enter', W / 2 - L.MenuWidth / 2 + 12, cy, L.MenuGlyph)
+        text(s, t, W / 2, cy, 'd', L.MenuText, INK if i == 0 else CREAM, 'mm', False)
+    text(s, 'Best  12', W / 2, H - L.MenuBestY, 'b', L.MenuBest, anchor='mm'); return s
 
 
-MAIN = [('b', 'Resume'), ('b', 'Restart'), ('b', 'Controls'), ('b', 'Picture'), ('b', 'Sound'), ('b', 'Quit to title')]
+MAIN = [('b', 'Resume'), ('b', 'Restart'), ('b', 'Controls'), ('b', 'Picture'), ('b', 'Sound'), ('b', 'Main menu')]
 PICTURE = [('c', 'Reduce flashes', 'Off', 0), ('s', 'Camera shake', 1), ('s', 'Brightness', .5), ('s', 'Field of view', .4), ('c', 'Graphics', 'High', 1), ('s', 'Resolution', 1), ('c', 'Background blur', 'On', 2), ('c', 'VSync', 'On', 2), ('b', 'Back')]
 CONTROLS = [('b', 'Buttons'), ('s', 'Look speed', .4), ('c', 'Invert look', 'Off', 0), ('s', 'Aim help', .5), ('s', 'Rumble', .8), ('c', 'Show hints', 'On', 2), ('b', 'Reset hints'), ('b', 'Do the practice again'), ('b', 'Back')]
 MAP = [[c.encode().decode('unicode_escape') if '\\u' in c else c for c in re.findall(r'"([^"]*)"', m)] for m in re.findall(r'\{ ("[^{}]*") \}', open(UI + 'PauseMenu.cs').read().split('string[,] Map =')[1].split('};')[0])]
