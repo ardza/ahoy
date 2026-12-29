@@ -12,3 +12,5 @@
 *.slnx
 *.user
 .DS_Store
+
+!tools/tests/**/*.csproj
