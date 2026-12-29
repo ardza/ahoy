@@ -13,7 +13,7 @@ namespace Ahoy.UI
     {
         sealed class Row { public Text Text; public RectTransform Rect; public Action Press; public float Y; public bool On = true; }
 
-        readonly RectTransform _root, _logo, _menu, _select; readonly CanvasGroup _group; readonly Image _glow; readonly Text _best; readonly GlyphView _glyph;
+        readonly RectTransform _root, _logo, _menu, _select; readonly CanvasGroup _group; readonly Image _glow; readonly Text _best, _version; readonly GlyphView _glyph;
         readonly Row[] _rows; readonly Row _friends; PauseMenu _settings; readonly UiRoot _ui; TogetherScreen _together;
         float _time, _alpha; bool _leaving; int _focus, _dir; Vector2 _mouse; Spring _drop = new Spring(1f), _plate, _pop = new Spring(1f);
 
@@ -34,9 +34,11 @@ namespace Ahoy.UI
             _glyph.Rect.anchorMin = _glyph.Rect.anchorMax = left; _glyph.Rect.pivot = left; _glyph.Rect.anchoredPosition = new Vector2(12f, 0f);
 
             _rows = new[] { Add(0, "Play", Play), _friends = Add(1, "Play together", Friends), Add(2, "Settings", () => _settings.Open()), Add(3, "Quit", PauseMenu.Quit) };
-            Arrange(false);
             _best = Kit.Words("", _menu, Kit.Body, Layout.MenuBest, Kit.Cream, TextAnchor.MiddleCenter, bottom, mid, new Vector2(0f, Layout.MenuBestY));
+            var corner = new Vector2(1f, 0f);
+            _version = Kit.Words("", _root, Kit.Body, 24, Kit.A(Kit.Cream, 0.75f), TextAnchor.LowerRight, corner, corner, new Vector2(-28f, 20f));
             _plate = new Spring(_rows[0].Y);
+            Arrange(false);
         }
 
         Row Add(int i, string word, Action press)
@@ -50,6 +52,7 @@ namespace Ahoy.UI
         void Arrange(bool friends)
         {
             _friends.On = friends; _friends.Rect.gameObject.SetActive(friends);
+            _version.text = "Version " + Release.Number + (friends ? "" : "  -  online not set up");
             float y = Layout.MenuTop + (friends ? Layout.MenuRow : 0f);
             foreach (var r in _rows) { if (!r.On) continue; r.Y = y; r.Rect.anchoredPosition = new Vector2(0f, y); y -= Layout.MenuRow; }
         }
