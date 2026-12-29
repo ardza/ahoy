@@ -14,7 +14,7 @@ namespace Ahoy.AtSea
     {
         public const float NearAt = 270f, DropNearAt = 340f;
 
-        struct Bake : IJob { public int Mesh; public void Execute() => Physics.BakeMesh(Mesh, false); }
+        struct Bake : IJob { public EntityId Mesh; public void Execute() => Physics.BakeMesh(Mesh, false); }
         struct Baking { public JobHandle Job; public Mesh Mesh; public GameObject Go; }
 
         public Find Find { get; private set; }
@@ -80,7 +80,7 @@ namespace Ahoy.AtSea
         void Solidify(MeshData d, Material paint)
         {
             var go = Child("Ground", nearGo.transform); var m = ToMesh(d, madeNear); Show(go, m, paint, ShadowCastingMode.On);
-            baking.Add(new Baking { Go = go, Mesh = m, Job = new Bake { Mesh = m.GetInstanceID() }.Schedule() }); JobHandle.ScheduleBatchedJobs();
+            baking.Add(new Baking { Go = go, Mesh = m, Job = new Bake { Mesh = m.GetEntityId() }.Schedule() }); JobHandle.ScheduleBatchedJobs();
         }
 
         static bool IsPalm(IslandProp p) => p.Name == "isle_palm" || p.Name == "isle_palm_bent";

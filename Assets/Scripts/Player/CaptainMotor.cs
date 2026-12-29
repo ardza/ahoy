@@ -36,7 +36,7 @@ namespace Ahoy
         Mode _mode;
         DeckFooting.State _feet;
         Buoyancy _float;
-        float _coyote, _buffer, _airTime, _noGround, _stumble, _stumbleLength, _wallTimer, _haulCooldown, _yawSpeed;
+        float _coyote, _buffer, _airTime, _noGround, _stumble, _stumbleLength, _wallTimer, _haulCooldown;
         bool _rail; Vector3 _railNormal;
         RaycastHit _ground; bool _hasGround, _touchedSide;
         // Hauling up onto a ledge or the raft
@@ -92,7 +92,7 @@ namespace Ahoy
             Place(pos);
             Yaw = yaw; _t.rotation = Quaternion.Euler(0f, yaw, 0f);
             Velocity = Vector3.zero; _feet = default;
-            _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = _yawSpeed = 0f;
+            _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = 0f;
             _rail = Ducking = OnRaft = _raftHeld = false; _ride = null; Grounded = true; StepLag = Bank = 0f; WaterDepth = -1f;
             ClearNews();
         }

@@ -61,6 +61,7 @@ namespace Ahoy.UI
             var mouse = Mouse.current;
             bool click = mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.visible;
             if (click && RectTransformUtility.RectangleContainsScreenPoint(_mini, mouse.position.ReadValue(), null)) { menu.Open(); return; }
+            click &= RectTransformUtility.RectangleContainsScreenPoint(_start, mouse.position.ReadValue(), null); // a stray click shouldn't set the clock going
             if (Controls.ConfirmDown || click)
             {
                 _leaving = true; _press.Velocity = -9f;
