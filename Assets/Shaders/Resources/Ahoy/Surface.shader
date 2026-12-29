@@ -129,6 +129,7 @@ Shader "Ahoy/Surface"
                 float3 toEye = GetCameraPositionWS() - s.pos;
                 float dist = length(toEye);
                 float3 v = toEye / dist;
+                s.albedo = lerp(s.albedo, AhoyLuma(s.albedo).xxx, 0.72 * _AhoyNight.x);   // paint loses its colour at night
                 AhoyWeather(s, _Porous, _WetResponse, dist);
                 AhoyCalmSparkle(s);
 

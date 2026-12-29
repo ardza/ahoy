@@ -51,7 +51,7 @@ Shader "Ahoy/Rain"
                     float d = length(eye);
                     float3 side = normalize(cross(dir, eye));
                     float width = max(0.0042, d * 0.00072);
-                    world = p + side * (i.uv.x - 0.5) * 2.0 * width + dir * (i.uv.y - 0.5) * (0.42 + 0.25 * seed.z);
+                    world = p + side * (i.uv.x - 0.5) * 2.0 * width + dir * (i.uv.y - 0.5) * (0.42 + 0.25 * seed.z) * (1.0 + 0.9 * _AhoyNight.x);
                     o.look = float2(0, 0.0042 / width * saturate((d - 0.7) * 0.8) * saturate(2.2 - d / 6.0));
                 }
                 else
@@ -110,7 +110,7 @@ Shader "Ahoy/Rain"
                     a = max(a, (1.0 - smoothstep(0.03, 0.10, length(float2(x - lip * 0.7, uv.y - 0.85 * (1.0 - age * age))))) * 0.9);
                 }
                 a *= i.look.y;
-                float3 c = float3(0.58, 0.80, 0.82) * 0.75 + _AhoySunColor.rgb * 0.05 + AHOY_FLASH_COLOR * _AhoyFlash.w;
+                float3 c = lerp(float3(0.58, 0.80, 0.82), 0.78, _AhoyNight.x) * 0.75 * lerp(1.0, 0.28, _AhoyNight.x) + _AhoySunColor.rgb * 0.05 + AHOY_FLASH_COLOR * _AhoyFlash.w;
                 return half4(c * a, a);
             }
             ENDHLSL

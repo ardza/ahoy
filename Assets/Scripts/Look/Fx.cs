@@ -21,6 +21,16 @@ namespace Ahoy
         /// A wave breaking against the hull: taller, mistier, thrown along dir.
         public static void WaveHit(Vector3 pos, Vector3 dir, float size) => Spray(pos, dir.normalized, Mathf.Clamp(size, 0.3f, 3f) * 1.35f, 0.42f);
 
+        /// The top of a wave, torn off and carried away by the wind.
+        internal static void Spindrift(Vector3 pos, Vector3 vel)
+        {
+            if (!_ready) return;
+            for (int i = Count(3f, LookSettings.SprayShare); i > 0; i--)
+                Emit(_mist, pos + Random.insideUnitSphere * 0.6f, vel * Random.Range(0.6f, 1f), Random.Range(0.5f, 1.5f), Random.Range(0.5f, 1.1f), new Color(1f, 1f, 1f, Random.Range(0.16f, 0.4f)));
+            for (int i = Count(4f, LookSettings.SprayShare); i > 0; i--)
+                Emit(_drops, pos + Random.insideUnitSphere * 0.5f, vel * Random.Range(0.8f, 1.3f) + Random.insideUnitSphere * 1.5f, Random.Range(0.02f, 0.05f), Random.Range(0.5f, 1f), new Color(1f, 1f, 1f, 0.6f));
+        }
+
         static void Spray(Vector3 pos, Vector3 dir, float size, float spread)
         {
             if (!_ready) return;
@@ -199,7 +209,7 @@ namespace Ahoy
         internal static void Tick()
         {
             if (!_ready) return;
-            var g = ShipMotion.Gravity;
+            var g = -ShipMotion.WorldUp * ShipMotion.GravityStrength;
             var wind = ShipMotion.WorldToShip * new Vector3(2.6f, 0f, 1.5f) * (0.5f + ShipMotion.Violence);
             Push(_mist, g * 0.22f + wind * 0.8f); Push(_drops, g * 0.62f + wind * 0.2f); Push(_dust, g * 0.02f + wind * 0.15f);
             Push(_smoke, -g * 0.03f + wind * 0.3f); Push(_embers, -g * 0.06f + wind * 1.2f); Push(_chips, g * 0.8f);

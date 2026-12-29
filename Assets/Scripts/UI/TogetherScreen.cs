@@ -134,7 +134,7 @@ namespace Ahoy.UI
                 case Page.Trouble: Set(0, "Try again", () => { if (_typed.Length > 0) Go(Page.Code); else Go(Page.Choose); }); Set(1, "Back", Close); break;
             }
             Listen(p == Page.Code);
-            _title.text = p == Page.Code ? "Type the code" : p == Page.Trouble ? "That didn't work" : "Play together";
+            _title.text = p == Page.Code ? "Type the code" : p == Page.Trouble ? "That didn't work" : "Online";
             if (p == Page.Code) Written(); else { _shownCode = null; Tell(); }
             LayOut(); _selY.Snap(_rows[_focus].Y); _selPop.Velocity += 1.6f; _pop.Snap(0.86f);
         }

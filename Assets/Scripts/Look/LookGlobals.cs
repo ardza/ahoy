@@ -10,7 +10,7 @@ namespace Ahoy
     {
         static readonly int ToShip = Id("ToShip"), ToSea = Id("ToSea"), Waves = Id("Waves"), Sea = Id("Sea"), Up = Id("Up"), Sun = Id("Sun"), SunSea = Id("SunSea"),
             SunColor = Id("SunColor"), Flash = Id("Flash"), State = Id("State"), Lamps = Id("Lamps"), BoxMin = Id("BoxMin"), BoxMax = Id("BoxMax"), Hull = Id("Hull"), Raft = Id("Raft"), RaftAxis = Id("RaftAxis"),
-            Doors = Id("Doors"), Bulkheads = Id("Bulkheads"), Below = Id("Below");
+            Doors = Id("Doors"), Bulkheads = Id("Bulkheads"), Below = Id("Below"), NightId = Id("Night");
         static int Id(string n) => Shader.PropertyToID("_Ahoy" + n);
 
         // ship_hull's outline (tools/art/ship/ship.py, hw/zst/zsn): half width, where the bow curves in, stem and stern at deck height
@@ -24,6 +24,8 @@ namespace Ahoy
         public Color SunLinear { get; private set; }
         public float Storm { get; private set; }
         public float Rain { get; private set; }
+        /// 0 the game's own dusk .. 1 the black storm behind the main menu.
+        public float Night { get; private set; }
         /// Water running over the deck, 0..1.
         public float Sheet { get; private set; }
         /// Eases between 0 in air and 1 under water, for the grade.
@@ -43,10 +45,25 @@ namespace Ahoy
         public void Clear() { _surge = 0f; Under = 0f; EyeDepth = 0f; }
         public void OnHazard(Hazard h) { if (h == Hazard.BigRoll) _surge = 1f; }
 
+        /// No sun: a breath of grey from high on the port bow, just enough to give the hull a shape. When lightning strikes, that
+        /// is the light instead, so the ship stands black against it with bright edges and hard shadows.
+        void NightLight(WeatherSystem weather)
+        {
+            const float Glimmer = 0.20f, Strike = 5.5f;
+            Vector4 f = weather.Flash;
+            float strike = Strike * f.w;
+            var high = new Vector3(-0.45f, 0.75f, 0.50f).normalized;
+            var from = new Vector3(f.x, 0.42f, f.z).normalized;
+            SunDirSea = Vector3.Lerp(SunDirSea, (high * Glimmer + from * strike).normalized, Night).normalized;
+            SunDirShip = ShipMotion.WorldToShip * SunDirSea;
+            SunLinear = Color.Lerp(SunLinear, new Color(0.96f, 0.98f, 1f) * (Glimmer + strike), Night);
+        }
+
         public void Tick(float dt, Camera cam, LampSystem lamps, WeatherSystem weather)
         {
             float time = ShipMotion.SeaTime;
-            Storm = Look.StormOverride ?? ShipMotion.Violence;
+            Night = Mathf.Clamp01(Look.NightOverride ?? 0f);
+            Storm = Mathf.Lerp(Look.StormOverride ?? ShipMotion.Violence, 1f, Night);
             var toShip = Matrix4x4.Rotate(ShipMotion.WorldToShip);
             Shader.SetGlobalMatrix(ToShip, toShip);
             Shader.SetGlobalMatrix(ToSea, toShip.transpose);
@@ -67,12 +84,15 @@ namespace Ahoy
             SunDirShip = ShipMotion.WorldToShip * SunDirSea;
             float bright = Mathf.Lerp(3.3f, 2.5f, Storm) * Mathf.Clamp01(SunDirSea.y * 6f + 0.2f);
             SunLinear = new Color(1f, 0.64f, 0.33f) * bright;
+            if (Night > 0f) NightLight(weather);
+            Shader.SetGlobalVector(NightId, new Vector4(Night, weather.Bolt, 0f, 0f));
             Shader.SetGlobalVector(Sun, SunDirShip);
             Shader.SetGlobalVector(SunSea, SunDirSea);
             Shader.SetGlobalVector(SunColor, SunLinear);
             Shader.SetGlobalVector(Flash, weather.Flash);
 
             Rain = Look.RainOverride ?? Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(-6f, 25f, ShipMotion.Time));
+            Rain = Mathf.Lerp(Rain, 1f, Night);
             _wet = Mathf.MoveTowards(_wet, Mathf.Clamp01(Rain * 1.4f), dt * 0.2f);
             Vector3 up = ShipMotion.WorldUp;
             Shader.SetGlobalVector(Up, new Vector4(up.x, up.y, up.z, _wet));

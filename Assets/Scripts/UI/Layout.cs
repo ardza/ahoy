@@ -77,17 +77,21 @@ namespace Ahoy.UI
         public const float SubtitlePadY = 17f;
 
         // Title
-        public const float LogoWidth = 980f;
-        public const float LogoHeight = 490f;
-        public const float LogoY = 190f;
+        /// The words keep to the left; the ship has the rest. Measured from the left edge to the logo's middle and the menu's.
+        public const float LogoWidth = 860f;
+        public const float LogoHeight = 344f;
+        public const float LogoX = 474f;
+        public const float LogoY = 306f;
+        public const float MenuX = 318f;
         public const float MenuWidth = 420f;
         public const float MenuRow = 84f;
-        public const float MenuTop = 340f;
+        public const float MenuTop = 430f;
         public const float MenuPlate = 78f;
         public const float MenuText = 44f;
+        public const float MenuTextX = 104f;
         public const float MenuGlyph = 54f;
         public const float MenuBest = 26f;
-        public const float MenuBestY = 88f;
+        public const float MenuBestY = 78f;
 
         // Pause menu
         public const float PanelWidth = 760f;

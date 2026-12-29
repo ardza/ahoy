@@ -26,6 +26,7 @@ float4 _AhoyAftHatch;
 float4 _AhoyDoors;          // cabin front z, galley front z, half a door's width, its height
 float4 _AhoyBulkheads;      // berth bulkhead z, half its opening; store bulkhead z, half its opening
 float4 _AhoyBelow;          // top of the bulkhead openings, floor height
+float4 _AhoyNight;          // 0 the game's dusk .. 1 the black storm behind the main menu; is the lightning a bolt 0/1
 float4 _AhoySkyBlend;       // x = blend from _AhoySkyA to _AhoySkyB, y = last mip
 
 TEXTURE2D(_AhoyWaterTex);  SAMPLER(sampler_AhoyWaterTex);
@@ -216,20 +217,22 @@ float4 AhoySkySample(float3 dirSea, float mip)
     float4 b = SAMPLE_TEXTURE2D_LOD(_AhoySkyB, sampler_AhoySkyA, uv, mip);
     return lerp(a, b, _AhoySkyBlend.x);
 }
-static const float3 AHOY_FLASH_COLOR = float3(0.62, 0.86, 1.0);
+#define AHOY_FLASH_COLOR lerp(float3(0.62, 0.86, 1.0), float3(0.95, 0.98, 1.0), _AhoyNight.x)
+// Drains the teal out of a colour for the menu's night, and dims it. Unchanged in the game.
+float3 AhoyDrain(float3 c, float dim) { return lerp(c, AhoyLuma(c) * float3(0.97, 1.0, 1.01) * dim, _AhoyNight.x); }
 
 float3 AhoySkyReflect(float3 dirSea, float rough)
 {
     float4 s = AhoySkySample(dirSea, rough * _AhoySkyBlend.y);
     float closeness = saturate(dot(dirSea, _AhoyFlash.xyz) * 0.5 + 0.5);
-    return s.rgb + AHOY_FLASH_COLOR * (_AhoyFlash.w * (1.0 - s.a * 0.7) * closeness * closeness * 0.4);
+    return s.rgb + AHOY_FLASH_COLOR * (_AhoyFlash.w * (1.0 - s.a * 0.7) * closeness * closeness * lerp(0.4, 0.13, _AhoyNight.x));
 }
 
 // Haze: things far off sink into the colour of the horizon behind them, so nothing ever ends in a hard line.
 float3 AhoyHaze(float3 color, float3 dirSea, float dist)
 {
     float storm = lerp(1.0, 1.5, _AhoySea.z);
-    float amount = 1.0 - exp(-AhoySq(dist * 0.0038 * storm));
+    float amount = 1.0 - exp(-AhoySq(dist * 0.0038 * storm * (1.0 + 0.9 * _AhoyNight.x)));
     float3 h = normalize(float3(dirSea.x, 0.03, dirSea.z));
     return lerp(color, AhoySkyReflect(h, 0.4), amount);
 }

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Ahoy.UI
 {
     /// <summary>
-    /// The main menu: the logo riding a swell over the live scene, and a few things to choose from. Stick, d-pad, arrows or WASD,
+    /// The main menu: the logo riding a swell over the live storm, and a few things to choose from down the left. Stick, d-pad, arrows or WASD,
     /// and mouse. The amber plate shows where you are; a click anywhere else does nothing.
     /// </summary>
     public sealed class TitleScreen
@@ -21,20 +21,22 @@ namespace Ahoy.UI
         {
             _ui = ui; _root = Kit.Fill("Title", ui.Canvas); _group = Kit.Group(_root, 0f);
             var mid = new Vector2(0.5f, 0.5f); var bottom = new Vector2(0.5f, 0f); var left = new Vector2(0f, 0.5f);
-            _logo = Kit.Box("Logo", _root, mid, mid, new Vector2(0f, Layout.LogoY), new Vector2(Layout.LogoWidth, Layout.LogoHeight));
+            // Dark behind the words, so that they hold when the whole sky goes white.
+            Kit.Pic("soft", _root, left, mid, new Vector2(Layout.LogoX, Layout.LogoY), new Vector2(1500f, 760f), Kit.A(Kit.Hex("070809"), 0.55f));
+            _logo = Kit.Box("Logo", _root, left, mid, new Vector2(Layout.LogoX, Layout.LogoY), new Vector2(Layout.LogoWidth, Layout.LogoHeight));
             var tex = Resources.Load<Texture2D>("UI/logo");
             if (tex != null) { var raw = _logo.gameObject.AddComponent<RawImage>(); raw.texture = tex; raw.raycastTarget = false; }
 
-            _menu = Kit.Box("Menu", _root, bottom, bottom, Vector2.zero, new Vector2(Layout.MenuWidth, Layout.MenuTop));
-            Kit.Pic("soft", _menu, bottom, mid, new Vector2(0f, Layout.MenuTop - Layout.MenuRow), new Vector2(1300f, 620f), Kit.A(Kit.Hex("0a1620"), 0.6f));
+            _menu = Kit.Box("Menu", _root, Vector2.zero, bottom, new Vector2(Layout.MenuX, 0f), new Vector2(Layout.MenuWidth, Layout.MenuTop));
+            Kit.Pic("soft", _menu, bottom, mid, new Vector2(0f, Layout.MenuTop - Layout.MenuRow), new Vector2(1100f, 900f), Kit.A(Kit.Hex("070809"), 0.72f));
             _select = Kit.Box("Here", _menu, bottom, mid, Vector2.zero, new Vector2(Layout.MenuWidth, Layout.MenuPlate));
             _glow = Kit.Pic("soft", _select, Vector2.zero, new Vector2(Layout.MenuWidth * 1.5f, 200f), Kit.A(Kit.Amber, 0.3f));
             Kit.Plate("select", _select, Layout.MenuPlate);
             _glyph = new GlyphView(_select, Layout.MenuGlyph);
             _glyph.Rect.anchorMin = _glyph.Rect.anchorMax = left; _glyph.Rect.pivot = left; _glyph.Rect.anchoredPosition = new Vector2(12f, 0f);
 
-            _rows = new[] { Add(0, "Play", Play), _friends = Add(1, "Play together", Friends), Add(2, "Settings", () => _settings.Open()), Add(3, "Quit", PauseMenu.Quit) };
-            _best = Kit.Words("", _menu, Kit.Body, Layout.MenuBest, Kit.Cream, TextAnchor.MiddleCenter, bottom, mid, new Vector2(0f, Layout.MenuBestY));
+            _rows = new[] { Add(0, "Play", Play), _friends = Add(1, "Online", Friends), Add(2, "Settings", () => _settings.Open()), Add(3, "Quit", PauseMenu.Quit) };
+            _best = Kit.Words("", _menu, Kit.Body, Layout.MenuBest, Kit.Cream, TextAnchor.MiddleLeft, Vector2.zero, left, new Vector2(Layout.MenuTextX, Layout.MenuBestY));
             var corner = new Vector2(1f, 0f);
             _version = Kit.Words("", _root, Kit.Body, 24, Kit.A(Kit.Cream, 0.75f), TextAnchor.LowerRight, corner, corner, new Vector2(-28f, 20f));
             _plate = new Spring(_rows[0].Y);
@@ -45,10 +47,10 @@ namespace Ahoy.UI
         {
             var bottom = new Vector2(0.5f, 0f); var mid = new Vector2(0.5f, 0.5f); float y = Layout.MenuTop - i * Layout.MenuRow;
             var rect = Kit.Box(word, _menu, bottom, mid, new Vector2(0f, y), new Vector2(Layout.MenuWidth, Layout.MenuRow));
-            return new Row { Rect = rect, Y = y, Press = press, Text = Kit.Words(word, rect, Kit.Display, Layout.MenuText, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, new Vector2(0f, 2f), false) };
+            return new Row { Rect = rect, Y = y, Press = press, Text = Kit.Words(word, rect, Kit.Display, Layout.MenuText, Kit.Cream, TextAnchor.MiddleLeft, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(Layout.MenuTextX, 2f), false) };
         }
 
-        /// "Play together" is only there when it can work. Without it the menu sits exactly where it always has.
+        /// "Online" is only there when it can work. Without it the menu sits exactly where it always has.
         void Arrange(bool friends)
         {
             _friends.On = friends; _friends.Rect.gameObject.SetActive(friends);
@@ -92,9 +94,9 @@ namespace Ahoy.UI
             _time += dt;
 
             float drop = _drop.Step(0f, 0.85f, 0.55f, dt), swell = Mathf.Sin(_time * 1.1f);
-            _logo.anchoredPosition = new Vector2(0f, Layout.LogoY + drop * 700f + swell * 7f);
+            _logo.anchoredPosition = new Vector2(Layout.LogoX, Layout.LogoY + drop * 700f + swell * 7f);
             _logo.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_time * 0.8f + 0.6f) * 1.3f - drop * 9f);
-            _menu.anchoredPosition = new Vector2(0f, Mathf.Lerp(-_rows[0].Y - 80f, 0f, Ease.Out((_time - 0.5f) / 0.6f)));
+            _menu.anchoredPosition = new Vector2(Layout.MenuX, Mathf.Lerp(-_rows[0].Y - 80f, 0f, Ease.Out((_time - 0.5f) / 0.6f)));
 
             if (on && listen && !busy && !_leaving && _time > 0.6f) Drive();
 

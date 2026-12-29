@@ -414,6 +414,7 @@ namespace Ahoy
 
         void Move(float dt)
         {
+            ShipMotion.Gale = Run.State == RunState.Title ? 1f : 0f; // the storm behind the menu
             ShipMotion.Tick(_motion, _variant.List, _variant.Trim);
             Physics.gravity = ShipMotion.Gravity;
         }

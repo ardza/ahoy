@@ -85,8 +85,9 @@ Shader "Ahoy/Particle"
                 float3 sky = AhoySkySample(float3(nSea.x * 0.5, 1.0, nSea.z * 0.5), _AhoySkyBlend.y - 1.5).rgb;
                 float3 light = lerp(sky * (2.1 + nSea.y * 0.9) + 0.03, float3(0.16, 0.085, 0.035) * AhoyLampLevel(i.positionWS) + 0.02, indoors);
                 float back = pow(saturate(dot(-v, _AhoySun.xyz)), 4.0) * _SunThrough;
-                light += _AhoySunColor.rgb * (saturate(dot(nW, _AhoySun.xyz) * 0.6 + 0.4) * 0.30 + back * 0.6 * (1.0 - a * 0.5)) * (1.0 - indoors);
-                light += AHOY_FLASH_COLOR * _AhoyFlash.w * 0.6 * (1.0 - indoors);
+                light += _AhoySunColor.rgb * (saturate(dot(nW, _AhoySun.xyz) * 0.6 + 0.4) * 0.30 + back * 0.6 * (1.0 - a * 0.5)) * (1.0 - indoors) * (1.0 - 0.6 * _AhoyNight.x);
+                light += 0.05 * _AhoyNight.x * (1.0 - indoors);
+                light += AHOY_FLASH_COLOR * _AhoyFlash.w * lerp(0.6, 0.25, _AhoyNight.x) * (1.0 - indoors);
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;

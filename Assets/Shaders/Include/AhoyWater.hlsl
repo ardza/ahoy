@@ -55,13 +55,25 @@ AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
 
     float t = _AhoySea.w;
     float3 n = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 9.0 + float2(t * 0.03, -t * 0.02)).rgb;
-    float foam = AhoyRibbons(xz, w, crest, dist);
+    float foam = AhoyRibbons(xz, w, crest, dist) * lerp(1.0, 0.45, _AhoyNight.x);
     float soft = 0;
 
     // Rounded white lip where a big wave is about to topple.
     float lip = smoothstep(0.86, 0.98, crest + (n.b - 0.5) * 0.12) * (0.25 + 0.75 * _AhoySea.z);
     foam = max(foam, smoothstep(0.42, 0.60, lip * (0.45 + n.g * 0.75)));
     soft = max(soft, lip * 0.55);
+    // The menu's gale: whole crests torn white, and spume drawn out in streaks down the wind.
+    [branch] if (_AhoyNight.x > 0.0)
+    {
+        float2 q = float2(dot(xz, float2(0.83, 0.55)), dot(xz, float2(-0.55, 0.83)));
+        float3 torn = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, float2(q.x / 11.0 - t * 0.16, q.y / 3.4)).rgb;
+        float3 rag = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, q / 2.6 - float2(t * 0.5, 0)).rgb;
+        float top = smoothstep(0.66, 0.96, crest + (torn.b - 0.5) * 0.34);
+        float white = smoothstep(0.52, 0.74, top * (0.20 + torn.g * 0.62 + rag.g * 0.62)) * lerp(0.45, 1.0, smoothstep(0.35, 0.65, rag.g));
+        float streak = smoothstep(0.80, 0.97, torn.r) * smoothstep(0.25, 0.75, crest) * 0.55;
+        foam = max(foam, max(white, streak) * _AhoyNight.x);
+        soft = max(soft, top * 0.35 * _AhoyNight.x);
+    }
 
     // Around the hull and the raft: a solid scalloped edge, then rings that slide outwards.
     // (water that has come over the rail counts its distance inwards, so the deck gets a foam edge, not a white sheet)
@@ -107,7 +119,7 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
     float3 thin = float3(0.022, 0.560, 0.500);
     float up = s.crest * s.crest;
     float3 ambient = AhoySkySample(float3(n.x, 1.0, n.z) * float3(0.4, 1.0, 0.4), _AhoySkyBlend.y - 1.5).rgb;
-    float ambientL = AhoyLuma(ambient) * 3.6 + 0.30;
+    float ambientL = AhoyLuma(ambient) * 3.6 + lerp(0.30, 0.02, _AhoyNight.x);
     float3 body = lerp(deep, mid, smoothstep(0.15, 0.85, s.crest)) * ambientL;
     // light through the crest, strongest looking towards the sun, and on faces turned to the eye
     float back = pow(saturate(dot(-v, normalize(float3(sun.x, 0.05, sun.z))) * 0.5 + 0.5), 3.0);
@@ -116,10 +128,11 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
     body += thin * glow * (0.55 * ambientL + AhoyLuma(sunCol) * 0.20);
     body += thin * s.soft * 0.42 * ambientL;
     body += AHOY_FLASH_COLOR * _AhoyFlash.w * (0.02 + 0.10 * up) * float3(0.3, 1.0, 1.0);
+    body = AhoyDrain(body, 0.75);
 
     // Looking down into it: things close under the surface show, tinted, then sink into the body colour.
     float3 trans = exp(-max(thick, 0.0) * float3(1.55, 0.36, 0.30) * (1.0 + s.soft * 2.0));
-    float3 col = lerp(body, behind * float3(0.70, 0.98, 1.0), trans);
+    float3 col = lerp(body, behind * lerp(float3(0.70, 0.98, 1.0), 0.8, _AhoyNight.x), trans);
 
     float f = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
     f *= lerp(1.0, 0.62, saturate(dist / 220.0));      // rough distant water never becomes a mirror
@@ -129,7 +142,7 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
     sky /= 1.0 + AhoyLuma(sky) * 0.45;                 // the sun's glow must not bleach a whole wave face
     // the sun itself comes from the highlight below, which stays smooth where the map would show its texels
     sky *= lerp(1.0, 0.22, smoothstep(0.90, 0.985, dot(normalize(r), sun)));
-    col = lerp(col, sky * float3(0.86, 0.97, 1.0), f);
+    col = lerp(col, sky * lerp(float3(0.86, 0.97, 1.0), 1.0, _AhoyNight.x), f);
 
     float3 h = normalize(sun + v);
     float rough = lerp(0.125, 0.32, saturate(dist / 120.0));
@@ -139,7 +152,7 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
 
     // Foam is a matt, slightly rounded skin lit by sun and sky.
     float wrap = saturate(dot(s.normal, sun) * 0.7 + 0.35);
-    float3 foamCol = float3(0.80, 0.93, 0.92) * (ambient * 1.7 + 0.10 + sunCol * 0.26 * wrap * lerp(0.35, 1.0, shadow)) + AHOY_FLASH_COLOR * _AhoyFlash.w * 0.35;
+    float3 foamCol = lerp(float3(0.80, 0.93, 0.92), 0.92, _AhoyNight.x) * (ambient * 1.7 + lerp(0.10, 0.035, _AhoyNight.x) + sunCol * 0.26 * wrap * lerp(0.35, 1.0, shadow)) + AHOY_FLASH_COLOR * _AhoyFlash.w * lerp(0.35, 0.16, _AhoyNight.x);
     foamCol += lamps * 0.6;
     col = lerp(col, foamCol, s.foam * 0.92);
     return col;

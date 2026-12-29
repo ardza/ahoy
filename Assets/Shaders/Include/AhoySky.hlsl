@@ -47,8 +47,46 @@ float AhoyCloudShape(float3 p, float open, float detail)
     return saturate(d * 2.4);
 }
 
+// The black storm behind the main menu: a low ceiling of torn cloud tearing past, charcoal and slate, with one dirty paler
+// rift low down behind the ship so that she stands out against it. Cheap enough to draw per pixel, so it stays sharp and fast.
+// x = brightness of the cloud, y = how thick it is (thin places light up in a flash)
+float2 AhoyNightCloud(float3 d)
+{
+    float t = _AhoySea.w;
+    float up = max(d.y, 0.0) + 0.13;
+    float2 p = d.xz / up;
+    float2 wind = float2(0.83, 0.55);
+    float2 q = p * 0.085 + wind * t * 0.0125;
+    float2 bend = SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, q * 0.55 + 0.3, 0).rg - 0.5;
+    float big = SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, q + bend * 0.22, 0).r;
+    float heap = SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, q * 2.3 + bend * 0.35 + wind * t * 0.010, 0).g;
+    // ragged scud underneath, faster
+    float2 s = float2(dot(p, wind), dot(p, float2(-wind.y, wind.x)));
+    float scud = SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, float2(s.x * 0.10, s.y * 0.27) + float2(t * 0.052, 0) + bend * 0.12, 0).r;
+    float thick = saturate(big * 0.75 + heap * 0.45 - 0.12);
+    float under = smoothstep(0.42, 0.72, scud);
+    float light = pow(saturate(1.15 - thick), 1.6) * lerp(1.0, 0.30, under);
+    return float2(light, saturate(thick * 0.75 + under * 0.55));
+}
+
+float3 AhoyNightSky(float3 d)
+{
+    float2 c = AhoyNightCloud(d);
+    float y = max(d.y, 0.0);
+    float behind = saturate(dot(normalize(d.xz + 1e-4), float2(0.80, -0.60)) * 0.5 + 0.5);
+    float low = exp(-y * 4.6);
+    float3 col = float3(0.94, 0.97, 1.0) * (0.0045 + 0.058 * c.x * (0.35 + 0.65 * exp(-y * 1.3)));
+    float rift = low * pow(behind, 7.0) * (0.35 + 1.1 * c.x);
+    col += float3(0.118, 0.128, 0.110) * rift;
+    // sheets of rain hanging out of it
+    float veil = SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, float2(atan2(d.z, d.x) * 1.3 + y * 0.9 + _AhoySea.w * 0.008, y * 0.12), 0).r;
+    col *= 1.0 - 0.55 * smoothstep(0.45, 0.75, veil) * low;
+    return col;
+}
+
 float4 AhoyPaintSky(float3 d, float3 sun, float violence)
 {
+    [branch] if (_AhoyNight.x > 0.9) return float4(AhoyNightSky(d), 0.0);
     float3 sky = AhoyClearSky(d, sun);
     float2 az = normalize(d.xz + 1e-4);
     float toward = saturate(dot(az, normalize(sun.xz)) * 0.5 + 0.5);
@@ -134,9 +172,57 @@ float AhoyBolt(float2 p, float seed)
     return glow;
 }
 
+// The menu's bolt: from the ceiling to the sea, thin and white, with forks that die out.
+float AhoyNightBolt(float2 p, float seed)
+{
+    float glow = 0;
+    [loop] for (int b = 0; b < 4; b++)
+    {
+        float2 h = AhoyHash2(float2(b * 5.3 + 1.0, seed));
+        float start = b == 0 ? 1.1 : 0.62 - 0.15 * b + 0.08 * h.x;
+        float end = b == 0 ? 0.0 : start - 0.13 - 0.10 * h.y;
+        float lean = b == 0 ? 0.0 : (b % 2 == 0 ? -0.75 : 0.65) * (0.6 + h.y);
+        float y = clamp(p.y, end, start);
+        float x = 0, a = 0.075, f = 5.0;
+        for (int o = 0; o < 5; o++)
+        {
+            float k = (1.1 - y) * f + seed * 7.13 + o * 3.1;
+            float i = floor(k);
+            // forks leave the trunk where they start, then wander on their own
+            float own = o > 1 ? b * 11.0 : 0.0;
+            x += a * (lerp(AhoyHash2(float2(i, seed + own)).x, AhoyHash2(float2(i + 1.0, seed + own)).x, frac(k)) - 0.5) * 2.0;
+            a *= 0.52; f *= 2.05;
+        }
+        x += lean * (start - y);
+        float d = length(p - float2(x, y));
+        float thin = b == 0 ? 1.0 : 0.55 * saturate((y - end) / 0.12 + 0.15);
+        float w = b == 0 ? 0.0016 : 0.0010;
+        glow += thin * (smoothstep(w * 1.9, w * 0.6, d) * 5.0 + 0.0011 / (d + 0.0022) + 0.018 * exp(-d * 13.0));
+    }
+    return glow;
+}
+
+float3 AhoyNightView(float3 d)
+{
+    float3 c = AhoyNightSky(d);
+    [branch] if (_AhoyFlash.w > 0.001)
+    {
+        float3 f = _AhoyFlash.xyz;
+        float2 cloud = AhoyNightCloud(d);
+        float near = saturate(dot(normalize(float3(d.x, d.y * 0.55, d.z)), f));
+        // the cloud lights up from inside, its thick parts staying dark
+        float lit = (0.05 + 0.24 * pow(near, 5.0) + 0.55 * pow(near, 26.0)) * (0.16 + 1.25 * pow(1.0 - cloud.y, 1.3));
+        c += AHOY_FLASH_COLOR * _AhoyFlash.w * lit;
+        float side = dot(d.xz, normalize(float2(-f.z, f.x)));
+        if (near > 0.4 && _AhoyNight.y > 0.5) c += float3(1.0, 1.0, 1.02) * AhoyNightBolt(float2(side, d.y), floor(f.x * 397.0)) * saturate(_AhoyFlash.w * 2.2) * step(0.0, d.y);
+    }
+    return c;
+}
+
 // What the camera sees when it looks at the sky. dirSea is normalised.
 float3 AhoySkyView(float3 d)
 {
+    [branch] if (_AhoyNight.x > 0.9) return AhoyNightView(d);
     float4 s = AhoySkySample(d, 0);
     float3 c = s.rgb;
     float g = dot(d, _AhoySunSea.xyz);

@@ -11,7 +11,7 @@ Two people, online, on two PCs. Made for friends who know each other: no strange
 
 ## Getting together
 
-Main menu: Play, Play together, Settings, Quit. Play together: Host, or Join.
+Main menu: Play, Online, Settings, Quit. Online: Host, or Join.
 - Host shows a short code. The other types it (keyboard, paste, or picking letters with the controller). When both are in, the host starts.
 - Plain messages when it can't connect: wrong code, no internet, already full, different version of the game. Always a way back.
 - A hidden direct connection by address (command line, and an editor menu) lets two copies on one PC or one home network be tested without any service.

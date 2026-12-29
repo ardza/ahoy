@@ -16,7 +16,7 @@ namespace Ahoy.UI
 
         readonly Transform _t;
         Camera _borrowed; float _time; Vector3 _centre; bool _fresh = true; bool _haul, _lost;
-        Vector3 _up = Vector3.up;
+        Vector3 _up = Vector3.up; float _heave;
 
         public StageCamera(Transform parent)
         {
@@ -32,6 +32,10 @@ namespace Ahoy.UI
             bool on = s == RunState.Title || s == RunState.Haul;
             if (on) { _haul = s == RunState.Haul; _lost = _haul && !HaulResult.Survived; _time = 0f; _fresh = true; Closeness = 0f; Active = true; }
             else if (Active) Release();
+            bool title = s == RunState.Title;
+            if (title == Look.NightOverride.HasValue) return;
+            Look.NightOverride = title ? 1f : (float?)null; // the storm the menu lives in, and only the menu
+            Look.Cut();
         }
 
         void Release()
@@ -65,19 +69,21 @@ namespace Ahoy.UI
             if (!Active) return;
             Borrow();
             _time += dt;
-            _up = _fresh ? ShipMotion.WorldUp : Vector3.Slerp(_up, ShipMotion.WorldUp, 1f - Mathf.Exp(-6f * dt));
-            if (_lost) Lost(dt); else if (_haul) Haul(dt); else Title();
+            _up = _fresh || ShipMotion.Gale > 0f ? ShipMotion.WorldUp : Vector3.Slerp(_up, ShipMotion.WorldUp, 1f - Mathf.Exp(-6f * dt));
+            if (_lost) Lost(dt); else if (_haul) Haul(dt); else Title(dt);
             _fresh = false;
         }
 
-        /// Far off the port bow, drifting, with the ship low in frame so the logo has the sky.
-        void Title()
+        /// Low in the waves off the port bow, looking up at her as she's thrown about. Fixed to the sea and not the ship, so it is the
+        /// ship that moves; the eye rides the swell, a little behind it.
+        void Title(float dt)
         {
-            float a = (-128f + 24f * Mathf.Sin(_time * 0.075f)) * Mathf.Deg2Rad;
-            var flat = new Vector3(Mathf.Sin(a), 0f, -Mathf.Cos(a));
-            var pos = flat * 27f + _up * 5.5f;
-            var look = new Vector3(0f, 0f, 0f) + _up * 7.2f;
-            Place(pos, look, 40f);
+            float x = -10.5f + 1.1f * Mathf.Sin(_time * 0.11f), z = 20.5f + 0.8f * Mathf.Sin(_time * 0.083f + 1f);
+            float swell = ShipMotion.WaveHeight(x, z, ShipMotion.SeaTime);
+            _heave = _fresh ? swell : Mathf.Lerp(_heave, swell, 1f - Mathf.Exp(-3f * dt));
+            var eye = new Vector3(x, ShipMotion.SeaLevel + 3.1f + 0.7f * _heave, z);
+            var look = new Vector3(4.2f, 4.3f + 0.25f * _heave + 0.15f * Mathf.Sin(_time * 0.9f), 6f);
+            Place(ShipMotion.WorldToShipPoint(eye), ShipMotion.WorldToShipPoint(look), 50f);
         }
 
         /// Swings to and fro on the seaward side of the raft, so the wreck is always behind it and never in the way.

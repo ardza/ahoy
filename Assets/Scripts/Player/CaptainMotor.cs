@@ -135,7 +135,7 @@ namespace Ahoy
             _buffer = o.JumpDown ? JumpBuffer : _buffer - dt;
             _noGround -= dt; _haulCooldown -= dt; _offRaft -= dt;
             _stumble = Mathf.Max(0f, _stumble - dt);
-            WaterDepth = ShipProbe.Depth(_t.position);
+            WaterDepth = ShipMotion.Gale > 0f ? -1f : ShipProbe.Depth(_t.position); // behind the menu the captain keeps their feet
 
             if (_mode == Mode.Haul) { TickHaul(dt); Remember(); return; }
 
@@ -215,7 +215,7 @@ namespace Ahoy
                 {
                     Stick = wish, Speed = Ducking ? speed * 0.4f : speed,
                     // The raft floats level, so there is no slope on it.
-                    WorldUpFlat = OnRaft ? Vector2.zero : new Vector2(up.x, up.z),
+                    WorldUpFlat = OnRaft || ShipMotion.Gale > 0f ? Vector2.zero : new Vector2(up.x, up.z),
                     Gravity = ShipMotion.GravityStrength, Burden = o.Burden,
                     Wet = Mathf.Clamp01(WaterDepth * 4f + 0.4f), GoodGrip = stairs, Ducking = Ducking,
                 };

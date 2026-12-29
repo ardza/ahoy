@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Ahoy
 {
@@ -12,6 +13,8 @@ namespace Ahoy
 
         readonly Lamp[] _lamps;
         readonly float[] _level = { 1f, 1f, 1f }, _goal = { 1f, 1f, 1f };
+        readonly Light _bow;
+        readonly Transform _bowHook;
         float _gutter;
 
         /// Cabin, galley, hold, 0..1.
@@ -30,7 +33,15 @@ namespace Ahoy
                 Point(parent, "Door lamp port", 0, new Vector3(-1.15f, 1.95f, cabin + 0.45f), 5f, 4f),
                 Point(parent, "Door lamp starboard", 0, new Vector3(1.15f, 1.95f, cabin + 0.45f), 5f, 4f),
                 Spot(parent, "Galley spill", 1, new Vector3(0f, 1.6f, galley + 1.2f), new Vector3(0f, -0.25f, -1f), 80f, 8f, 12f, false),
+                // only lit for the main menu: it hangs from the bowsprit and shows the bow against the black
+                Point(parent, "Bow lantern", 1, new Vector3(0f, 3.25f, 15.9f), 11f, 12f),
             };
+            _bow = _lamps[_lamps.Length - 1].Light;
+            _bowHook = new GameObject("Bow lantern hook").transform;
+            _bowHook.SetParent(parent, false);
+            _bowHook.position = new Vector3(0f, 3.95f, 15.9f);
+            _bow.transform.SetParent(_bowHook, true);
+            _bowHook.gameObject.SetActive(false);
         }
 
         static Lamp Make(Transform parent, string name, int room, Vector3 at, float range, float power)
@@ -65,6 +76,20 @@ namespace Ahoy
             return lamp;
         }
 
+        /// Made the first time it's wanted, swings with the ship, and is put away as soon as the menu is.
+        void HangBow()
+        {
+            bool night = Look.NightOverride > 0.5f;
+            if (night && _bowHook.childCount < 2)
+            {
+                var body = Art.Spawn("prop_lantern", _bowHook, new Vector3(0.24f, 0.4f, 0.24f), new Color(1f, 0.7f, 0.3f), new Vector3(0f, -0.3f, 0f));
+                if (body != null) body.transform.localScale *= 1.8f;
+                foreach (var r in _bowHook.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+            if (_bowHook.gameObject.activeSelf != night) _bowHook.gameObject.SetActive(night);
+            if (night) _bowHook.rotation = Quaternion.FromToRotation(Vector3.up, ShipMotion.WorldUp);
+        }
+
         public void Clear()
         {
             for (int i = 0; i < 3; i++) _level[i] = _goal[i] = 1f;
@@ -80,6 +105,7 @@ namespace Ahoy
 
         public void Tick(float dt)
         {
+            HangBow();
             float time = Time.time;
             _gutter = Mathf.Max(0f, _gutter - dt);
             for (int i = 0; i < 3; i++) _level[i] = Mathf.MoveTowards(_level[i], _goal[i], dt * 0.9f);

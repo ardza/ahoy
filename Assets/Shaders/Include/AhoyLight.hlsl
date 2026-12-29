@@ -138,14 +138,14 @@ float3 AhoyAmbient(AhoySurf s, float3 v, float ao)
     float lod = _AhoySkyBlend.y;
     float3 sky = AhoySkySample(float3(n.x, abs(n.y) + 0.25, n.z), lod - 1.2).rgb;
     float3 zen = AhoySkySample(float3(0, 1, 0), lod - 1.0).rgb;
-    float3 sea = float3(0.012, 0.085, 0.100);
+    float3 sea = AhoyDrain(float3(0.012, 0.085, 0.100), 0.16);
     float3 outside = lerp(sea, lerp(sky, zen, 0.35) * 1.25, smoothstep(0.05, 0.95, top));
     // sun-warmed deck and sails throwing light back up
     outside += _AhoySunColor.rgb * float3(0.055, 0.034, 0.020) * (1.0 - top) + _AhoySunColor.rgb * 0.018;
     float close = saturate(dot(n, _AhoyFlash.xyz) * 0.5 + 0.5);
-    outside += AHOY_FLASH_COLOR * _AhoyFlash.w * close * 0.28;
+    outside += AHOY_FLASH_COLOR * _AhoyFlash.w * close * lerp(0.28, 0.10, _AhoyNight.x);
     float lamp = AhoyLampLevel(s.pos);
-    float3 room = lerp(float3(0.014, 0.040, 0.052), float3(0.160, 0.082, 0.032), lamp) * (0.7 + 0.5 * top);
+    float3 room = lerp(AhoyDrain(float3(0.014, 0.040, 0.052), 0.5), float3(0.160, 0.082, 0.032), lamp) * (0.7 + 0.5 * top);
     float3 amb = lerp(outside, room, s.indoors);
     // creases go warm and dark, not grey
     float o = saturate(ao);
@@ -174,7 +174,7 @@ float3 AhoyRoomGlow(float3 col, float3 pos, float3 eye)
     float outside = 1.0 - AhoyIndoors(eye);
     float cabin = saturate((_AhoyBoxMax[0].z - pos.z) * 4.0) * (1.0 - exp((pos.z - _AhoyBoxMax[0].z) * 0.42));
     float galley = saturate((pos.z - _AhoyBoxMin[1].z) * 4.0) * (1.0 - exp((_AhoyBoxMin[1].z - pos.z) * 0.42));
-    float amount = (pos.y > 0.0 ? max(cabin * _AhoyLamps.x, galley * _AhoyLamps.y) : 0.0) * outside;
+    float amount = (pos.y > lerp(0.0, 0.25, _AhoyNight.x) ? max(cabin * _AhoyLamps.x, galley * _AhoyLamps.y * (1.0 - 0.85 * step(0.9, _AhoyNight.x))) : 0.0) * outside;
     return lerp(col, float3(1.75, 0.92, 0.30), amount * 0.75);
 }
 #endif

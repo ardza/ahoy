@@ -13,11 +13,15 @@ namespace Ahoy
         // points along each side of the ship, just below the rail, where waves break
         readonly Vector3[] _probes = new Vector3[18];
         readonly float[] _last = new float[18], _rest = new float[18];
-        float _nextFlash = 6f, _flash, _flashPeak, _flashAge = 99f, _thunderIn = -1f, _raftRest, _emberDebt, _bubbleDebt, _eyeWas;
+        float _nextFlash = 6f, _flash, _flashPeak, _flashAge = 99f, _thunderIn = -1f, _raftRest, _emberDebt, _bubbleDebt, _eyeWas, _burst, _blow;
+        bool _night;
         Vector3 _flashDir = Vector3.forward, _thunderAt;
 
         /// Direction in sea space and strength, for the shaders.
         public Vector4 Flash => new Vector4(_flashDir.x, _flashDir.y, _flashDir.z, _flash);
+
+        /// 1 while the lightning in the sky shows as a bolt, not only as lit cloud.
+        public float Bolt { get; private set; }
 
         public WeatherSystem(Transform parent)
         {
@@ -80,17 +84,26 @@ namespace Ahoy
         {
             // Mostly on the dark side of the sky, away from the sun.
             float a = Random.Range(-70f, 100f) * Mathf.Deg2Rad;
+            if (_night)
+            {
+                // Behind the ship as the menu's camera sees her, clear of the words. About two in three show the bolt itself.
+                a = Random.Range(30f, 66f) * Mathf.Deg2Rad;
+                Bolt = Random.value < 0.65f ? 1f : 0f;
+            }
             _flashDir = new Vector3(Mathf.Cos(a), 0.22f, -Mathf.Sin(a)).normalized;
             _flashAge = 0f;
             _flashPeak = strength;
             _thunderIn = Random.Range(0.35f, 1.6f);
             _thunderAt = ShipMotion.WorldToShip * (_flashDir * 60f);
             _nextFlash = Mathf.Lerp(13f, 5f, ShipMotion.Violence) * Random.Range(0.7f, 1.4f);
+            if (_night) _nextFlash = Random.Range(2.2f, 4.8f); // each strike flickers three times, so never more than three in a second
             Look.RaiseLightning(ShipMotion.WorldToShip * _flashDir, strength);
         }
 
         public void TickLightning(float dt)
         {
+            bool night = Look.NightOverride > 0.5f;
+            if (night != _night) { _night = night; _flash = 0f; _flashAge = 99f; Bolt = 0f; _nextFlash = night ? 1.6f : Random.Range(3f, 7f); }
             if ((_nextFlash -= dt) <= 0f && (Look.StormOverride ?? ShipMotion.Violence) > 0.3f) Strike(Random.Range(0.55f, 1f));
             _flashAge += dt;
             // Two or three stutters then a fade. The calm option swells and fades once instead, never brighter than a third.
@@ -106,12 +119,40 @@ namespace Ahoy
             if (_thunderIn > 0f && (_thunderIn -= dt) <= 0f) Sfx.PlayAt("thunder", _thunderAt, 0.8f);
         }
 
+        /// The gale behind the menu: seas bursting over the bow, and the tops of the waves torn off by the wind.
+        void Batter(float dt, Camera cam)
+        {
+            var up = ShipMotion.WorldUp;
+            var wind = ShipMotion.WorldToShip * new Vector3(0.83f, 0f, 0.55f);
+            _burst -= dt;
+            if (_burst <= 0f && ShipMotion.SeaDepth(new Vector3(0f, -2.6f, 12.8f)) > 0f)
+            {
+                _burst = Random.Range(1.5f, 2.6f);
+                for (int i = 0; i < 5; i++)
+                {
+                    float side = i % 2 == 0 ? -1f : 1f, z = 13.4f - i * 0.9f;
+                    var at = ShipMotion.SeaPoint(new Vector3(side * (0.5f + i * 0.55f), 0f, z));
+                    Fx.WaveHit(at, up * 1.5f + new Vector3(side * 0.35f, 0f, 0.3f) + wind * 0.2f, Random.Range(1.9f, 2.7f));
+                }
+                Sfx.PlayAt("wave_hit", new Vector3(0f, 0f, 13f), 0.55f);
+            }
+            if (cam == null) return;
+            for (_blow += dt * 26f; _blow > 1f; _blow -= 1f)
+            {
+                var eye = cam.transform;
+                var at = eye.position + eye.forward * Random.Range(7f, 42f) + eye.right * Random.Range(-24f, 24f);
+                var w = ShipMotion.ShipToWorld(at);
+                if (ShipMotion.WaveHeight(w.x, w.z, ShipMotion.SeaTime) < 0.55f || ShipSolids.OverHull(at, 1f)) continue;
+                Fx.Spindrift(ShipMotion.SeaPoint(at), wind * Random.Range(6f, 11f) + up * Random.Range(0.8f, 2.4f));
+            }
+        }
+
         public void Tick(float dt, Camera cam, LookGlobals g)
         {
             _rain.SetActive(g.Rain > 0.01f);
             float share = g.Rain * LookSettings.RainShare;
             Shader.SetGlobalVector(Amount, new Vector4(share, share * Mathf.Clamp01(g.Rain)));
-            Shader.SetGlobalVector(Wind, new Vector4(Mathf.Lerp(3f, 9f, g.Storm), -17f, Mathf.Lerp(2f, 5f, g.Storm)));
+            Shader.SetGlobalVector(Wind, new Vector4(Mathf.Lerp(Mathf.Lerp(3f, 9f, g.Storm), 15f, g.Night), -17f, Mathf.Lerp(Mathf.Lerp(2f, 5f, g.Storm), 10f, g.Night)));
             Shader.SetGlobalVector(Decks, new Vector4(ShipLayout.DeckAft, ShipLayout.DeckFore, ShipLayout.QuarterdeckY, ShipLayout.ForedeckY));
             var h = ShipLayout.Hatch;
             Shader.SetGlobalVector(Hatch, new Vector4(h.xMin, h.yMin, h.xMax, h.yMax));
@@ -143,6 +184,8 @@ namespace Ahoy
                 Fx.WaveHit(hit, (up * 1.25f - outward * 0.32f).normalized, Mathf.Clamp(speed * 0.45f, 0.5f, 1.5f));
             }
 
+            if (g.Night > 0.5f) Batter(dt, cam);
+
             var raft = Links.Raft != null ? Links.Raft.Transform : null;
             _raftRest -= dt;
             if (raft != null && _raftRest <= 0f && g.Storm > 0.4f)
@@ -153,7 +196,7 @@ namespace Ahoy
             }
 
             // Something below is burning: a few embers ride the wind off the stern.
-            if (!Look.StormOverride.HasValue && ShipMotion.Time > 12f)
+            if (!Look.StormOverride.HasValue && !_night && ShipMotion.Time > 12f)
             {
                 _emberDebt += dt * Mathf.Lerp(3f, 16f, ShipMotion.Violence);
                 while (_emberDebt > 1f)

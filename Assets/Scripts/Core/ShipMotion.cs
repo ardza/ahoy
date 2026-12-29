@@ -13,7 +13,8 @@ namespace Ahoy
         public static Vector3 WorldUp { get; private set; } = Vector3.up;
         /// Rotation taking world axes into ship space. Apply to sky, sea and sun.
         public static Quaternion WorldToShip { get; private set; } = Quaternion.identity;
-        public static Vector3 Gravity => -WorldUp * GravityStrength;
+        /// The pull on loose things. In the menu's gale it stays that of the gentle rocking underneath, so nothing on deck shifts.
+        public static Vector3 Gravity => (Gale > 0f ? -_steadyUp : -WorldUp) * GravityStrength;
         public const float GravityStrength = 18f;
 
         /// Signed distance from the ship origin to the mean sea plane along WorldUp. Negative = below deck.
@@ -26,11 +27,14 @@ namespace Ahoy
         /// Out on the open sea, with the ship gone: level, calm, and no water anywhere but the sea.
         public static bool AtSea { get; private set; }
         static float _swell;
+        /// 0..1, for the picture behind the main menu and nothing else: huge seas, and the ship thrown about on them. RunDirector sets it.
+        public static float Gale;
+        static Vector3 _steadyUp = Vector3.up;
         /// The moment the waves are at. Alone it's the game's own time; two playing together move SeaLead so that theirs agree.
         public static float SeaTime => UnityEngine.Time.time + SeaLead;
         public static float SeaLead;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { SeaLead = 0f; AtSea = false; }
+        static void ResetStatics() { SeaLead = 0f; AtSea = false; Gale = 0f; _steadyUp = Vector3.up; }
         /// Current tilt from level in degrees.
         public static float TiltDegrees => Vector3.Angle(Vector3.up, WorldUp);
 
@@ -82,6 +86,14 @@ namespace Ahoy
                 heel += Mathf.Exp(-d * d) * 11f * list;
             }
 
+            float lift = 0f;
+            if (Gale > 0f)
+            {
+                _steadyUp = Quaternion.Inverse(Quaternion.Euler(pitch, 0f, -heel)) * Vector3.up;
+                Violence = Mathf.Lerp(Violence, 1f, Gale);
+                lift = Toss(ref heel, ref pitch);
+            }
+
             // The ship heeling by +heel to starboard is the world rotating the other way.
             var ship = Quaternion.Euler(pitch, 0f, -heel);
             WorldToShip = Quaternion.Inverse(ship);
@@ -89,6 +101,28 @@ namespace Ahoy
 
             SeaLevel = Along(SeaAt, t) + Mathf.Min(SeaOver, 0.07f * late + 0.05f * late * late);
             HoldWater = t > RunClock.Length ? Mathf.Max(Along(FloodAt, t), SeaLevel) : Along(FloodAt, t);
+            if (Gale <= 0f) return;
+            SeaLevel -= lift + 1.15f * Gale;
+            HoldWater = -9f; // or it would slop about the rooms as she rolls
+        }
+
+        /// She climbs the two longest waves and drops off the back of them, with her own roll on top. Returns how far she is lifted.
+        static float Toss(ref float heel, ref float pitch)
+        {
+            float t = SeaTime, lift = 0f, sx = 0f, sz = 0f;
+            for (int i = 0; i < 2; i++)
+            {
+                var w = Waves[i];
+                float k = 2f * Mathf.PI / w.w, a = w.z * WaveScale, at = -Mathf.Sqrt(9.81f * k) * t;
+                // Shorter than the ship, a wave moves her less.
+                float along = i == 0 ? 0.66f : 0.14f, across = i == 0 ? 0.42f : 0.30f;
+                lift += a * Mathf.Sin(at) * along;
+                sx += w.x * k * a * Mathf.Cos(at) * across;
+                sz += w.y * k * a * Mathf.Cos(at) * along;
+            }
+            heel += Gale * (-Mathf.Atan(sx) * Mathf.Rad2Deg + 3.8f * Mathf.Sin(t * 0.93f) + 1.5f * Mathf.Sin(t * 2.1f + 1f));
+            pitch += Gale * (-Mathf.Atan(sz) * Mathf.Rad2Deg + 3.0f * Mathf.Sin(t * 0.71f + 2f) - 1.5f);
+            return lift * Gale;
         }
 
         /// Instead of Tick, once the raft is on its own. waves: how high they are, as a share of the drawn table.
@@ -121,7 +155,7 @@ namespace Ahoy
         }
 
         /// Multiplies every wave's amplitude.
-        public static float WaveScale => AtSea ? _swell : Mathf.Lerp(0.8f, 1.35f, Violence);
+        public static float WaveScale => AtSea ? _swell : Mathf.Lerp(Mathf.Lerp(0.8f, 1.35f, Violence), 1.9f, Gale);
 
         public static Vector3 ShipToWorld(Vector3 p) => Quaternion.Inverse(WorldToShip) * p;
         public static Vector3 WorldToShipPoint(Vector3 p) => WorldToShip * p;

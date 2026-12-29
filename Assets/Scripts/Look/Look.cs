@@ -18,6 +18,8 @@ namespace Ahoy
         public static float? StormOverride;
         /// 0 dry .. 1 pouring. Null = the ship chapter's own rain.
         public static float? RainOverride;
+        /// 0..1: a black storm at night, grey and nearly without colour, so that lamps and lightning do the lighting. Null = never.
+        public static float? NightOverride;
         /// The scene has just been cut to another place: paint the whole sky afresh instead of easing into it.
         public static void Cut() => Recut = true;
         internal static bool Recut;
@@ -26,7 +28,7 @@ namespace Ahoy
         internal static void RaiseLightning(Vector3 dir, float strength) => Lightning?.Invoke(dir, strength);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { SunOverride = null; StormOverride = null; RainOverride = null; Lightning = null; Recut = false; }
+        static void Reset() { SunOverride = null; StormOverride = null; RainOverride = null; NightOverride = null; Lightning = null; Recut = false; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()

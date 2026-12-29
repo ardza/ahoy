@@ -75,6 +75,7 @@ namespace UnityEngine
         public static float MoveTowards(float a, float b, float d) => MathF.Abs(b - a) <= d ? b : a + MathF.Sign(b - a) * d;
         public static float Pow(float a, float b) => MathF.Pow(a, b);
         public static float Exp(float a) => MathF.Exp(a);
+        public static float Atan(float f) => (float)System.Math.Atan(f);
         public static float Sin(float a) => MathF.Sin(a);
         public static float Cos(float a) => MathF.Cos(a);
         public static float Tan(float a) => MathF.Tan(a);

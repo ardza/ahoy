@@ -14,6 +14,7 @@ namespace Ahoy
         readonly Bloom _bloom;
         readonly ColorAdjustments _color;
         readonly Vignette _vignette;
+        readonly SplitToning _split;
         readonly DepthOfField _lens;
         readonly SeaDepthPass _seaDepth = new SeaDepthPass();
         float _focus;
@@ -35,16 +36,12 @@ namespace Ahoy
             _bloom.tint.value = Color.white;
 
             _color = _profile.Add<ColorAdjustments>(true);
-            _color.contrast.value = 6f;
-            _color.saturation.value = 16f;
 
-            var split = _profile.Add<SplitToning>(true);
-            split.shadows.value = new Color(0.40f, 0.52f, 0.55f);
-            split.highlights.value = new Color(0.56f, 0.51f, 0.44f);
-            split.balance.value = -10f;
+            _split = _profile.Add<SplitToning>(true);
+            _split.highlights.value = new Color(0.56f, 0.51f, 0.44f);
+            _split.balance.value = -10f;
 
             _vignette = _profile.Add<Vignette>(true);
-            _vignette.color.value = new Color(0.01f, 0.05f, 0.08f);
             _vignette.smoothness.value = 0.5f;
 
             _lens = _profile.Add<DepthOfField>(true);
@@ -71,7 +68,12 @@ namespace Ahoy
             _bloom.highQualityFiltering.value = LookSettings.FancyBloom;
             _color.postExposure.value = BaseExposure + LookSettings.Brightness * 0.8f;
             _color.colorFilter.value = Color.Lerp(Color.white, new Color(0.80f, 0.97f, 1f), g.Under);
-            _vignette.intensity.value = Mathf.Lerp(0.26f, 0.42f, g.Under);
+            _vignette.intensity.value = Mathf.Lerp(Mathf.Lerp(0.26f, 0.42f, g.Under), 0.40f, g.Night);
+            // The teal in the shadows belongs to the dusk. The black storm behind the menu has no colour but its lamps.
+            _color.contrast.value = Mathf.Lerp(6f, 10f, g.Night);
+            _color.saturation.value = Mathf.Lerp(16f, 0f, g.Night);
+            _split.shadows.value = Color.Lerp(new Color(0.40f, 0.52f, 0.55f), new Color(0.5f, 0.5f, 0.5f), g.Night);
+            _vignette.color.value = Color.Lerp(new Color(0.01f, 0.05f, 0.08f), new Color(0.008f, 0.009f, 0.010f), g.Night);
 
             bool still = Run.State == RunState.Title || Run.State == RunState.Haul;
             bool can = LookSettings.DepthOfField && LookSettings.Quality >= LookQuality.Medium;
@@ -80,7 +82,7 @@ namespace Ahoy
             if (_lens.mode.value != mode) _lens.mode.value = mode;
             if (mode == DepthOfFieldMode.Off || cam == null) return;
             var raft = Links.Raft != null ? Links.Raft.Transform : null;
-            float subject = Run.State == RunState.Haul && raft != null ? Vector3.Distance(cam.transform.position, raft.position) + 4f : 26f;
+            float subject = Run.State == RunState.Haul && raft != null ? Vector3.Distance(cam.transform.position, raft.position) + 4f : g.Night > 0.5f ? 45f : 26f;
             _lens.gaussianStart.value = subject;
             _lens.gaussianEnd.value = subject * 3.5f + 25f;
             _lens.gaussianMaxRadius.value = 0.9f * _focus;

@@ -171,7 +171,7 @@ namespace Ahoy.UI
         public void OnState(RunState s)
         {
             // A cut to another camera: hide it behind a short dip.
-            if (s == RunState.Haul || (_last == RunState.Title && s == RunState.Prelude) || (_last == RunState.Haul && s != RunState.Haul) || _last == RunState.Sea) _dip = 1f;
+            if (s == RunState.Haul || s == RunState.Title || (_last == RunState.Title && s == RunState.Prelude) || (_last == RunState.Haul && s != RunState.Haul) || _last == RunState.Sea) _dip = 1f;
             if (s == RunState.Sea) _dip = 1.7f; // a longer way: the sky is painted afresh and the island begun behind it
             _last = s;
         }

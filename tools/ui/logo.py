@@ -1,86 +1,222 @@
 #!/usr/bin/env python3
-"""The AHOY logo: four hand-cut letters going down with the ship. Writes Assets/Resources/UI/logo.png.
-    python3 tools/ui/logo.py [out.png] [width]"""
-import sys, os
-from icons import *
-
-PAINT, BARE, WET = s2l(hexc('#f8e4b6')), s2l(hexc('#a5642f')), s2l(hexc('#b89a6b'))
-
-
-def move(p, dx, dy, rot=0, cx=0, cy=0): return turn(np.asarray(p, float), rot, cx, cy) + (dx, dy)
+"""The dark AHOY logo: ship's timbers and a wheel, lit by one lantern and the storm. Needs Blender's Python module.
+    python tools/ui/logo.py out.png [width] [samples]"""
+import sys, math, random
+import bpy, bmesh
+import numpy as np
+from mathutils import Vector
 
 
-def main(out, W):
-    s = Sheet(W, W // 2, ss=2, units=206, pad=11)
-    # letters in their own space: feet at y = 0, about 56 tall
-    A = [smooth([(-26, 1, 1), (-15.5, 1.6, 1), (-11.6, -12.5, 1), (10.8, -13.4, 1), (15, 1, 1), (27.5, .2, 1), (9.4, -53, 1), (0, -55), (-8.4, -52.4, 1)])]; Ah = [smooth([(-7.9, -23, 1), (7.4, -23.6, 1), (.2, -43, 1)])]
-    H = [smooth([(-20, 1, 1), (-7.6, 1.4, 1), (-7.9, -20.5, 1), (8, -21.5, 1), (8.4, 1.8, 1), (21, .8, 1), (19.6, -54.6, 1), (7.4, -53.6, 1), (7.8, -33.4, 1), (-7.8, -32.2, 1), (-8.4, -55, 1), (-21, -54, 1)])]
-    Y = [smooth([(-6.6, 3, 1), (6.4, 3.4, 1), (6.8, -20, 1), (25, -54, 1), (11.4, -56.4, 1), (.6, -35, 1), (-10.4, -55.4, 1), (-24.6, -52.6, 1), (-6.4, -20, 1)])]
-    place = [(A, Ah, 33, 71, -5), (H, None, 81, 74.5, 2.5), (Y, None, 171, 76.5, 9)]
-    put = lambda polys, x, y, r: [move(p, x, y, r) for p in polys] if polys else None
-    # ship's wheel for the O
-    ox, oy, R = 126.5, 48, 21.5; wheel = []
-    for i in range(8):
-        a = np.radians(i * 45 + 9); u = np.array([np.cos(a), np.sin(a)]); n = np.array([-u[1], u[0]]); c = np.array([ox, oy])
-        prof = [(R + 2, 1.7), (R + 5.6, 1.9), (R + 7, 3.1), (R + 10.6, 3.0), (R + 12.2, 1.6)]
-        wheel.append(smooth([tuple(c + u * r + n * w) for r, w in prof] + [tuple(c + u * r - n * w) for r, w in prof[::-1]]))
-    faces = [(put(p, x, y, r), put(h, x, y, r)) for p, h, x, y, r in place]
-    O = ell(ox, oy, R + 4.4, n=200); Oh = ell(ox, oy, R - 8.6, n=160)
-    # thick side of the letters, dropping down and right
-    for k in np.linspace(5.6, .6, 9):
-        c = '#4a1f12' if k > 3.2 else '#6a2f18'; o = (k * .55, k)
-        for p, h in faces: s.add([q + o for q in p], c, hole=[q + o for q in h] if h else None, bevel=.6, cast=0, edge=0, tex=0, shade=.5)
-        s.add([w + o for w in wheel] , c, bevel=.6, cast=0, edge=0, tex=0, shade=.5); s.add(O + o, c, hole=Oh + o, bevel=.6, cast=0, edge=0, tex=0, shade=.5)
-    def fade(X, Yy, col):
-        """Old whitewash over planks: thin and chipped, soaked dark towards the waterline."""
-        n = noise(*X.shape, 60, 21) * .9 + noise(*X.shape, 13, 22) * .75 + noise(*X.shape, 5, 23) * .3; low = np.clip((Yy - 46) / 30, 0, 1)
-        g = np.random.default_rng(5).standard_normal(400); grain = np.interp(X * 2.1 + .8 * np.sin(Yy * .12), np.arange(400), g)
-        chip = np.clip((n + low * .42 + grain * .10 - .92) * 9, 0, 1)[..., None]; soak = (np.clip((Yy + n * 5 - 60) / 14, 0, 1) * .62)[..., None]
-        c = PAINT * (1 + .045 * grain[..., None]); c = c * (1 - soak) + WET * soak; return c * (1 - chip) + BARE * (1 + .25 * grain[..., None]) * chip
-    for p, h in faces: s.add(p, '#ffd27a', hole=h, bevel=3.6, tex=.035, gloss=.4, paint=fade, cast=.2, edge=.15)
-    # knocks and nail holes: somebody cut these by hand
-    r = np.random.default_rng(4)
-    nails = [(17, 65), (52, 62), (33.5, 26), (69, 25), (92, 24), (67.5, 68), (93, 69), (153, 36), (189, 40), (170.5, 74)]
-    for x, y in nails: s.add(ell(x, y, 1.25), '#8a4a20', bevel=1, inset=True, cast=0, tex=0)
-    # wheel: handles, rim, brass band, spokes to the hub
-    s.add(wheel, '#c1652c', bevel=2.6, gloss=.4, grain=20)
-    sp = [np.array([(ox + 5 * np.cos(a), oy + 5 * np.sin(a)), (ox + (R - 7) * np.cos(a), oy + (R - 7) * np.sin(a))]) for a in np.radians(np.arange(8) * 45 + 9)]
-    s.add(stroke=sp, width=3, color='#a8541f', bevel=1.5, gloss=.3)
-    s.add(O, '#ffd27a', hole=Oh, bevel=4.2, tex=.035, gloss=.4, paint=fade, edge=.15)
-    s.add(ell(ox, oy, R - .6), '#a87c3e', hole=ell(ox, oy, R - 3.4), bevel=1.4, gloss=.35, tex=.12, cast=.3)
-    for a in np.radians(np.arange(8) * 45 + 9): s.add(ell(ox + (R + 1.6) * np.cos(a), oy + (R + 1.6) * np.sin(a), 1.15), '#8a4a20', bevel=.8, inset=True, cast=0, tex=0)
-    s.add(ell(ox, oy, 6.2), '#b98d4c', bevel=4, gloss=.4, tex=.12); s.add(ell(ox, oy, 2.4), '#fff0c4', bevel=2, gloss=.6)
-    # rope lashing round the H
-    for k in range(3): x0 = 78.6 + k * 2.9; rope_line(s, smooth([(x0 - .5, 40.2), (x0 + 1, 48), (x0 - .4, 57.4)], closed=False), 3)
-    rope_line(s, smooth([(81, 55), (84, 60), (80.5, 65), (83, 70)], closed=False), 2.3)
-    # the captain's hat, tipped over the A
-    k = .56; P = lambda pts: [tuple(q) + tuple(p[2:]) for p, q in zip(pts, move([(p[0] * k, p[1] * k) for p in pts], 32, 24.5, -13))]
-    s.add(smooth(P([(17, -30), (14, -42), (22, -51), (33, -54), (41, -47), (33, -40), (24, -32)])), '#23a08c', bevel=2.8, gloss=.3)
-    s.add(smooth(P([(-22, -10), (-19, -36), (0, -46), (19, -36), (22, -10)])), '#262f45', bevel=7, gloss=.2)
-    s.add(smooth(P([(-49, -12), (-45, -36), (-31, -47), (-19, -30), (0, -17), (19, -28), (32, -45), (45, -35), (49, -12), (30, -8), (0, -3), (-30, -8)])), '#2c3752', bevel=3.6, gloss=.2)
-    s.add(stroke=smooth(P([(-48, -10), (-46, -33), (-32, -46), (-19, -30), (0, -17), (19, -28), (32, -44), (45, -33), (48, -10)]), closed=False), width=2.2, color=BRASS, bevel=1.1, metal=True)
-    s.outline(1.4)
-    # the sea takes the bottom of every letter
-    X = np.linspace(-6, 206, 400); crest = lambda ph, a, b: b + a * np.sin(X * .092 + ph) + a * .4 * np.sin(X * .21 + ph * 2) 
-    env = 8.5 * (np.clip(np.abs(X - 100) / 100, 0, 1)) ** 3
-    def sheet(ph, a, b, low):
-        t = crest(ph, a, b) + env; bot = low - 15 * (np.abs(X - 100) / 104) ** 2.2 + 1.2 * np.sin(X * .16 + ph)
-        g = np.where(bot - t > 1.0)[0]; g = slice(g[0], g[-1]); return np.concatenate([np.stack([X, t], 1)[g], np.stack([X, bot], 1)[g][::-1]]), np.stack([X, t], 1), bot - t
-    base = s.a.copy()
-    for ph, a, b, low, c0, c1, fw in ((1.9, 2.4, 73.5, 95, '#168594', '#0c5267', 1.5), (0.2, 2.8, 79, 98.5, '#2fc0c2', '#0d6c86', 2.3)):
-        poly, line, thick = sheet(ph, a, b, low)
-        def sea(XX, YY, col, b=b, c0=c0, c1=c1): q = np.clip((YY - b + 1) / 17, 0, 1)[..., None]; return s2l(hexc(c0)) * (1 - q) + s2l(hexc(c1)) * q
-        s.add(poly, c0, bevel=3.4, tex=.03, gloss=.4, paint=sea, cast=.45)
-        ok = thick > 1.2; L = line[ok]
-        s.add(stroke=L + (0, .5), width=fw * 1.5, color='#ffffff', bevel=1.2, tex=.02, cast=.12, shade=.5, taper=[.1, .9, 1.2, .8, 1.25, .9, 1.2, .8, .1], edge=.1)
-        s.add(stroke=L[20:-20] + (0, 5.2), width=.95, color='#a5ece4', bevel=.4, cast=0, edge=0, tex=0, alpha=.75, taper=[0, 1, .2, 1.2, 0, 1, .3, 1.1, 0])
-    # foam where letters break the surface, plus thrown drops
-    for cx, w in ((18, 8), (47, 8), (68, 6), (90, 6), (126, 12), (170, 7)):
-        for i in range(int(w * 1.3)):
-            x = cx + r.normal() * w * .55; y = 77.5 - abs(r.normal()) * 2.6 + env[int(np.clip((x + 4) / 208 * 399, 0, 399))]; s.add(ell(x, y, r.uniform(.5, 1.5)), '#ffffff', bevel=1.4, cast=.05, tex=0, edge=0, shade=.45)
-    for x, y, q in ((6, 62, 1.4), (10, 55, .9), (109, 66, 1.2), (191, 70, 1.6), (195, 62, 1), (187, 63, .8), (152, 70, 1.1), (148.5, 64, .8), (3, 70, .8)): s.add(ell(x, y, q), '#ffffff', bevel=q, cast=0, tex=0, gloss=.3, shade=.45, edge=0)
-    s.outline(.9).drop(.6, 1.8, 1.8, .4); s.image().save(out, optimize=True)
+def bumps(v, W=[(random.Random(i).uniform(-1, 1) * 2.6, random.Random(i + 50).uniform(-1, 1) * 2.6, random.Random(i + 90).uniform(-1, 1) * 2.6, i * 1.7) for i in range(9)]):
+    """Smooth lumps, about -1 to 1."""
+    return sum(math.sin(v.x * a + v.y * b + v.z * c + f) for a, b, c, f in W) / 4.2
 
 
-if __name__ == '__main__':
-    root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); main(sys.argv[1] if len(sys.argv) > 1 else root + '/Assets/Resources/UI/logo.png', int(sys.argv[2]) if len(sys.argv) > 2 else 2048)
+out, W, SPP = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 2048, int(sys.argv[3]) if len(sys.argv) > 3 else 96
+bpy.ops.wm.read_factory_settings(use_empty=True)
+sc = bpy.context.scene
+
+
+def mat(name, build):
+    m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; build(t, b, lambda k, **kw: node(t, k, **kw)); return m
+
+
+def node(t, kind, **kw):
+    n = t.nodes.new('ShaderNode' + kind)
+    for k, v in kw.items():
+        if k == 'ins':
+            for a, x in v.items(): n.inputs[a].default_value = x
+        else: setattr(n, k, v)
+    return n
+
+
+def ramp(t, src, stops):
+    r = node(t, 'ValToRGB'); e = r.color_ramp.elements
+    while len(e) < len(stops): e.new(.5)
+    for q, (p, c) in zip(e, stops): q.position = p; q.color = (*c, 1) if len(c) == 3 else c
+    t.links.new(src, r.inputs[0]); return r.outputs[0]
+
+
+def timber(dark, mid, pale, paint):
+    """Old oak: long grain, deep splits, and what is left of a coat of whitewash."""
+    def b(t, p, N):
+        L = t.links.new; co = N('TexCoord').outputs['Object']; oi = N('ObjectInfo').outputs['Random']
+        add = N('VectorMath', operation='ADD'); L(co, add.inputs[0]); k = N('CombineXYZ'); mu = N('Math', operation='MULTIPLY', ins={1: 37}); L(oi, mu.inputs[0]); L(mu.outputs[0], k.inputs[0]); L(k.outputs[0], add.inputs[1])
+        def grain(sx, sy, sc, det=8, dist=.4):
+            m = N('Mapping'); m.inputs['Scale'].default_value = (sx, sy, sy); L(add.outputs[0], m.inputs[0]); n = N('TexNoise', ins={'Scale': sc, 'Detail': det, 'Roughness': .62, 'Distortion': dist}); L(m.outputs[0], n.inputs['Vector']); return n.outputs['Fac']
+        fine, broad, split = grain(.10, 1.7, 22), grain(.25, 1.0, 5), grain(.09, 3.2, 9, 6, .25)
+        wood = ramp(t, fine, [(.30, dark), (.52, mid), (.72, pale)])
+        mx = N('MixRGB', blend_type='MULTIPLY', ins={0: .75}); L(wood, mx.inputs[1]); L(ramp(t, broad, [(.30, (.42, .39, .37)), (.68, (1, .97, .93))]), mx.inputs[2])
+        chips = grain(.45, 1.0, 7, 10); mm = N('Math', operation='ADD'); L(chips, mm.inputs[0]); sm = N('Math', operation='MULTIPLY', ins={1: .5}); L(fine, sm.inputs[0]); L(sm.outputs[0], mm.inputs[1])
+        cover = ramp(t, mm.outputs[0], [(.77, (0, 0, 0)), (.86, (.8, .8, .8))])
+        lay = N('MixRGB'); L(cover, lay.inputs[0]); L(mx.outputs[0], lay.inputs[1]); lay.inputs[2].default_value = (*paint, 1)
+        crack = ramp(t, split, [(.33, (.04, .03, .025)), (.37, (1, 1, 1))])
+        fin = N('MixRGB', blend_type='MULTIPLY', ins={0: 1}); L(lay.outputs[0], fin.inputs[1]); L(crack, fin.inputs[2]); L(fin.outputs[0], p.inputs['Base Color'])
+        L(ramp(t, broad, [(.35, (.22,) * 3), (.65, (.6,) * 3)]), p.inputs['Roughness'])
+        h = N('Math', operation='MULTIPLY', ins={1: .5}); L(fine, h.inputs[0]); a = N('Math', operation='ADD'); L(h.outputs[0], a.inputs[0]); L(crack, a.inputs[1]); c2 = N('Math', operation='MULTIPLY_ADD', ins={1: .18}); L(cover, c2.inputs[0]); L(a.outputs[0], c2.inputs[2])
+        bu = N('Bump', ins={'Strength': .75, 'Distance': .035}); L(c2.outputs[0], bu.inputs['Height']); L(bu.outputs[0], p.inputs['Normal'])
+    return b
+
+
+def iron(t, p, N):
+    L = t.links.new; n = N('TexNoise', ins={'Scale': 14, 'Detail': 9, 'Roughness': .7}); L(N('TexCoord').outputs['Object'], n.inputs['Vector'])
+    L(ramp(t, n.outputs['Fac'], [(.42, (.045, .045, .05)), (.60, (.13, .055, .025))]), p.inputs['Base Color']); p.inputs['Metallic'].default_value = .75
+    L(ramp(t, n.outputs['Fac'], [(.4, (.32,) * 3), (.6, (.75,) * 3)]), p.inputs['Roughness']); b = N('Bump', ins={'Strength': .5, 'Distance': .02}); L(n.outputs['Fac'], b.inputs['Height']); L(b.outputs[0], p.inputs['Normal'])
+
+
+def plain(col, rough=.6, metal=0, glow=0):
+    def b(t, p, N):
+        p.inputs['Base Color'].default_value = (*col, 1); p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal
+        if glow: p.inputs['Emission Color'].default_value = (*col, 1); p.inputs['Emission Strength'].default_value = glow
+    return b
+
+
+OAK = mat('oak', timber((.035, .024, .018), (.16, .115, .08), (.36, .29, .21), (.47, .44, .38)))
+WHEEL = mat('wheel', timber((.03, .014, .008), (.14, .062, .028), (.30, .15, .07), (.24, .13, .07)))
+IRON, ROPE, FLAME, GLASS = mat('iron', iron), mat('rope', plain((.20, .145, .085), .9)), mat('flame', plain((1, .42, .10), glow=38)), mat('glass', plain((1, .5, .16), glow=2.6))
+
+
+def link(name, me, m, smooth=True):
+    o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); me.materials.append(m)
+    if smooth:
+        for f in me.polygons: f.use_smooth = True
+    return o
+
+
+def plank(a, b, w0, w1, d, y=0, seed=0, m=None, tear=(.10, .10)):
+    """A baulk from a to b (x, z), its ends broken across the grain and its edges knocked about."""
+    a, b = Vector((a[0], 0, a[1])), Vector((b[0], 0, b[1])); L = (b - a).length; nx, ny, nz = int(L * 46), 18, 6; bm = bmesh.new(); vs = {}
+    rnd = random.Random(seed); ends = [[rnd.uniform(-1, .35) for _ in range(6)] for _ in range(2)]
+    def end(e, v): q = (v + 1) * .5 * 4.99; i = int(q); f = q - i; f = f * f * (3 - 2 * f); return ends[e][i] * (1 - f) + ends[e][min(i + 1, 5)] * f
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            for k in range(nz + 1):
+                if 0 < i < nx and 0 < j < ny and 0 < k < nz: continue
+                u, v, w = i / nx, j / ny * 2 - 1, k / nz * 2 - 1; hw = (w0 * (1 - u) + w1 * u) * .5
+                x = u * L + end(0, v) * -tear[0] * (1 - u) ** 6 + end(1, v) * tear[1] * u ** 6
+                r = .045; q = Vector((v * hw, w * d * .5)); cx = max(0, abs(q.x) - (hw - r)); cy = max(0, abs(q.y) - (d * .5 - r)); l = math.hypot(cx, cy)
+                if cx > 0 and cy > 0 and l > r: s = r / l; q.x = math.copysign(hw - r + cx * s, q.x); q.y = math.copysign(d * .5 - r + cy * s, q.y)
+                n = bumps(Vector((x * 1.4 + seed * 7, v * 1.3, w * 1.3))) * .020 + bumps(Vector((x * 4 + seed * 3, v * 2, w * 2))) * .010
+                bite = max(0, bumps(Vector((x * 2.2 + seed * 11, math.copysign(3, v), w * .5))) - .30) * abs(v) ** 5 * .20
+                vs[i, j, k] = bm.verts.new((x, q.y * (1 + n * 3), q.x * (1 - bite / hw) + n))
+    def quad(far, *k): bm.faces.new([vs[q] for q in (k[::-1] if far else k)])
+    for i in range(nx):
+        for j in range(ny):
+            for k in (0, nz): quad(k, (i, j, k), (i + 1, j, k), (i + 1, j + 1, k), (i, j + 1, k))
+        for k in range(nz):
+            for j in (0, ny): quad(j, (i, j, k), (i, j, k + 1), (i + 1, j, k + 1), (i + 1, j, k))
+    for j in range(ny):
+        for k in range(nz):
+            for i in (0, nx): quad(i, (i, j, k), (i, j + 1, k), (i, j + 1, k + 1), (i, j, k + 1))
+    me = bpy.data.meshes.new('plank'); bm.to_mesh(me); bm.free()
+    o = link('plank', me, m or OAK); o.location = a + Vector((0, y, 0)); o.rotation_euler = (0, -math.atan2(b.z - a.z, b.x - a.x), 0); return o
+
+
+def tube(pts, r, m, closed=False, res=6):
+    c = bpy.data.curves.new('tube', 'CURVE'); c.dimensions = '3D'; c.bevel_depth = r; c.bevel_resolution = res; c.resolution_u = 8; c.use_fill_caps = True; s = c.splines.new('NURBS' if len(pts) > 3 else 'POLY'); s.points.add(len(pts) - 1)
+    for p, q in zip(s.points, pts): p.co = (*q, 1)
+    s.use_cyclic_u = closed; s.use_endpoint_u = True; s.order_u = 3; o = bpy.data.objects.new('tube', c); sc.collection.objects.link(o); c.materials.append(m); return o
+
+
+def rope(path, r, m=ROPE, twist=11):
+    """Three strands laid round one another along a path."""
+    P = [Vector(p) for p in path]; L = [0]
+    for a, b in zip(P, P[1:]): L.append(L[-1] + (b - a).length)
+    n = max(24, int(L[-1] / r * 3)); pts = []; j = 0
+    for i in range(n + 1):
+        s = L[-1] * i / n
+        while j < len(P) - 2 and L[j + 1] < s: j += 1
+        f = (s - L[j]) / max(1e-6, L[j + 1] - L[j]); pts.append((P[j].lerp(P[j + 1], f), (P[j + 1] - P[j]).normalized(), s))
+    for k in range(3):
+        q = []
+        for p, t, s in pts:
+            u = t.orthogonal().normalized() if abs(t.y) > .9 else t.cross(Vector((0, 1, 0))).normalized(); v = t.cross(u); a = s / r / twist * 6.28 * 2.2 + k * 2.094; q.append(p + (u * math.cos(a) + v * math.sin(a)) * r * .56)
+        tube(q, r * .60, m, res=3)
+
+
+def lathe(prof, at, axis, m, n=40):
+    bm = bmesh.new(); rings = [[bm.verts.new((r * math.cos(a), r * math.sin(a), h)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)] for r, h in prof]
+    for p, q in zip(rings, rings[1:]):
+        for i in range(n): bm.faces.new((p[i], p[(i + 1) % n], q[(i + 1) % n], q[i]))
+    bm.faces.new(rings[0][::-1]); bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new('lathe'); bm.to_mesh(me); bm.free(); o = link('lathe', me, m)
+    o.location = at; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector(axis).to_track_quat('Z', 'Y'); return o
+
+
+def nail(x, z, y, r=.036): lathe([(r * .7, -.02), (r, 0), (r * .9, .014), (r * .45, .026)], (x + random.uniform(-.01, .01), y, z), (random.uniform(-.1, .1), -1, random.uniform(-.1, .1)), IRON, 9)
+
+
+def strap(a, b, wd, y):
+    o = plank(a, b, wd, wd, .035, y, seed=int(abs(a[0]) * 90) + 5, m=IRON, tear=(.01, .01))
+
+
+random.seed(7); D = .30; F = -D / 2
+# A: two raking timbers and a crooked brace
+plank((-3.42, -1.02), (-2.70, 1.10), .43, .38, D, .02, 1, tear=(.16, .10)); plank((-1.98, -1.05), (-2.72, 1.24), .43, .37, D, -.05, 2, tear=(.12, .20)); plank((-3.22, -.42), (-2.05, -.28), .30, .27, .20, -.24, 3, tear=(.14, .10))
+for x, z in ((-3.12, -.44), (-3.04, -.36), (-2.17, -.33), (-2.24, -.26)): nail(x, z, -.35)
+nail(-2.70, .93, -.21); nail(-2.62, .80, -.21)
+# H
+plank((-1.44, -1.10), (-1.40, 1.05), .43, .41, D, 0, 4, tear=(.10, .16)); plank((-.40, -1.02), (-.44, 1.02), .42, .43, D, .02, 5, tear=(.18, .10)); plank((-1.62, .02), (-.22, .08), .32, .34, .20, -.24, 6, tear=(.10, .16))
+for x, z in ((-1.48, .08), (-1.36, -.03), (-.46, .11), (-.36, 0)): nail(x, z, -.35)
+# Y
+plank((2.88, -1.08), (2.86, .18), .43, .41, D, .02, 7, tear=(.14, .02)); plank((2.80, -.10), (2.26, 1.10), .39, .41, D, -.06, 8, tear=(.04, .16)); plank((2.88, -.10), (3.50, 1.02), .38, .42, D, .10, 9, tear=(.02, .20))
+strap((2.62, -.20), (3.12, -.16), .13, -.235); strap((2.63, -.62), (3.12, -.60), .11, -.16)
+for x, z, y in ((2.70, -.19, -.26), (3.03, -.17, -.26), (2.71, -.615, -.18), (3.04, -.605, -.18)): nail(x, z, y, .03)
+# O: the wheel, its rim made of six felloes that no longer quite meet
+ox, oz, R, w, d = 1.10, -.02, .80, .30, .26
+for i in range(6):
+    a0, a1 = math.radians(i * 60 + 12 + .8), math.radians(i * 60 + 72 - .8); bm = bmesh.new(); n = 26; rings = []; rr = random.Random(i + 40); off = rr.uniform(-.014, .014)
+    sec = [(-w / 2 + .035, -d / 2), (w / 2 - .035, -d / 2), (w / 2, -d / 2 + .035), (w / 2, d / 2), (-w / 2, d / 2), (-w / 2, -d / 2 + .035)]
+    sec = [tuple(Vector(sec[j]).lerp(Vector(sec[(j + 1) % 6]), f)) for j in range(6) for f in (0, .33, .66)]
+    for k in range(n + 1):
+        a = a0 + (a1 - a0) * k / n; ring = []
+        for q, (r, y) in enumerate(sec):
+            nn = bumps(Vector((a * 5 + i * 9, r * 5, y * 5))) * .022; ring.append(bm.verts.new((a * R - (a0 + a1) / 2 * R, y + nn * .6 + off, r + nn)))
+        rings.append(ring)
+    for p, q in zip(rings, rings[1:]):
+        for j in range(len(sec)): bm.faces.new((p[j], p[(j + 1) % len(sec)], q[(j + 1) % len(sec)], q[j]))
+    bm.faces.new(rings[0]); bm.faces.new(rings[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.reverse_faces(bm, faces=bm.faces); me = bpy.data.meshes.new('felloe'); bm.to_mesh(me); bm.free(); o = link('felloe', me, OAK)
+    # bent into place by shape keys, so that the grain runs round the rim
+    am = (a0 + a1) / 2; o.shape_key_add(name='flat'); key = o.shape_key_add(name='round')
+    for v, kv in zip(me.vertices, key.data): a = v.co.x / R + am; rad = R + v.co.z; kv.co = (rad * math.cos(a), v.co.y, rad * math.sin(a))
+    key.value = 1; o.location = (ox, 0, oz)
+    for q in (.10, .90): a = a0 + (a1 - a0) * q; nail(ox + R * math.cos(a), oz + R * math.sin(a), F - .005, .03)
+tube([(ox + (R - .005) * math.cos(a), F - .004, oz + (R - .005) * math.sin(a)) for a in np.linspace(0, 6.283, 72, endpoint=False)], .020, IRON, True)
+for i in range(8):
+    if i == 6: continue   # one handle gone
+    a = math.radians(i * 45 + 14); u = Vector((math.cos(a), 0, math.sin(a)))
+    lathe([(.050, R + .13), (.058, R + .17), (.042, R + .21), (.070, R + .27), (.078, R + .34), (.062, R + .43), (.040, R + .46), (.050, R + .485), (.030, R + .51)], Vector((ox, 0, oz)), u, WHEEL, 20)
+for i in range(8):
+    a = math.radians(i * 45 + 14); u = Vector((math.cos(a), 0, math.sin(a))); lathe([(.052, .12), (.036, .20), (.058, .30), (.040, .40), (.050, .52), (.045, R - .1)], Vector((ox, 0, oz)), u, WHEEL, 18)
+lathe([(.21, -.14), (.21, .12), (.17, .16), (.16, .17), (.09, .19), (.085, .23), (.05, .25)], (ox, 0, oz), (0, -1, 0), IRON, 48)
+# rope: a lashing on the H, a frayed end, and the lantern it carries
+for k in range(4):
+    x = -1.13 + k * .073; rope([(x + .02 * math.sin(k * 3), -.10, .30), (x, -.36, .27), (x + .015, -.40, .05), (x - .01, -.36, -.18), (x, -.10, -.2)], .036)
+lx, lz = -.80, -.62
+rope([(lx, -.10, .27), (lx, -.38, .25), (lx + .005, -.41, .05), (lx, -.40, -.15), (lx, -.36, lz + .34)], .026)
+
+
+def lantern(x, y, z):
+    tube([(x + .10 * math.cos(a), y, z + .22 + .115 * math.sin(a)) for a in np.linspace(0, math.pi, 12)], .012, IRON)
+    lathe([(.125, -.235), (.135, -.20), (.11, -.18)], (x, y, z), (0, 0, 1), IRON, 8); lathe([(.135, .145), (.145, .165), (.07, .235), (.04, .25), (.045, .28), (.02, .30)], (x, y, z), (0, 0, 1), IRON, 8)
+    for i in range(8): a = math.radians(i * 45 + 22.5); tube([(x + .115 * math.cos(a), y + .115 * math.sin(a), z - .19), (x + .125 * math.cos(a), y + .125 * math.sin(a), z + .15)], .011, IRON, res=2)
+    lathe([(.018, -.13), (.036, -.07), (.026, 0), (.006, .07)], (x, y, z), (0, 0, 1), FLAME, 14); lathe([(.045, -.19), (.045, -.12)], (x, y, z), (0, 0, 1), mat('wax', plain((.8, .5, .2), glow=1.5)), 14)
+    g = bpy.data.lights.new('flame', 'POINT'); g.color = (1, .44, .13); g.energy = 62; g.shadow_soft_size = .05; o = bpy.data.objects.new('flame', g); o.location = (x, y - .03, z); sc.collection.objects.link(o)
+    g = bpy.data.lights.new('spill', 'POINT'); g.color = (1, .46, .15); g.energy = 34; g.shadow_soft_size = .12; o = bpy.data.objects.new('spill', g); o.location = (x, y - .55, z); o.visible_camera = False; sc.collection.objects.link(o)
+
+
+lantern(lx, -.34, lz)
+
+
+def area(at, to, size, col, power):
+    g = bpy.data.lights.new('area', 'AREA'); g.size = size; g.color = col; g.energy = power; o = bpy.data.objects.new('area', g); o.location = at; o.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(o)
+
+
+# grey storm light raking down from above and behind, and just enough from the front to read the word
+area((3.5, 2.2, 4.2), (0, 0, 0), 2.2, (.86, .92, 1), 620); area((-5, .9, 3.6), (-1.5, 0, 0), 1.5, (.88, .93, 1), 300); area((1.5, -5.5, 5), (.4, 0, 0), 4, (.86, .92, 1), 190)
+w_ = bpy.data.worlds.new('w'); sc.world = w_; w_.use_nodes = True; w_.node_tree.nodes['Background'].inputs[0].default_value = (.5, .55, .6, 1); w_.node_tree.nodes['Background'].inputs[1].default_value = .06
+
+cam = bpy.data.cameras.new('c'); cam.lens = 88; co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co
+co.location = (.06, -18.4, -1.7); co.rotation_euler = (Vector((.03, 0, -.03)) - co.location).to_track_quat('-Z', 'Y').to_euler()
+r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = SPP; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; r.film_transparent = True; r.resolution_x = W; r.resolution_y = W * 2 // 5; r.image_settings.color_mode = 'RGBA'; r.threads_mode = 'FIXED'; r.threads = 3
+sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .3; r.filepath = out
+bpy.ops.render.render(write_still=True)
