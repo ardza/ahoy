@@ -26,3 +26,13 @@ The owner's words: "I want it to be a great game... very fun, smooth, intuitive,
 2. Fewer things, finished. Cut an item rather than ship it half made.
 3. Each playtest ends in a short list ranked by how much it hurts, and the worst three are fixed first.
 4. Report honestly: what was seen running, what was only checked on paper.
+
+## No slop
+
+The owner: "No cheesy AI slop for designs, systems or even dialogue." The test for anything we add: **could it belong to any other game?** If yes, change it or cut it.
+
+- **Design:** no generic filigree, fake-gold gradients, random runes, scattered glowing particles or symmetrical ornament. Details have a reason: wear where hands go, a repair Oda made, a thing Pip carved. Things are slightly wrong the way handmade things are.
+- **Systems:** no bars, levels, currencies, crafting menus, pop-up tips, achievement toasts or meters because games have them. Each system exists because it makes a decision interesting. If the player would not miss it, cut it.
+- **Dialogue:** the rules in `story.md` section 6. Silence beats a quip.
+- **Sound and music:** a small band in a real room, with mistakes. No epic trailer drums, choir or stock whooshes.
+- **Words on screen:** plain and few. No exclamation marks in the interface, no jokes in menus.

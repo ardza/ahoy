@@ -107,7 +107,7 @@ Get all three crew onto the raft, which fills it, then cut the mooring line from
 Bring the Bell and two crew to the island. Refloat the raft, paddle to the deep water where the lights gather, and roll the Bell over the side. It drags the raft down until the player cuts its rope. The storm stops for good. Whoever was left behind stays lost, their light goes out last, and the survivors say their name.
 
 **5. Upside Down** *(resolved, the true ending)*
-Get the Bell to the rail and tip it into the sea **mouth up**. It floats. Upside down, a curse is a boat, and it can't ring. Seat Oda and Doc on the raft and Pip in the Bell (nobody else fits), collect Biscuit, and tow it all through the storm without letting the Bell capsize. On the island, all four carry it up the beach together.
+Get the Bell to the rail and tip it into the sea **mouth up**. It floats. Upside down it's a boat, and it can't ring. Seat Oda and Doc on the raft and Pip in the Bell (nobody else fits), collect Biscuit, and tow it all through the storm without letting the Bell capsize. On the island, all four carry it up the beach together.
 
 Final image: the Drowned Bell over a fire, full of soup. Biscuit is handed a biscuit. He says thank you, and denies it.
 
@@ -125,78 +125,79 @@ Final image: the Drowned Bell over a fire, full of soup. Biscuit is handed a bis
 - **Sixty-second rule.** No story in the countdown longer than one bark. The first run explains nothing: tilt, water, clock, go.
 - **Skipping.** Every seen moment is skippable with one held button.
 
-## 6. Barks
+## 6. Lines
 
-Twelve per character. Lines marked **(A2+)** need Act 2 or later; **(E5)** plays only in Ending 5.
+### How people talk here
 
-### Countdown
-| Speaker | Lines |
-|---|---|
-| Wren | "Sixty seconds is loads. I've been engaged for less." / "Nobody panic. I'm doing it for everyone." |
-| Oda | "Stern's gone. We weren't using it." / "Thirty seconds. Walk faster, Captain." |
-| Pip | "Is it meant to be this diagonal?" / "I can hold my breath! Probably! For a bit!" |
-| Doc | "Do hurry. I've already filled in the certificates." / "Forty seconds. Some of my patients lasted longer." |
-| Biscuit | "Ten seconds! Nine if you're stupid! Nine!" / "Wrong cabin! Wrong cabin AGAIN!" **(A2+)** |
+1. **They are talking to someone about the thing in front of them.** Nobody performs for the player.
+2. **Mostly not jokes.** In the sixty seconds about one line in five may be funny, and only because that person means it.
+3. **Under pressure, sentences break.** Repeats, half-thoughts, wrong words, one-word shouts.
+4. **Say less.** If the picture already says it, cut the line. The worst moments have no line at all.
+5. **Cover the name and you still know who it is.** Wren starts sure and talks themselves out of it. Oda gives instructions. Pip asks. Doc is polite because he is frightened. Biscuit repeats what he has heard.
+6. **Never:** a setup then a punchline ("X. Not Y."), quips about dying, modern sarcasm, narrating feelings, wise sayings, pirate slang, or a line that would suit any other game.
 
-### Picking up junk
-| Speaker | Lines |
-|---|---|
-| Wren | "Candlestick. For the raft's formal dining area." / "It's not junk. It's early treasure." |
-| Oda | "That's an anchor. Think about it." / "I fixed that twice. Let it drown." |
-| Pip | "Can I name it? I've named it. It's Gerald." / "Another hat! Captain, I'm wearing four!" |
-| Doc | "A piano stool. We shall die sitting down." / "My leeches. No, leave them. They have prospects." |
-| Biscuit | "Spoon! Captain saved a spoon! Hooray for spoon!" / "Is it food? Then why, you turnip?" |
+Read every line aloud before keeping it. The person recording may change any wording to what falls out of their mouth; the take wins over the page.
 
-### Storm
-| Speaker | Line |
-|---|---|
-| Wren | "I've seen bigger waves. Not from underneath." |
-| Oda | "Knots will hold. You hold too." |
-| Pip | "That cloud's got a face! It doesn't like us!" |
-| Doc | "Lightning. At last, something quick." |
-| Biscuit | "Who's steering this? Oh. Oh no." |
+### The sixty seconds (first playable)
 
-### Shark
-| Speaker | Line |
-|---|---|
-| Wren | "Paddle casually. Try not to look delicious." |
-| Oda | "Hands in. I'm not carving new ones." |
-| Pip | "I could ride that. Someone tell me no." |
-| Doc | "It's avoiding me. Professional courtesy, I imagine." |
-| Biscuit | "Start with the captain! Nobody's using the brain!" |
+File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one.
 
-### Hungry
-| Speaker | Lines |
-|---|---|
-| Wren | "That wasn't my stomach. That was low, local thunder." / "Dibs on the first mirage." |
-| Oda | "Fish will come. Fish always make mistakes." / "We'll eat the boots Thursday. Not before." |
-| Pip | "What if I just licked the barnacles?" / "Do toenails count? Asking for me." |
-| Doc | "Eat the limes. I refuse to bury anyone toothless." / "Starvation is slow. You'll have time to apologise." |
-| Biscuit | "Biscuit's a name! Not a menu!" / "I'm all gristle! Try the doctor!" |
+| Trigger | Speaker | Lines |
+|---|---|---|
+| `countdown_60` | Wren | "She's going. Raft's off the port side, move!" / "Right. Right. What do we need?" |
+| | Biscuit | "Sixty!" |
+| `countdown_30` | Wren | "Half gone. Come on." / "One more trip. There's time for one more." |
+| | Biscuit | "Thirty! Raft! Raft!" |
+| `countdown_10` | Wren | "Leave it. Leave it, go." |
+| | Pip | "Captain, please. Please, now!" |
+| | Biscuit | "Ten! Nine! Eight, jump, jump!" |
+| `junk` | Wren | "Why have I got this?" / "No. Fine. It's coming." |
+| | Biscuit | "Spoon! Captain saved a spoon!" |
+| `grab_bell` | Wren | "There you are." / "It's warm. Why is it warm?" |
+| | Biscuit | "Put it back." |
+| `mast_warning` | Pip | "The mast! It's the mast, get out from under!" |
+| | Wren | "Move, move!" |
+| `pip_leap` | Wren | "Let go! I'm right here, let go!" |
+| | Pip | "Don't miss. Don't miss, don't miss..." |
+| `pip_catch` | Wren | "Got you. Raft. Run." |
+| | Pip | "Oh. You did catch me." |
+| `rescued` | Pip | "I thought you'd all gone." / "I called. Did you hear me call?" |
+| `throw_good` | Wren | "Good. Next." / "Stay there." |
+| | Pip | "Got it! Send another!" |
+| `throw_miss` | Wren | "No, no..." / "Damn." |
+| | Pip | "It's floating! I can nearly..." |
+| `wave` | Wren | "Hold on!" / "Big one, grab something!" |
+| `stumble` | Wren | (breath knocked out) / "Up. Get up." |
+| `aboard` | Wren | "I'm on. I'm on, cut it loose." |
+| | Pip | "Is this everyone?" |
+| `haul_good` | Wren | "All right. We can live on that." |
+| `haul_poor` | Wren | "Is that all of it?" |
+| | Pip | "I can fish. I've seen people fish." |
+| `drowned` | nobody | Silence, then the Bell. |
+| `restart` | Wren | "I was just..." / "Same rain." / "All right. Again." |
+| | Biscuit | "Again." (quiet, the only time he is) |
 
-### Rescued
-| Speaker | Line |
-|---|---|
-| Wren (rescuing) | "I'm saving you! Try to look surprised!" |
-| Oda | "You came below. You never come below." |
-| Pip | "You picked me? Out of everyone? Say it again!" |
-| Doc | "Rescued. And I'd just got comfortable." |
-| Biscuit | "Took you long enough! Carry me! Not like THAT!" |
+### Later phases (draft, to be cut down when those phases are played)
 
-### Abandoned (as the raft pulls away)
-| Speaker | Line |
-|---|---|
-| Wren (leaving) | "There wasn't room. There wasn't. Was there?" |
-| Oda | "Raft's sound. I made it. Go on." |
-| Pip | "It's fine! I'll catch you up! Captain?" |
-| Doc | "Quite right. I'd have left me hours ago." |
-| Biscuit | "I'll remember this! I remember ALL of them!" |
-
-### Near an ending
-| Speaker | Lines |
-|---|---|
-| Wren | "If this works, I planned it." / "No more minutes. This one will do." **(A2+)** |
-| Oda | "Sit down, Captain. I'll take this watch." / "That's everyone. Count again. That's everyone." **(E5)** |
-| Pip | "I see it! I was awake and everything!" / "When I tell this, there'll be more sharks." |
-| Doc | "I appear to be surviving. How inconvenient." / "Good heavens. I may need a hobby." |
-| Biscuit | "Good captain. LUNCH. I said good LUNCH." / "Nobody's shouting. I hate it. Somebody shout." |
+| Moment | Speaker | Lines |
+|---|---|---|
+| Storm | Oda | "Bow into it. Into it, Captain." |
+| | Pip | "How long do they go on for? Usually?" |
+| | Doc | "I'll hold the lamp, shall I. I'd like to hold something." |
+| Shark | Oda | "Hands in." |
+| | Pip | "Where'd it go? It was just there. Where'd it go?" |
+| | Biscuit | "Left! LEFT! Other left!" |
+| Hungry | Wren | "I'm not hungry. You have it. Is there any more?" |
+| | Oda | "Half now. Half when it's dark." |
+| | Doc | "Small bites, please. I know. Small bites." |
+| Rescued | Oda | "You came down here yourself." |
+| | Doc | "I'd only just sat down. No. No, I'm coming." |
+| Left behind | Wren | "There wasn't room. Was there room?" |
+| | Oda | "The knots are good. Go on." |
+| | Pip | "I'm coming! Wait, I'm just... Captain?" |
+| | Doc | "Quite all right." |
+| | Biscuit | "Captain! Captain! Captain!" (until out of earshot) |
+| Near an ending | Oda | "I'll take this watch. Sit down." |
+| | Pip | "I saw it first. I was awake." |
+| | Doc | "I hadn't planned for this part." |
+| | Biscuit | "Good captain." (a pause) "Biscuit." |
