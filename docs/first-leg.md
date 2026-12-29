@@ -11,7 +11,17 @@ A short playable stretch past the ship, for one captain or two. The owner asked 
 5. Ashore: drink at the spring, pick fruit, gather driftwood. Carry on for as long as you like, then push off again.
 6. It ends when you choose to stop (pause menu, back to the title). Nobody can die in this leg.
 
-Left out on purpose, for later: sharks, storms, night, diving, crabs and boar, raft damage, building, the recipe book, saving, the once-only finds. The rules for them exist; they are held off here, not deleted.
+### More to do ashore (asked for by the owner), in this order
+
+Each is finished and checked before the next is begun. A later one that isn't ready is left switched off; it never holds up the rest.
+
+1. **Washed up from the ship.** Five to seven real things lie about the island, from what this run left behind first: some on the beach, some up the hill, one somewhere that takes finding. They are carried in the arms with the same hands as on the ship, and put on the raft the same way. Big ones make you slow, so two captains split up or make trips.
+2. **The fire.** A ring of stones on high ground in view of the beach. Driftwood is carried to it a piece at a time and the pile grows. When it is big enough, hold Grab to light it: a tall blaze and smoke that can be seen from the raft. This is the island's goal, and more fun shared.
+3. **Crabs.** Three come out of the sand for the cargo on the raft, one thing each, and carry it to their pile. A boot sends one off and it drops what it has; whatever reaches the pile can be fetched back. Nobody is hurt. They come only once the captains have had a good while ashore, and again now and then.
+
+Nothing explains any of it. The things are there to be seen and tried.
+
+Left out on purpose, for later: sharks, storms, night, diving, the boar, raft damage, building, the recipe book, saving, the once-only finds. The rules for them exist; they are held off here, not deleted.
 
 ## How it feels
 
