@@ -59,6 +59,7 @@ namespace Ahoy
             Run.RequestStart = StartRun;
             Run.RequestRestart = Restart;
             Run.RequestTitle = ToTitle;
+            Net.Together.Begin = StartTogether;
             // The raft announces itself straight away; the rest waits for Start, when Look has set the paint.
             var raft = new GameObject("Raft");
             raft.transform.SetParent(transform, false);
@@ -111,14 +112,35 @@ namespace Ahoy
             if (Current != this) return;
             Current = null;
             Run.RequestStart = Run.RequestRestart = Run.RequestTitle = () => { };
+            Net.Together.Begin = null;
         }
 
         // ------------------------------------------------------------------ starting over
 
         void StartRun() { if (_built && Run.State == RunState.Title) Begin(); }
 
+        /// The host presses Start.
+        void StartTogether()
+        {
+            if (!_built || Run.State != RunState.Title || !Net.Duo.Ready) return;
+            Net.Duo.Gather();
+            Begin();
+        }
+
+        /// The host has begun a run, the first or another: build the same one here.
+        void Join()
+        {
+            Unpause();
+            if (Run.State != RunState.Title) Run.RaiseRestarting();
+            SetStage();
+            _blendFrom = _motion = -RunRules.Prelude;
+            Begin();
+            Net.Duo.Built();
+        }
+
         void Restart()
         {
+            if (Net.Duo.Guest) return; // the host's to decide
             if (!_built || Run.State == RunState.Title || Run.State == RunState.Prelude && !Practice.Active) return;
             Unpause();
             Run.RaiseRestarting();
@@ -130,6 +152,7 @@ namespace Ahoy
         void ToTitle()
         {
             if (!_built || Run.State == RunState.Title) return;
+            Net.Duo.ToTitle();
             Unpause();
             Run.RaiseRestarting();
             SetStage();
@@ -142,17 +165,18 @@ namespace Ahoy
         void Begin()
         {
             Run.Attempt++;
-            _variant = SinkVariant.Pick(_rng);
+            _variant = Net.Duo.Guest ? SinkVariant.All[Mathf.Clamp(Net.Duo.World.Variant, 0, SinkVariant.All.Length - 1)] : SinkVariant.Pick(_rng);
             Run.Elapsed = -RunRules.Prelude;
             // Close enough to ease across; otherwise cut, behind the title's fade.
             _blendFrom = Mathf.Abs(_motion - Run.Elapsed) < 4f ? _motion : Run.Elapsed;
             _blend = 0f;
-            bool practise = Practice.Wanted;
+            bool practise = Practice.Wanted && !Net.Duo.On;
             if (practise) { Run.Elapsed = PracticeClock; Practice.Begin(_items); }
             if (Links.Player != null) Links.Player.ControlEnabled(practise);
             _in = 0f;
             Run.SetState(RunState.Prelude);
             if (!practise) Move(0f);
+            if (Net.Duo.Host) Net.Duo.Begin(System.Array.IndexOf(SinkVariant.All, _variant));
         }
 
         /// What the clock reads while it stands still for the practice.
@@ -186,7 +210,7 @@ namespace Ahoy
             _commit = _breath = _swimOut = _stuck = _timeLeft = 0f;
             _thrown = _tossed = false;
             _ending = Ending.None;
-            _safe = ShipLayout.PlayerStart;
+            _safe = Net.Duo.StartSpot;
             HaulResult.Clear();
             Practice.Stop();
             _motion = -RunRules.Prelude;
@@ -204,7 +228,7 @@ namespace Ahoy
             _line.ResetLine();
             _debris.Clear();
             var who = Links.Player;
-            if (who != null) who.Teleport(ShipLayout.PlayerStart, 180f);
+            if (who != null) who.Teleport(Net.Duo.StartSpot, 180f);
             Physics.SyncTransforms();
         }
 
@@ -225,11 +249,19 @@ namespace Ahoy
 
         void Update()
         {
+            if (_built && Net.Duo.Called()) Join();
             WatchPause();
             // One slow frame must not eat a second of someone's minute.
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.1f);
             if (dt <= 0f || !_built) return;
             _in += dt;
+            if (Net.Duo.HaulCalled && Run.State != RunState.Haul && Run.State != RunState.Title)
+            {
+                // The host has stopped counting, whatever this captain was still up to.
+                if (_ending == Ending.None) _ending = Ending.Drowned;
+                ShowHaul();
+                return;
+            }
 
             switch (Run.State)
             {
@@ -246,7 +278,7 @@ namespace Ahoy
                     break;
 
                 case RunState.Prelude:
-                    Run.Elapsed += dt;
+                    Run.Elapsed = Net.Duo.Guest ? Net.Duo.Clock : Run.Elapsed + dt;
                     // Slides from the title's idle rocking into the real clock without a jolt.
                     _blend = Mathf.Min(1f, _blend + dt / 1.4f);
                     _motion = Mathf.Lerp(_blendFrom, Run.Elapsed, Mathf.SmoothStep(0f, 1f, _blend));
@@ -272,12 +304,12 @@ namespace Ahoy
                 case RunState.Aboard:
                     Clock(dt);
                     // Wait for anyone on their way: leaving them in mid air would be a poor joke.
-                    if (_in > 2.6f && !_crew.Coming || _in > 12f) ShowHaul();
+                    if (Net.Duo.On ? Net.Duo.Over(_crew.Coming) : _in > 2.6f && !_crew.Coming || _in > 12f) ShowHaul();
                     break;
 
                 case RunState.Drowned:
                     Clock(dt);
-                    if (_in > 3.2f) ShowHaul();
+                    if (Net.Duo.On ? Net.Duo.Over(_crew.Coming) : _in > 3.2f) ShowHaul();
                     break;
 
                 case RunState.Haul:
@@ -291,7 +323,7 @@ namespace Ahoy
 
         void Clock(float dt)
         {
-            Run.Elapsed += dt;
+            Run.Elapsed = Net.Duo.Guest ? Net.Duo.Clock : Run.Elapsed + dt;
             _motion = Run.Elapsed;
             Move(dt);
             _schedule.Advance(Run.Elapsed, _fire);
@@ -440,17 +472,21 @@ namespace Ahoy
             {
                 Enter(RunState.Drowned);
                 Sfx.PlayUi("bell_toll", 1f);
+                Net.Duo.Finished(how);
                 return;
             }
             _raft.Board("wren", p.Transform);
             Enter(RunState.Aboard);
+            Net.Duo.Finished(how);
         }
 
         void ShowHaul()
         {
-            _crew.Finish(_ending == Ending.Drowned);
+            var ending = Net.Duo.Shared(_ending);
+            _crew.Finish(ending == Ending.Drowned);
+            Net.Duo.Close();
             _raft.CastOff = true;
-            HaulResult.Settle(_ending, _timeLeft, _raft, ItemSpawner.Sunk);
+            HaulResult.Settle(ending, _timeLeft, _raft, ItemSpawner.Sunk, ending != _ending);
             Enter(RunState.Haul);
         }
 

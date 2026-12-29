@@ -8,6 +8,8 @@ namespace Ahoy
     public static class Controls
     {
         public static Vector2 Move;
+        /// The same stick, for menus: still there while a menu keeps the captain from moving.
+        public static Vector2 MenuMove;
         /// Degrees to turn this frame (already scaled by sensitivity and time).
         public static Vector2 Look;
         public static bool JumpDown, SprintHeld, GrabDown, GrabHeld, DropDown, AimHeld, ThrowDown, BraceHeld, WhistleDown;
@@ -22,7 +24,7 @@ namespace Ahoy
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
-            Move = Look = Vector2.zero;
+            Move = MenuMove = Look = Vector2.zero;
             JumpDown = SprintHeld = GrabDown = GrabHeld = DropDown = AimHeld = ThrowDown = BraceHeld = WhistleDown = false;
             PauseDown = ConfirmDown = BackDown = UsingGamepad = false;
             Glyph = a => a.ToString(); Rumble = (l, h, s) => { }; Lightbar = c => { };

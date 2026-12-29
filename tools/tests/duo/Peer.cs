@@ -1,0 +1,54 @@
+// One copy of the game, driven from outside with nothing but numbers, strings and bytes, since the two copies share no types.
+using System;
+using System.Linq;
+using Ahoy;
+using Ahoy.Net;
+using UnityEngine;
+
+public static class Peer
+{
+    sealed class Pipe : ILink, ILinkMaker
+    {
+        public Func<bool> There; public Func<byte[], int> Read; public Action<byte[], int, bool> Write; public bool Host_, Shut; int _peer; bool _was;
+        public bool Ready => true; public ILink Host() { Host_ = true; Shut = false; return this; } public ILink Join(string c) { Host_ = false; Shut = false; return this; }
+        public bool IsHost => Host_; public LinkState State => Shut ? LinkState.Closed : There() ? LinkState.Joined : _was && !Host_ ? LinkState.Closed : Host_ ? LinkState.Waiting : LinkState.Opening; public Fault Why => Fault.LostTouch; public string Code => "TEST"; public int Peer => _peer; public int MaxMessage => 1100;
+        public void Tick() { bool t = There(); if (t && !_was) _peer++; _was |= t; if (!t && Host_) _was = false; } public bool SendReliable(byte[] d, int n) { if (State != LinkState.Joined) return false; Write(d, n, true); return true; } public bool SendLatest(byte[] d, int n) { if (State != LinkState.Joined) return false; Write(d, n, false); return true; }
+        public int Receive(byte[] into) => State == LinkState.Joined ? Read(into) : 0; public void Flush() { } public void DropPeer() { } public void Close() => Shut = true;
+    }
+    static Pipe _pipe;
+
+    public static void Boot(string plan, int seed, double clock, Func<bool> there, Func<byte[], int> read, Action<byte[], int, bool> write)
+    {
+        Engine.Floor = p => ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Time.Exact = clock; Time.Real = clock * 3 + 100; Captain.Plan = plan; Captain.Seed = seed; _pipe = new Pipe { There = there, Read = read, Write = write };
+        Engine.Load(); PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1); new GameObject("captain").AddComponent<Captain>();
+    }
+    public static void Frame(double dt) => Engine.Frame(dt);
+    public static string Errors() { var s = string.Join("\n", Engine.Errors); Engine.Errors.Clear(); return s; }
+    public static void Do(string what)
+    {
+        switch (what)
+        {
+            case "host": Together.Host(_pipe); break; case "join": Together.Join(_pipe, "TEST"); break; case "leave": Together.Leave(); break;
+            case "begin": Together.Begin(); break; case "solo": Run.RequestStart(); break; case "restart": Run.RequestRestart(); break; case "title": Run.RequestTitle(); break;
+            default: Captain.Plan = what; break;
+        }
+    }
+    static string V(Vector3 v) => $"{v.x:0.0},{v.y:0.0},{v.z:0.0}";
+    public static string Get(string what)
+    {
+        var c = Captain.Instance; var s = Together.Session;
+        switch (what)
+        {
+            case "state": return Run.State.ToString(); case "clock": return Run.Elapsed.ToString("R"); case "phase": return s == null ? "None" : s.Phase.ToString(); case "on": return Duo.On + ""; case "live": return Duo.Live + ""; case "unsaid": return Together.Unsaid + "";
+            case "variant": return RunDirector.Current.Variant.Trim + ""; case "sea": return ShipMotion.SeaTime.ToString("R"); case "raft": { var p = Raft.Current.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; }
+            case "cargo": return string.Join(" ", Raft.Current.Cargo.Select(d => d.Id)); case "load": return Raft.Current.Load + ""; case "crew": return string.Join(" ", Raft.Current.Crew.OrderBy(x => x)); case "sunk": return string.Join(" ", HaulResult.Lost.Select(d => d.Id).OrderBy(x => x));
+            case "items": return string.Join(" ", ItemSpawner.Live.Where(i => i != null).OrderBy(i => i.Number).Select(i => i.Number + (i.Aboard ? "A" : i.Held ? "H" : "L"))); case "places": return string.Join(" ", ItemSpawner.Live.Where(i => i != null && !i.Aboard && !i.Held && i.gameObject.activeSelf).Select(i => $"{i.Number}:{i.transform.position.x:R}:{i.transform.position.y:R}:{i.transform.position.z:R}"));
+            case "me": { var p = c.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; } case "friend": { var f = Duo.Friend; if (f == null) return ""; var p = f.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; } case "friendholds": return Duo.Friend == null ? "-" : string.Join(" ", Duo.Friend.Held.Select(d => d.Id).OrderBy(x => x)); case "holds": return string.Join(" ", c.Hands.Held.Select(d => d.Id).OrderBy(x => x));
+            case "survived": return HaulResult.Survived + ""; case "result": return HaulResult.Survived + " " + HaulResult.Score + " " + HaulResult.LeftBehind; case "ending": return HaulResult.Ending + ""; case "score": return HaulResult.Score + "";
+            case "fates": return Duo.On ? string.Join(",", Duo.World.Fates) : ""; case "did": return $"took {c.Took} missed {c.Lost} threw {c.Threw}"; case "objects": return Resources_Count() + ""; case "mates": return Duo.On ? string.Join(",", Duo.World.Mates.Select(m => m.Phase)) : ""; case "spot": return V(c.transform.position);
+            case "crewstate": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Select(f => f.Mind.Id + ":" + f.Mind.Now.Phase).OrderBy(x => x));
+        }
+        return "?";
+    }
+    static int Resources_Count() => RunDirector.Current.GetComponentsInChildren<Transform>(true).Length;
+}

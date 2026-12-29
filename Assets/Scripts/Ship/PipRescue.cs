@@ -18,7 +18,8 @@ namespace Ahoy
         public Vector3 PromptPoint => _mind.OnDeck ? transform.position + Vector3.up * 0.9f : new Vector3(ShipLayout.PipCatchSpot.x, 2.35f, ShipLayout.PipCatchSpot.z - 0.65f);
         public float HoldSeconds => 0f;
         public bool CanUse(IPlayer p) => p != null && CrewRig.Playing && _mind.Hears(p.Transform.position);
-        public void Use(IPlayer p) { if (CanUse(p)) _mind.Ask(_rig.World, p.Transform.position); }
+        public void Use(IPlayer p) { if (CanUse(p)) _rig.Want(this, p.Transform.position); }
+        internal override void Asked(Vector3 captain) => _mind.Ask(_rig.World, captain);
 
         /// The whistle works without facing him, so nobody has to hunt for the right angle.
         public void Whistled(IPlayer p)

@@ -21,7 +21,8 @@ namespace Ahoy
         public Vector3 PromptPoint => _mind.Now.At + new Vector3(-0.15f, 1.3f, 0f);
         public float HoldSeconds => _hold;
         public bool CanUse(IPlayer p) => p != null && CrewRig.Playing && _mind.CanCome;
-        public void Use(IPlayer p) { if (p != null && CrewRig.Playing) _mind.Send(); }
+        public void Use(IPlayer p) { if (p != null && CrewRig.Playing) CrewRig.Current.Want(this, p.Transform.position); }
+        internal override void Asked(Vector3 captain) => _mind.Send();
 
         public void Build(Transform home, PostMind mind, CrewLook look, string prompt, float hold, float step)
         {

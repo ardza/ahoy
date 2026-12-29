@@ -51,7 +51,7 @@ namespace Ahoy
         {
             if (_item == null) return;
             if (_item.Held || _item.Aboard) { _item.WetSince = -1f; return; }
-            if (_body.isKinematic) return;
+            if (_body.isKinematic) { if (Net.Duo.Carried(_body)) Watch(); return; }
 
             // Sleeping bodies don't notice that gravity has moved.
             if (Vector3.Angle(_calmUp, ShipMotion.WorldUp) > 1.5f) { _calmUp = ShipMotion.WorldUp; if (_body.IsSleeping()) _body.WakeUp(); }
@@ -59,18 +59,28 @@ namespace Ahoy
             var p = Middle;
             float depth = ShipSolids.WaterDepth(p);
             bool overShip = ShipSolids.OverHull(p, 0.15f);
+            Wet(p, depth, overShip);
+
+            if (depth > -0.1f) Water(depth, overShip);
+
+            if (depth > GoneDepth && !overShip) { if (Net.Duo.Sinks(_item)) ItemSpawner.Sink(_item); return; }
+            if ((_check -= Time.fixedDeltaTime) < 0f) { _check = 0.5f; Rescue(p); }
+        }
+
+        void Wet(Vector3 p, float depth, bool overShip)
+        {
             if (overShip) _item.WetSince = -1f;
             else if (depth > 0f && _item.WetSince < 0f)
             {
                 _item.WetSince = Time.time;
                 Sfx.PlayAt(_item.Def.Load >= 2 ? "splash_big" : "splash_small", p, 0.8f);
             }
-
-            if (depth > -0.1f) Water(depth, overShip);
-
-            if (depth > GoneDepth && !overShip) { ItemSpawner.Sink(_item); return; }
-            if ((_check -= Time.fixedDeltaTime) < 0f) { _check = 0.5f; Rescue(p); }
         }
+
+        /// The other PC moves it. Only the splash is made here.
+        void Watch() { var p = Middle; Wet(p, ShipSolids.WaterDepth(p), ShipSolids.OverHull(p, 0.15f)); }
+
+        void OnCollisionEnter(Collision c) { if (Net.Duo.On && _item != null) Net.Duo.Bumped(_item, c); }
 
         void Water(float depth, bool overShip)
         {
@@ -93,7 +103,7 @@ namespace Ahoy
         void Rescue(Vector3 p)
         {
             bool sane = !float.IsNaN(p.x + p.y + p.z);
-            if (!sane || p.sqrMagnitude > 80f * 80f || p.y < -40f) { ItemSpawner.Sink(_item); return; }
+            if (!sane || p.sqrMagnitude > 80f * 80f || p.y < -40f) { if (Net.Duo.Sinks(_item)) ItemSpawner.Sink(_item); return; }
             if (!ShipSolids.Inside(p)) return;
             var to = p.y < -0.4f ? new Vector3(Mathf.Clamp(p.x, -1f, 1f), ShipLayout.HoldFloorY + 0.4f, Mathf.Clamp(p.z, -2f, -0.8f)) : DeckPlan.Nudge(new Vector3(p.x, 0.4f, p.z), 0.45f);
             _body.linearVelocity = Vector3.zero;

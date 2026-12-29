@@ -84,7 +84,7 @@ namespace Ahoy.UI
             public void Tick(float dt)
             {
                 float left = Run.State == RunState.Prelude ? RunClock.Length : Run.Remaining;
-                bool over = Run.State == RunState.Leap || Run.State == RunState.Aboard || Practice.Active;
+                bool over = Run.State == RunState.Leap || Run.State == RunState.Aboard && !(Net.Duo.Playing && left > 0f) || Practice.Active;
                 bool hot = left <= 10f && !over;
                 _drop.Step(over ? 1f : 0f, 1.3f, 0.55f, dt);
                 _rt.anchoredPosition = new Vector2(0f, -Layout.WatchTop + _drop.Value * (Layout.WatchHeight + 30f));

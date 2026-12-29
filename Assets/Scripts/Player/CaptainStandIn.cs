@@ -21,8 +21,11 @@ namespace Ahoy
         static readonly Color Coat = Hex(0xE0A021), Cuff = Hex(0x5E2A1A), Skin = Hex(0xDB8B5A), Hair = Hex(0x4A2015), Hat = Hex(0x1C1B22),
             Gold = Hex(0xD98C2B), Teal = Hex(0x1F8F7A), Trousers = Hex(0x2B2A3A), Boot = Hex(0x4B2A1C), Sash = Hex(0x9E2B2B), White = Hex(0xF4EFE6), Shirt = Hex(0x22303A);
 
-        public CaptainStandIn(Transform parent)
+        readonly bool _friend;
+
+        public CaptainStandIn(Transform parent, bool friend = false)
         {
+            _friend = friend;
             Root = Joint("captain (stand-in)", parent, Vector3.zero);
             _hips = Joint("hips", Root, new Vector3(0f, 0.62f, 0f));
             Part(PrimitiveType.Sphere, _hips, Trousers, new Vector3(0f, 0f, 0f), new Vector3(0.40f, 0.30f, 0.32f));
@@ -93,7 +96,7 @@ namespace Ahoy
         readonly Dictionary<Color, Material> _paints = new Dictionary<Color, Material>();
         Material Paint(Color c)
         {
-            if (!_paints.TryGetValue(c, out var m)) _paints[c] = m = Art.Paint(c);
+            if (!_paints.TryGetValue(c, out var m)) _paints[c] = m = Art.Paint(!_friend ? c : c == Hat ? CoatDye.Red : CoatDye.Of(c));
             return m;
         }
 

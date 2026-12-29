@@ -14,6 +14,8 @@ namespace Ahoy
 
         public static Ending Ending { get; private set; }
         public static bool Survived => Ending == Ending.Aboard || Ending == Ending.Swam;
+        /// Playing together: the friend got away with all this, and this captain didn't.
+        public static bool LeftBehind { get; private set; }
         /// Saved on the raft.
         public static IReadOnlyList<ItemDef> Items => _items;
         /// Who is on the raft: "wren", and up to two of "pip", "oda" and "doc".
@@ -37,13 +39,13 @@ namespace Ahoy
         internal static void Clear()
         {
             _items.Clear(); _lost.Clear(); _crew.Clear();
-            Ending = Ending.None; Score = Weight = 0; NewBest = false; TimeLeft = 0f;
+            Ending = Ending.None; Score = Weight = 0; NewBest = LeftBehind = false; TimeLeft = 0f;
         }
 
-        internal static void Settle(Ending ending, float timeLeft, IRaft raft, IEnumerable<ItemDef> sunk)
+        internal static void Settle(Ending ending, float timeLeft, IRaft raft, IEnumerable<ItemDef> sunk, bool leftBehind = false)
         {
             Clear();
-            Ending = ending;
+            Ending = ending; LeftBehind = leftBehind;
             Attempt = Run.Attempt;
             TimeLeft = timeLeft;
             if (raft != null) { _items.AddRange(raft.Cargo); _crew.AddRange(raft.Crew); }

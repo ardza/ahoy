@@ -28,6 +28,8 @@ namespace Ahoy
         /// Middle of the chest, smoothed over steps. The camera hangs from this.
         public Vector3 Eyeline => transform.position + Vector3.up * (1.05f + _motor.StepLag);
         public CameraRig Rig { get; private set; }
+        /// Goes up each time the captain is put somewhere rather than walking there.
+        internal int Warps { get; private set; }
 
         public Transform Transform => transform;
         public Vector3 Velocity => _motor.Velocity;
@@ -104,7 +106,7 @@ namespace Ahoy
             Aiming = false; _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
-            Warp(ShipLayout.PlayerStart, 180f); // looking aft, down the length of the deck
+            Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
             _body.Snap();
         }
 
@@ -136,6 +138,7 @@ namespace Ahoy
         void Warp(Vector3 pos, float yaw)
         {
             _motor.Warp(pos, yaw);
+            Warps++;
             Rig.Snap(yaw);
         }
 
@@ -212,7 +215,7 @@ namespace Ahoy
             _aim.TrackRaft(dt);
             TickHands(press && !busy, dt);
             if (steer && !busy && _throwIn < 0f) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
-            if (press && Controls.WhistleDown) Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f);
+            if (press && Controls.WhistleDown) { Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f); Net.Duo.Whistle(); }
             Feedback(dt);
         }
 
@@ -221,7 +224,7 @@ namespace Ahoy
         {
             var raft = Links.Raft?.Transform;
             if (raft == null) return Vector3.zero;
-            var way = Flat(raft.TransformPoint(RaftRules.CaptainSeat(0)) - transform.position);
+            var way = Flat(raft.TransformPoint(RaftRules.CaptainSeat(Net.Duo.Me)) - transform.position);
             float far = way.magnitude;
             return far < 0.12f ? Vector3.zero : way / far * Mathf.Clamp(far * 0.7f, 0.12f, 0.45f);
         }
@@ -278,7 +281,7 @@ namespace Ahoy
 
         void Take(ItemObject item)
         {
-            _hands.Take(item);
+            if (!_hands.Take(item)) return;
             _body.Grab();
             bool heavy = item.Def.Size == ItemSize.Heavy;
             Sfx.PlayAt("grab", item.transform.position, heavy ? 1f : 0.8f);
@@ -343,8 +346,9 @@ namespace Ahoy
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
             var body = hit.rigidbody;
-            if (body == null || body.isKinematic || hit.moveDirection.y < -0.4f) return;
+            if (body == null || hit.moveDirection.y < -0.4f || body.isKinematic && !Net.Duo.Guest) return;
             var push = Flat(hit.moveDirection).normalized * Mathf.Min(3f, Flat(_motor.Velocity).magnitude) * (10f / (10f + body.mass));
+            if (body.isKinematic) { Net.Duo.Shove(body, push); return; }
             var v = body.linearVelocity;
             if (Vector3.Dot(v, push) < push.sqrMagnitude) body.linearVelocity = new Vector3(push.x, v.y, push.z);
         }
@@ -398,11 +402,23 @@ namespace Ahoy
 
             var act = WhatAct(speed);
             if (act != _act) { _act = act; _actTime = 0f; } else _actTime += dt;
-            _body.Tick(new CaptainPose
+            _showing = new CaptainPose
             {
                 Act = act, Speed = pace, ActTime = act == BodyAct.Stumble ? _motor.StumbleTime : _actTime, ActLength = _motor.StumbleLength,
                 TwoHanded = _hands.TwoHanded, Aiming = Aiming || _throwIn >= 0f, Stride = _stride,
-            }, dt);
+            };
+            _body.Tick(_showing, dt);
+        }
+        CaptainPose _showing;
+
+        /// Everything the friend's PC needs to show this captain.
+        internal void Tell(ref Net.CaptainState s)
+        {
+            s.Pos = transform.position; s.Vel = _motor.Velocity; s.Yaw = transform.eulerAngles.y; s.LookYaw = Rig.Yaw; s.LookPitch = Rig.Pitch;
+            s.Act = (byte)_showing.Act; s.ActTime = _showing.ActTime; s.ActLength = _showing.ActLength; s.Speed = _showing.Speed; s.Stride = _showing.Stride;
+            s.Aiming = _showing.Aiming; s.OnRaft = _motor.OnRaft; s.InWater = _motor.Swimming;
+            s.Hidden = Run.State == RunState.Drowned && _stateTime > 4f; // gone down out of sight
+            _hands.Tell(ref s);
         }
 
         void Footstep(Vector3 p, float pace, bool wet)

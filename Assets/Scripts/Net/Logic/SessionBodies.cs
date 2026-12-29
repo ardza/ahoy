@@ -55,7 +55,7 @@ namespace Ahoy.Net
         public void SetBody(int id, in BodyPose pose, bool moved = false)
         {
             if (id < 0 || id >= MostBodies) return;
-            if (!Simulates(id)) { if (!_tracks[id].Shown) _tracks[id].Reset(pose.Pos, pose.Rot); return; }
+            if (!Simulates(id)) { if (!_tracks[id].Any) _tracks[id].Reset(pose.Pos, pose.Rot); return; }
             ref var m = ref _mine[id];
             if (moved) m.Cut++;
             if (m.Set < 0 || moved || !pose.Resting || !m.Pose.Resting) m.Moved = _now;
@@ -92,6 +92,10 @@ namespace Ahoy.Net
             pose.Pos = _tracks[id].Pos; pose.Rot = _tracks[id].Rot; pose.Act = _acts[id];
             return true;
         }
+
+        /// Has the other PC said anything yet about where this is, since it last changed hands? Until then this PC may as well keep it
+        /// moving by itself, saying where with SetBody.
+        public bool Told(int id) => id >= 0 && id < MostBodies && !Simulates(id) && _tracks[id].Any;
 
         /// Add this to where a thing is drawn, not to where it is. The friend's throw lands here a moment before it has been seen to,
         /// and this makes up the difference without a jump. Nothing at all most of the time.

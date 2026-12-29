@@ -26,9 +26,9 @@ namespace Ahoy.Audio
 
         public void Tick(float dt, float gain)
         {
-            bool film = Run.State == RunState.Title || Run.State == RunState.Haul;
+            bool film = Run.State == RunState.Title || Run.State == RunState.Haul, lost = Run.State == RunState.Drowned && !Net.Duo.Watching;
             // Drowned: the world goes away and leaves room for the Bell.
-            _calm = Mathf.MoveTowards(_calm, Run.State == RunState.Drowned ? 0.12f : film ? 0.6f : 1f, dt * (Run.State == RunState.Drowned ? 1.6f : 0.8f));
+            _calm = Mathf.MoveTowards(_calm, lost ? 0.12f : film ? 0.6f : 1f, dt * (lost ? 1.6f : 0.8f));
             _below = Mathf.MoveTowards(_below, _root.Below ? 1f : 0f, dt * 3.5f);
             float v = ShipMotion.Violence, air = gain * _calm * (1f - 0.85f * _root.Under), cut = Mathf.Lerp(20000f, 720f, Mathf.Sqrt(_below));
 
@@ -40,7 +40,7 @@ namespace Ahoy.Audio
             // Water in the hold: starts as a jet, ends as a room full of sea.
             float full = Run.State == RunState.Title || Run.State == RunState.Prelude ? 0f : Mathf.InverseLerp(ShipLayout.HoldFloorY - 0.3f, 0.1f, ShipMotion.HoldWater);
             // Whichever room it has reached, you hear the water nearest to you: straight down from the captain to its surface.
-            var who = Links.Player?.Transform; var from = !film && who != null ? who.position : Vector3.zero;
+            var who = _root.Who?.Transform; var from = !film && who != null ? who.position : Vector3.zero;
             from.x = Mathf.Clamp(from.x, -ShipLayout.HoldHalfWidth, ShipLayout.HoldHalfWidth); // from the raft it is still inside the ship
             _flood.transform.position = from + ShipMotion.WorldUp * ShipMotion.HoldDepth(from);
             _flood.volume = air * Mathf.Clamp01(full * 5f) * Mathf.Lerp(0.55f, 1f, full) * Mathf.Lerp(0.32f, 1f, _below); _flood.pitch = Mathf.Lerp(1.08f, 0.86f, full);
@@ -51,7 +51,7 @@ namespace Ahoy.Audio
             _groan.volume = gain * _calm * Mathf.Lerp(0.10f, 0.95f, _strain) * Mathf.Lerp(0.75f, 1.15f, _below); _groan.pitch = Mathf.Lerp(1.04f, 0.84f, _strain);
             _deep.volume = gain * _root.Under * 0.9f;
 
-            if (film || Run.State == RunState.Drowned) return;
+            if (film || lost) return;
             if ((_creakIn -= dt) > 0f) return;
             _creakIn = Mathf.Lerp(7f, 1.6f, _strain) * Random.Range(0.6f, 1.5f);
             var at = new Vector3(Random.value < 0.5f ? -3.4f : 3.4f, Random.Range(-1.8f, 0.8f), Random.Range(ShipLayout.DeckAft, 9f));

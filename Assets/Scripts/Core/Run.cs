@@ -30,6 +30,8 @@ namespace Ahoy
         public static float Remaining => Mathf.Clamp(RunClock.Length - Elapsed, 0f, RunClock.Length);
         public static int Attempt;
         public static bool Paused;
+        /// The menu is up but the ship goes on sinking behind it. Only when playing together.
+        public static bool MenuOpen;
 
         public static event Action<RunState> StateChanged;
         public static event Action<Hazard> HazardFired;
@@ -48,7 +50,7 @@ namespace Ahoy
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            State = RunState.Title; Elapsed = -99f; Attempt = 0; Paused = false;
+            State = RunState.Title; Elapsed = -99f; Attempt = 0; Paused = MenuOpen = false;
             StateChanged = null; HazardFired = null; Restarting = null;
             RequestStart = RequestRestart = RequestTitle = () => { };
         }

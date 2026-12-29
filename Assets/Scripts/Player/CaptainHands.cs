@@ -31,10 +31,15 @@ namespace Ahoy
         readonly List<Parting> _partings = new List<Parting>(8);
         readonly CharacterController _cc;
         readonly Transform _t;
-        ICaptainBody _body;
-        Quaternion _restL = Quaternion.identity, _restR = Quaternion.identity, _restC = Quaternion.identity;
+        CarryPose _pose;
 
-        public CaptainHands(CharacterController cc) { _cc = cc; _t = cc.transform; }
+        /// The hands of the captain played on this PC.
+        public static CaptainHands Own { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Own = null;
+
+        public CaptainHands(CharacterController cc) { _cc = cc; _t = cc.transform; Own = this; }
 
         public IReadOnlyList<ItemDef> Held => _held;
         public ItemObject Active => _load.Active;
@@ -46,27 +51,43 @@ namespace Ahoy
         public float Speed { get { float s = 1f; foreach (var d in _held) s = Mathf.Min(s, d.Speed); return s; } }
         public float Burden => _load.TwoHanded == null ? 0f : _load.TwoHanded.Def.Size == ItemSize.Heavy ? 1f : 0.35f;
 
-        /// Remembers how the hands point at rest, so held things sit level whichever way the bones happen to be turned.
         /// Call while the body is still in its rest pose.
-        public void Attach(ICaptainBody body)
+        public void Attach(ICaptainBody body) => _pose = new CarryPose(_t, body);
+
+        /// Is this in the hands or the pockets?
+        public bool Has(ItemObject item) { for (int i = 0; i < _load.Count; i++) if (ReferenceEquals(_load.ItemAt(i), item)) return true; return false; }
+
+        /// What is where, for the friend's PC.
+        internal void Tell(ref Net.CaptainState s)
         {
-            _body = body;
-            var inv = Quaternion.Inverse(_t.rotation);
-            if (body.HandL != null) _restL = Quaternion.Inverse(inv * body.HandL.rotation);
-            if (body.HandR != null) _restR = Quaternion.Inverse(inv * body.HandR.rotation);
-            if (body.Carry != null) _restC = Quaternion.Inverse(inv * body.Carry.rotation);
+            int pocket = 0;
+            for (int i = 0; i < _load.Count; i++)
+            {
+                var item = _load.ItemAt(i);
+                byte n = item != null ? (byte)(item.Number + 1) : (byte)0;
+                switch (_load.SlotAt(i))
+                {
+                    case CarrySlot.BothHands: s.Right = n; s.TwoHanded = true; break;
+                    case CarrySlot.RightHand: s.Right = n; break;
+                    case CarrySlot.LeftHand: s.Left = n; break;
+                    default: if (++pocket == 1) s.Pocket1 = n; else if (pocket == 2) s.Pocket2 = n; else s.Pocket3 = n; break;
+                }
+            }
         }
 
         // ------------------------------------------------------------------ taking
 
-        public void Take(ItemObject item)
+        /// False if the friend has it.
+        public bool Take(ItemObject item)
         {
+            if (!Net.Duo.Free(item)) return false;
             _evicted.Clear();
             var spot = item.transform.position;
             var slot = _load.Add(item, item.Def.Size, _evicted);
-            if (slot == CarrySlot.None) return;
+            if (slot == CarrySlot.None) return false;
             // What makes way goes down where the new thing was, so a bad swap is easy to undo.
-            foreach (var old in _evicted) Release(old, spot + Vector3.up * 0.25f, Vector3.up * 1.2f + _t.right * 0.6f, true);
+            foreach (var old in _evicted) { Release(old, spot + Vector3.up * 0.25f, Vector3.up * 1.2f + _t.right * 0.6f, true); Net.Duo.PutDown(old); }
+            if (!Net.Duo.Claim(item)) { _load.Remove(item); Recount(); return false; }
 
             var g = new Grip { Item = item, Slot = slot, FromPos = item.transform.position, FromRot = item.transform.rotation };
             var body = BodyOf(item);
@@ -82,6 +103,7 @@ namespace Ahoy
             item.Held = true;
             _grips.Add(g);
             Recount();
+            return true;
         }
 
         static Rigidbody BodyOf(ItemObject i) => i.Body != null ? i.Body : i.GetComponent<Rigidbody>();
@@ -95,7 +117,7 @@ namespace Ahoy
             foreach (var g in _grips)
             {
                 g.Blend = Mathf.MoveTowards(g.Blend, 1f, dt / TakeSeconds);
-                Pose(g, out var pos, out var rot);
+                _pose.At(g.Slot, g.Item.Def, out var pos, out var rot);
                 float k = Mathf.SmoothStep(0f, 1f, g.Blend);
                 var t = g.Item.transform;
                 t.SetPositionAndRotation(Vector3.Lerp(g.FromPos, pos, k) + Vector3.up * (Mathf.Sin(k * Mathf.PI) * 0.12f), Quaternion.Slerp(g.FromRot, rot, k));
@@ -118,39 +140,6 @@ namespace Ahoy
         {
             if (!_scales.TryGetValue(g.Item, out var s)) _scales[g.Item] = s = g.Item.transform.localScale;
             return s * Mathf.Max(0.001f, 1f - g.Blend);
-        }
-
-        void Pose(Grip g, out Vector3 pos, out Quaternion rot)
-        {
-            var size = g.Item.Def.Bounds;
-            var face = _t.rotation;
-            switch (g.Slot)
-            {
-                case CarrySlot.BothHands:
-                {
-                    // Long things are carried slantwise so they don't spear every doorway.
-                    var turn = size.z > 1.6f ? Quaternion.Euler(-14f, 24f, 0f) : Quaternion.identity;
-                    Vector3 at;
-                    if (_body.Carry != null) { at = _body.Carry.position; rot = _body.Carry.rotation * _restC * turn; }
-                    else if (_body.HandL != null && _body.HandR != null) { at = (_body.HandL.position + _body.HandR.position) * 0.5f; rot = face * turn; }
-                    else { at = _t.position + face * new Vector3(0f, 0.95f, 0.4f); rot = face * turn; }
-                    float depth = size.z > 1.6f ? 0.2f : size.z;
-                    pos = at + face * Vector3.forward * Mathf.Max(0f, depth * 0.5f - 0.12f) - rot * Vector3.up * (size.y * 0.5f);
-                    return;
-                }
-                case CarrySlot.Pocket:
-                    pos = _t.position + face * new Vector3(0.16f, 0.72f, 0.05f); rot = face; return;
-                default:
-                {
-                    bool left = g.Slot == CarrySlot.LeftHand;
-                    var hand = left ? _body.HandL : _body.HandR;
-                    if (hand == null) { pos = _t.position + face * new Vector3(left ? -0.42f : 0.42f, 0.7f, 0.12f); rot = face; }
-                    else { pos = hand.position; rot = Quaternion.Slerp(face, hand.rotation * (left ? _restL : _restR), 0.15f); }
-                    // Held by the top when tall (a lantern), round the middle otherwise.
-                    pos -= rot * Vector3.up * (size.y > 0.4f ? size.y * 0.92f : size.y * 0.5f);
-                    return;
-                }
-            }
         }
 
         // ------------------------------------------------------------------ letting go
@@ -183,6 +172,7 @@ namespace Ahoy
             if (body == null || body.isKinematic) return;
             float spin = item.Def.Size == ItemSize.Heavy ? 0.6f : item.Def.Size == ItemSize.Big ? 1.6f : 5f;
             body.angularVelocity = Vector3.Cross(Vector3.up, velocity).normalized * spin;
+            Net.Duo.Thrown(item);
         }
 
         /// Put down gently, or handed to the raft if standing on it.
@@ -191,7 +181,7 @@ namespace Ahoy
             if (item == null) return;
             var at = InFront(item.Def, _t.forward, item.Def.Size == ItemSize.Heavy ? 0.6f : item.Def.Size == ItemSize.Big ? 0.8f : 1.15f);
             Release(item, BaseFor(item.Def, at, _t.rotation), carry + _t.forward * 0.8f, true);
-            if (onRaft && Links.Raft != null) Links.Raft.Take(item);
+            if (onRaft && Links.Raft != null && Net.Duo.Stow(item)) Links.Raft.Take(item); else Net.Duo.PutDown(item);
         }
 
         public void DropAll(Vector3 carry, bool onRaft, float scatter)
@@ -268,6 +258,15 @@ namespace Ahoy
             foreach (var p in _partings) if (p.Collider != null) Meet(p.Collider, true);
             _partings.Clear(); _grips.Clear(); _load.Clear(); _scales.Clear();
             Recount();
+        }
+
+        /// Taken out of the hands with nothing said or shown: the friend turned out to have been first, or the run is over.
+        internal bool Slip(ItemObject item)
+        {
+            if (!Has(item)) return false;
+            item.Held = false;
+            Prune();
+            return true;
         }
 
         /// Someone else may have destroyed or claimed an item while it was held.

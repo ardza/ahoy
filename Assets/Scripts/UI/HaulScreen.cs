@@ -15,7 +15,7 @@ namespace Ahoy.UI
         sealed class Entry { public string Sprite, Name, Crew; public ItemDef Def; public ItemObject Obj; public RectTransform Rt; public float X; public bool Down; }
 
         readonly UiRoot _ui; readonly StageCamera _stage; readonly RectTransform _root, _tag, _count, _again, _bestBox; readonly CanvasGroup _lostGroup, _group, _tagGroup, _againGroup, _bestGroup;
-        readonly RectTransform _lost; readonly Text _lostText, _leftText, _tagText, _againText, _bestText; readonly Image _tagIcon, _shade; readonly DigitsView _digits; readonly GlyphView _glyph;
+        readonly RectTransform _lost; readonly Text _lostText, _leftText, _tagText, _againText, _bestText, _behindText, _waitText; readonly Image _tagIcon, _shade; readonly DigitsView _digits; readonly GlyphView _glyph;
         readonly List<Entry> _list = new List<Entry>();
         float _time, _alpha, _step, _squeeze = 1f; int _at; bool _on, _hurry, _leaving, _survived, _done; int _landed; Spring _tagPop, _countPop = new Spring(1f), _press = new Spring(1f);
 
@@ -40,6 +40,8 @@ namespace Ahoy.UI
             Kit.Plate("pill", best, Layout.BestHeight);
             _bestText = Kit.Words("", best, Kit.Display, Layout.BestText, Kit.Amber, TextAnchor.MiddleCenter, mid, mid, Vector2.zero, false);
 
+            _behindText = Kit.Words("", _root, Kit.Body, Layout.OverSmallText, Kit.Cream, TextAnchor.MiddleCenter, top, mid, new Vector2(0f, -Layout.CountTop - Layout.CountDigitHeight - Layout.BestHeight - 46f));
+
             _tag = Kit.Box("Tag", _root, mid, left, Vector2.zero, new Vector2(300f, Layout.TagHeight)); _tagGroup = Kit.Group(_tag, 0f);
             var paper = Kit.Pic("tag", _tag, Vector2.zero, Vector2.zero); paper.rectTransform.anchorMin = Vector2.zero; paper.rectTransform.anchorMax = Vector2.one; paper.pixelsPerUnitMultiplier = 56f / Layout.TagHeight;
             _tagText = Kit.Words("", _tag, Kit.Display, Layout.TagText, Kit.Ink, TextAnchor.MiddleLeft, left, left, new Vector2(66f, 2f), false);
@@ -49,6 +51,7 @@ namespace Ahoy.UI
             Kit.Plate("select", _again, Layout.AgainHeight);
             _glyph = new GlyphView(_again, Layout.AgainGlyph);
             _againText = Kit.Words("Again", _again, Kit.Display, Layout.AgainText, Kit.Ink, TextAnchor.MiddleLeft, left, left, Vector2.zero, false);
+            _waitText = Kit.Words("", _root, Kit.Body, Layout.OverSmallText, Kit.Cream, TextAnchor.MiddleCenter, bottom, bottom, new Vector2(0f, Layout.AgainY + 24f));
         }
 
         public void OnRestarting() { _on = false; Clear(); }
@@ -62,6 +65,9 @@ namespace Ahoy.UI
             _survived = HaulResult.Survived;
             if (_survived) Gather();
             else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew); }
+            var them = Net.Duo.On ? Net.Duo.World.Fates[1 - Net.Duo.Me] : Net.Fate.Absent;
+            _behindText.text = !_survived ? "" : HaulResult.LeftBehind ? "You went down with the ship. Your friend got away." : them == Net.Fate.Lost ? "Your friend went down with the ship." : "";
+            _waitText.text = Net.Duo.Guest ? "Waiting for your friend to go again" : "";
             _bestText.text = !_survived ? "" : HaulResult.NewBest ? "New best" : HaulResult.Best > 0 ? "Best  " + HaulResult.Best : "";
             _bestBox.sizeDelta = new Vector2(_bestText.preferredWidth + 52f, Layout.BestHeight);
             _digits.Set(0);
@@ -117,11 +123,12 @@ namespace Ahoy.UI
             Paint(dt);
 
             if (!_on || !listen || _leaving || _time < 0.25f) return;
+            bool guest = Net.Duo.Guest; // going again is the host's to say
             var mouse = Mouse.current;
-            bool click = mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(_again, mouse.position.ReadValue(), null);
+            bool click = !guest && mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(_again, mouse.position.ReadValue(), null);
             // Anything but Again hurries the list along.
             if (Controls.GrabDown || mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && !click) { _hurry = true; _step = Mathf.Min(_step, 0.05f); if (_time < First) _time = First; }
-            if (Controls.ConfirmDown || click)
+            if (!guest && (Controls.ConfirmDown || click))
             {
                 _leaving = true; _press.Velocity = -9f;
                 Sfx.PlayUi("ui_start", 1f);
@@ -191,6 +198,7 @@ namespace Ahoy.UI
             _count.localScale = Vector3.one * Mathf.Max(0f, _countPop.Step(1f, 2.6f, 0.4f, dt)) * (_survived ? Ease.Out((_time - 0.5f) / 0.4f) : 0f);
             _bestGroup.Show(Mathf.MoveTowards(_bestGroup.alpha, _done && _bestText.text.Length > 0 ? 1f : 0f, dt * 4f));
 
+            _againGroup.Show(Net.Duo.Guest ? 0f : 1f);
             bool changed = _glyph.Set(Act.Confirm);
             if (changed || _again.sizeDelta.x == 300f)
             {

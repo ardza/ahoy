@@ -44,8 +44,8 @@ namespace Ahoy
         const int CarryIdle = 0, CarryRun = 1, Aim = 2;
         const int ThrowT = 0, GrabT = 1;
 
-        /// Null if the model isn't in the project yet.
-        public static CaptainModel TryLoad(Transform parent)
+        /// Null if the model isn't in the project yet. friend: the second captain, in the other coat and hat.
+        public static CaptainModel TryLoad(Transform parent, bool friend = false)
         {
             var prefab = Resources.Load<GameObject>(Path);
             if (prefab == null) return null;
@@ -56,6 +56,7 @@ namespace Ahoy
             // Bounds come from the rest pose; without this the captain blinks out when a big pose leaves them.
             foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
             body.Root = go.transform;
+            if (friend) FriendCoat.PutOn(go);
             body.FindBones();
             body.BuildGraph(Resources.LoadAll<AnimationClip>(Path));
             return body;

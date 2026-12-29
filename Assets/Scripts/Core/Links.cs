@@ -72,6 +72,8 @@ namespace Ahoy
         public Rigidbody Body;
         public bool Held;
         public bool Aboard;
+        /// Its place in ItemCatalog.All, which is what two PCs playing together call it.
+        [System.NonSerialized] public int Number = -1;
         /// Time it hit the water, or -1.
         public float WetSince = -1f;
     }

@@ -2,9 +2,6 @@
 
 For the owner of the game, once. About ten minutes. Your friend doesn't do any of this: they just run the game you send them.
 
-**You can't switch it on yet by doing this alone.** The groundwork is in, but "Play together" stays off the main menu until the
-game itself has been joined up to it. It does no harm to set this up now.
-
 Playing alone needs none of it, and never goes online.
 
 ## What to do
@@ -58,6 +55,13 @@ So the steps above are the least work overall: ten minutes, once, by one person.
 
 Two copies on one PC, or two PCs in one house. Start one game with `-host` and the other with `-join 127.0.0.1` (the same PC) or
 `-join` and the address the first one shows. In the Unity editor, press Play and use the menu *Ahoy > Play together*.
+
+For two windows side by side on one PC, start the game twice from a command window in its folder:
+
+    Ahoy.exe -screen-fullscreen 0 -screen-width 960 -screen-height 540 -host
+    Ahoy.exe -screen-fullscreen 0 -screen-width 960 -screen-height 540 -join 127.0.0.1
+
+Both keep running whichever one you click on. The first one's screen says when the other is in; press Start there.
 
 ## Where this comes from
 

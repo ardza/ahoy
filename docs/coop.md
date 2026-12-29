@@ -47,8 +47,23 @@ Main menu: Play, Play together, Settings, Quit. Play together: Host, or Join.
 - `Assets/Scripts/NetOnline`: its own assembly, the only code that touches Unity's online services; registers itself as an `ILink` maker.
 - We send our own small messages over Unity Transport and Relay. The scene is built by code, so prefab-based networking would fight it.
 
+- `Net/Duo.cs` is all the rest of the game sees: alone, every question to it answers as if nobody else were there. `Net/DuoRig.cs` makes the
+  things on this PC match what both have agreed on, afresh every frame. `Player/FriendCaptain.cs` is the other captain to look at.
+- `tools/tests/duo` plays whole runs for two with the game's real code, twice in one program, on a stand-in for the engine:
+  `BaseOut=/tmp/ahoy-duo dotnet run -c Release -- 12`. No real physics, captain's movement, screens, sound or picture in it.
+
+## Known to be rough in the first version
+
+- The friend's own splashes, footsteps and throws are made from what this PC sees, so they can differ a little between the two. Spoken lines are picked separately.
+- Barrels going over the side look simpler on the guest's PC than on the host's.
+- The raft doesn't dip under a friend's feet until one of you is safe aboard.
+- Sending one of the crew takes the guest a moment longer, since the host's PC has to hear about it.
+- Whoever is safe first waits on the raft, and can only look round. Whoever goes under watches the friend after three seconds.
+- Someone who joins while a run is on waits for the next one.
+- The time left and the best score shown are each PC's own; the haul and its total are shared.
+
 ## Packages
 
-Held back from `Packages/manifest.json` until the game is joined up, so solo players download nothing they can't use yet. Without them the
-two online assemblies are simply skipped. The versions chosen for this editor: `com.unity.transport` 2.7.4,
-`com.unity.services.core` 1.18.0, `com.unity.services.authentication` 3.8.1, `com.unity.services.multiplayer` 2.4.1.
+In `Packages/manifest.json`, with versions chosen for this editor: `com.unity.transport` 2.7.4, `com.unity.services.core` 1.18.0,
+`com.unity.services.authentication` 3.8.1, `com.unity.services.multiplayer` 2.4.1. Without them the two online assemblies are simply
+skipped and the game plays alone as before.

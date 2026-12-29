@@ -165,6 +165,9 @@ namespace Ahoy.Audio
             _speech.OnHazard(h);
         }
 
+        /// Whose ears these are: the captain's, or once lost, the friend's.
+        internal IPlayer Who => Net.Duo.Watching ? Net.Duo.Friend : Links.Player;
+
         void OnRestarting()
         {
             foreach (var v in _pool) v.Src.Stop();
@@ -179,14 +182,14 @@ namespace Ahoy.Audio
             if (Run.Paused) { _band.Tick(0f, 1f); return; }
 
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            var cam = Links.Camera; var who = Links.Player?.Transform;
+            var cam = Links.Camera; var who = Who?.Transform;
             if (cam != null) _ear.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
 
             bool film = Run.State == RunState.Title || Run.State == RunState.Haul;
             var head = !film && who != null ? who.position + Vector3.up * 1.45f : _ear.position;
             Below = !film && ShipMotion.InsideHold(head);
             float depth = Below ? ShipMotion.HoldDepth(head) : film ? -1f : ShipMotion.SeaDepth(head);
-            bool wet = Run.State == RunState.Drowned || depth > 0.05f && (Below || Links.Player != null && Links.Player.InWater);
+            bool wet = Run.State == RunState.Drowned && !Net.Duo.Watching || depth > 0.05f && (Below || Who != null && Who.InWater);
             _under = Mathf.MoveTowards(_under, wet ? 1f : 0f, dt * (wet ? 7f : 4f));
             bool filter = _under > 0.01f;
             if (_water.enabled != filter) _water.enabled = filter;

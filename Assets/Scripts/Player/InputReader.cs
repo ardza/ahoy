@@ -164,6 +164,9 @@ namespace Ahoy
             Controls.AimHeld = aim; Controls.ThrowDown = thr; ThrowHeld = thrHeld;
             Controls.BraceHeld = brace; Controls.WhistleDown = whistle;
             Controls.PauseDown = pause; Controls.ConfirmDown = confirm; Controls.BackDown = back;
+            Controls.MenuMove = move;
+            // The menu is up over a ship that goes on sinking: the captain stands there and waits.
+            if (Run.MenuOpen) LetGo();
 
             if (_arbiter.Tick(dt, padPress, padStick, keyPress, travel))
             {
@@ -225,9 +228,17 @@ namespace Ahoy
 
         static void Clear()
         {
+            LetGo();
+            Controls.MenuMove = Vector2.zero;
+            Controls.PauseDown = Controls.ConfirmDown = Controls.BackDown = false;
+        }
+
+        /// Everything that steers the captain.
+        static void LetGo()
+        {
             Controls.Move = Controls.Look = Vector2.zero;
             Controls.JumpDown = Controls.SprintHeld = Controls.GrabDown = Controls.GrabHeld = Controls.DropDown = Controls.AimHeld = false;
-            Controls.ThrowDown = Controls.BraceHeld = Controls.WhistleDown = Controls.PauseDown = Controls.ConfirmDown = Controls.BackDown = false;
+            Controls.ThrowDown = Controls.BraceHeld = Controls.WhistleDown = false;
             JumpHeld = ThrowHeld = DebugViewDown = false;
         }
 
@@ -236,7 +247,7 @@ namespace Ahoy
         /// Locked while the captain is being steered; free (but hidden on a gamepad) for menus and the haul screen.
         void TickCursor()
         {
-            bool play = _focused && !Run.Paused && Run.State != RunState.Title && Run.State != RunState.Haul;
+            bool play = _focused && !Run.Paused && !Run.MenuOpen && Run.State != RunState.Title && Run.State != RunState.Haul;
             var want = play ? CursorLockMode.Locked : CursorLockMode.None;
             if (Cursor.lockState != want) { Cursor.lockState = want; _skipMouse = 2; }
             bool show = !play && !Controls.UsingGamepad;

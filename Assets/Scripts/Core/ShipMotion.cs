@@ -23,6 +23,11 @@ namespace Ahoy
         /// 0 calm .. 1 violent. For wind, rain, camera shake, music.
         public static float Violence { get; private set; }
         public static float Time { get; private set; }
+        /// The moment the waves are at. Alone it's the game's own time; two playing together move SeaLead so that theirs agree.
+        public static float SeaTime => UnityEngine.Time.time + SeaLead;
+        public static float SeaLead;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => SeaLead = 0f;
         /// Current tilt from level in degrees.
         public static float TiltDegrees => Vector3.Angle(Vector3.up, WorldUp);
 
@@ -114,7 +119,7 @@ namespace Ahoy
         public static Vector3 SeaPoint(Vector3 p)
         {
             var w = ShipToWorld(p);
-            w.y = SeaLevel + WaveHeight(w.x, w.z, UnityEngine.Time.time);
+            w.y = SeaLevel + WaveHeight(w.x, w.z, SeaTime);
             return WorldToShipPoint(w);
         }
 
@@ -122,7 +127,7 @@ namespace Ahoy
         public static float SeaDepth(Vector3 p)
         {
             var w = ShipToWorld(p);
-            return SeaLevel + WaveHeight(w.x, w.z, UnityEngine.Time.time) - w.y;
+            return SeaLevel + WaveHeight(w.x, w.z, SeaTime) - w.y;
         }
 
         /// How far p is under the flood water below deck (positive = submerged). Only meaningful inside those rooms.

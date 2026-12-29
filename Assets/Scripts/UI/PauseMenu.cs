@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Ahoy.Net;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -23,7 +24,7 @@ namespace Ahoy.UI
 
         readonly UiRoot _ui; readonly RectTransform _root, _panel, _select; readonly CanvasGroup _group; readonly Text _title; readonly List<Row> _rows = new List<Row>();
         int _focus; bool _open, _dragging, _clicked; float _alpha, _repeat; int _repeats; Vector2Int _dir; Vector2 _mouse; Spring _selY, _pop = new Spring(0f), _selPop = new Spring(1f);
-        float _timeScale = 1f; bool _paused;
+        float _timeScale = 1f; bool _paused, _live, _atMenu;
 
         public bool IsOpen => _open;
 
@@ -42,11 +43,14 @@ namespace Ahoy.UI
             bool Playing() => Run.State != RunState.Title;
             On(Page.Main);
             Button(() => Playing() ? "Resume" : "Back", () => Close(null));
-            Button(() => "Restart", () => Close(() => { Sfx.PlayUi("ui_start", 0.9f); Run.RequestRestart(); }), Playing);
+            // Playing together, these two are the host's; the guest can leave.
+            bool Mine() => Playing() && !Duo.Guest;
+            Button(() => "Restart", () => Close(() => { Sfx.PlayUi("ui_start", 0.9f); Run.RequestRestart(); }), Mine);
             Button(() => "Controls", () => Go(Page.Controls));
             Button(() => "Picture", () => Go(Page.Picture));
             Button(() => "Sound", () => Go(Page.Sound));
-            Button(() => "Main menu", () => Close(() => Run.RequestTitle()), Playing);
+            Button(() => "Main menu", () => Close(() => Run.RequestTitle()), Mine);
+            Button(() => "Leave", () => Close(Together.Leave), () => Playing() && Duo.Guest);
 
             On(Page.Controls);
             Button(() => "Buttons", () => Go(Page.Buttons));
@@ -169,15 +173,22 @@ namespace Ahoy.UI
         {
             if (_open) return;
             _open = true; _page = Page.Main; _dir = Vector2Int.zero; _dragging = false; _repeat = 0f;
-            if (Run.State != RunState.Title)
-            {
-                _paused = true; _timeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
-                Run.Paused = true; Time.timeScale = 0f;
-            }
+            Hold();
             Sfx.PlayUi("ui_select", 0.7f);
             LayOut(); _focus = FirstRow();
             _selY.Snap(_rows[_focus].Y); _pop.Snap(0f);
             if (Mouse.current != null) _mouse = Mouse.current.position.ReadValue();
+        }
+
+        /// Stops the ship while the menu is up. Nobody can stop it for a friend as well, so then only the captain stands still.
+        void Hold()
+        {
+            bool playing = Run.State != RunState.Title;
+            _live = Duo.Live; _atMenu = !playing;
+            Run.MenuOpen = playing && _live;
+            if (!playing || Duo.Live || _paused) return;
+            _paused = true; _timeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+            Run.Paused = true; Time.timeScale = 0f;
         }
 
         void Close(Action then)
@@ -193,6 +204,7 @@ namespace Ahoy.UI
         IEnumerator Resume(Action then)
         {
             yield return null;
+            if (!_open) Run.MenuOpen = false;
             if (_paused && !_open) { _paused = false; Time.timeScale = _timeScale; Run.Paused = false; }
             then?.Invoke();
         }
@@ -209,7 +221,7 @@ namespace Ahoy.UI
 
         void LayOut()
         {
-            _title.text = _page != Page.Main ? _page.ToString() : Run.State == RunState.Title ? "Settings" : "Paused";
+            _title.text = _page != Page.Main ? _page.ToString() : Run.State == RunState.Title ? "Settings" : Duo.Live ? "Still sinking!" : "Paused";
             _buttons.gameObject.SetActive(_page == Page.Buttons);
             float y = -Layout.RowsTop - (_page == Page.Buttons ? _buttons.sizeDelta.y : 0f);
             foreach (var r in _rows)
@@ -229,8 +241,14 @@ namespace Ahoy.UI
         public bool Tick(float dt)
         {
             bool took = _open;
+            if (_open && (_live != Duo.Live || _atMenu != (Run.State == RunState.Title)))
+            {
+                // The friend has gone, or the run has been called off, with the menu still up.
+                if (_atMenu != (Run.State == RunState.Title)) { Close(null); return true; }
+                Hold(); LayOut(); _focus = FirstRow(); _selY.Snap(_rows[_focus].Y);
+            }
             if (_open) { if (Controls.PauseDown || Controls.BackDown) { if (_page == Page.Main) Close(null); else Go(_page == Page.Buttons ? Page.Controls : Page.Main); } else Drive(dt); }
-            else if (!_paused && Controls.PauseDown && Run.State != RunState.Title && Run.State != RunState.Drowned) { Open(); took = true; }
+            else if (!_paused && Controls.PauseDown && Run.State != RunState.Title && (Run.State != RunState.Drowned || Duo.On)) { Open(); took = true; }
 
             _alpha = Mathf.MoveTowards(_alpha, _open ? 1f : 0f, dt * 6.5f);
             _group.Show(Ease.InOut(_alpha));
@@ -243,7 +261,7 @@ namespace Ahoy.UI
 
         void Drive(float dt)
         {
-            var move = Controls.Move;
+            var move = Controls.MenuMove;
             var pad = Gamepad.current;
             if (pad != null) { var d = pad.dpad.ReadValue(); if (d.sqrMagnitude > move.sqrMagnitude) move = d; }
             var dir = Vector2Int.zero;

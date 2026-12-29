@@ -76,7 +76,7 @@ namespace Ahoy
         }
 
         // A map takes many strips to paint; freeze its moment so the strips join up.
-        void Freeze(LookGlobals g) { _seaThen = new Vector4(0f, 0f, g.Storm, Time.time); _sunThen = g.SunDirSea; }
+        void Freeze(LookGlobals g) { _seaThen = new Vector4(0f, 0f, g.Storm, ShipMotion.SeaTime); _sunThen = g.SunDirSea; }
 
         public void Tick(LookGlobals g)
         {

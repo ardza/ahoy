@@ -21,7 +21,7 @@ namespace Ahoy
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => Current = null;
 
-        internal static bool Playing => Run.State == RunState.Scramble || Run.State == RunState.Leap;
+        internal static bool Playing => Run.State == RunState.Scramble || Run.State == RunState.Leap || Net.Duo.Playing;
         /// Both places on the raft are taken.
         public bool Full => _places.Full;
         /// Somebody is on the way to the raft and needs nothing more from a captain.
@@ -61,19 +61,53 @@ namespace Ahoy
         public void Finish(bool madeIt)
         {
             Look();
+            if (Net.Duo.Guest) { Counted(); return; }
             foreach (var f in _all)
             {
                 if (!f.Mind.Coming) continue;
                 if (madeIt && f.Mind.Now.Phase != CrewPhase.Waiting) f.Mind.Arrive(World); else f.Mind.Lose();
                 Settle(f, 0f, true);
             }
+            Tell();
         }
+
+        /// Guest: whoever the host counted aboard is aboard, and whoever was on the way and isn't counted didn't make it.
+        void Counted()
+        {
+            for (int i = 0; i < _all.Length; i++)
+            {
+                var f = _all[i]; var now = f.Mind.Now;
+                bool saved = Net.Duo.World.Mates[i].Phase == Net.MatePhase.Aboard;
+                if (saved && !f.Mind.Aboard) { now.Phase = CrewPhase.Seated; if (now.Seat < 0) now.Seat = (sbyte)(_places.PlaceOf(_all[(i + 1) % 3].Mind.Id) == 0 || _places.PlaceOf(_all[(i + 2) % 3].Mind.Id) == 0 ? 1 : 0); }
+                else if (!saved && f.Mind.Coming) { now.Phase = CrewPhase.Gone; now.Seat = -1; }
+                else continue;
+                f.Mind.Follow(now, 0f);
+                Settle(f, 0f, true);
+            }
+        }
+
+        /// A captain on this PC wants this one to come. The host's PC sees to it.
+        internal void Want(CrewFigure f, Vector3 captain)
+        {
+            if (Net.Duo.Guest) Net.Duo.Ask(System.Array.IndexOf(_all, f)); else f.Asked(captain);
+        }
+
+        /// The guest's captain wants this one to come, from where they stand.
+        internal void Ask(int i, Vector3 captain) { if (Playing && i >= 0 && i < _all.Length) _all[i].Asked(captain); }
+
+        /// Host: how they all are, for the guest's PC.
+        void Tell() { for (int i = 0; i < _all.Length; i++) { var m = _all[i].Mind; Net.Duo.ShowMate(i, m.Now, m.Aboard, m.Coming); } }
 
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f || _all == null) return;
             Look();
+            if (Net.Duo.Guest)
+            {
+                for (int i = 0; i < _all.Length; i++) if (Net.Duo.Mate(i, out var s)) { _all[i].Mind.Follow(s, dt); Settle(_all[i], dt); }
+                return;
+            }
             if (Playing)
                 for (int i = 0; i < Captains.Count; i++)
                     if (Captains.Whistled(i)) _pip.Whistled(Captains.At(i));
@@ -84,6 +118,7 @@ namespace Ahoy
                 if (f.Mind.ForcesDoor) _door.Burst();
                 Settle(f, dt);
             }
+            Tell();
         }
 
         static void Settle(CrewFigure f, float dt, bool quiet = false)

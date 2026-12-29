@@ -22,6 +22,9 @@ namespace Ahoy.Net
         /// Why the last one ended, for a screen that opens afterwards.
         public static Fault Last { get; private set; }
 
+        /// The host went in the middle of a run, and the player hasn't been told yet. The menu says it, then clears it.
+        public static Fault Unsaid;
+
         public static bool Offered => Begin != null && Online != null && Online.Ready;
 
         /// Crew who can be saved: Pip, Oda and Doc, in that order.
@@ -31,7 +34,7 @@ namespace Ahoy.Net
         static bool _background;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Online = null; Direct = null; Begin = null; Session = null; Opened = null; Closed = null; Last = Fault.None; _runner = null; }
+        static void ResetStatics() { Online = null; Direct = null; Begin = null; Session = null; Opened = null; Closed = null; Last = Unsaid = Fault.None; _runner = null; }
 
         public static Session Host(ILinkMaker by) => by == null ? Never() : Open(by.Host());
         public static Session Join(ILinkMaker by, string code) => by == null ? Never() : Open(by.Join(code));

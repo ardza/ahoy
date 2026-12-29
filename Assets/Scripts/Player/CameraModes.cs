@@ -92,7 +92,7 @@ namespace Ahoy
             rig.Pitch = DeckFooting.Damp(rig.Pitch, 13f, 0.7f, dt);
         }
 
-        static Vector3 Sweep(Vector3 a, Vector3 b, out float free)
+        internal static Vector3 Sweep(Vector3 a, Vector3 b, out float free)
         {
             var d = b - a; float len = d.magnitude; free = len;
             if (len < 0.001f) return a;
@@ -104,7 +104,7 @@ namespace Ahoy
         }
 
         /// Keep the lens out of the water, unless there is no air to put it in.
-        static Vector3 DryOff(Vector3 p, Vector3 up, bool swimming)
+        internal static Vector3 DryOff(Vector3 p, Vector3 up, bool swimming)
         {
             float under = ShipProbe.Depth(p) + 0.32f;
             if (under <= 0f || under > 3f) return p;
@@ -129,6 +129,28 @@ namespace Ahoy
             pose.Rotation = rig.LookRotation;
             pose.Fov = ControlSettings.FieldOfView + 12f + 5f * who.Haste - (who.Aiming ? 16f : 0f);
             pose.HideCaptain = true;
+        }
+    }
+
+    /// <summary>Lost, with a friend still at it: over their shoulder, turning as you like.</summary>
+    public sealed class FriendView : ICameraMode
+    {
+        Vector3 _at; float _distance; bool _fresh;
+        public bool Steers => true;
+        public void Enter(CameraRig rig, in CameraPose from) { _fresh = true; _distance = 2.5f; }
+
+        public void Tick(CameraRig rig, ref CameraPose pose, float dt)
+        {
+            var who = Net.Duo.Friend;
+            if (who != null) _at = _fresh ? who.Eyeline : Vector3.Lerp(who.Eyeline, _at, Mathf.Exp(-14f * dt));
+            _fresh = false;
+            var rot = rig.LookRotation;
+            var pivot = OrbitView.Sweep(_at, _at + rig.Up * 0.6f, out _);
+            OrbitView.Sweep(pivot, pivot - rot * Vector3.forward * Mathf.Lerp(4.4f, 2.5f, ShipProbe.Indoors(_at)), out float free);
+            _distance = free < _distance ? free : Mathf.Min(free, DeckFooting.Damp(_distance, free, 5f, dt));
+            pose.Position = OrbitView.DryOff(pivot - rot * Vector3.forward * _distance, rig.Up, false);
+            pose.Rotation = rot;
+            pose.Fov = ControlSettings.FieldOfView;
         }
     }
 

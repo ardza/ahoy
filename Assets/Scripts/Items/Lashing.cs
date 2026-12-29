@@ -9,8 +9,14 @@ namespace Ahoy
     [DefaultExecutionOrder(-500)] // after the buttons are read, before the captain acts on them
     public sealed class Lashing : MonoBehaviour, IInteractable
     {
+        static readonly System.Collections.Generic.List<Lashing> _tied = new System.Collections.Generic.List<Lashing>();
         ItemObject _item;
         bool _handOn;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => _tied.Clear();
+        void OnEnable() => _tied.Add(this);
+        void OnDisable() => _tied.Remove(this);
 
         public string Prompt => _item != null ? "Untie: " + _item.Def.Name : "";
         public Vector3 PromptPoint => transform.position + Vector3.up * 0.3f;
@@ -54,14 +60,25 @@ namespace Ahoy
 
         public void Use(IPlayer p)
         {
-            if (!CanUse(p)) return;
+            if (!CanUse(p) || !Net.Duo.Untie(_item)) return;
+            Slip();
+            _handOn = Controls.GrabHeld;
+        }
+
+        /// The friend untied it, on their PC.
+        internal static void Free(ItemObject item)
+        {
+            for (int i = 0; i < _tied.Count; i++) if (_tied[i]._item == item) { _tied[i].Slip(); return; }
+        }
+
+        void Slip()
+        {
             _item.Held = false;
             _item.Body.isKinematic = false;
             _item = null;
             Sfx.PlayAt("grab", transform.position, 0.6f);
             foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
             foreach (var c in GetComponents<Collider>()) c.enabled = false;
-            _handOn = Controls.GrabHeld;
         }
 
         void Update()

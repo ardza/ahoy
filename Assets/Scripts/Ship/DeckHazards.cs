@@ -16,7 +16,9 @@ namespace Ahoy
             public Vector3 Axis;       // what it rolls about
             public float Tip, Roll, HitWait, Afloat, Rumble;
             public Vector3 Fall;
-            public bool Gone;
+            public bool Gone, Told;
+            /// How hard a guest sent it away, to pass on.
+            public bool Bounced;
         }
 
         const float BarrelHeight = 0.95f, CrateSize = 0.8f;
@@ -25,9 +27,14 @@ namespace Ahoy
         bool _started;
         public CannonRig Cannon;
         public CrewRig Crew;
+        internal static SlidingCargo Current { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Current = null;
 
         public void Build(Transform parent)
         {
+            Current = this;
             foreach (var plan in DeckCargo.All)
             {
                 var p = new Piece { Plan = plan };
@@ -65,7 +72,7 @@ namespace Ahoy
                 p.Slide = new SlideBody { Pos = p.Plan.At, Radius = p.Plan.Radius, Friction = p.Plan.Friction * (1f + 0.3f * (float)_rng.NextDouble()) };
                 p.Axis = Vector3.forward;
                 p.Tip = p.Roll = p.HitWait = p.Afloat = p.Rumble = 0f;
-                p.Gone = false;
+                p.Gone = p.Told = p.Bounced = false;
                 p.Solid.enabled = true;
                 p.Holder.gameObject.SetActive(true);
                 p.Holder.localRotation = Quaternion.identity;
@@ -86,19 +93,23 @@ namespace Ahoy
         {
             foreach (var p in _all)
             {
-                if (p.Gone || p.Slide.Overboard) continue;
+                if (p.Gone || p.Slide.Overboard || Net.Duo.Guest) continue; // the guest sees it go when the host's does
                 FallenMast.Locate(p.Slide.Pos.x, p.Slide.Pos.y, 0f, out float s, out float side);
                 if (s < -p.Slide.Radius || s > FallenMast.Length || Mathf.Abs(side) > FallenMast.DeckHalf + p.Slide.Radius) continue;
-                Debris.Burst(p.Holder.position + Vector3.up * 0.4f, 8, 0.35f, new Color(0.6f, 0.42f, 0.25f), Vector3.up * 4f);
+                Splinter(p);
                 Remove(p);
             }
         }
+
+        static void Splinter(Piece p) => Debris.Burst(p.Holder.position + Vector3.up * 0.4f, 8, 0.35f, new Color(0.6f, 0.42f, 0.25f), Vector3.up * 4f);
 
         static void Remove(Piece p) { p.Gone = true; p.Holder.gameObject.SetActive(false); }
 
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (dt > 0f && Net.Duo.Guest) { Follow(dt); return; }
+            if (Net.Duo.Host) Tell();
             if (dt <= 0f || !_started) return;
             var g = ShipMotion.Gravity;
             var flat = new Vector2(g.x, g.z);
@@ -118,6 +129,7 @@ namespace Ahoy
                     if (Cannon != null && CannonRun.Touches(b.Pos.x, b.Pos.y, b.Radius, Cannon.Along)) CannonPush.Clear(b, Cannon.Along);
                     if (mast != null && mast.State == MastRig.Phase.Down) KeepOffMast(b);
                     if (who != null) Meet(p, who, dt);
+                    if (Net.Duo.Friend != null) KeepOff(b, Net.Duo.Friend.Transform.position); // being hit is judged on their own PC
                     KeepOffCrew(b);
                     b.Keep();
                 }
@@ -142,6 +154,58 @@ namespace Ahoy
             b.Pos = new Vector2(b.Pos.x + a.z * push, b.Pos.y - a.x * push);
             b.Vel = new Vector2(0f, 0f);
         }
+
+        static void KeepOff(SlideBody b, Vector3 at) { if (at.y > -0.4f && at.y < 0.75f) b.Away(new Vector2(at.x, at.z), 0.34f); }
+
+        // Playing together: the host's PC rolls them about, and the guest's shows where they are and minds its own captain.
+
+        /// Whether it's gone, whether it's over the side, and how far it has toppled, in the six bits there are for it.
+        void Tell()
+        {
+            for (int i = 0; i < _all.Count; i++)
+            {
+                var p = _all[i];
+                Net.Duo.ShowProp(i, p.Holder.localPosition, p.Holder.localRotation * p.Look.localRotation, (p.Gone ? 1 : 0) | (p.Slide.Overboard ? 2 : 0) | Mathf.RoundToInt(p.Tip * 15f) << 2, !_started || p.Gone);
+            }
+        }
+
+        void Follow(float dt)
+        {
+            for (int i = 0; i < _all.Count; i++)
+            {
+                var p = _all[i];
+                if (!Net.Duo.Prop(i, out var pose)) continue;
+                bool gone = (pose.Act & 1) != 0, over = (pose.Act & 2) != 0;
+                if (gone != p.Gone)
+                {
+                    if (gone && !over) Splinter(p);
+                    p.Gone = gone; p.Holder.gameObject.SetActive(!gone);
+                }
+                if (gone) continue;
+                if (over && !p.Slide.Overboard) p.Solid.enabled = false;
+                p.Slide.Overboard = over;
+                var at = new Vector2(pose.Pos.x, pose.Pos.z);
+                if (p.Told) p.Slide.Vel = Vector2.Lerp(p.Slide.Vel, (at - p.Slide.Pos) / dt, 1f - Mathf.Exp(-20f * dt));
+                p.Slide.Pos = at; p.Told = true; p.Tip = (pose.Act >> 2) / 15f;
+                float h = p.Plan.Barrel ? Mathf.Lerp(BarrelHeight * 0.5f, p.Plan.Radius, Mathf.SmoothStep(0f, 1f, p.Tip)) : CrateSize * 0.5f;
+                p.Holder.localPosition = pose.Pos; p.Holder.localRotation = Quaternion.identity;
+                p.Look.localPosition = new Vector3(0f, h, 0f); p.Look.localRotation = pose.Rot;
+                if (over)
+                {
+                    if (p.Afloat <= 0f && pose.Pos.y <= ShipSolids.SeaHeight(pose.Pos.x, pose.Pos.z) - 0.3f) { p.Afloat = 1f; Sfx.PlayAt("splash_big", pose.Pos, 0.8f); }
+                    continue;
+                }
+                p.Rumble -= dt;
+                if (p.Slide.Vel.magnitude > 1.2f && p.Rumble <= 0f) { p.Rumble = 0.5f; Sfx.PlayAt("wood_creak", p.Holder.position, 0.35f); }
+                if (Links.Player == null) continue;
+                Meet(p, Links.Player, dt);
+                if (p.Bounced) Net.Duo.Bounce(i);
+                p.Bounced = false; p.Slide.Pos = at;
+            }
+        }
+
+        /// The guest's captain was hit by this one.
+        internal void BouncePiece(int i) { if (i >= 0 && i < _all.Count && !_all[i].Slide.Overboard) _all[i].Slide.Vel *= -0.3f; }
 
         /// The crew look out for barrels themselves; what is left lying in their way gives.
         void KeepOffCrew(SlideBody b)
@@ -180,7 +244,7 @@ namespace Ahoy
             // Being hit knocks you over. Running into one that's hardly moving is your own business.
             if (own > 1.6f && closing > 2f && p.HitWait <= 0f)
             {
-                p.HitWait = 1.4f;
+                p.HitWait = 1.4f; p.Bounced = true;
                 who.Stumble(new Vector3(dx, 0f, dz) * Mathf.Min(5f, closing * 0.8f) + Vector3.up * 2.2f, 0.8f);
                 Sfx.PlayAt("land", p.Holder.position, 0.9f);
                 b.Vel = new Vector2(-b.Vel.x * 0.3f, -b.Vel.y * 0.3f);
@@ -338,6 +402,11 @@ namespace Ahoy
 
         public bool Jammed => _state == Phase.Jammed;
         public CrewRig Crew;
+        internal static DoorRig Current { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Current = null;
+
         bool Inside => Links.Player != null && Links.Player.Transform.position.z < Hinge.z;
         public string Prompt => Inside ? "Shoulder the door" : "Force the door";
         public Vector3 PromptPoint => new Vector3(0f, 1.25f, Hinge.z + (Inside ? -0.2f : 0.2f));
@@ -347,6 +416,7 @@ namespace Ahoy
 
         public void Build(Transform parent)
         {
+            Current = this;
             transform.SetParent(parent, false);
             transform.localPosition = Hinge;
             _leaf = Art.Spawn("ship_door", transform, new Vector3(Width, High, 0.09f), new Color(0.13f, 0.45f, 0.43f), new Vector3(Width * 0.5f, High * 0.5f, 0f)).transform;
@@ -399,7 +469,7 @@ namespace Ahoy
                 case Phase.Closing:
                 {
                     // Waits ajar rather than slamming on someone in the doorway.
-                    bool busy = who != null && InDoorway(who.Transform.position, 0.45f) || CrewInDoorway();
+                    bool busy = who != null && InDoorway(who.Transform.position, 0.45f) || Net.Duo.Friend != null && InDoorway(Net.Duo.Friend.Transform.position, 0.45f) || CrewInDoorway();
                     float stop = busy ? Mathf.Max(_angle, -70f) : 0f;
                     if (busy && _angle < -70f) stop = -70f;
                     _speed = busy && _angle >= -70f ? 200f : _speed + 1400f * dt;
@@ -439,9 +509,11 @@ namespace Ahoy
         }
 
         /// Also called at zero, so whoever is in the cabin is thrown clear with everyone else.
-        public void Burst()
+        /// told: it was the friend's PC that said so.
+        public void Burst(bool told = false)
         {
             if (_state == Phase.Burst || _state == Phase.Open) return;
+            if (!told) Net.Duo.DoorBurst();
             _state = Phase.Burst;
             _speed = 900f;
             _solid.enabled = _reach.enabled = false;

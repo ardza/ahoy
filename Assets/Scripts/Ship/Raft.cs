@@ -20,7 +20,8 @@ namespace Ahoy
             public Vector3 FromPos, ToPos;
             public Quaternion FromRot, ToRot;
             public float T, Hop;
-            public bool Landed;
+            /// Quiet: only moved over to make room, so no thump.
+            public bool Landed, Quiet;
         }
 
         const float Thick = 0.32f, Settle = 0.38f;
@@ -81,7 +82,7 @@ namespace Ahoy
         /// Bare raft, back at its mooring. Items are the spawner's to clear away.
         public void ResetRaft()
         {
-            _cargo.Clear(); _crew.Clear(); _stowed.Clear(); _grid.Clear();
+            _cargo.Clear(); _crew.Clear(); _stowed.Clear(); _grid.Clear(); if (Net.Duo.On) _key = 0;
             _spot = RaftRules.Place(0f);
             _rise = _riseV = _bob = _bobV = _closer = _away = _yaw = 0f;
             _dip = RaftRules.Freeboard(0, 0); _dipV = 0f;
@@ -101,14 +102,15 @@ namespace Ahoy
             if (dt <= 0f) return;
             Ride(dt, false);
             Stow(dt);
-            if (Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard) { Catch(); Hook(dt); }
+            if (Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard || Net.Duo.Playing) { Catch(); Hook(dt); }
         }
 
         void Ride(float dt, bool snap)
         {
             var was = _spot;
             _spot = RaftRules.Place(Run.State == RunState.Title ? 0f : Mathf.Max(0f, ShipMotion.Time));
-            if (ComeCloser && Links.Player != null)
+            if (Net.Duo.On) Meet(dt);
+            else if (ComeCloser && Links.Player != null)
             {
                 float far = Links.Player.Transform.position.x - _spot.x;
                 if (far > 2.2f) _closer = Mathf.Min(2f, _closer + 0.55f * dt);
@@ -122,7 +124,7 @@ namespace Ahoy
             var up = ShipMotion.WorldUp;
             var here = _spot; here.y = ShipSolids.SeaHeight(_spot.x, _spot.z);
             var w = ShipMotion.ShipToWorld(here);
-            float t = Time.time, hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
+            float t = ShipMotion.SeaTime, hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
             float mid = ShipMotion.WaveHeight(w.x, w.z, t), e = ShipMotion.WaveHeight(w.x + hx, w.z, t), wst = ShipMotion.WaveHeight(w.x - hx, w.z, t),
                 n = ShipMotion.WaveHeight(w.x, w.z + hz, t), s = ShipMotion.WaveHeight(w.x, w.z - hz, t);
             float rise = (mid * 2f + e + wst + n + s) / 6f;
@@ -154,6 +156,19 @@ namespace Ahoy
             Physics.SyncTransforms();
         }
 
+        /// Two captains: towards the nearer of those in the water. The host's PC decides, and the guest's follows.
+        void Meet(float dt)
+        {
+            if (Net.Duo.Guest) { _closer = Mathf.MoveTowards(_closer, Net.Duo.RaftCloser, 0.8f * dt); return; }
+            if (Run.Elapsed >= RunClock.Length && Net.Duo.Playing)
+            {
+                float near = float.PositiveInfinity;
+                for (int i = Run.State == RunState.Drowned ? 1 : 0; i < Captains.Count; i++) { float far = Captains.At(i).Transform.position.x - _spot.x; if (far > 2.2f) near = Mathf.Min(near, far); }
+                if (near < 50f) _closer = Mathf.Min(2f, _closer + 0.55f * dt);
+            }
+            Net.Duo.ShowRaft(_closer);
+        }
+
         // ------------------------------------------------------------------ cargo
 
         public bool Contains(Vector3 shipPoint, float margin)
@@ -178,7 +193,7 @@ namespace Ahoy
                 float y = Above(p);
                 // Let a throw come right down before taking it, unless it's already skimming the boards.
                 if (y < -0.7f || y > 0.45f && it.Body.linearVelocity.y > -1f || y > 1f) continue;
-                Take(it);
+                if (Net.Duo.Catches(it)) Take(it);
             }
         }
 
@@ -202,6 +217,7 @@ namespace Ahoy
                 if (d < near) { near = d; best = it; }
             }
             if (best == null) return;
+            if (!Net.Duo.Catches(best)) return;
             _hook = HookEvery;
             Take(best);
         }
@@ -251,6 +267,7 @@ namespace Ahoy
                 s.Item.transform.localRotation = Quaternion.Slerp(s.FromRot, s.ToRot, k);
                 if (s.T < 1f) continue;
                 s.Landed = true;
+                if (s.Quiet) { s.Quiet = false; continue; }
                 float weight = Mathf.Clamp01(s.Item.Def.Load * 0.25f);
                 _bobV -= 0.35f + 1.1f * weight;
                 // and it heels towards wherever the thing came down
@@ -259,6 +276,32 @@ namespace Ahoy
                 Sfx.PlayAt("land_raft", s.Item.transform.position, 0.6f + 0.4f * weight);
             }
         }
+
+        /// Puts the cargo in the order the two PCs have agreed on, if it isn't already, and packs it again. Hardly ever needed: only
+        /// when both captains put something aboard in the same moment.
+        internal void Sort(Net.Thing[] all)
+        {
+            bool sorted = true;
+            for (int i = 1; i < _stowed.Count && sorted; i++) sorted = Order(all, _stowed[i - 1]) <= Order(all, _stowed[i]);
+            if (sorted) return;
+            _stowed.Sort((a, b) => Order(all, a).CompareTo(Order(all, b)));
+            _grid.Clear(); _cargo.Clear(); _key = 0;
+            foreach (var s in _stowed)
+            {
+                var slot = _grid.Add(s.Item.Def);
+                float skew = (++_key * 37 % 7 - 3) * 1.2f;
+                _cargo.Add(s.Item.Def);
+                var to = new Vector3(slot.X, slot.Y, slot.Z);
+                if ((to - s.ToPos).sqrMagnitude < 1e-4f) continue;
+                s.FromPos = s.Item.transform.localPosition; s.FromRot = s.Item.transform.localRotation;
+                s.ToPos = to; s.ToRot = Quaternion.Euler(0f, (slot.Turned ? 90f : 0f) + skew, 0f);
+                if (s.Landed) { s.Hop = 0.1f; s.Quiet = true; }
+                s.T = 0f; s.Landed = false;
+            }
+            Lean();
+        }
+
+        static int Order(Net.Thing[] all, Stowed s) => s.Item != null && s.Item.Number >= 0 && s.Item.Number < all.Length ? all[s.Item.Number].Order : 0;
 
         /// The raft tips a touch towards its cargo.
         void Lean()

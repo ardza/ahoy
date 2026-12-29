@@ -28,6 +28,8 @@ namespace Ahoy
 
         public override void Reset() { Begin(CrewPhase.Clinging, ShipLayout.PipPerch, MastYaw); _cling = 0f; _catcher = -1; _refused = _onDeck = false; }
 
+        protected override void Told() { if (Now.Phase == CrewPhase.Flung || Now.Phase == CrewPhase.Winded) _onDeck = true; }
+
         /// Is a captain standing here near enough underneath him?
         public static bool Under(Vector3 captain)
         {

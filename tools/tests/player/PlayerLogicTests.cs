@@ -21,9 +21,20 @@ static class PlayerLogicTests
 
     static void Near(float a, float b, float tol, string what) => Check(Mathf.Abs(a - b) <= tol, $"{what}: got {a:0.000}, wanted {b:0.000}");
 
+    /// The second captain's coat is blue and hat red; skin, hair, brass and the glove stay as they were.
+    static void Coat()
+    {
+        void Is(float r, float g, float b, Func<Color, bool> right, string what) { var c = CoatDye.Of(new Color(r / 255f, g / 255f, b / 255f)); Check(right(c), $"{what}: {c.r:0.00} {c.g:0.00} {c.b:0.00}"); }
+        void Same(float r, float g, float b, string what) => Is(r, g, b, c => Mathf.Abs(c.r - r / 255f) + Mathf.Abs(c.g - g / 255f) + Mathf.Abs(c.b - b / 255f) < 0.02f, what + " stays");
+        Is(236, 168, 24, c => c.b > 0.7f && c.r < 0.25f, "yellow coat to blue"); Is(200, 140, 30, c => c.b > 0.6f && c.r < 0.3f, "coat in shade to blue");
+        Is(40, 75, 125, c => c.r > 0.5f && c.b < 0.3f, "blue hat to red"); Is(28, 55, 92, c => c.r > 0.4f && c.b < 0.2f, "hat in shade to red");
+        Same(214, 144, 104, "skin"); Same(110, 50, 25, "hair"); Same(170, 98, 24, "leather"); Same(40, 180, 160, "teal"); Same(200, 45, 35, "red band"); Same(235, 230, 220, "white"); Same(0, 0, 0, "black");
+        Check(CoatDye.Of(new Color(0.9f, 0.65f, 0.1f, 0.5f)).a == 0.5f, "see-through stays as it was");
+    }
+
     static int Main()
     {
-        Carry(); Arc(); Assist(); Footing(); Devices(); Floating();
+        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat();
         Console.WriteLine($"{_run - _failed} of {_run} checks passed");
         return _failed == 0 ? 0 : 1;
     }

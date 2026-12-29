@@ -107,7 +107,7 @@ namespace Ahoy.UI
         {
             if (Controls.PauseDown) { _settings.Open(); return; }
 
-            float v = Controls.Move.y; var pad = Gamepad.current;
+            float v = Controls.MenuMove.y; var pad = Gamepad.current;
             if (pad != null) { float d = pad.dpad.ReadValue().y; if (Mathf.Abs(d) > Mathf.Abs(v)) v = d; }
             int dir = v > 0.5f ? 1 : v < -0.5f ? -1 : 0;
             if (dir != _dir) { _dir = dir; if (dir != 0) Focus(Next(-dir)); }

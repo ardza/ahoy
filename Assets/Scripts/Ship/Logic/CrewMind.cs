@@ -65,6 +65,19 @@ namespace Ahoy
             Now.Speed = Now.Phase == CrewPhase.Seated || dt <= 0f ? 0f : (Now.At - was).magnitude / dt;
         }
 
+        /// Someone else does the thinking, on another PC: be as they say, and answer questions as if it had been thought here.
+        public void Follow(in CrewState s, float dt)
+        {
+            var was = Now; Struck = -1;
+            Now = s;
+            Now.Time = s.Phase == was.Phase ? was.Time + dt : 0f;
+            Now.Speed = s.Phase == CrewPhase.Seated || dt <= 0f ? 0f : (s.At - was.At).magnitude / dt;
+            Places.Put(Id, s.Seat);
+            Told();
+        }
+        /// Now has just been set from outside.
+        protected virtual void Told() { }
+
         protected void Begin(CrewPhase phase, Vector3 at, float yaw)
         {
             Now = new CrewState { Phase = phase, At = at, Yaw = yaw, Seat = -1 };

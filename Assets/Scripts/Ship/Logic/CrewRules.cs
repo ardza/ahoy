@@ -50,6 +50,15 @@ namespace Ahoy
             return place >= 0;
         }
 
+        /// Has this place, or with -1 none, because it was decided elsewhere.
+        public void Put(string id, int place)
+        {
+            int i = PlaceOf(id);
+            if (i == place) return;
+            if (i >= 0) _who[i] = null;
+            if (place >= 0 && place < Room) _who[place] = id;
+        }
+
         public void Free(string id) { int i = PlaceOf(id); if (i >= 0) _who[i] = null; }
         public void Clear() { for (int i = 0; i < Room; i++) _who[i] = null; }
     }

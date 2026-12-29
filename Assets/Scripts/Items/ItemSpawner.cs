@@ -41,7 +41,21 @@ namespace Ahoy
             _live.Clear();
             _lashed.Clear();
             Sunk.Clear();
+            if (Net.Duo.Guest) { AsTold(); return; }
             foreach (var place in _plan.Next(ItemCatalog.All)) { var i = Make(place); _live.Add(i); Lashing.Tie(i, transform); }
+        }
+
+        /// The guest's things go where the host's are.
+        void AsTold()
+        {
+            var all = Net.Duo.World.Things;
+            for (int n = 0; n < all.Length; n++)
+            {
+                if (all[n].Place == Net.Place.Sunk) continue;
+                var i = Make(ItemCatalog.All[n], all[n].Pos, all[n].Rot);
+                _live.Add(i);
+                if (all[n].Place == Net.Place.Lashed) Lashing.Tie(i, transform);
+            }
         }
 
         /// Keeps hands off everything but one thing, for the practice: seen, but not to be taken yet. Returns that one.
@@ -83,21 +97,20 @@ namespace Ahoy
         ItemObject Make(SpawnPlan.Place place)
         {
             var d = place.Item;
+            var turn = Quaternion.Euler(0f, place.Yaw, 0f);
+            // Flat things lie on their backs, face up.
+            if (d.Bounds.z < 0.2f && d.Bounds.y > 0.6f)
+                return Make(d, place.Point + turn * new Vector3(0f, d.Bounds.z * 0.5f + 0.01f, d.Bounds.y * 0.5f), turn * Quaternion.Euler(-90f, 0f, 0f));
+            return Make(d, place.Point + Vector3.up * 0.01f, turn);
+        }
+
+        ItemObject Make(ItemDef d, Vector3 at, Quaternion turn)
+        {
             var go = new GameObject("item " + d.Id);
             var t = go.transform;
             t.SetParent(transform, false);
-            var turn = Quaternion.Euler(0f, place.Yaw, 0f);
-            if (d.Bounds.z < 0.2f && d.Bounds.y > 0.6f)
-            {
-                // Flat things lie on their backs, face up.
-                t.localPosition = place.Point + turn * new Vector3(0f, d.Bounds.z * 0.5f + 0.01f, d.Bounds.y * 0.5f);
-                t.localRotation = turn * Quaternion.Euler(-90f, 0f, 0f);
-            }
-            else
-            {
-                t.localPosition = place.Point + Vector3.up * 0.01f;
-                t.localRotation = turn;
-            }
+            t.localPosition = at;
+            t.localRotation = turn;
 
             var middle = new Vector3(0f, d.Bounds.y * 0.5f, 0f);
             Art.Spawn("item_" + d.Id, t, d.Bounds, d.Tint, middle);
@@ -117,6 +130,7 @@ namespace Ahoy
 
             var item = go.AddComponent<ItemObject>();
             item.Def = d;
+            item.Number = ItemCatalog.All.IndexOf(d);
             item.Body = body;
             go.AddComponent<ItemBody>().Begin(item);
             return item;

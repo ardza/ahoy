@@ -1,3 +1,4 @@
+using Ahoy.Net;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -18,7 +19,7 @@ namespace Ahoy.UI
         public RectTransform Safe { get; private set; }
 
         StageCamera _stage;
-        TitleScreen _title; Hud _hud; PromptView _prompt; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain;
+        TitleScreen _title; Hud _hud; PromptView _prompt; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -51,6 +52,7 @@ namespace Ahoy.UI
             _marker = new RaftMarker(this);
             _prompt = new PromptView(this);
             _hints = new Hints(this);
+            _friend = new FriendSigns(this);
             _title = new TitleScreen(this);
             _curtain = new Curtain(this);
             _haul = new HaulScreen(this, _stage);
@@ -92,7 +94,7 @@ namespace Ahoy.UI
         void OnApplicationFocus(bool focused)
         {
 #if !UNITY_EDITOR
-            if (!focused && Playing) _pause.Open();
+            if (!focused && Playing && !Duo.Live) _pause.Open(); // with a friend aboard it would only get in the way
 #endif
         }
 
@@ -110,6 +112,7 @@ namespace Ahoy.UI
             _marker.Tick(game);
             _prompt.Tick(game);
             _hints.Tick(game);
+            _friend.Tick(dt);
             _haul.Tick(game, !menuTook && !_pause.IsOpen);
             _curtain.Tick(game); // after the haul screen: going again cuts camera this frame, and the dip has to cover it
             _subs.Tick(game);
@@ -180,7 +183,7 @@ namespace Ahoy.UI
             _dip = Mathf.MoveTowards(_dip, 0f, dt * 2.6f);
             _dark.Tint(new Color(0.03f, 0.025f, 0.05f, Ease.InOut(_dip)));
 
-            bool drowned = Run.State == RunState.Drowned;
+            bool drowned = Run.State == RunState.Drowned && !Duo.Watching; // it falls again to show how the friend is getting on
             _level.Step(drowned ? 1.12f : -0.1f, drowned ? 0.45f : 0.9f, 1f, dt);
             bool on = _level.Value > -0.05f;
             if (_sea.gameObject.activeSelf != on) _sea.gameObject.SetActive(on);

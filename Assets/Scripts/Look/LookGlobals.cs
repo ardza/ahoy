@@ -45,7 +45,7 @@ namespace Ahoy
 
         public void Tick(float dt, Camera cam, LampSystem lamps, WeatherSystem weather)
         {
-            float time = Time.time;
+            float time = ShipMotion.SeaTime;
             Storm = Look.StormOverride ?? ShipMotion.Violence;
             var toShip = Matrix4x4.Rotate(ShipMotion.WorldToShip);
             Shader.SetGlobalMatrix(ToShip, toShip);

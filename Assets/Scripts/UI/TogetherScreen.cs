@@ -32,7 +32,7 @@ namespace Ahoy.UI
         /// Is there any reason to have a row for it in the main menu?
         public static bool Offered => Together.Offered;
         /// Someone opened a line without coming through the menu: the command line, or the editor.
-        public static bool Called => Together.Session != null && Run.State == RunState.Title;
+        public static bool Called => (Together.Session != null || Together.Unsaid != Fault.None) && Run.State == RunState.Title;
 
         public TogetherScreen(UiRoot ui, Transform above)
         {
@@ -219,7 +219,13 @@ namespace Ahoy.UI
         {
             bool title = Run.State == RunState.Title, took = _open;
             if (_open && !title) { _open = false; Listen(false); }
-            if (title && !_open && Together.Session != null) { Open(); took = true; }
+            if (title && !_open && Called)
+            {
+                Open(); took = true;
+                // Lost the host in the middle of a run: say so, once.
+                if (Together.Session == null) { _wasOnline = false; Go(Page.Trouble); }
+                Together.Unsaid = Fault.None;
+            }
             if (_open) Follow();
             if (_open && took && listen)
             {
@@ -262,7 +268,7 @@ namespace Ahoy.UI
             // While typing, letters are letters: only the arrows, the stick and the d-pad move about, and backspace deletes.
             bool back = Controls.PauseDown || (writing ? kb != null && kb.escapeKey.wasPressedThisFrame || pad != null && pad.buttonEast.wasPressedThisFrame : Controls.BackDown);
             if (back) { Back(); return; }
-            var move = writing ? Vector2.zero : Controls.Move;
+            var move = writing ? Vector2.zero : Controls.MenuMove;
             if (writing)
             {
                 if (kb != null)

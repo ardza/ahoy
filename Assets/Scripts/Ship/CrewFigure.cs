@@ -23,6 +23,9 @@ namespace Ahoy
 
         void OnDestroy() => Body?.Dispose();
 
+        /// Asked to come by a captain standing here.
+        internal abstract void Asked(Vector3 captain);
+
         /// Back to the start of a run, with nothing said or heard about it.
         public virtual void Restart()
         {

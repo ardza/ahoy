@@ -85,7 +85,7 @@ namespace Ahoy
             if (c == null || c.isTrigger) return false;
             if (Self != null && c.transform.IsChildOf(Self)) return false;
             var body = c.attachedRigidbody;
-            if (body == null || body.isKinematic) return true;
+            if (body == null || body.isKinematic && !Net.Duo.Carried(body)) return true;
             return looseToo;
         }
 

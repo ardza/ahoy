@@ -67,7 +67,7 @@ namespace Ahoy
                 var item = body != null ? body.GetComponent<ItemObject>() : c.GetComponentInParent<ItemObject>();
                 if (item != null)
                 {
-                    if (!_seen.Add(item) || item.Held || item.Aboard || item.Def == null) continue;
+                    if (!_seen.Add(item) || item.Held || item.Aboard || item.Def == null || !Net.Duo.Free(item)) continue;
                     var mid = item.transform.position + Vector3.up * (item.Def.Bounds.y * 0.5f);
                     // Long things can be picked up by either end.
                     float s = Score(chest, feet, facing, view, mid, c.bounds, item.transform, 2.4f) + (item == keepItem ? Sticky : 0f);

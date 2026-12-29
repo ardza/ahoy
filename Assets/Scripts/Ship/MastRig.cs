@@ -178,7 +178,7 @@ namespace Ahoy
                 {
                     _t += dt;
                     float k = Mathf.Clamp01(_t / HazardSchedule.MastWarningLead);
-                    float lean = 1.2f * k + 3.2f * k * k * k + Mathf.Sin(Time.time * 31f) * 0.12f * k;
+                    float lean = 1.2f * k + 3.2f * k * k * k + Mathf.Sin(ShipMotion.SeaTime * 31f) * 0.12f * k;
                     Pose(ShipLayout.MastBase, lean);
                     Shade(Mathf.Lerp(0.15f, 0.62f, k), Mathf.Lerp(1.6f, 1.15f, k), Mathf.Lerp(3f, 4.05f, k));
                     break;
