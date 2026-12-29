@@ -121,6 +121,9 @@ namespace Ahoy.EditorTools
         void OnPostprocessModel(GameObject root)
         {
             if (!Ours || Character) return;
+            // Only the ship and raft carry painted tints; a colour layer on anything else is an export leftover.
+            string model = Path.GetFileNameWithoutExtension(assetPath);
+            if (!model.StartsWith("ship_", StringComparison.OrdinalIgnoreCase) && !model.Equals("raft", StringComparison.OrdinalIgnoreCase)) return;
             var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
             var coloured = new HashSet<Material>();
             foreach (var r in renderers)
