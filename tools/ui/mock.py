@@ -160,13 +160,13 @@ def clean(im, boxes):
 
 def title(bg):
     s = Screen(bg); pic(s, 'soft', L.LogoX, H / 2 - L.LogoY, 1500, 760, a=.55, tint=(7, 8, 9)); im = Image.open(RES + 'logo.png').convert('RGBA'); im = res(im, L.LogoWidth, L.LogoHeight); s.blit(im, L.LogoX - L.LogoWidth / 2, H / 2 - L.LogoY - L.LogoHeight / 2)
-    rows = ('Play', 'Play together', 'Settings', 'Quit'); top = L.MenuTop + L.MenuRow; x = L.MenuX - L.MenuWidth / 2
+    rows = ('Play', 'Online', 'Settings', 'Quit'); top = L.MenuTop + L.MenuRow; x = L.MenuX - L.MenuWidth / 2
     pic(s, 'soft', L.MenuX, H - (L.MenuTop - L.MenuRow), 1100, 900, a=.72, tint=(7, 8, 9))
     for i, t in enumerate(rows):
         cy = H - top + i * L.MenuRow
         if i == 0: pic(s, 'soft', L.MenuX, cy, L.MenuWidth * 1.5, 200, a=.3, tint=AMBER); bar(s, 'select', x, cy - L.MenuPlate / 2, L.MenuWidth, L.MenuPlate); glyph(s, 'Enter', x + 12, cy, L.MenuGlyph)
         text(s, t, x + L.MenuTextX, cy, 'd', L.MenuText, INK if i == 0 else CREAM, 'lm', False)
-    text(s, 'Best  12', x + L.MenuTextX, H - L.MenuBestY, 'b', L.MenuBest); text(s, 'Version 1.0', W - 28 - width('Version 1.0', 'b', 24), H - 34, 'b', 24, a=.75); return s
+    text(s, 'Best  12', x + L.MenuTextX, H - L.MenuBestY, 'b', L.MenuBest); text(s, 'Version 0.92', W - 28 - width('Version 0.92', 'b', 24), H - 34, 'b', 24, a=.75); return s
 
 
 MAIN = [('b', 'Resume'), ('b', 'Restart'), ('b', 'Controls'), ('b', 'Picture'), ('b', 'Sound'), ('b', 'Main menu')]
