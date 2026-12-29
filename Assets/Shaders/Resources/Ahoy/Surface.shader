@@ -1,0 +1,293 @@
+// The one material for everything solid in the game. See docs in AhoyLight.hlsl for the look.
+Shader "Ahoy/Surface"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Albedo", 2D) = "white" {}
+        [MainColor] _BaseColor("Colour", Color) = (1,1,1,1)
+        [Normal] _BumpMap("Normal", 2D) = "bump" {}
+        _BumpScale("Normal strength", Range(0,2)) = 1
+        _MaskMap("Mask (R metal, G occlusion, A smoothness)", 2D) = "white" {}
+        [Toggle] _MaskOn("Use mask", Float) = 0
+        _Metallic("Metallic", Range(0,1)) = 0
+        _Smoothness("Smoothness", Range(0,1)) = 0.35
+        _OcclusionStrength("Occlusion", Range(0,1)) = 1
+        [HDR] _EmissionColor("Glow", Color) = (0,0,0,1)
+        _EmissionMap("Glow map", 2D) = "white" {}
+        _MaskGlow("Glow from mask B", Float) = 6
+        [Toggle] _LampDriven("Glow follows the ship's lamps", Float) = 0
+        _Skin("Skin", Range(0,1)) = 0
+        _Cloth("Cloth", Range(0,1)) = 0
+        _Through("Light through", Range(0,1)) = 0
+        _Rim("Rim", Range(0,2)) = 0.6
+        _Porous("Darkens when wet", Range(0,1)) = 0.8
+        _WetResponse("Gets wet", Range(0,1)) = 1
+        _Painted("Painted variation", Range(0,1)) = 0.35
+        _Cutoff("Alpha cutoff", Range(0,1)) = 0
+        [Toggle] _FlipBack("Light back faces", Float) = 1
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Lit" "Queue" = "Geometry" }
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_instancing
+
+            #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Assets/Shaders/Include/AhoyLight.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float4 tangentOS : TANGENT;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                float3 normalWS : TEXCOORD2;
+                float4 tangentWS : TEXCOORD3;
+                float3 local : TEXCOORD4;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings Vert(Attributes i)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_TRANSFER_INSTANCE_ID(i, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                VertexNormalInputs n = GetVertexNormalInputs(i.normalOS, i.tangentOS);
+                o.normalWS = n.normalWS;
+                o.tangentWS = float4(n.tangentWS, i.tangentOS.w * GetOddNegativeScale());
+                if (dot(i.tangentOS.xyz, i.tangentOS.xyz) < 0.01) o.tangentWS = 0;
+                // object space at real scale, so painted strokes stay put on things that move
+                float3x3 m = (float3x3)GetObjectToWorldMatrix();
+                o.local = i.positionOS.xyz * float3(length(m._m00_m10_m20), length(m._m01_m11_m21), length(m._m02_m12_m22));
+                o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
+                return o;
+            }
+
+            half4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                half4 base = AhoyBase(i.uv);
+                half4 mask = lerp(half4(_Metallic, 1, 0, _Smoothness), SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv), _MaskOn);
+
+                AhoySurf s = (AhoySurf)0;
+                s.pos = i.positionWS;
+                s.normal = AhoyMappedNormal(i.uv, i.normalWS, i.tangentWS, front);
+                s.geoNormal = normalize(i.normalWS) * ((front || _FlipBack < 0.5) ? 1.0 : -1.0);
+                s.albedo = base.rgb;
+                s.metallic = mask.r;
+                s.rough = 1.0 - mask.a;
+                s.occlusion = lerp(1.0, mask.g, _OcclusionStrength);
+                s.skin = _Skin; s.cloth = _Cloth; s.through = _Through; s.rim = _Rim;
+                s.indoors = AhoyIndoors(s.pos + s.geoNormal * 0.12);   // which side of the wall is this face on?
+
+                // Broad brushy variation in value and warmth, along the longest streaks of the object.
+                if (_Painted > 0.0)
+                {
+                    float3 a = abs(s.geoNormal);
+                    float2 p = a.y > a.x && a.y > a.z ? i.local.xz : (a.x > a.z ? i.local.zy : i.local.xy);
+                    float2 st = SAMPLE_TEXTURE2D(_AhoyCloudTex, sampler_AhoyCloudTex, p * float2(0.55, 0.16)).rb;
+                    float k = (st.x * 0.6 + st.y * 0.4 - 0.5) * _Painted;
+                    s.albedo = saturate(s.albedo * (1.0 + k * float3(0.75, 0.62, 0.45)));
+                    s.rough = saturate(s.rough - k * 0.25);
+                }
+
+                float3 toEye = GetCameraPositionWS() - s.pos;
+                float dist = length(toEye);
+                float3 v = toEye / dist;
+                AhoyWeather(s, _Porous, _WetResponse, dist);
+
+                InputData inputData = (InputData)0;
+                inputData.positionWS = s.pos;
+                inputData.normalWS = s.normal;
+                inputData.viewDirectionWS = v;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                inputData.shadowCoord = TransformWorldToShadowCoord(s.pos);
+                #endif
+                half4 shadowMask = half4(1, 1, 1, 1);
+                AmbientOcclusionFactor ao = CreateAmbientOcclusionFactor(inputData.normalizedScreenSpaceUV, s.occlusion);
+
+                Light sun = GetMainLight(inputData, shadowMask, ao);
+                float3 col = AhoyDirect(s, v, sun.direction, sun.color, sun.distanceAttenuation * sun.shadowAttenuation);
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                uint pixelLightCount = GetAdditionalLightsCount();
+                #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
+                {
+                    Light dl = GetAdditionalLight(dirIndex, inputData, shadowMask, ao);
+                    col += AhoyDirect(s, v, dl.direction, dl.color, dl.distanceAttenuation * dl.shadowAttenuation);
+                }
+                #endif
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    Light al = GetAdditionalLight(lightIndex, inputData, shadowMask, ao);
+                    // soften the inverse-square spike right next to a lamp
+                    float att = al.distanceAttenuation / (1.0 + al.distanceAttenuation * 0.35);
+                    col += AhoyDirect(s, v, al.direction, al.color, att * al.shadowAttenuation);
+                LIGHT_LOOP_END
+                #endif
+
+                col += AhoyAmbient(s, v, ao.indirectAmbientOcclusion);
+                float3 glow = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;
+                glow += base.rgb * (mask.b * _MaskOn * _MaskGlow);
+                col += glow * lerp(1.0, AhoyLampLevel(s.pos), _LampDriven);
+
+                float3 dirSea = AhoyToSea(-v);
+                col = lerp(AhoyHaze(col, dirSea, dist), AhoyRoomGlow(col, s.pos, GetCameraPositionWS()), s.indoors);
+                return half4(col, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            float3 _LightPosition;
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            Varyings Vert(Attributes i)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_TRANSFER_INSTANCE_ID(i, o);
+                float3 p = TransformObjectToWorld(i.positionOS.xyz);
+                float3 n = TransformObjectToWorldNormal(i.normalOS);
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                float3 l = normalize(_LightPosition - p);
+                #else
+                float3 l = _LightDirection;
+                #endif
+                o.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(p, n, l)));
+                o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
+                return o;
+            }
+            half4 Frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                AhoyBase(i.uv);
+                return 0;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
+            Varyings Vert(Attributes i)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_TRANSFER_INSTANCE_ID(i, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionCS = TransformWorldToHClip(TransformObjectToWorld(i.positionOS.xyz));
+                o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
+                return o;
+            }
+            half Frag(Varyings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                AhoyBase(i.uv);
+                return i.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode" = "DepthNormals" }
+            ZWrite On
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 tangentWS : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
+            Varyings Vert(Attributes i)
+            {
+                Varyings o = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(i);
+                UNITY_TRANSFER_INSTANCE_ID(i, o);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionCS = TransformWorldToHClip(TransformObjectToWorld(i.positionOS.xyz));
+                VertexNormalInputs n = GetVertexNormalInputs(i.normalOS, i.tangentOS);
+                o.normalWS = n.normalWS;
+                o.tangentWS = float4(n.tangentWS, i.tangentOS.w * GetOddNegativeScale());
+                if (dot(i.tangentOS.xyz, i.tangentOS.xyz) < 0.01) o.tangentWS = 0;
+                o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
+                return o;
+            }
+            half4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                AhoyBase(i.uv);
+                float3 n = AhoyMappedNormal(i.uv, i.normalWS, i.tangentWS, front);
+                #if defined(_GBUFFER_NORMALS_OCT)
+                return half4(PackFloat2To888(saturate(PackNormalOctQuadEncode(n) * 0.5 + 0.5)), 0);
+                #else
+                return half4(n, 0);
+                #endif
+            }
+            ENDHLSL
+        }
+    }
+    FallBack Off
+}

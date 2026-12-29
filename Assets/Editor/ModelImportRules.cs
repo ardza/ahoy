@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.AssetImporters;
+using UnityEngine;
+
+namespace Ahoy.EditorTools
+{
+    /// <summary>
+    /// Everything dropped into Resources/Models is ready to use: metres, nothing extra, painted with Ahoy/Surface from the
+    /// textures beside it, characters rigged with clean clip names. No hand settings, so a new export just works.
+    /// </summary>
+    sealed class ModelImportRules : AssetPostprocessor
+    {
+        const string Models = "Assets/Resources/Models/", LookNoise = "Assets/Shaders/Resources/Look/", SurfacePath = "Assets/Shaders/Resources/Ahoy/Surface.shader";
+        static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit" };
+
+        public override uint GetVersion() => 1;
+        public override int GetPostprocessOrder() => 100;   // after URP's own material setup
+
+        bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);
+        bool Character => assetPath.StartsWith(Models + "Characters/", StringComparison.OrdinalIgnoreCase);
+
+        void OnPreprocessModel()
+        {
+            if (!Ours) return;
+            var m = (ModelImporter)assetImporter;
+            m.globalScale = 1f;
+            m.useFileScale = true;
+            m.importCameras = false;
+            m.importLights = false;
+            m.importVisibility = false;
+            m.addCollider = false;
+            m.isReadable = false;
+            m.meshCompression = ModelImporterMeshCompression.Off;
+            m.importNormals = ModelImporterNormals.Import;
+            m.importTangents = ModelImporterTangents.CalculateMikk;
+            m.importBlendShapes = Character;
+            m.generateSecondaryUV = false;
+            m.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            m.materialLocation = ModelImporterMaterialLocation.InPrefab;
+            m.animationType = Character ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+            m.importAnimation = Character;
+            if (!Character) return;
+            m.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+            m.optimizeGameObjects = false;     // gameplay looks for the hand and head bones
+            m.skinWeights = ModelImporterSkinWeights.Standard;
+            m.animationCompression = ModelImporterAnimationCompression.Optimal;
+            m.resampleCurves = true;
+        }
+
+        void OnPreprocessAnimation()
+        {
+            if (!Ours || !Character) return;
+            var m = (ModelImporter)assetImporter;
+            var takes = m.defaultClipAnimations;
+            var keep = new List<ModelImporterClipAnimation>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in takes)
+            {
+                string name = c.name.Substring(c.name.LastIndexOf('|') + 1).Trim();   // "Armature|run" -> "run"
+                if (!seen.Add(name)) continue;
+                c.name = name;
+                c.loopTime = Loops.Contains(name);
+                c.loopPose = false;            // clips are authored to loop; blending the ends would soften them
+                c.lockRootRotation = c.lockRootHeightY = c.lockRootPositionXZ = true;
+                c.keepOriginalOrientation = c.keepOriginalPositionY = c.keepOriginalPositionXZ = true;
+                keep.Add(c);
+            }
+            if (keep.Count > 0) m.clipAnimations = keep.ToArray();
+        }
+
+        void OnPreprocessMaterialDescription(MaterialDescription description, Material material, AnimationClip[] clips)
+        {
+            if (!Ours) return;
+            context.DependsOnArtifact(SurfacePath);   // so the shader is always imported before the models
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(SurfacePath);
+            if (shader == null) { context.LogImportWarning("Ahoy/Surface is not imported yet; this model will be painted when it is."); return; }
+            material.shader = shader;
+            material.enableInstancing = true;
+
+            string file = Path.GetFileNameWithoutExtension(assetPath), folder = Path.GetDirectoryName(assetPath).Replace('\\', '/') + "/";
+            string slot = description.materialName;
+            // <model>_<material>_albedo.png wins over <model>_albedo.png, for models with more than one material.
+            var albedo = Beside(folder, file, slot, "_albedo"); var normal = Beside(folder, file, slot, "_normal"); var mask = Beside(folder, file, slot, "_mask");
+
+            var tint = Color.white;
+            if (albedo == null && description.TryGetProperty("DiffuseColor", out Vector4 d)) tint = new Color(d.x, d.y, d.z, 1f);
+            material.SetColor("_BaseColor", tint);
+            if (albedo != null) material.SetTexture("_BaseMap", albedo);
+            if (normal != null) material.SetTexture("_BumpMap", normal);
+            if (mask != null) material.SetTexture("_MaskMap", mask);
+            material.SetFloat("_MaskOn", mask != null ? 1f : 0f);
+            material.SetFloat("_Painted", albedo != null ? 0.25f : 0.8f);
+            material.SetFloat("_LampDriven", file.StartsWith("ship_", StringComparison.OrdinalIgnoreCase) ? 1f : 0f);
+
+            string kind = (file + " " + slot).ToLowerInvariant();
+            if (Character)
+            {
+                bool skin = slot.IndexOf("skin", StringComparison.OrdinalIgnoreCase) >= 0 || slot.IndexOf("head", StringComparison.OrdinalIgnoreCase) >= 0 || slot.IndexOf("face", StringComparison.OrdinalIgnoreCase) >= 0;
+                material.SetFloat("_Skin", skin ? 0.8f : 0.25f);
+                material.SetFloat("_Cloth", skin ? 0f : 0.4f);
+                material.SetFloat("_Rim", 1f);
+                material.SetFloat("_Porous", 0.4f);
+                material.SetFloat("_Painted", 0f);
+            }
+            else if (kind.Contains("sail") || kind.Contains("cloth") || kind.Contains("flag") || kind.Contains("map") || kind.Contains("blanket"))
+            {
+                material.SetFloat("_Cloth", 0.7f);
+                material.SetFloat("_Through", 0.6f);
+                material.SetFloat("_Cull", 0f);
+            }
+        }
+
+        Texture2D Beside(string folder, string file, string slot, string suffix)
+        {
+            string own = folder + file + "_" + slot + suffix + ".png", shared = folder + file + suffix + ".png";
+            string path = !string.IsNullOrEmpty(slot) && File.Exists(own) ? own : shared;
+            if (!File.Exists(path)) return null;
+            context.DependsOnArtifact(path);   // imports the texture first, and repaints the model when it changes
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        void OnPreprocessTexture()
+        {
+            var t = (TextureImporter)assetImporter;
+            if (assetPath.StartsWith(LookNoise, StringComparison.OrdinalIgnoreCase))
+            {
+                // Data, not colour: no gamma, no block compression, or the waves show steps.
+                t.textureType = TextureImporterType.Default;
+                t.sRGBTexture = false;
+                t.alphaSource = TextureImporterAlphaSource.FromInput;
+                t.alphaIsTransparency = false;
+                t.mipmapEnabled = true;
+                t.wrapMode = Path.GetFileNameWithoutExtension(assetPath) == "puff" ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                t.filterMode = FilterMode.Trilinear;
+                t.anisoLevel = 8;
+                t.textureCompression = TextureImporterCompression.Uncompressed;
+                return;
+            }
+            if (!Ours) return;
+            string name = Path.GetFileNameWithoutExtension(assetPath);
+            t.mipmapEnabled = true;
+            t.anisoLevel = 8;
+            t.filterMode = FilterMode.Trilinear;
+            t.maxTextureSize = 4096;
+            t.textureCompression = TextureImporterCompression.CompressedHQ;
+            if (name.EndsWith("_normal", StringComparison.OrdinalIgnoreCase)) t.textureType = TextureImporterType.NormalMap;
+            else
+            {
+                t.textureType = TextureImporterType.Default;
+                t.alphaIsTransparency = false;
+                t.sRGBTexture = !name.EndsWith("_mask", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+    }
+}

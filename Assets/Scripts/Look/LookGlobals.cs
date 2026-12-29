@@ -1,0 +1,130 @@
+using UnityEngine;
+
+namespace Ahoy
+{
+    /// <summary>
+    /// Copies the state of the sinking into the shaders. Wave numbers come straight from ShipMotion.Waves,
+    /// so the water that is drawn is the water things float on.
+    /// </summary>
+    sealed class LookGlobals
+    {
+        static readonly int ToShip = Id("ToShip"), ToSea = Id("ToSea"), Waves = Id("Waves"), Sea = Id("Sea"), Up = Id("Up"), Sun = Id("Sun"), SunSea = Id("SunSea"),
+            SunColor = Id("SunColor"), Flash = Id("Flash"), State = Id("State"), Lamps = Id("Lamps"), BoxMin = Id("BoxMin"), BoxMax = Id("BoxMax"), Hull = Id("Hull"), Raft = Id("Raft"), RaftAxis = Id("RaftAxis");
+        static int Id(string n) => Shader.PropertyToID("_Ahoy" + n);
+
+        // ship_hull's outline (tools/art/ship/ship.py, hw/zst/zsn): half width, where the bow curves in, stem and stern at deck height
+        static readonly Vector4 HullShape = new Vector4(4.2f, 5f, 13.75f, -13.2f);
+
+        readonly Vector4[] _waves = new Vector4[4];
+        readonly Vector4[] _boxMin = new Vector4[3], _boxMax = new Vector4[3];
+
+        public Vector3 SunDirSea { get; private set; }
+        public Vector3 SunDirShip { get; private set; }
+        public Color SunLinear { get; private set; }
+        public float Storm { get; private set; }
+        public float Rain { get; private set; }
+        /// Water running over the deck, 0..1.
+        public float Sheet { get; private set; }
+        public float Under { get; private set; }
+        float _surge, _wet = 0.8f;
+
+        public LookGlobals()
+        {
+            float floor = ShipLayout.HoldFloorY - 0.1f, w = ShipLayout.DeckHalfWidth + 0.15f;
+            _boxMin[0] = new Vector4(-w, -0.05f, ShipLayout.SternAft - 0.3f); _boxMax[0] = new Vector4(w, ShipLayout.QuarterdeckY - 0.05f, ShipLayout.DeckAft - 0.03f);
+            _boxMin[1] = new Vector4(-w, -0.05f, ShipLayout.DeckFore + 0.03f); _boxMax[1] = new Vector4(w, ShipLayout.ForedeckY - 0.05f, ShipLayout.GalleyFore + 0.4f);
+            _boxMin[2] = new Vector4(-ShipLayout.HoldHalfWidth - 0.2f, floor, ShipLayout.HoldAft - 0.2f); _boxMax[2] = new Vector4(ShipLayout.HoldHalfWidth + 0.2f, -0.12f, ShipLayout.HoldFore + 0.2f);
+        }
+
+        public void Clear() { _surge = 0f; Under = 0f; }
+        public void OnHazard(Hazard h) { if (h == Hazard.BigRoll) _surge = 1f; }
+
+        /// How much ShipMotion scales its waves right now, measured from its own output so the two can't drift apart.
+        static float WaveScale(float time)
+        {
+            float best = 0f, scale = 1f;
+            for (int i = 0; i < 6; i++)
+            {
+                float x = i * 5.3f, z = i * 3.1f, raw = 0f;
+                foreach (var w in ShipMotion.Waves)
+                {
+                    float k = 2f * Mathf.PI / w.w;
+                    raw += w.z * Mathf.Sin(k * (w.x * x + w.y * z) - Mathf.Sqrt(9.81f * k) * time);
+                }
+                if (Mathf.Abs(raw) <= best) continue;
+                best = Mathf.Abs(raw);
+                scale = ShipMotion.WaveHeight(x, z, time) / raw;
+            }
+            return scale;
+        }
+
+        public void Tick(float dt, Camera cam, LampSystem lamps, WeatherSystem weather)
+        {
+            float time = Time.time;
+            Storm = Look.StormOverride ?? ShipMotion.Violence;
+            var toShip = Matrix4x4.Rotate(ShipMotion.WorldToShip);
+            Shader.SetGlobalMatrix(ToShip, toShip);
+            Shader.SetGlobalMatrix(ToSea, toShip.transpose);
+
+            float scale = WaveScale(time), total = 0f;
+            for (int i = 0; i < 4 && i < ShipMotion.Waves.Length; i++)
+            {
+                var w = ShipMotion.Waves[i];
+                float k = 2f * Mathf.PI / w.w;
+                _waves[i] = new Vector4(w.x * k, w.y * k, w.z * scale, Mathf.Sqrt(9.81f * k));
+                total += Mathf.Abs(_waves[i].z);
+            }
+            Shader.SetGlobalVectorArray(Waves, _waves);
+            Shader.SetGlobalVector(Sea, new Vector4(ShipMotion.SeaLevel, ShipMotion.HoldWater, Storm, time));
+
+            // Low sun off the port bow: it rakes the deck, lights the water you throw into, and glows through the crests.
+            SunDirSea = (Look.SunOverride ?? new Vector3(-0.80f, 0.27f, 0.45f)).normalized;
+            SunDirShip = ShipMotion.WorldToShip * SunDirSea;
+            float bright = Mathf.Lerp(3.3f, 2.5f, Storm) * Mathf.Clamp01(SunDirSea.y * 6f + 0.2f);
+            SunLinear = new Color(1f, 0.64f, 0.33f) * bright;
+            Shader.SetGlobalVector(Sun, SunDirShip);
+            Shader.SetGlobalVector(SunSea, SunDirSea);
+            Shader.SetGlobalVector(SunColor, SunLinear);
+            Shader.SetGlobalVector(Flash, weather.Flash);
+
+            Rain = Look.RainOverride ?? Mathf.Lerp(0.55f, 1f, Mathf.InverseLerp(-6f, 25f, ShipMotion.Time));
+            _wet = Mathf.MoveTowards(_wet, Mathf.Clamp01(Rain * 1.4f), dt * 0.2f);
+            Vector3 up = ShipMotion.WorldUp;
+            Shader.SetGlobalVector(Up, new Vector4(up.x, up.y, up.z, _wet));
+
+            _surge = Mathf.MoveTowards(_surge, 0f, dt * 0.22f);
+            float late = Look.StormOverride.HasValue ? 0f : Mathf.InverseLerp(26f, 58f, ShipMotion.Time) * 0.75f;
+            Sheet = Mathf.MoveTowards(Sheet, Mathf.Clamp01(late + Mathf.SmoothStep(0f, 0.7f, _surge)), dt * 0.8f);
+
+            float under = 0f;
+            if (cam != null)
+            {
+                var p = cam.transform.position;
+                float depth = ShipMotion.InsideHold(p) ? ShipMotion.HoldDepth(p) : ShipMotion.SeaDepth(p);
+                under = depth > 0f ? 1f : 0f;
+            }
+            Under = Mathf.MoveTowards(Under, under, dt * 9f);
+            Shader.SetGlobalVector(State, new Vector4(0f, Sheet, Under, total));
+            Shader.SetGlobalVector(Lamps, lamps.Levels);
+
+            Shader.SetGlobalVectorArray(BoxMin, _boxMin);
+            Shader.SetGlobalVectorArray(BoxMax, _boxMax);
+            Shader.SetGlobalVector(Hull, HullShape);
+
+            var raft = Links.Raft != null ? Links.Raft.Transform : null;
+            if (raft != null)
+            {
+                var c = ShipMotion.ShipToWorld(raft.position);
+                var axis = ShipMotion.ShipToWorld(raft.right);
+                var flat = new Vector2(axis.x, axis.z).normalized;
+                Shader.SetGlobalVector(Raft, new Vector4(c.x, c.y, c.z, 1f));
+                Shader.SetGlobalVector(RaftAxis, new Vector4(flat.x, flat.y, ShipLayout.RaftSize.x * 0.5f, ShipLayout.RaftSize.y * 0.5f));
+            }
+            else
+            {
+                Shader.SetGlobalVector(Raft, Vector4.zero);
+                Shader.SetGlobalVector(RaftAxis, new Vector4(1f, 0f, 1f, 1f));
+            }
+        }
+    }
+}

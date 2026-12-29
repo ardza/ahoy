@@ -76,8 +76,11 @@ namespace Ahoy
                 float k = 2f * Mathf.PI / w.w;
                 h += w.z * Mathf.Sin(k * (w.x * x + w.y * z) - Mathf.Sqrt(9.81f * k) * time);
             }
-            return h * Mathf.Lerp(0.8f, 1.35f, Violence);
+            return h * WaveScale;
         }
+
+        /// Multiplies every wave's amplitude.
+        public static float WaveScale => Mathf.Lerp(0.8f, 1.35f, Violence);
 
         public static Vector3 ShipToWorld(Vector3 p) => Quaternion.Inverse(WorldToShip) * p;
         public static Vector3 WorldToShipPoint(Vector3 p) => WorldToShip * p;

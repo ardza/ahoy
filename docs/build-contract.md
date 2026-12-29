@@ -32,7 +32,7 @@ Flow: `Title` -> `RequestStart` -> `Prelude` (about 6 s first time, 2 s after) -
 
 ## Unity models
 
-`Art.Spawn(name, parent, boxSize, tint)` loads `Resources/Models/<name>` or makes a coloured box. Models carry no colliders, cameras or lights. FBX, metres, forward +Z and up +Y once inside Unity, origin at the centre of the base (the point that touches the floor), except where noted. Textures sit beside the model as `<model>_albedo.png`, `<model>_normal.png`, `<model>_mask.png` (R metallic, G occlusion, A smoothness). One material per model where possible.
+`Art.Spawn(name, parent, boxSize, tint)` loads `Resources/Models/<name>` or makes a coloured box. Models carry no colliders, cameras or lights. FBX, metres, forward +Z and up +Y once inside Unity, origin at the centre of the base (the point that touches the floor), except where noted. Textures sit beside the model as `<model>_albedo.png`, `<model>_normal.png`, `<model>_mask.png` (R metallic, G occlusion, B glow, A smoothness; leave B at 0 unless the surface gives light). One material per model where possible.
 
 | Name | What | Origin |
 |---|---|---|
