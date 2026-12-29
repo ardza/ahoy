@@ -16,7 +16,8 @@ namespace Ahoy.EditorTools
             ProjectSetup.Ensure();
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, BuildTarget.StandaloneWindows64))
             { Debug.LogError("Ahoy: Windows build support is not installed. Add it in Unity Hub > Installs > Add modules."); return; }
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
+            // Mono comes with every Windows editor; IL2CPP needs a module and Visual Studio.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             Directory.CreateDirectory("Builds/Windows");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
