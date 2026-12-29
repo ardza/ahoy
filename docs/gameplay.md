@@ -4,7 +4,7 @@ Every number here is a **starting value for tuning**. Where this touches plot, `
 
 **Three rules**
 
-1. **Hands, not menus.** If something matters, the captain physically does it. No journal, no event cards.
+1. **Hands, not menus.** If something matters, the captain physically does it. No journal, no event cards. Help and hints are fine; reading instead of playing is not.
 2. **What you threw is what you have.** Items on the raft are real objects. They slide, get stolen and get used.
 3. **Nothing is a key.** Every item has a worse substitute, so any haul can be survived. (The Bell is needed for some endings, but it is always aboard.)
 
@@ -306,7 +306,9 @@ Hunger empties over about 8 minutes, thirst over 5. Three stages each: fine, wor
 
 Hunger and thirst weaken but never kill alone. Crew show the same signs and reach for supplies. Supplies are visible too: the cask's water level shows between its staves.
 
-**HUD, all of it:** a small aim dot when aiming, one button icon near usable things, a soft edge marker for an overboard crew member, and an optional pocket-watch clock on the ship. Settings cover the watch, body-state icons, subtitles, colour-blind patterns and camera shake.
+**Help on screen:** first-time hints (button plus two or three words, gone once learned) and a small icon when hunger, thirst or cold becomes a problem, on by default. See `quality-bar.md`.
+
+**Otherwise the HUD is:** a small aim dot when aiming, one button icon near usable things, a soft edge marker for an overboard crew member, and an optional pocket-watch clock on the ship. Settings cover the watch, body-state icons, subtitles, colour-blind patterns and camera shake.
 
 ## 8. Controls
 

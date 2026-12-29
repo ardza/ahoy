@@ -15,9 +15,9 @@ The owner's words: "I want it to be a great game... very fun, smooth, intuitive,
 | Quality | Pass when |
 |---|---|
 | **Smooth** | Holds 60 fps through the mast fall. Input answers on the next frame. No camera jitter, clipping, popping or foot sliding. Restart under 1 s |
-| **Intuitive** | A new player grabs, carries and throws within 15 seconds with no instructions beyond button badges, on either device |
+| **Intuitive** | A new player grabs, carries and throws within 15 seconds from the short opening and button hints alone, on either device. Nobody has to look anything up |
 | **Fun** | The player chooses "again" three times in a row without being asked. Every loss feels like their own fault |
-| **Immersive** | The tilt, sound, water and crew tell the time without looking at the clock. Nothing on screen that the world could show |
+| **Immersive** | The tilt, sound, water and crew tell the time without looking at the clock. The screen stays uncluttered |
 | **Well done** | Every action has anticipation, a sound, a reaction and a settle. Any paused frame looks deliberate |
 
 ## Rules for getting there
@@ -27,12 +27,22 @@ The owner's words: "I want it to be a great game... very fun, smooth, intuitive,
 3. Each playtest ends in a short list ranked by how much it hurts, and the worst three are fixed first.
 4. Report honestly: what was seen running, what was only checked on paper.
 
-## No slop
+## No slop, and easy to pick up
 
-The owner: "No cheesy AI slop for designs, systems or even dialogue." The test for anything we add: **could it belong to any other game?** If yes, change it or cut it.
+The owner: "No cheesy AI slop for designs, systems or even dialogue." Also: features that exist in other games are fine, but this is not a copy of any of them, and players should not need hours to work out how to play.
 
-- **Design:** no generic filigree, fake-gold gradients, random runes, scattered glowing particles or symmetrical ornament. Details have a reason: wear where hands go, a repair Oda made, a thing Pip carved. Things are slightly wrong the way handmade things are.
-- **Systems:** no bars, levels, currencies, crafting menus, pop-up tips, achievement toasts or meters because games have them. Each system exists because it makes a decision interesting. If the player would not miss it, cut it.
-- **Dialogue:** the rules in `story.md` section 6. Silence beats a quip.
-- **Sound and music:** a small band in a real room, with mistakes. No epic trailer drums, choir or stock whooshes.
-- **Words on screen:** plain and few. No exclamation marks in the interface, no jokes in menus.
+- **Borrow freely:** familiar controls, familiar systems, how good games do water, chests, barrels, sailing and survival. If players already know how something works, that is a plus.
+- **Never copy:** other games' or films' characters, famous designs, logos, music, or their actual art files. Everything we ship is made by us or openly licensed.
+- **Design:** nothing generic for its own sake: no fake-gold swirls, random runes or scattered glowing bits. Wear and repairs have a reason.
+- **Systems:** use what helps the player. Simple, readable help is welcome when it earns its place: a small icon when hunger or thirst gets low, a clear outline where a piece can be built. Skip clutter: rows of permanent bars, menus inside menus, levels and currencies.
+- **Dialogue:** the rules in `story.md` section 6.
+- **Sound and music:** a small band in a real room. No trailer drums, choir or stock whooshes.
+- **Words on screen:** plain, short and few.
+
+### Teaching the player
+
+1. **First run starts gently.** Before the clock, the captain is on deck and is shown three things by doing them: move, grab something, throw it to the raft. About 20-30 seconds, skippable, never shown again unless asked for. Then the ship is hit and the sixty seconds start.
+2. **One short hint, once, when it first matters:** the button and two or three words ("Hold to aim", "Grab the rail"). It goes once the player has done it. If they struggle, it comes back.
+3. **Nothing vital is a secret.** What an item is for shows when it is held. Tricks and combinations are extra, for people who like finding them.
+4. **Controls page** in the pause menu, for both devices. Hints can be switched off or reset.
+5. **The first raft day teaches one job at a time,** with room to breathe before the first real threat.

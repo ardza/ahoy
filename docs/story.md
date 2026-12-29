@@ -122,7 +122,7 @@ Final image: the Drowned Bell over a fire, full of soup. Biscuit is handed a bis
 - **Objects.** They tell their story by look and use. Pip's pillow is in the crow's nest. The empty timber rack has a sold tag. Doc's old cap says *Saint Orla*. Holding one near its owner triggers a line.
 - **The ship changes.** The mast tally grows. After the reveal, drag marks lead from the hold to the raft: Wren's, from the first night.
 - **Staged moments.** Under 20 seconds each, at most two per run. The player keeps movement and camera. Direct attention with light, sound and where the crew look. Take control only for the toll (two seconds) and final epilogue shots.
-- **Sixty-second rule.** No story in the countdown longer than one bark. The first run explains nothing: tilt, water, clock, go.
+- **Sixty-second rule.** No story in the countdown longer than one bark. The first run teaches move, grab and throw before the clock starts (see quality-bar.md); once it starts, just play.
 - **Skipping.** Every seen moment is skippable with one held button.
 
 ## 6. Lines
@@ -134,7 +134,7 @@ Final image: the Drowned Bell over a fire, full of soup. Biscuit is handed a bis
 3. **Under pressure, sentences break.** Repeats, half-thoughts, wrong words, one-word shouts.
 4. **Say less.** If the picture already says it, cut the line. The worst moments have no line at all.
 5. **Cover the name and you still know who it is.** Wren starts sure and talks themselves out of it. Oda gives instructions. Pip is blunt and stubborn, scared but never admitting it, and never pleads. Doc is polite because he is frightened. Biscuit repeats what he has heard.
-6. **Never:** a setup then a punchline ("X. Not Y."), quips about dying, modern sarcasm, narrating feelings, wise sayings, pirate slang, or a line that would suit any other game.
+6. **Never:** a setup then a punchline ("X. Not Y."), quips about dying, modern sarcasm, narrating feelings, wise sayings or pirate slang.
 
 Read every line aloud before keeping it. The person recording may change any wording to what falls out of their mouth; the take wins over the page.
 
