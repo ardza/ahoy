@@ -10,23 +10,24 @@ Every number here is a **starting value for tuning**. Where this touches plot, `
 
 ## 1. Core loop
 
-**Grab** (60 s) -> **Keep** (defend it on a shrinking raft) -> **Spend** (turn it into a way off) -> **Again**, with a better plan.
+**Direction from the owner:** survival first. Grab what you can off the ship in 60 seconds, then live off it on a raft at sea, coming across islands and wreckage and going after what is there. The feel is "60 Seconds!" meets "Stranded Deep". Everything below that sentence is a proposal to tune.
 
-| Run time | Phase | What the player is doing |
-|---|---|---|
-| 0:00-0:20 | Prelude | First run only: walk the deck, lightning, impact. Every later run starts straight at 60 |
-| 0:20-1:20 | **Ship** | 60 seconds: grab, throw, rescue, jump |
-| 1:20-1:45 | Leap | Jump for the raft, haul aboard whoever and whatever is in the water |
-| 1:45-3:15 | Raft: dawn | Sort the deck, fish, steer for land |
-| 3:15-4:30 | Raft: midday | Heat, thirst, first sharks, first broken boards |
-| 4:30-5:45 | Raft: storm | Steer into waves, keep cargo and crew aboard |
-| 5:45-6:05 | Wash-up | Ride the surf through a gap in the reef; a good line saves cargo |
-| 6:05-9:35 | Island: day | Explore, eat, build, choose a way off |
-| 9:35-11:50 | Island: night | Defend the camp |
-| 11:50-13:00 | Escape | A playable finale, then an ending or the toll |
+**Grab** (60 s) -> **Drift** (the raft is home) -> **Find** (islands, wrecks, other things in the water) -> **Improve** the raft with what you find -> **Go further** -> and when it goes wrong, **Again**.
 
-Raft and island clocks flex with good play. Endings 3 and 5 finish earlier. Dying or reaching an unresolved ending brings the two-second toll, then the deck at 60.
+- **The raft is home and it moves.** Everything you saved is physically on it. It grows board by board from what you find.
+- **The sea is open and shuffled.** Islands and wrecks sit in different places each run. You see something on the horizon and decide whether it is worth the water and the risk.
+- **What you grabbed opens doors.** Each find can be approached several ways, and the best ways need things from the ship. There is always a worse way without them.
+- **Survival is the point; the story is found on the way.** The endings are places you can reach, never a timer.
 
+| Run time | What the player is doing |
+|---|---|
+| 0:00-0:20 | Prelude, first run only |
+| 60 seconds | **Ship:** grab, throw, rescue, jump |
+| First day (~10 min) | Sort the deck, first fish, first shark, first wreck, first small island |
+| Following days (~10 min each, night included) | Choose a heading, live, explore, improve, survive the night |
+| Any time | Sinking, starving or drowning brings the toll, then the deck at 60 |
+
+A first run may last ten minutes; a good one an hour or more. The game saves at each dawn, so a long run can be put down.
 ## 2. Ship phase
 
 ### Movement
@@ -209,6 +210,23 @@ Never more than two urgent jobs at once. Quiet spells run about 20 s, or up to 4
 | Drink and feed | Tip the ladle; hand food to a crew member | It spills if you tip it during a swell |
 | Rescue overboard | Throw rope, reel, grab a hand | Sharks turn to the splash |
 
+### What you come across
+
+Something appears on the horizon every two or three minutes: a shape, birds, smoke, a glint. Steering to it is the choice. Nothing is announced by text.
+
+| Find | What is there | Best with | Without it |
+|---|---|---|---|
+| Drifting barrels and planks | Food, water, boards | Rope: lasso from the raft | Swim for it, with sharks about |
+| Half-sunk wreck | A cabin to dive: tools, sailcloth, a chest | Lantern to see, rope to find the way back | Short dives by feel |
+| Jammed wreck door or chest | The good things | Powder keg, or hammer and nails to prise it | Leave it and mark the spot |
+| Small island | Fruit, water, wood, one danger | Oar to land through the surf | Drift in and lose a board |
+| Large island | Several places to explore, a night to survive | A lantern and a crew member | Go in daylight only |
+| Whale carcass | Oil and a lot of sharks | Something to throw as bait | Paddle past quietly |
+| Someone else's raft | Empty, and set out like yours | Look closely | It is gone at dawn |
+| Fog bank with a bell in it | The way deeper into the story | The Drowned Bell | You go round in circles |
+
+**Rule for every find:** at least two ways in, one reason to go, one reason not to, and one item from the ship that makes the player glad they grabbed it.
+
 **Storm (75 s).** Waves come in sets of three, the last one biggest. Steer into them, brace at the crest, and between sets dash to re-lash cargo, bail and patch.
 
 **Crew are hands, not menus.** Look at a job and whistle: the nearest crew member goes and does it. Hold to call them back.
@@ -224,27 +242,19 @@ Leaving someone behind removes their skill, and something of theirs washes ashor
 
 **With the Bell aboard:** storms are worse and lantern lights gather under the boards. It hums as waves swing it, so lash it or have someone hold it. Ringing it by hand is not the toll. **Towed mouth up**, it takes no cargo load and makes no sound, but it capsizes if the line snaps tight: ease over crests, keep the raft ahead, and have its passenger bail.
 
-## 5. Camera: leading option, not final
+## 5. Camera
 
-**Ship in third person, raft and island in first person.** The owner is comparing mock-ups before deciding. The ship stays third person either way, so players can see hazards, tilt and what Wren is carrying.
+**Third person throughout, for now** (owner's choice, mock-up F). The owner has not seen survival played yet, so the camera is built to be switchable, with a first-person mode kept working behind a debug key. Decide for good on the grey-box raft.
 
-| Question | Plan |
-|---|---|
-| Handover | The leap is the switch. Wren hits the water, the camera follows them under and closes in, and the player surfaces through Wren's eyes with their own hands grabbing a plank. About 2 s, no cut. The toll, epilogue shots and any ship deck return to third person |
-| Carrying | Small things sit in either hand. Big ones fill the lower third of the view; heavy ones hide the feet, so crew call the way |
-| Coat | Hold swap to open it, look at a pocket, release to take the item |
-| Crew | Job spots sit mostly ahead of the steering oar, with one always in view. Faces are seen at arm's length, so they cost more |
-| Danger behind | Every attack has a direction: sound, crew shout and bumping board, starting 1.5 s before the lunge |
+- The camera takes the raft's rise and fall but only about 25% of its roll. Adjustable field of view and camera shake.
+- It pulls in close for fine work (hammering, fishing) and out when something is on the horizon.
+- Every attack from behind has a sound, a crew shout and a bumping board, starting 1.5 s before it lands.
 
-**Motion sickness is the main risk.** The view takes the raft's rise and fall but only about 25% of its roll. No head bob, no forced turns, adjustable field of view (70-110), optional centre dot and fixed horizon. Test on people who get seasick.
+## 6. Islands
 
-**Fallback:** a close over-the-shoulder view with the same controls and jobs. Build every raft task so it works in both until the owner decides. Keeping it as a comfort setting afterwards is worthwhile but real extra work.
+Several islands per run, met in a different order each time. Small ones (about 40 m) are a five-minute stop with one idea each: a spring in a cave, a crab beach, a hut someone left in a hurry, a lookout rock that shows what lies ahead. Large ones (about 150 m) have **three routes**, shuffled contents and are worth a night. The raft stays where it is beached and can be lost to the tide, so come back for it.
 
-**How to decide:** grey-box one raft with steering, patching and one shark, then play five minutes in each view. Mock-ups cannot show nausea.
-
-## 6. Island phase
-
-One handmade island about 150 m across, with **three routes** and shuffled contents.
+The large island below is the pattern. Any large island can host a beacon, and the raft can be relaunched from every one.
 
 **Day (3:30).** Run, climb, swim and dig.
 
@@ -286,7 +296,7 @@ The island has two projects, **beacon** and **raft**. No prompt ever offers a ch
 
 Hunger empties over about 8 minutes, thirst over 5. Three stages each: fine, worn, desperate.
 
-| State | Third person | First person | Felt in play |
+| State | Third person | First person (if ever used) | Felt in play |
 |---|---|---|---|
 | Thirst | Cracked lips, cough | Dry swallow, rasping breath, heat shimmer | Shorter sprint; later, aim sways |
 | Hunger | Hand to stomach, slumped shoulders | Stomach growl, hands tremble at rest | Weaker throw; slower hauling |
@@ -372,8 +382,8 @@ The owner may record lines. The 60 lines in `story.md` (twelve per character) ar
 
 | Milestone | Adds | Pass test |
 |---|---|---|
-| **2. Raft** | Camera decision first. Boards, steering, patching, fishing, one shark, storm, all crew, 24 items, 5 combinations, ending 3 | Two different hauls feel different within a minute |
-| **3. Island** | One island, day and night, crabs and lights, crew secrets, beacon, endings 1 and 5, all 40 items | A full run finishes in 10-15 minutes with no text explanation |
+| **2. Raft** | Open sea with drifting finds and one wreck to dive. Boards, steering, patching, fishing, one shark, storm, all crew, 24 items, 5 combinations, ending 3 | Two different hauls feel different within a minute |
+| **3. Islands** | Two small islands and one large, day and night, crabs and lights, crew secrets, beacon, endings 1 and 5, all 40 items | Players choose to sail on after the first island, with no text explanation |
 | **4. Whole game** | Endings 2 and 4, The First Night, sinking variants, story scenes, polish, accessibility, DualSense extras | New players finish a run and start another |
 
 ### Cut in this order
@@ -383,7 +393,7 @@ The owner may record lines. The 60 lines in `story.md` (twelve per character) ar
 3. Sinking variants beyond two
 4. The playable stranger's ship in ending 2 (keep the beat, shorten it)
 5. Free placement (use fixed spots)
-6. Second camera view for raft and island
+6. First-person mode
 
 **Never cut:** the 60 seconds, throwing, items that carry over, real-time survival.
 
@@ -394,7 +404,7 @@ The owner may record lines. The 60 lines in `story.md` (twelve per character) ar
 | **Three games in one** | Ship, raft and island each need their own mechanics, art and tuning. The likeliest way to fail | Same carry, throw and strike verbs everywhere |
 | Animated-film look | Characters, water and faces cost most | Few characters, one lighting style; test early |
 | Forty items | Each needs a model, two uses and hand animation | Reuse a few grips: swing, pour, throw, tie, wear. Add in batches |
-| Two cameras | Separate animation, tuning and comfort testing | Decide on the grey-box raft before final art |
+| Open sea can be dull | Long empty stretches kill pace | Something on the horizon every 2-3 minutes; test on the grey-box raft first |
 | Physics on a tilting ship | Jitter feels unfair | Fake it: animated ship, scripted slides for large cargo |
 | Raft on waves | Characters slipping, camera sickness | Simple calculated waves, characters parented to the raft |
 
