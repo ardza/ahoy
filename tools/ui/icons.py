@@ -622,8 +622,80 @@ def chart():
     s.add(stroke=[[(56, 47), (53, 53)], [(61, 46), (61, 53)], [(66, 48), (69, 54)], [(33, 60), (37, 57)], [(41, 56), (45, 54)], [(49, 53), (51, 58)], [(52, 62), (52, 66)]], width=2, color=INK, bevel=.4, cast=0, edge=0, clip=m, tex=.2); return s
 
 
+# ------------------------------------------------------------ made by hand: what can be carried, and what stands on the raft
+
+GREEN = ['#4d6a2c', '#5f7f36', '#739345']
+
+
+def vine():
+    s = Sheet()
+    for i, (y, r) in enumerate(((68, 36), (57, 35), (47, 33))): rope_line(s, ell(50, y, r, r * .47, n=200), 9, GREEN[i], twist=11)
+    for x, y, a, k in ((18, 60, 200, 1.), (80, 72, 30, 1.1), (30, 82, 150, .9), (66, 36, -60, 1.), (88, 50, -10, .85), (44, 32, -110, .8)):
+        q = turn(np.asarray(smooth([(0, 0, 1), (9 * k, -7 * k), (21 * k, 0, 1), (9 * k, 7 * k)])) + (x, y), a, x, y); s.add(q, '#86a84c', bevel=2.4, gloss=.12)
+        s.add(stroke=[turn([(x + 2, y), (x + 17 * k, y)], a, x, y)], width=1.1, color='#4d6a2c', bevel=.4, cast=0, edge=0)
+    return s
+
+
+def spear():
+    s = Sheet(pad=6); p = lambda q: turn(q, 46, 50, 50)
+    s.add(p(smooth([(46.6, 4, 1), (53.4, 4, 1), (54.4, 60), (54, 112, 1), (46, 112, 1), (45.6, 60)])), '#8d6239', bevel=3.4, grain=92, gloss=.12)
+    s.add(p([(50, -20), (54.6, 6), (53.8, 14), (46.2, 14), (45.4, 6)]), '#e0c08c', bevel=2.6, gloss=.16)
+    s.add(stroke=[p([(50, -14), (50.6, 12)])], width=1.2, color='#a8834e', bevel=.4, cast=0, edge=0)
+    for y in (62, 67, 72): rope_line(s, p([(44.6, y), (55.4, y + 1)]), 4)
+    return s
+
+
+def torch():
+    s = Sheet(pad=4); p = lambda q: turn(q, 24, 50, 60)
+    s.add(p(smooth([(46.5, 44, 1), (53.5, 44, 1), (53, 104, 1), (47, 104, 1)])), '#8d6239', bevel=3.2, grain=92, gloss=.12)
+    up = lambda q: np.asarray(q) + (-6, 3)
+    s.add(up(smooth([(63, 2), (72, 18), (82, 25), (82, 42), (68, 50), (54, 44), (50, 30), (58, 20)])), '#e8772a', bevel=7, gloss=.1, shade=.3); s.add(up(smooth([(65, 14), (71, 26), (76, 33), (74, 43), (65, 46), (57, 40), (58, 30)])), '#ffd163', bevel=5, cast=0, edge=0, shade=.2)
+    s.add(p(smooth([(41, 34), (59, 34), (60, 46), (57, 58), (43, 58), (40, 46)])), '#d9c59b', bevel=5, gloss=.06)
+    for y in (40, 46, 52): s.add(stroke=[p([(40.5, y + 2), (59.5, y - 2)])], width=1.6, color='#8d7650', bevel=.5, cast=0, edge=0)
+    return s
+
+
+def rain_catcher():
+    s = Sheet(); s.add(stroke=[[(27, 66), (14, 26)], [(73, 66), (86, 26)]], width=4.4, color='#8d6239', bevel=2)
+    barrel(s, 50, 54, 95, 20, 4, staves=5)
+    s.add(smooth([(6, 26, 1), (50, 18), (94, 26, 1), (72, 44), (60, 60, 1), (40, 60, 1), (28, 44)]), '#eadbb8', bevel=9, gloss=.08, tex=.07); s.add(smooth([(13, 28, 1), (50, 22), (87, 28, 1), (62, 40), (50, 43), (38, 40)]), '#c9b68c', bevel=4, inset=True, cast=0, edge=.3)
+    s.add(ell(50, 36, 14, 4.4), '#5f97a6', bevel=1.6, cast=0, edge=.3, gloss=.8)
+    for x, y in ((30, 2), (52, -2), (70, 4)): s.add(smooth([(x, y, 1), (x + 3.6, y + 9), (x, y + 13), (x - 3.6, y + 9)]), '#7fb4c4', bevel=2, gloss=.9)
+    return s
+
+
+def raft_float():
+    s = Sheet(); s.add(rrect(50, 22, 50, 12, 3), '#c08a50', bevel=3, grain=3, gloss=.16); s.add(rrect(46, 36, 54, 12, 3), '#a8743f', bevel=3, grain=3, gloss=.16)
+    b = Sheet(); s.add(ell(36, 62, 34, 25), '#a4683a', bevel=12, grain=3, gloss=.2); s.add(stroke=[smooth([(16, 42), (11, 62), (16, 82)], closed=False), smooth([(56, 42), (61, 62), (56, 82)], closed=False)], width=4.6, color='#5b6169', bevel=1.8, gloss=.6)
+    rope_line(s, smooth([(26, 88), (21, 62), (28, 36), (58, 24)], closed=False), 6); rope_line(s, smooth([(46, 88), (51, 62), (48, 38), (74, 24)], closed=False), 6)
+    s.add(smooth([(-2, 78), (14, 73), (30, 79), (48, 73), (66, 79), (84, 73), (102, 78), (102, 98, 1), (-2, 98, 1)]), '#4c8796', bevel=4, gloss=.6, alpha=.92); return s
+
+
+def raft_sail():
+    s = Sheet(); s.add(stroke=[[(48, 2), (48, 96)]], width=5, color='#a97443', bevel=2.4, grain=90, gloss=.2); s.add(smooth([(43, 78), (53, 78), (54, 96), (48, 100), (42, 96)]), '#b98350', bevel=2.4, gloss=.2)
+    s.add(smooth([(14, 14, 1), (82, 14, 1), (93, 40), (84, 68, 1), (50, 74), (12, 68, 1), (22, 40)]), '#eadbb8', bevel=14, gloss=.08, tex=.07); s.add(stroke=[smooth([(37, 15), (45, 40), (37, 71)], closed=False), smooth([(60, 15), (69, 40), (61, 72)], closed=False)], width=1.1, color='#a8926a', bevel=.4, cast=0, edge=0)
+    s.add(stroke=[[(9, 13), (87, 13)]], width=4.6, color='#8d6239', bevel=2); rope_line(s, [(13, 68), (4, 96)], 3); rope_line(s, [(84, 68), (94, 96)], 3); return s
+
+
+def shark_lure():
+    f = fish('#8fa3b4', '#dfe6ea', .74); rope_line(f, smooth([(4, 4), (18, 10), (30, 26), (26, 44)], closed=False), 6); return f
+
+
+def tarred_patch():
+    s = plank(); s.add(smooth([(26, 34, 1), (70, 26, 1), (78, 62, 1), (34, 74, 1)]), '#3b342f', bevel=4, gloss=.55, tex=.1); s.add(smooth([(33, 40, 1), (65, 34, 1), (71, 57, 1), (39, 66, 1)]), '#57504a', bevel=3, gloss=.4, tex=.08)
+    for x, y in ((30, 38), (68, 31), (73, 59), (38, 69)): s.add(ell(x, y, 2.6, 2.6), '#aeb7c0', bevel=1.2, gloss=.9)
+    return s
+
+
+def campfire():
+    s = Sheet()
+    s.add(smooth([(50, 0), (62, 20), (77, 34), (76, 60), (60, 74), (38, 74), (24, 60), (25, 40), (36, 28), (40, 38), (46, 24)]), '#e8772a', bevel=10, gloss=.1, shade=.3); s.add(smooth([(51, 26), (59, 42), (66, 52), (61, 68), (50, 72), (38, 66), (37, 52), (44, 46)]), '#ffd163', bevel=7, cast=0, edge=0, shade=.2)
+    for a, b in (((10, 72), (88, 90)), ((90, 70), (12, 92))): s.add(stroke=[[a, b]], width=12, color='#8b6a49', bevel=5, grain=4, gloss=.06)
+    return s
+
+
 ABOARD = dict(shovel=shovel, driftwood=driftwood, plank=plank, crate=crate)
-LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole, charcoal=charcoal, bark=bark, map=chart,
+LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole, vine=vine, spear=spear, torch=torch, rain_catcher=rain_catcher, float=raft_float, blanket_sail=raft_sail, shark_lure=shark_lure, tarred_patch=tarred_patch, fire=campfire, charcoal=charcoal, bark=bark, map=chart,
              fish_silver=lambda: fish('#8fa3b4', '#dfe6ea', .74), fish_snapper=lambda: fish('#c2453a', '#eeb39c', 1.04, .93), fish_tunny=lambda: fish('#2d4668', '#c9d3da', .86, .97, 1.15, '#1a2a44'))
 KINDS = dict(tools='hammer', weapons='cutlass', keepsakes='portrait', food='hardtack', building='driftwood')
 

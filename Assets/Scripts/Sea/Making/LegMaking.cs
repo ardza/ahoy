@@ -49,16 +49,16 @@ namespace Ahoy.AtSea
                 int holder = Holder(it); if (holder == who) { near.Add(new Near { It = it, Hand = it.Def.Size != ItemSize.Pocket }); continue; }
                 if (it.Held && holder < 0 || it.Aboard && !aboard || !it.Held && !it.Aboard && sea.Fire != null && sea.Fire.Holds(it.Number)) continue;
                 var d = it.transform.position - at; float up = d.y; d.y = 0f; if (Mathf.Abs(up) > 1.7f || d.magnitude > (holder >= 0 ? MateReach : Reach) + it.Def.Bounds.x * 0.3f + slack) continue;
-                near.Add(new Near { It = it, Far = 0.2f + (d - ahead).magnitude });
+                near.Add(new Near { It = it, Far = holder >= 0 ? 0.1f : 0.2f + (d - ahead).magnitude }); // what the friend holds comes before what lies about
             }
         }
 
-        /// Something burns within arm's reach: the fire, or a lantern or a torch in whoever's hands.
+        /// Something burns within arm's reach: the fire, or a lantern or a torch that can be seen to burn.
         internal bool Flame(IPlayer p)
         {
             if (p == null || p.Transform == null) return false; var at = p.Transform.position;
             if (sea.Fire != null && sea.State.FireLit && (sea.Fire.World(Vector3.zero) - at).sqrMagnitude < FlameReach * FlameReach) return true;
-            foreach (var i in ItemSpawner.Live) if (i != null && i.Lit && !i.Aboard && ItemCatalog.Burns(i.Def.Id) && i.gameObject.activeInHierarchy && (i.transform.position - at).sqrMagnitude < FlameReach * FlameReach) return true; return false;
+            foreach (var i in ItemSpawner.Live) if (i != null && i.Lit && ItemCatalog.Burns(i.Def.Id) && i.gameObject.activeInHierarchy && (i.transform.position - at).sqrMagnitude < FlameReach * FlameReach) return true; return false;
         }
 
         bool Match(Craft c, IPlayer p, bool aboard, out float far)
@@ -86,6 +86,18 @@ namespace Ahoy.AtSea
             if (found < 0) return -1; var chosen = Crafts.All[found]; if (chosen.At != null) { other = chosen.At(sea, p); return found; }
             other = p.Transform.position + p.Transform.forward * 0.4f + Vector3.up * 0.9f; foreach (var it in best) if (it != null && Holder(it) != who) other = it.transform.position + Vector3.up * (it.Def.Bounds.y * 0.5f);
             return found;
+        }
+
+        /// For the book: everything for it is in their hands or pockets, on the raft they stand on, or within a step or two. What is made at the fire, too.
+        internal void Ready(IPlayer p, int who, bool[] into)
+        {
+            for (int i = 0; i < into.Length; i++) into[i] = false; if (p == null || p.Transform == null) return; Gather(p, who, 2.5f);
+            for (int i = 0; i < Crafts.All.Length && i < into.Length; i++)
+            {
+                var c = Crafts.All[i]; parts.Clear(); bool all = !Occupied(c);
+                foreach (var part in c.Parts) { if (part == "fire") { all &= Flame(p); continue; } ItemObject it = null; foreach (var n in near) if (Craft.Is(part, n.It.Def.Id) && !parts.Contains(n.It)) { it = n.It; break; } if (it == null) { all = false; break; } parts.Add(it); }
+                into[i] = all;
+            }
         }
 
         internal float Seconds(int craft, IPlayer p) { var c = Crafts.All[craft]; return Mathf.Max(0.05f, c.Takes != null ? c.Takes(sea, p) : c.Seconds); }

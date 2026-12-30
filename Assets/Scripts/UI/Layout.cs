@@ -130,7 +130,7 @@ namespace Ahoy.UI
         public const float SliderRight = 40f;
         public const float SliderKnob = 38f;
         public const float ButtonsGlyph = 42f;
-        public const float ButtonsRow = 52f;
+        public const float ButtonsRow = 48f;
 
         // Haul screen
         public const float ShelfY = 150f;

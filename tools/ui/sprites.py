@@ -187,9 +187,9 @@ def stick(txt=None):
     return s
 
 
-def dpad(down=False):
+def dpad(down=False, by=None):
     """The cross, with one arm lit."""
-    s = Sheet(112, ss=4); f = (lambda q: turn(q, 180, 50, 50)) if down else (lambda q: q); a = (rrect(35, 5, 30, 90, 8), rrect(5, 35, 90, 30, 8)); s.add(list(a), CREAM, bevel=3, tex=0, cast=0, shade=.3)
+    s = Sheet(112, ss=4); f = (lambda q: turn(q, by or 180, 50, 50)) if down or by else (lambda q: q); a = (rrect(35, 5, 30, 90, 8), rrect(5, 35, 90, 30, 8)); s.add(list(a), CREAM, bevel=3, tex=0, cast=0, shade=.3)
     s.add([rrect(39.5, 9.5, 21, 81, 5), rrect(9.5, 39.5, 81, 21, 5)], '#2a2436', bevel=5, tex=0, cast=0, shade=.5); s.add(f(rrect(39.5, 9.5, 21, 27, 5)), AMBER, bevel=4, tex=0, cast=0, gloss=.3)
     s.add(f(smooth([(50, 15, 1), (56.5, 25, 1), (43.5, 25, 1)])), NIGHT, **FLAT); return s
 
@@ -290,7 +290,7 @@ SPR = {**{'item_' + k: (lambda f=f: f().outline(2.0).drop(.5, 1.6, 1.6, .4)) for
        'ring_track': lambda: ring('#2a2436'), 'ring_fill': lambda: ring(AMBER), 'raft': raft_badge, 'arrow': arrow, 'chevron': chevron, 'soft': soft, 'vignette': vignette,
        **{'emote_' + k: (lambda f=f: f().outline(2.4).drop(.5, 1.6, 1.6, .4)) for k, f in EMOTES.items()}, 'pad_up': dpad}
 # The second sheet: the first is full. New pictures go here.
-MORE = {**{'item_' + k: (lambda f=f: f().outline(2.0).drop(.5, 1.6, 1.6, .4)) for k, f in LATER.items()}, **{'kind_' + k: (lambda n=n: sign(n)) for k, n in KINDS.items()}, 'pad_down': lambda: dpad(True)}
+MORE = {**{'item_' + k: (lambda f=f: f().outline(2.0).drop(.5, 1.6, 1.6, .4)) for k, f in LATER.items()}, **{'kind_' + k: (lambda n=n: sign(n)) for k, n in KINDS.items()}, 'pad_down': lambda: dpad(True), 'pad_right': lambda: dpad(by=90)}
 # 9-slice borders in sprite pixels: left, bottom, right, top
 SLICE = dict(key=(40, 40, 40, 40), pill=(90, 90, 90, 90), select=(98, 98, 98, 98), panel=(52, 52, 52, 52), tag=(64, 40, 28, 40), track=(30, 30, 30, 30), fill=(30, 30, 30, 30))
 
