@@ -7,9 +7,9 @@ namespace Ahoy
 {
     public sealed partial class Captain
     {
-        internal static bool Reading, Spying; internal static float LookYaw => 0f;
+        internal static bool Reading, Spying; /* round and round, while they have the glass up */ internal static float LookYaw => Spying ? Mathf.Repeat(Time.time * 45f, 360f) : 0f;
         /// As CaptainChart.TellChart does it.
-        static void TellChart(ref CaptainState s) { if (!Reading) return; byte n = (byte)(ItemCatalog.MapNumber + 1); if (s.Pocket1 == n) s.Pocket1 = 0; if (s.Pocket2 == n) s.Pocket2 = 0; if (s.Pocket3 == n) s.Pocket3 = 0; s.Right = n; s.TwoHanded = true; }
+        static void TellChart(ref CaptainState s) { s.LookYaw = LookYaw; if (Spying) s.Act = (byte)BodyAct.Spy; if (!Reading) return; byte n = (byte)(ItemCatalog.MapNumber + 1); if (s.Pocket1 == n) s.Pocket1 = 0; if (s.Pocket2 == n) s.Pocket2 = 0; if (s.Pocket3 == n) s.Pocket3 = 0; s.Right = n; s.TwoHanded = true; }
     }
 
     static class ChartBot
@@ -23,6 +23,7 @@ namespace Ahoy
             var c = Sea?.Chart?.Sheet; if (c == null) return "none"; uint h = 0; for (int i = 0; i < IslandChart.Bytes; i++) h = Hash.Mix(h, c[i]); return $"{c.Count} {h:x} {c.Found} {c.RaftX} {c.RaftZ} {(c.Bark ? "bark" : "cloth")}";
         }
         public static string Offers() => Sea?.Chart == null ? "-" : string.Join(" ", new[] { "charcoal", "bark", "take" }.Where((_, k) => Sea.Chart.Offers(Me, k)));
+        public static string Fits() { int n = Sea?.Making == null ? -1 : Sea.Making.Fits(Me, Duo.Me, out _); return n < 0 ? "-" : Crafts.All[n].Id; }
         public static string Sees() { var f = Duo.Friend; return f != null && f.Reads ? "open" : "shut"; }
         public static void Do(string[] a)
         {
@@ -39,12 +40,9 @@ namespace Ahoy
                 case "spy": Captain.Spying = a[2] == "1"; return;
                 // Host: a small fire a step ahead, which burns down in its own time.
                 case "fire": { var v = Sea.Leg.Voyage; v.LayFire(Sea.Island.transform.InverseTransformPoint(Me.transform.position + Vector3.forward)); v.Kindle(); v.Tell(ref Sea.State); return; }
-                // Host, for whoever: what Crafts does with the two.
-                case "make":
-                {
-                    int who = int.Parse(a[2]); bool bark = a[3] == "bark"; Sea.Chart.Begin(bark); foreach (int n in new[] { ItemCatalog.CharcoalNumber, bark ? ItemCatalog.BarkNumber : -1 }) { var it = ItemSpawner.Live.FirstOrDefault(i => i != null && i.Number == n); if (it == null) continue; CaptainHands.Own.Slip(it); Duo.Burn(n); it.Held = false; ItemSpawner.Sink(it); }
-                    Sea.Chart.Give(ItemCatalog.MapNumber, who); return;
-                }
+                // Holding the two together, as CaptainMake does once Use has been held long enough.
+                case "make": { int fits = Sea.Making.Fits(Me, Duo.Me, out _); if (fits >= 0 && Crafts.All[fits].Id == "map") Sea.Ask(LegDeed.Make, fits); return; }
+                case "cloth": { var it = ItemSpawner.Live.First(i => i != null && i.Def.Id == "sailcloth"); Sea.Lay(it.Number, Sea.Island.transform.InverseTransformPoint(Me.transform.position + Vector3.forward), 0f); return; }
                 case "meet": Me.Put(Duo.Friend.transform.position + new Vector3(0.9f, 0.05f, 0f)); return;
             }
         }

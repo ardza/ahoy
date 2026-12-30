@@ -6,7 +6,7 @@ namespace Ahoy
     public sealed class ChartPose
     {
         /// Where its middle is from the feet, and how far its top is raised.
-        public static readonly Vector3 Middle = new Vector3(0f, 0.98f, 0.5f); public const float Tilt = 42f;
+        public static readonly Vector3 Middle = new Vector3(0f, 0.94f, 0.40f); public const float Tilt = 42f;
         readonly Transform _pivot; readonly EatPose.Arm _right, _left; float _in;
 
         public ChartPose(Transform pivot, ICaptainBody body) { _pivot = pivot; _right = EatPose.Find(body.HandR); _left = EatPose.Find(body.HandL); }
@@ -22,7 +22,7 @@ namespace Ahoy
             {
                 var arm = side < 0 ? _left : _right; if (!arm.Whole) continue;
                 // The wrist, so that the fingers have hold of the edge.
-                var to = At + Turn * new Vector3(side * (half + 0.03f), -0.03f, -0.1f); EatPose.Bend(arm, Vector3.Lerp(arm.Hand.position, to, k), _pivot.right * (side * 0.8f) - _pivot.up);
+                var to = At + Turn * new Vector3(side * (half + 0.02f), -0.03f, -0.15f); EatPose.Bend(arm, Vector3.Lerp(arm.Hand.position, to, k), _pivot.right * (side * 0.8f) - _pivot.up);
             }
         }
 

@@ -151,8 +151,8 @@ namespace Ahoy
     /// <summary>Over the shoulder and down at the map in their hands. It turns with the look, and the view they had comes back afterwards.</summary>
     public sealed class ChartView : ICameraMode
     {
-        /// From the middle of the map, in the way they face.
-        static readonly Vector3 From = new Vector3(0.34f, 0.92f, -0.78f); const float Fov = 46f;
+        /// From the middle of the map, in the way they face. Their own head and hat would be in the way: Captain.Bare sees to that.
+        static readonly Vector3 From = new Vector3(0.12f, 0.61f, -0.54f); const float Fov = 46f;
         float _pitch, _y, _free;
         public bool Steers => true;
         public void Enter(CameraRig rig, in CameraPose from) { _pitch = rig.Pitch; _y = rig.Subject.Eyeline.y; _free = 9f; }

@@ -61,7 +61,7 @@ namespace Ahoy
         /// Gives light, once it burns.
         public static bool Burns(string id) => id == "lantern" || id == "torch";
         // The map one draws oneself: docs/island-life.md. One of each, made as they are wanted.
-        static readonly ItemDef Charcoal = I("charcoal", "Charcoal", ItemSize.Small, Zone.Deck, false, 0.12f, 0.06f, 0.22f, "26221f", ""), Bark = I("bark", "Sheet of bark", ItemSize.Small, Zone.Deck, false, 0.6f, 0.07f, 0.46f, "a5794f", ""), MapDef = I("map", "Map", ItemSize.Pocket, Zone.Deck, false, 0.62f, 0.03f, 0.6f, "e0cda2", "");
+        static readonly ItemDef Charcoal = I("charcoal", "Charcoal", ItemSize.Small, Zone.Deck, false, 0.12f, 0.06f, 0.22f, "26221f", ""), Bark = I("bark", "Sheet of bark", ItemSize.Small, Zone.Deck, false, 0.6f, 0.07f, 0.46f, "a5794f", ""), MapDef = I("map", "Map", ItemSize.Pocket, Zone.Deck, false, 0.54f, 0.03f, 0.52f, "e0cda2", "");
         public static readonly ItemDef[] Drawing = { Charcoal, Bark, MapDef };
         static int FirstDrawing => FirstVine + Made.Length;
         public static int CharcoalNumber => FirstDrawing; public static int BarkNumber => FirstDrawing + 1; public static int MapNumber => FirstDrawing + 2;

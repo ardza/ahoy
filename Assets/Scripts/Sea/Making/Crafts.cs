@@ -60,7 +60,7 @@ namespace Ahoy.AtSea
             new Craft("shark_lure", "Shark lure", 1.4f, "fish", "rope") { Where = CraftPlace.Raft, Can = (sea, p) => (sea.State.More & LegMore.Shark) != 0, Done = (sea, who) => sea.Making.Rig(RigKind.Lure) },
             new Craft("spear", "Spear", 2.4f, "branch", "cutlass|saw") { Keeps = Blades, Gives = "spear" },
             new Craft("torch", "Torch", 1.6f, "branch", "sailcloth|blanket") { Keeps = Cloth, Gives = "torch" }, // a strip off the edge
-            new Craft("map", "Map", 1.2f, "charcoal", "sailcloth|bark") { Keeps = new[] { "sailcloth" }, Can = (sea, p) => sea.Chart != null, Done = (sea, who) => sea.Chart.Begin(sea.Making.Using[1] == ItemCatalog.BarkNumber), Gives = "map" }, // a piece cut from the cloth: LegChart
+            new Craft("map", "Map", 1.2f, "charcoal", "sailcloth|bark") { Keeps = new[] { "sailcloth" }, Can = (sea, p) => sea.Chart != null, Done = (sea, who) => sea.Chart.Begin(sea.Making.Using[1]), Gives = "map" }, // a piece cut from the cloth; the bark is all used up: LegChart
         };
 
         public static int Find(string id) { for (int i = 0; i < All.Length; i++) if (All[i].Id == id) return i; return -1; }

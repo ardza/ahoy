@@ -262,6 +262,7 @@ namespace Ahoy
             var raft = Links.Raft?.Transform;
             if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
             Rig.Tick(Run.Paused || Run.State == RunState.Title || Run.State == RunState.Haul ? Vector2.zero : Controls.Look, dt);
+            Bare();
             if (Run.Paused) return;
             _aim.Draw(Aiming, _motor.Swimming || _throwIn >= 0f || !(Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Sea) ? null : _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
         }

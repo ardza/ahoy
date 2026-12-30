@@ -33,6 +33,14 @@ namespace Ahoy
             var map = Map(); if (map != null) _chartPose.Hold(map.transform);
         }
 
+        bool _bare;
+        /// The view comes down past the hat onto the map: as long as it is that near, there is no head on this PC. The friend's PC shows them whole. After the camera has moved.
+        void Bare()
+        {
+            var head = _body.Head; if (head == null) return; float gap = (Rig.transform.position - (transform.position + Vector3.up * 1.3f)).magnitude;
+            bool bare = _reads && gap < (_bare ? 1.15f : 1f) && !Rig.FirstPerson; if (!bare && !_bare) return; _bare = bare; head.localScale = Vector3.one * (bare ? 0.001f : 1f);
+        }
+
         /// The friend's PC is told that both hands are on it: that is what holding it open looks like from there.
         void TellChart(ref Net.CaptainState s)
         {

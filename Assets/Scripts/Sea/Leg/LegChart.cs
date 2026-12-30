@@ -82,10 +82,10 @@ namespace Ahoy.AtSea
         {
             var it = Find(ItemCatalog.MapNumber); var a = Who(0); var b = Who(1); if (it == null || a == null || b == null || a.Transform == null || b.Transform == null || (a.Transform.position - b.Transform.position).sqrMagnitude > 12f) return;
             if (to == 0 ? !Net.Duo.Friend.Reads || !Net.Duo.FriendHolds(it.Number) : !Captain.Reading || !CaptainHands.Own.Has(it)) return;
-            CaptainHands.Own?.Slip(it); Net.Duo.Burn(it.Number); it.Held = false; ItemSpawner.Sink(it); Give(it.Number, to);
+            sea.Gone(it); Give(it.Number, to);
         }
 
-        internal void Give(int number, int who)
+        void Give(int number, int who)
         {
             var p = Who(who); var at = p.Transform.position + Vector3.up * 0.9f + p.Transform.forward * 0.5f; var it = ItemSpawner.Bring(number, at, p.Transform.rotation, sea.transform); if (it == null) return;
             if (!Net.Duo.Give(number, who)) { Net.Duo.WashUp(number, at, it.transform.rotation); return; }
@@ -93,8 +93,9 @@ namespace Ahoy.AtSea
         }
 
         /// Charcoal has been put to one or the other. One that was lost is drawn anew from memory.
-        internal bool Begin(bool bark)
+        internal bool Begin(int sheet)
         {
+            bool bark = sheet == ItemCatalog.BarkNumber; if (bark) { var it = Find(sheet); if (it != null) sea.Gone(it); }
             var was = own; own = new IslandChart(sea.Plan.Seed, bark); if (was != null) { for (int i = 0; i < IslandChart.Bytes; i++) own.Add(i, was[i]); own.Marks(was.Found, was.RaftX, was.RaftZ); }
             look = 0f; return true;
         }
