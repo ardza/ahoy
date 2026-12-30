@@ -100,7 +100,7 @@ namespace Ahoy
                 // The last four are up on the quarterdeck.
                 case Zone.Stern: return new[] { V(-2.8f, 0, -11.1f), V(-3.0f, 0, -13.0f), V(3.0f, 0, -13.0f), V(1.6f, 0, -15.6f), V(-1.6f, 0, -15.6f), V(-2.6f, QuarterdeckY, -16f), V(2.4f, QuarterdeckY, -16f), V(-3.0f, QuarterdeckY, -12.8f), V(0f, QuarterdeckY, -16.3f) };
                 case Zone.Berth: return new[] { V(-1.6f, HoldFloorY, 7.5f), V(1.35f, HoldFloorY, 7.4f), V(-1.4f, HoldFloorY, 8.8f), V(1.35f, HoldFloorY, 8.8f), V(-0.7f, HoldFloorY, 9.9f), V(0.7f, HoldFloorY, 9.8f) };
-                case Zone.Store: return new[] { V(1.55f, HoldFloorY, -4.8f), V(2.3f, HoldFloorY, -6.3f), V(0.2f, HoldFloorY, -7.35f), V(0.6f, HoldFloorY, -6.0f), V(-0.7f, HoldFloorY, -7.3f) };
+                case Zone.Store: return new[] { V(1.35f, HoldFloorY, -5.5f), V(2.3f, HoldFloorY, -6.3f), V(0.2f, HoldFloorY, -7.35f), V(0.6f, HoldFloorY, -6.0f), V(-0.7f, HoldFloorY, -7.3f) };
                 default: return new[] { V(-2.6f, HoldFloorY, 5.0f), V(2.6f, HoldFloorY, 5.0f), V(-2.4f, HoldFloorY, 1.6f), V(2.5f, HoldFloorY, 1.6f), V(-2.15f, HoldFloorY, -2.2f), V(2.3f, HoldFloorY, -2.2f), V(1.5f, HoldFloorY, -1.4f) };
             }
         }

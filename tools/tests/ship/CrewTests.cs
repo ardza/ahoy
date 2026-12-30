@@ -134,6 +134,14 @@ namespace Ahoy.Tests
             for (int run = 0; run < 400; run++) foreach (var p in plan.Next(ItemCatalog.All)) foreach (var post in new[] { PostMind.PumpSpot, PostMind.TableSpot })
                 if (Math.Abs(p.Point.y - post.y) < 1) foreach (var c in ShipTests.Corners(p)) { float d = MathF.Sqrt((c.x - post.x) * (c.x - post.x) + (c.y - post.z) * (c.y - post.z)); if (d < near) { near = d; which = $"{p.Item.Id} at {p.Point}"; } }
             Console.WriteLine($"nearest anything is ever put to Oda or Doc: {near:0.00} m ({which})"); Check(near > .25f, $"nothing is put down inside them ({near:0.00})");
+            // Nobody has to clear a barrel out of the way first: a captain, 0.6 m wide, can walk straight from the door to her and to the pump side of her.
+            int blocked = 0; var worst = ""; var from = new Vector2(0f, ShipLayout.StoreFore - .2f); var to = new Vector2(PostMind.PumpSpot.x, PostMind.PumpSpot.z);
+            for (int run = 0; run < 2000; run++) foreach (var p in plan.Next(ItemCatalog.All)) if (p.Item.Hands == 2 && Math.Abs(p.Point.y - PostMind.PumpSpot.y) < 1)
+            {
+                var at = new Vector2(p.Point.x, p.Point.z); var way = to - from; float along = Mathf.Clamp01(((at.x - from.x) * way.x + (at.y - from.y) * way.y) / (way.x * way.x + way.y * way.y));
+                float gap = (at - (from + way * along)).magnitude - Math.Max(p.Item.Bounds.x, p.Item.Bounds.z) * .5f; if (gap < .32f) { blocked++; worst = $"{p.Item.Id} at {p.Point}"; }
+            }
+            Check(blocked == 0, $"the way to Oda is clear ({blocked}, {worst})");
             foreach (bool oda in new[] { true, false })
             {
                 float chest = 99, head = 99; var m = Make(oda, new CrewPlaces());

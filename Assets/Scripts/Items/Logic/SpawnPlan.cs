@@ -89,7 +89,7 @@ namespace Ahoy
                 case Zone.Galley: return p.z > 9.8f;
                 case Zone.Stern: return p.z < -12.5f;
                 case Zone.Deck: return p.x > 0f || p.z < -2.5f;
-                case Zone.Store: return p.z > -7f; // not beside the bell
+                case Zone.Store: return p.z > -7f && p.z < -5.8f; // not beside the bell, nor in the way to Oda
                 default: return true;
             }
         }
