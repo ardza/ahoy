@@ -124,6 +124,10 @@ namespace Ahoy.Net
         internal static bool FriendFish(out FishAsk a) { a = default; return Host && S.FriendFish(out a); }
         internal static void TellFish(in FishWord f) { if (Host) S.TellFish(f); }
 
+        /// Host: how much of the map there is. / Guest: what the host has said of it, or null.
+        internal static void ShowChart(IslandChart c) { if (Host) S.ShowChart(c); }
+        internal static IslandChart Chart => Guest ? S.Chart : null;
+
         /// Which captain has the other on their shoulders or is pulling them up, if either.
         public static LiftNow Lift => On ? S.Lift : default;
         /// The last one was ended by this PC, not the friend's.

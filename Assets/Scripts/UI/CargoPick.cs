@@ -19,11 +19,11 @@ namespace Ahoy.UI
         /// Everything that can lie on the raft. A new item takes one word here, in the kind it belongs to.
         public static readonly CargoKind[] Kinds =
         {
-            new CargoKind { Name = "Tools", Id = "tools", Angle = -36f, Things = new[] { "hammer", "saw", "shovel", "oar", "lantern", "spyglass", "pot", "docbag", "pole", "hooks" } },
+            new CargoKind { Name = "Tools", Id = "tools", Angle = -36f, Things = new[] { "hammer", "saw", "shovel", "oar", "lantern", "spyglass", "pot", "docbag", "pole", "hooks", "map" } },
             new CargoKind { Name = "Weapons", Id = "weapons", Angle = 36f, Things = new[] { "cutlass", "harpoon", "keg" } },
             new CargoKind { Name = "Keepsakes", Id = "keepsakes", Angle = 108f, Things = new[] { "pillow", "portrait", "bell", "concertina", "candlestick", "hats", "spoon" } },
             new CargoKind { Name = "Food", Id = "food", Angle = 180f, Things = new[] { "water", "hardtack", "limes", "rum", "fish_silver", "fish_snapper", "fish_tunny", "oysters", "mussels", "crab" } },
-            new CargoKind { Name = "Building", Id = "building", Angle = 252f, Things = new[] { "driftwood", "rope", "sailcloth", "tar", "barrel", "blanket", "branch" } },
+            new CargoKind { Name = "Building", Id = "building", Angle = 252f, Things = new[] { "driftwood", "rope", "sailcloth", "tar", "barrel", "blanket", "branch", "bark", "charcoal" } },
         };
 
         const int Unsorted = 2;

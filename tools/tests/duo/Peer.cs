@@ -51,6 +51,7 @@ public static class Peer
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
             case "hand": HandBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
+            case "chart": ChartBot.Do(a); return;
             case "fire": FireBot.Do(a); return; case "fires": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire; return;
             case "fetch": { int n = (int)N(1); var i = ItemSpawner.Live.FirstOrDefault(k => k != null && k.Number == n && !k.Aboard && !k.Held && k.gameObject.activeInHierarchy); if (i != null) Captain.Instance.Hands.Take(i); return; } case "pole": Ahoy.AtSea.LegSea.Current.Ask(Ahoy.AtSea.LegDeed.MakePole, (int)N(1)); return;
             case "respawn": UnityEngine.Object.FindObjectsByType<ItemSpawner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)[0].Respawn(); return;
@@ -141,6 +142,7 @@ public static class Peer
             case "friendrod": { var f = Duo.Friend; if (f == null) return "- - -"; object Of(object o, string n) => o.GetType().GetField(n, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(o); var s_ = ((CaptainState)Of(f, "_s")).Fish; var show = (FishShow)Of(f, "_fish"); return $"{(Captain.RodState)s_.Rod} {(Ahoy.AtSea.FishPhase)s_.Phase} {(Ahoy.AtSea.FishKind)s_.Kind} {(show != null && show.Out)} {f.transform.position.x + s_.Off.x:R} {f.transform.position.z + s_.Off.z:R}"; }
             case "float": return $"{c.Float.x:R} {c.Float.z:R}"; case "fishleft": { var g = Ahoy.AtSea.LegSea.Current; return string.Join(" ", Enumerable.Range(0, ItemCatalog.Fishes).Select(i => g.State.Helpings(i))); } case "food": return Ahoy.AtSea.LegSea.Current.State.Food.ToString("R");
             case "crab": return CrabBot.Say(); case "crabgap": return CrabBot.Gap(); case "crabmind": return CrabBot.Mind(); case "crabat": return CrabBot.At(); case "crabloot": return CrabBot.Loot(); case "crabdid": return CrabBot.Grabbed;
+            case "chart": return ChartBot.Say(); case "offers": return ChartBot.Offers(); case "seen": return ChartBot.Sees();
             case "fire": return FireBot.Say(); case "job": return FireBot.Job();
             case "lit": return ItemSpawner.Live.First(i => i != null && i.Def.Id == "lantern").Lit + "";
             case "attempt": return Duo.On ? Duo.World.Attempt + "" : "";

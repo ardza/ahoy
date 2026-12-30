@@ -129,7 +129,8 @@ namespace Ahoy.AtSea
     /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
     public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole,
-        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack }
+        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack,
+        /* charcoal, bark, or the map out of the other's hands: LegChart */ Chart }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
     public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }

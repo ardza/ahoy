@@ -21,8 +21,8 @@ namespace Ahoy.Net
         float _legDue, _rowDue, _trip = -1f;
         readonly LegAhead _ahead = new LegAhead();
 
-        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; }
-        void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; }
+        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; ForgetChart(); }
+        void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; ForgetChart(); }
 
         // ------------------------------------------------------------------ what the game says and asks
 
@@ -242,7 +242,7 @@ namespace Ahoy.Net
     {
         /// Further than anyone paddles.
         const float FarOff = 20000f;
-        public const LegDeed LastDeed = LegDeed.TakeBack;
+        public const LegDeed LastDeed = LegDeed.Chart;
         const int LastHold = (int)LegHold.Haul, AllMore = 127, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)

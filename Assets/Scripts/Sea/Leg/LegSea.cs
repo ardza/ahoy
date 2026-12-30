@@ -55,6 +55,7 @@ namespace Ahoy.AtSea
             if ((leg.State.More & LegMore.Crabs) != 0) s.crabs = new CrabRig(s);
             if (Fishing.Enabled) s.Angling = new LegAngling(s);
             if ((leg.State.More & LegMore.Fire) != 0) s.Fire = new LegFire(s);
+            if (s.Fire != null) s.Chart = new LegChart(s);
             s.LayPrompts();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
@@ -66,7 +67,7 @@ namespace Ahoy.AtSea
         {
             if (Current == this) Current = null;
             if (Swing.Cuts == Cut) Swing.Cuts = null;
-            crew?.End(); shark?.End(); crabs?.End(); marks.End(); Fire?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
+            crew?.End(); shark?.End(); crabs?.End(); marks.End(); Fire?.End(); Chart?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
             Look.StormOverride = Look.RainOverride = null; Look.SunOverride = null; Look.Cut();
             foreach (var f in floaters) f?.Drop();
             foreach (var o in made) if (o != null) Destroy(o);
@@ -96,7 +97,7 @@ namespace Ahoy.AtSea
                 // Pushing off waits until the crew are aboard.
                 if (!Kept(ask, 0)) { if (Leg.Do(ask, 0)) Emptied(ask); }
                 while (Net.Duo.FriendDeed(out var f)) if (!Kept(f, 1) && (f.Deed != LegDeed.UseHeld || Net.Duo.FriendHolds(f.Which)) && Leg.Do(f, 1)) Emptied(f);
-                Clear(dt); Angling?.Tick(); Fire?.Think(dt);
+                Clear(dt); Angling?.Tick(); Fire?.Think(dt); Chart?.Think(dt);
                 var row = Net.Duo.FriendRow; crew?.Think(ask, row, dt); crabs?.Think(ask, row, dt);
                 var pace = Leg.Voyage.DigPace; pace[0] = Shovel() ? ShovelDigs : 1f; pace[1] = Net.Duo.FriendHolds(ShovelNumber) ? ShovelDigs : 1f;
                 Leg.Step(dt, ask, row); shark?.Think(ask, row, dt);
@@ -104,7 +105,7 @@ namespace Ahoy.AtSea
             }
             else if (Net.Duo.Leg(ref word)) Leg.Show(word);
             Put(false);
-            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); Fire?.Tick(dt); Mend(dt);
+            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); Fire?.Tick(dt); Chart?.Tick(dt); Mend(dt);
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
@@ -118,11 +119,11 @@ namespace Ahoy.AtSea
         }
 
         /// Some asks are for whoever is about ashore, or for the shark.
-        bool Kept(in LegAsk a, int who) => Fire != null && Fire.Keeps(a, who) || Angling != null && Angling.Keeps(a, who) || crabs != null && crabs.Keeps(a, who) || crew != null && crew.Keeps(a, who) || shark != null && shark.Keeps(a, who);
+        bool Kept(in LegAsk a, int who) => Fire != null && Fire.Keeps(a, who) || Chart != null && Chart.Keeps(a, who) || Angling != null && Angling.Keeps(a, who) || crabs != null && crabs.Keeps(a, who) || crew != null && crew.Keeps(a, who) || shark != null && shark.Keeps(a, who);
 
         // ------------------------------------------------------------ being hurt
 
-        internal LegAngling Angling { get; private set; } internal LegFire Fire { get; private set; }
+        internal LegAngling Angling { get; private set; } internal LegFire Fire { get; private set; } internal LegChart Chart { get; private set; }
         SharkRig shark; readonly RaftMarks marks = new RaftMarks(); float wakes, lastFood = 1f;
         /// How this PC's captain is.
         public readonly LegHurt Hurt = new LegHurt();

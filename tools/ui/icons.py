@@ -602,8 +602,28 @@ def hooks():
     return s
 
 
+def charcoal():
+    s = Sheet(pad=6)
+    for a, x, y, c in ((38, 40, 56, '#34302f'), (58, 58, 58, '#2b2827'), (22, 52, 42, '#3b3735')):
+        p = lambda q: turn(q, a, x, y); m = s.add(p(smooth([(x - 6, y - 40), (x + 1, y - 42), (x + 7, y - 38), (x + 8, y), (x + 6, y + 38), (x, y + 41), (x - 7, y + 38), (x - 8, y - 2)])), c, bevel=6, gloss=.35, tex=.2)
+        s.add(stroke=[p([(x - 7, y + d), (x + 6, y + d + 4)]) for d in (-24, -8, 11, 25)], width=1.6, color='#141212', bevel=.5, cast=0, edge=0, clip=m, tex=0, alpha=.8); s.add(p(ell(x, y - 38, 5.5, 3)), '#6b645e', bevel=1.2, cast=0)
+    return s
+
+
+def bark():
+    s = Sheet(pad=6); m = s.add(smooth([(12, 30), (24, 22), (40, 26), (58, 21), (77, 25), (90, 32), (86, 50), (91, 70), (76, 78), (57, 74), (41, 79), (23, 75), (9, 68), (14, 49)]), '#c89a66', bevel=6, grain=4, gloss=.1, tex=.12)
+    s.add(stroke=[smooth([(16, y), (38, y + 3), (62, y - 2), (86, y + 2)], closed=False) for y in (35, 45, 56, 66)], width=1.5, color='#8a5f38', bevel=.4, cast=0, edge=0, clip=m, tex=0, alpha=.7)
+    s.add(smooth([(12, 30), (20, 24), (25, 36), (22, 50), (25, 64), (21, 75), (9, 68), (14, 49)]), '#7d6148', bevel=5, gloss=.1, tex=.2); s.add(smooth([(90, 32), (81, 26), (77, 38), (80, 52), (76, 66), (80, 77), (91, 70), (86, 50)]), '#7d6148', bevel=5, gloss=.1, tex=.2); return s
+
+
+def chart():
+    s = Sheet(pad=6); INK = '#2a2523'; m = s.add(smooth([(12, 18), (36, 22), (62, 17), (88, 21), (85, 48), (89, 80), (63, 84), (38, 79), (11, 83), (15, 50)]), CLOTH, bevel=5, gloss=.08, tex=.1)
+    s.add(stroke=smooth([(30, 38), (42, 32), (50, 44), (58, 32), (72, 36), (76, 52), (68, 66), (50, 70), (32, 65), (25, 51)]), width=3.2, color=INK, bevel=.6, cast=0, edge=0, clip=m, tex=.3)
+    s.add(stroke=[[(56, 47), (53, 53)], [(61, 46), (61, 53)], [(66, 48), (69, 54)], [(33, 60), (37, 57)], [(41, 56), (45, 54)], [(49, 53), (51, 58)], [(52, 62), (52, 66)]], width=2, color=INK, bevel=.4, cast=0, edge=0, clip=m, tex=.2); return s
+
+
 ABOARD = dict(shovel=shovel, driftwood=driftwood, plank=plank, crate=crate)
-LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole,
+LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole, charcoal=charcoal, bark=bark, map=chart,
              fish_silver=lambda: fish('#8fa3b4', '#dfe6ea', .74), fish_snapper=lambda: fish('#c2453a', '#eeb39c', 1.04, .93), fish_tunny=lambda: fish('#2d4668', '#c9d3da', .86, .97, 1.15, '#1a2a44'))
 KINDS = dict(tools='hammer', weapons='cutlass', keepsakes='portrait', food='hardtack', building='driftwood')
 

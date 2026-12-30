@@ -57,10 +57,11 @@ namespace Ahoy
             if (!here || _use.Looking && (Controls.JumpDown || Controls.GrabDown || Controls.DropDown || Controls.ThrowDown || Controls.AimHeld)) _use.Cancel();
             bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt);
 
-            var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking) kind = Wanted(out thing, out weapon);
-            UseWords = kind != UseKind.None ? UseRules.Words(kind) : weapon != null ? "Swing" : glass && !_use.Looking ? "Hold to look" : "";
+            var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking && !_reads) kind = Wanted(out thing, out weapon);
+            UseWords = kind != UseKind.None ? UseRules.Words(kind) : weapon != null ? "Swing" : _reads ? "Put the map away" : here && !_use.Looking && CanRead ? "Look at the map" : glass && !_use.Looking ? "Hold to look" : "";
             if (tap && kind != UseKind.None && !Eating && !Striking) Use(kind, thing);
             if (tap && weapon != null && !Eating) Strike(weapon, false);
+            TickChart(here, tap && kind == UseKind.None && weapon == null, ref wish);
 
             if (_use.Looking != _wasLooking) { _wasLooking = _use.Looking; if (Run.State == RunState.Sea) Sfx.PlayAt(_wasLooking ? "glass_open" : "glass_shut", Eyeline, 0.6f); }
             // Dark, over to the other view, and clear again.

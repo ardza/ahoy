@@ -148,6 +148,24 @@ namespace Ahoy
         }
     }
 
+    /// <summary>Over the shoulder and down at the map in their hands. It turns with the look, and the view they had comes back afterwards.</summary>
+    public sealed class ChartView : ICameraMode
+    {
+        /// From the middle of the map, in the way they face.
+        static readonly Vector3 From = new Vector3(0.34f, 0.92f, -0.78f); const float Fov = 46f;
+        float _pitch, _y, _free;
+        public bool Steers => true;
+        public void Enter(CameraRig rig, in CameraPose from) { _pitch = rig.Pitch; _y = rig.Subject.Eyeline.y; _free = 9f; }
+
+        public void Tick(CameraRig rig, ref CameraPose pose, float dt)
+        {
+            rig.Pitch = _pitch; var eye = rig.Subject.Eyeline; _y = Mathf.Abs(_y - eye.y) > 1f ? eye.y : DeckFooting.Damp(_y, eye.y, 14f, dt); eye.y = _y;
+            var way = rig.Heading; var map = eye + way * new Vector3(0f, ChartPose.Middle.y - 1.05f, ChartPose.Middle.z); var head = eye + rig.Up * 0.6f;
+            var to = map + way * From; OrbitView.Sweep(head, to, out float free); _free = free < _free ? free : Mathf.Min(free, DeckFooting.Damp(_free, free, 5f, dt)); var d = to - head;
+            pose.Position = head + d.normalized * Mathf.Min(_free, d.magnitude); pose.Rotation = Quaternion.LookRotation(map + way * new Vector3(0.03f, 0.06f, 0f) - pose.Position, rig.Up); pose.Fov = Fov; pose.HideCaptain = false;
+        }
+    }
+
     /// <summary>Lost, with a friend still at it: over their shoulder, turning as you like.</summary>
     public sealed class FriendView : ICameraMode
     {
