@@ -26,6 +26,7 @@ static class Program
         if (what == "all" || what == "fire") ok &= FireTests.Run(what == "fire" && a.Length > 1 ? int.Parse(a[1]) : 12);
         if (what == "all" || what == "islands") ok &= IslandTests.Run();
         if (what == "all" || what == "logic") ok &= LogicTests.Run();
+        if (what == "all" || what == "washed") { bool was = Ahoy.AtSea.IslandShape.Bigger; ok &= WashedAshore.Run(what == "washed" && a.Length > 1 ? int.Parse(a[1]) : 12); Ahoy.AtSea.IslandShape.Bigger = was; }
         if (what == "all" || what == "leg") ok &= LegTests.Run(a.Length > 1 ? int.Parse(a[1]) : 60, a.Length > 2 ? int.Parse(a[2]) : 0);
         if (what == "all" || what == "finds") ok &= ShoreFinds.Run(a.Length > 1 ? int.Parse(a[1]) : 100, a.Length > 2 ? int.Parse(a[2]) : 0) == 0;
         if (what == "all" || what == "cairns") ok &= CairnTests.Run(a.Length > 1 ? int.Parse(a[1]) : 100, a.Length > 2 ? int.Parse(a[2]) : 0) == 0;

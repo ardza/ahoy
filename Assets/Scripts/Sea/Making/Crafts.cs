@@ -77,7 +77,7 @@ namespace Ahoy.AtSea
         /// What each of the crew knows already: docs/crew.md.
         public static IEnumerable<string> KnownBy(string mate)
         {
-            switch (mate) { case "oda": yield return "float"; yield return "tarred_patch"; break; case "doc": yield return "stew"; yield return "rain_catcher"; break; case "pip": yield return "blanket_sail"; break; }
+            switch (mate) { case "oda": yield return "float"; yield return "tarred_patch"; break; case "doc": yield return "stew"; yield return "rain_catcher"; break; case "pip": yield return "blanket_sail"; yield return "shark_lure"; break; }
         }
     }
 }

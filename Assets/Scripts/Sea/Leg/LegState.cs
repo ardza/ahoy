@@ -18,7 +18,8 @@ namespace Ahoy.AtSea
     }
 
     /// Which of the later parts of the island are switched on. The guest goes by the host's.
-    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64, Making = 128 }
+    [System.Flags] public enum LegMore : ushort { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64, Making = 128,
+        /* left out of Making, for playing without: the map one draws, and the raft's wear */ NoMap = 256, NoWear = 512 }
 
     public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
 
@@ -121,7 +122,7 @@ namespace Ahoy.AtSea
 
         /// How the raft is holding. Means nothing unless More has Making: what wears can be mended. Goes on the wire by itself (RaftWire), not with the rest.
         public RaftState Raft;
-        public bool Wears => (More & LegMore.Making) != 0;
+        public bool Wears => (More & (LegMore.Making | LegMore.NoWear)) == LegMore.Making;
 
         public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 

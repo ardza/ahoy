@@ -56,7 +56,7 @@ namespace Ahoy.AtSea
             if (Fishing.Enabled) s.Angling = new LegAngling(s);
             if ((leg.State.More & LegMore.Fire) != 0) s.Fire = new LegFire(s);
             if ((leg.State.More & LegMore.Making) != 0) s.Making = new LegMaking(s);
-            if (s.Fire != null && s.Making != null) s.Chart = new LegChart(s);
+            if (s.Fire != null && s.Making != null && (leg.State.More & LegMore.NoMap) == 0) s.Chart = new LegChart(s);
             s.LayPrompts();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);

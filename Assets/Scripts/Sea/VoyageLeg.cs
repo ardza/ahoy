@@ -198,14 +198,15 @@ namespace Ahoy.AtSea
         /// Rain in the cloth runs down into the barrel, until there is as much aboard as she can take.
         void Catch(float dt) => Stores.Drinks = Mathf.Max(Stores.Drinks, Mathf.Min(LegDrinks, Stores.Drinks + dt * Showers.At(sea.Seed, Time) / RaftRigs.DrinkEvery));
 
-        /// Sets her down somewhere else, at rest.
-        /// Only for trying things out: a few metres off the beach already, and on the way in.
+        /// A few metres off the beach already, and on the way in, whichever way she was heading: for trying things out, and for what is left of her.
         public void Nearly()
         {
-            var on = Chart2.Dir(Nav.Heading); float far = leg.Chart.LegDistance - leg.Island.Radius - 6f; while (leg.Island.Off(on * far) > 6f) far += 0.25f;
-            while (far < leg.Chart.LegDistance && leg.Under(on * far, Nav.Heading) < -0.4f) far += 0.25f;
-            PutLeg(on * (far - 1f), Nav.Heading); sea.Velocity = Nav.Velocity = on * 2.4f;
+            float way = leg.Chart.FirstHeading, all = leg.Chart.LegDistance; var on = Chart2.Dir(way); float far = Mathf.Max(1f, all - leg.Island.Radius - 6f);
+            while (far < all && leg.Island.Off(on * far) > 6f) far += 0.25f;
+            while (far < all && leg.Under(on * far, way) < -0.4f) far += 0.25f;
+            PutLeg(on * (far - 1f), way); sea.Velocity = Nav.Velocity = on * 2.4f;
         }
+        /// Sets her down somewhere else, at rest.
         public void PutLeg(Vector2 at, float heading) { sea.At = Nav.At = at; sea.Heading = Nav.Heading = heading; sea.Velocity = sea.Drift = Vector2.zero; sea.Turning = 0f; sea.Aground = false; }
 
         /// How deep the underside goes: a hand's breadth, more when laden.

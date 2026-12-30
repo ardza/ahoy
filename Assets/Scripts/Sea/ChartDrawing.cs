@@ -212,9 +212,9 @@ namespace Ahoy.AtSea
             var at = new Vector2(p.At.x, p.At.z); Bare(at, p.Kind == ChartMark.Wreck ? 7.4f : 6f);
             switch (p.Kind)
             {
-                case ChartMark.Spring: // water welling up: three arcs, one over the other
-                    for (int k = 0; k < 3; k++) { float r = (0.9f + 1.1f * k) * Big, f = -1.5f * Big; for (float a = -70f; a < 70f; a += 20f) { var u = Chart2.Dir(a) * r; var v = Chart2.Dir(a + 20f) * r; Draw(at.x + u.x, at.y + u.y + f, at.x + v.x, at.y + v.y + f, 0.78f, 1f); } }
-                    Pen(at, 0.95f, -0.1f, -1.9f, 0.15f, -1.7f); break;
+                case ChartMark.Spring: // a drop over two ripples
+                    Pen(at, 0.8f, 0f, 3.4f, -0.75f, 2.0f, -1.25f, 0.95f, -1.1f, 0.0f, -0.45f, -0.55f, 0.45f, -0.55f, 1.1f, 0.0f, 1.25f, 0.95f, 0.75f, 2.0f, 0f, 3.4f);
+                    Pen(at, 0.72f, -2.6f, -1.5f, -1.7f, -1.15f, -0.8f, -1.6f, 0.1f, -1.15f, 1f, -1.6f, 1.9f, -1.15f, 2.7f, -1.5f, U, U, -1.6f, -2.6f, -0.8f, -2.25f, 0f, -2.7f, 0.8f, -2.25f, 1.6f, -2.6f); break;
                 case ChartMark.Hut: Pen(at, 0.68f, -2.3f, -2f, -2.3f, 0.5f, U, U, 2.3f, -2f, 2.3f, 0.5f, U, U, -2.4f, -2f, 2.4f, -2f, U, U, -3.1f, 0.2f, 0f, 2.7f, 3.1f, 0.2f, U, U, -0.6f, -2f, -0.6f, -0.4f, 0.6f, -0.4f, 0.6f, -2f); break;
                 case ChartMark.Camp: Pen(at, 0.68f, -2.9f, -2f, 0.3f, 2.9f, U, U, 2.9f, -2f, -0.3f, 2.9f, U, U, -2.9f, -2f, 2.9f, -2f, U, U, 0f, 2.1f, -0.7f, -2f, U, U, 0f, 2.1f, 0.7f, -2f); break;
                 case ChartMark.Wreck: Pen(at, 0.72f, -4f, 1.1f, -3.2f, -0.9f, -1.5f, -1.8f, 1.3f, -1.8f, 3.1f, -0.8f, 4.1f, 1.5f, U, U, -2.6f, -1.2f, -3f, 1.7f, U, U, -1.1f, -1.8f, -1.3f, 1.9f, U, U, 0.5f, -1.8f, 0.5f, 1.4f, U, U, 2f, -1.5f, 2.3f, 2.1f); break;
