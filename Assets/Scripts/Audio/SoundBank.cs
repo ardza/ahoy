@@ -71,6 +71,9 @@ namespace Ahoy.Audio
                 case "sizzle": return Of(0.8f, 0.05f, 2.5f, 0f, 175);
                 case "vine_cut": return Of(0.85f, 0.07f, 3f, 0.05f, 125);
                 case "vine_fall": return Of(0.9f, 0.05f, 3.5f, 0.2f, 110);
+                case "craft_work": return Of(0.7f, 0.07f, 3f, 0.1f, 130);
+                case "craft_done": return Of(0.85f, 0.04f, 4f, 0.1f, 90);
+                case "pencil": case "page": return Of(0.6f, 0.04f, 1f, 0.05f, 60);
                 case "fan_open": case "fan_take": return Of(0.7f, 0.04f, 1f, 0.05f, 10);
                 case "ui_move": return Of(0.7f, 0.04f, 1f, 0.03f, 10);
                 case "tick": return Of(0.8f, 0.01f, 1f, 0.2f, 10);

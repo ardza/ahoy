@@ -28,7 +28,7 @@ namespace Ahoy.AtSea
                 if (fresh) Sfx.PlayAt("land_raft", raft.transform.position, 0.6f);
             }
             if (stands[0] != null) Catches(s, raft, dt); if (stands[1] != null) Bob(raft, dt); if (stands[2] != null) Draw(s, dt);
-            Tow(s, raft, dt); Torch(dt);
+            Tow(s, raft, dt); Tints(dt); Torch(dt);
         }
 
         // ------------------------------------------------------------ rain
@@ -78,7 +78,7 @@ namespace Ahoy.AtSea
         const float Top = 2.05f, Foot = 0.72f, Wide = 0.62f;
         void Sail(Transform t, bool blanket)
         {
-            t.localPosition = RaftRigs.Mast; var oar = Art.Spawn("item_oar", t, new Vector3(0.25f, 0.12f, 2.2f), Wood).transform; oar.localRotation = Quaternion.Euler(-90f, 0f, 0f); oar.localPosition = new Vector3(0f, 1.08f, 0f);
+            t.localPosition = RaftRigs.Mast; var oar = Art.Spawn("item_oar", t, new Vector3(0.25f, 0.12f, 2.2f), Wood).transform; oar.localRotation = Quaternion.Euler(90f, 0f, 0f); oar.localPosition = new Vector3(0f, 1.08f, 0f); // blade down
             Stick(t, new Vector3(-Wide - 0.08f, Top, 0.05f), new Vector3(Wide + 0.08f, Top, 0.05f), 0.045f, Wood); Billow(0f); cloth = Sheet(points); Hang(t, "sail", cloth, blanket ? Wool : Canvas);
             for (int i = -1; i <= 1; i += 2) { var l = Line(t, "sheet", Hemp, 0.02f, 2); l.useWorldSpace = false; l.SetPosition(0, new Vector3(i * Wide, Foot, 0.08f)); l.SetPosition(1, new Vector3(i * 1.25f, 0.02f, -0.55f)); }
         }
@@ -111,6 +111,18 @@ namespace Ahoy.AtSea
         }
 
         // ------------------------------------------------------------ the torch
+
+        /// Vines are the rope's model in green, and a spear a branch gone over with a blade, until they have models of their own.
+        readonly System.Collections.Generic.HashSet<ItemObject> tinted = new System.Collections.Generic.HashSet<ItemObject>(); MaterialPropertyBlock block; float looks;
+        void Tints(float dt)
+        {
+            if ((looks -= dt) > 0f) return; looks = 0.25f; tinted.RemoveWhere(i => i == null);
+            foreach (var i in ItemSpawner.Live)
+            {
+                if (i == null || i.Def.Id != "vine" && i.Def.Id != "spear" || Art.Has("item_" + i.Def.Id) || !tinted.Add(i)) continue; block ??= new MaterialPropertyBlock(); block.SetColor("_BaseColor", i.Def.Id == "vine" ? new Color(0.58f, 0.94f, 0.50f) : new Color(1.25f, 1.12f, 0.95f)); foreach (var r in i.GetComponentsInChildren<Renderer>()) r.SetPropertyBlock(block);
+                if (i.Def.Id == "spear") { var tip = Art.Spawn("spear_tip", i.transform, new Vector3(0.045f, 0.045f, 0.24f), new Color(0.86f, 0.73f, 0.52f)).transform; tip.localPosition = new Vector3(0f, 0.05f, 0.98f); tip.localRotation = Quaternion.Euler(0f, 0f, 45f); }
+            }
+        }
 
         void Torch(float dt)
         {

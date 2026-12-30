@@ -53,7 +53,7 @@ namespace Ahoy.AtSea
         {
             new Craft("pole", "Fishing pole", 0.9f, "branch", "hooks") { Gives = "pole" }, // with both in the hands a tap will do: CaptainUse
             new Craft("fire", "Fire", 0f, "driftwood") { Told = true },               // LegFire
-            new Craft("stew", "Stew", 0f, "pot", "fish", "limes") { Told = true },    // over the fire: LegFire
+            new Craft("stew", "Stew", 0f, "pot", "fish") { Told = true },    // over the fire: LegFire
             new Craft("rope", "Rope", 2.2f, "vine", "vine") { Gives = "rope" },
             new Craft("rain_catcher", "Rain catcher", 1.6f, "sailcloth", "barrel") { Where = CraftPlace.Raft, Done = (sea, who) => sea.Making.Rig(RigKind.Catcher) },
             new Craft("tarred_patch", "Tarred patch", 2f, "tar", "sailcloth") { First = true, Keeps = new[] { "tar", "sailcloth" }, Takes = (sea, p) => Patch.Takes(sea, 2f), At = (sea, p) => Patch.At(sea, p, MendWith.TarredCloth), Where = CraftPlace.Raft, Can = (sea, p) => Patch.Near(sea, p.Transform.position), Done = (sea, who) => Patch.Put(sea, LegMaking.Who(who).Transform.position) },

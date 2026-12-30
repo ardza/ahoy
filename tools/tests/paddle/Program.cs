@@ -46,6 +46,7 @@ static partial class Program
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Ground.Open = true; Engine.Load(); OpenSea.Enabled = true; Ground.Land = new GameObject("land").AddComponent<MeshCollider>();
         var g = new GameObject("captain"); g.transform.SetParent(new GameObject("player").transform, false); g.AddComponent<CharacterController>(); Me = g.AddComponent<Captain>(); for (int i = 0; i < 5; i++) Frame(false, default);
         if (a.Length > 0 && a[0] == "edge") { FullEdges(); Console.WriteLine($"edge: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "make") { Makings(); Console.WriteLine($"make: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }

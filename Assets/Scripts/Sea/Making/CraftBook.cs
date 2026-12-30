@@ -20,6 +20,8 @@ namespace Ahoy.AtSea
         /// Unknown names are left out, so an old book never fails to open.
         static List<string> Pages { get { if (_pages != null) return _pages; _pages = new List<string>(); foreach (var id in PlayerPrefs.GetString(Key, "").Split(',')) if (Crafts.Find(id) >= 0 && !_pages.Contains(id)) _pages.Add(id); return _pages; } }
 
+        /// There is something in it.
+        public static bool Begun => Pages.Count > 0;
         public static bool Knows(string id) => Pages.Contains(id);
 
         /// Every frame at sea. made: LegState.Made, which both PCs have.
@@ -33,10 +35,10 @@ namespace Ahoy.AtSea
         }
 
         /// What the book shows now: their own pages, and after them what the crew aboard know and they don't.
-        internal static void Open(IReadOnlyList<string> crew, List<Craft> into)
+        internal static void Open(IReadOnlyList<string> crew, List<(Craft Craft, string Mate)> into)
         {
-            into.Clear(); foreach (var id in Pages) into.Add(Crafts.All[Crafts.Find(id)]);
-            if (crew != null) for (int i = 0; i < crew.Count; i++) foreach (var id in Crafts.KnownBy(crew[i])) { int n = Crafts.Find(id); if (n >= 0 && !into.Contains(Crafts.All[n])) into.Add(Crafts.All[n]); }
+            into.Clear(); foreach (var id in Pages) into.Add((Crafts.All[Crafts.Find(id)], null));
+            if (crew != null) for (int i = 0; i < crew.Count; i++) foreach (var id in Crafts.KnownBy(crew[i])) { int n = Crafts.Find(id); if (n >= 0 && !into.Exists(e => e.Craft == Crafts.All[n])) into.Add((Crafts.All[n], crew[i])); }
         }
 
         /// Everything forgotten, with the hints.

@@ -267,8 +267,8 @@ namespace Ahoy.Net
         {
             var it = _items[i]; var t = S.World.Things[i]; bool mine = t.Who == S.Me; var hands = CaptainHands.Own;
             Shift(i);
-            // Not aboard after all, or taken off again.
-            if (it.Aboard && S.World.Stage == Stage.Sea && t.Place != Place.Aboard && t.Place != Place.Sunk) { Raft.Current.GiveUp(it); it.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; Freeze(i); }
+            // Not aboard after all, taken off again, or used up there.
+            if (it.Aboard && S.World.Stage == Stage.Sea && t.Place != Place.Aboard) { Raft.Current.GiveUp(it); it.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; Freeze(i); }
             // One of the crew has it in their arms, out of these: ShoreRig puts it there.
             if (t.Place == Place.Lashed && S.World.Stage == Stage.Sea && hands != null && hands.Slip(it)) { it.Held = true; it.transform.localScale = Vector3.one; Freeze(i); Solid(i, false); }
             if (it.Aboard || t.Place == Place.Lashed) return;

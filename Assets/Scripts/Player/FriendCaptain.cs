@@ -113,7 +113,7 @@ namespace Ahoy
             transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
             var emote = Emotes.Enabled ? EmoteTable.FromAct(_s.Act) : null;
-            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Make);
+            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Read);
             OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
             // Off the raft the same kneeling is digging, at the pace their own PC shows it.
