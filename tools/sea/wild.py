@@ -28,14 +28,14 @@ for n, x, z, s in get('prop'):
         for a in range(0, 360, 45): b = math.radians(a + float(x) * 40); d.line((X, Y, X + R * math.sin(b), Y + R * math.cos(b)), fill=(206, 190, 70, 230) if low else (34, 92, 50, 215), width=6)
         d.ellipse((X - 4, Y - 4, X + 4, Y + 4), fill=(110, 78, 50))
 x, z, hx, hz = map(float, rows and get('meadow')[0]); a, b = P(x - hx, z + hz), P(x + hx, z - hz); d.rectangle((*a, *b), outline=(255, 255, 255, 120), width=2)
-COL = {'Spring': (90, 200, 235), 'Fruit': (240, 120, 60), 'Coconut': (225, 190, 70), 'Pools': (235, 130, 170), 'Wood': (190, 140, 90), 'Trunk': (150, 100, 60), 'Fibre': (120, 210, 90), 'Stone': (170, 170, 176), 'Camp': (255, 255, 255), 'Slip': (255, 255, 255)}
-LET = {'Spring': 'W', 'Fruit': 'F', 'Coconut': 'C', 'Pools': 'P', 'Wood': 'D', 'Trunk': 'T', 'Fibre': 'V', 'Stone': 'S'}
+COL = {'Spring': (90, 200, 235), 'Fruit': (240, 120, 60), 'Coconut': (225, 190, 70), 'Pools': (235, 130, 170), 'Oysters': (200, 160, 215), 'Crabbing': (240, 150, 120), 'Wood': (190, 140, 90), 'Trunk': (150, 100, 60), 'Fibre': (120, 210, 90), 'Stone': (170, 170, 176), 'Camp': (255, 255, 255), 'Slip': (255, 255, 255)}
+LET = {'Spring': 'W', 'Fruit': 'F', 'Coconut': 'C', 'Pools': 'M', 'Oysters': 'O', 'Crabbing': 'K', 'Wood': 'D', 'Trunk': 'T', 'Fibre': 'V', 'Stone': 'S'}
 fb, fs, ft = font(20, True), font(17), font(15, True)
 for k, x, z, y in get('spot'):
     X, Y = P(x, z)
     if k in ('Camp', 'Slip'): R = 2.6 * K; d.rectangle((X - R, Y - R, X + R, Y + R), outline=(255, 255, 255, 255), width=4); text(X, Y + 26 if k == 'Camp' else Y - 9, 'shelter' if k == 'Camp' else 'raft', ft); continue
     if k in LET: d.ellipse((X - 13, Y - 13, X + 13, Y + 13), fill=COL[k] + (255,), outline=(20, 30, 30), width=2); d.text((X - d.textlength(LET[k], font=ft) / 2, Y - 9), LET[k], font=ft, fill=(20, 26, 26)); continue
-    name = {'Store': 'store', 'RopePost': 'rope post', 'View': 'lookout', 'Beacon': 'fire ring', 'Rock': 'big flat rock', 'Landing': 'landing'}.get(k)
+    name = {'Store': 'store', 'RopePost': 'rope post', 'View': 'lookout', 'Beacon': 'fire ring', 'Rock': 'big flat rock', 'Landing': 'landing', 'OldHut': 'old hut', 'OldTree': 'old tree'}.get(k)
     if name: d.polygon([(X, Y - 12), (X + 12, Y), (X, Y + 12), (X - 12, Y)], fill=(226, 72, 58), outline=(255, 255, 255)); text(X + (46 if k == 'Rock' else 0), Y + 13, name, fs)
 logs = get('log'); tr = list(map(float, get('track')[0])); pts = [P(tr[i], tr[i + 1]) for i in range(0, len(tr), 2)]; 
 for i in range(0, len(pts) - 2, 3): d.line((pts[i], pts[i + 1]), fill=(255, 90, 170, 190), width=4)
@@ -48,7 +48,7 @@ v = get('visit')[0]; x0 = N + 24; y = 24
 def line(s, f=fs, fill=INK, gap=25, dx=0): 
     global y; d.text((x0 + dx, y), s, font=f, fill=fill); y += gap
 line('What is where', fb, gap=32)
-for k, s in (('Spring', 'Water: spring and stream, always'), ('Fruit', 'Fruit: picked bare, back after a day'), ('Coconut', 'Coconuts: a few a day'), ('Pools', 'Shellfish in tide pools: every low tide'), ('Wood', 'Driftwood: some washes up daily'), ('Trunk', 'Fallen trunks: big timber, runs out'), ('Fibre', 'Vines for rope: back in two days'), ('Stone', 'Stone: never runs out')):
+for k, s in (('Spring', 'Water: spring and stream, always'), ('Fruit', 'Fruit: picked bare, back after a day'), ('Coconut', 'Coconuts: a few a day'), ('Oysters', 'Oysters on the rocks (later, with the fire)'), ('Pools', 'Mussels in tide pools (later, with the fire)'), ('Crabbing', 'Sand where crabs could run (later)'), ('Wood', 'Driftwood: some washes up daily'), ('Trunk', 'Fallen trunks: big timber, runs out'), ('Fibre', 'Vines for rope: back in two days'), ('Stone', 'Stone: never runs out')):
     d.ellipse((x0, y, x0 + 24, y + 24), fill=COL[k]); d.text((x0 + 12 - d.textlength(LET[k], font=ft) / 2, y + 3), LET[k], font=ft, fill=(20, 26, 26)); line(s, dx=36, gap=30)
 line('How much and how often is only proposed.', fs, SOFT, 36)
 line('A likely first visit (pink dots)', fb, gap=32)

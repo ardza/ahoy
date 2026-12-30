@@ -43,7 +43,7 @@ namespace Ahoy.AtSea
         {
             if (!ground.Straight(At, it)) return false;
             path[0] = planned = it; count = 1; next = 0; any = true; Lost = false; wait = 0f;
-            Go(Mathf.Min(top, 2.5f + 6f * Chart2.Dist(At, it)), dt, 100f); return true;
+            Go(Mathf.Min(top, 2.5f + 6f * Chart2.Dist(At, it)), dt, 60f); return true;
         }
 
         /// Comes to a stop along the way they were going. True at rest.

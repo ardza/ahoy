@@ -5,9 +5,9 @@ using Ahoy.Net;
 using UnityEngine;
 namespace Ahoy
 {
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp }
     public sealed class CrewLook { public string Model; public Color Coat, Skin, Hair, Legs; public Action<Transform> Extras; public float RunSpeed, SwimSpeed, StrokeAt, Hip, Arm, Thick, Shoulder, ShoulderUp, Feet, Head, Stoop, Swing, Beat; public int Strokes; public Vector3 Torso, Skull; public static readonly CrewLook Oda = new CrewLook(), Doc = new CrewLook(); }
-    public sealed class CrewBody { public static bool Dances; public CrewAct Now; public float RoundNow; public bool Has(CrewAct a) => Dances; public void At(CrewAct a, float round, float dt) { Now = a; RoundNow = round; } public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
+    public sealed class CrewBody { public static bool Dances; public CrewAct Now; public float RoundNow; public bool Has(CrewAct a) => Dances; public void At(CrewAct a, float round, float share, float dt) { Now = a; RoundNow = round; } public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
     public static class CaptainModel { public static ICaptainBody TryLoad(Transform p, bool friend = false) => null; }
     public sealed class CaptainStandIn : ICaptainBody
     {
@@ -27,7 +27,7 @@ namespace Ahoy
         void Awake() { Instance = this; Links.Player = this; var cc = gameObject.AddComponent<CharacterController>(); Hands = new CaptainHands(cc); var p = new GameObject("body").transform; p.SetParent(transform, false); Hands.Attach(new CaptainStandIn(p)); Run.Restarting += () => { Hands.Forget(); _goal = _want = null; _plan = 0; _mate = 0; Warps++; ForgetLift(); _motor?.Warp(Duo.StartSpot, 180f); Teleport(Duo.StartSpot, 180f); }; }
         public void Stumble(Vector3 i, float s) { _v += i; _stumble = Mathf.Max(_stumble, s); Hands.DropHands(_v, _raft, 1f); }
         public void ControlEnabled(bool on) => _control = on; public void Teleport(Vector3 p, float yaw) { transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0)); _v = default; Warps++; } public void DropAll() => Hands.DropAll(_v, _raft, 1f);
-        internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Speed = _v.magnitude; TellPaddle(ref s); TellWalk(ref s); Hands.Tell(ref s); for (int i = 0; i < Hands.Count; i++) if (Hands.ItemAt(i).Def.Id == "lantern") s.Lit = Hands.ItemAt(i).Lit; }
+        internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Limps = Ahoy.AtSea.LegSea.Current != null && Ahoy.AtSea.LegSea.Current.Hurt.Limping; s.Speed = _v.magnitude; TellPaddle(ref s); TellWalk(ref s); Hands.Tell(ref s); for (int i = 0; i < Hands.Count; i++) if (Hands.ItemAt(i).Def.Id == "lantern") s.Lit = Hands.ItemAt(i).Lit; }
         static float Up(ItemDef d) => d.Bounds.y * 0.5f;
 
         void Update()
@@ -41,7 +41,7 @@ namespace Ahoy
             if (_stumble <= 0) { _v.x = want.x; _v.z = want.z; }
             _v.y += -9.8f * dt; p += _v * dt; bool over = raft.Contains(p, 0f), out_ = ShipMotion.AtSea && Ahoy.AtSea.LegSea.Current != null;
             float floor = over ? raft.transform.TransformPoint(raft.transform.InverseTransformPoint(p) is var q ? new Vector3(q.x, 0, q.z) : default).y : out_ ? Ground(p) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y + 0.7f) : -1000f, sea = (out_ ? Ahoy.AtSea.LegSea.Current.SeaAt(p) : ShipSolids.SeaHeight(p.x, p.z)) - 1.1f;
-            _raft = false; _swim = false; if (p.y <= floor) { p.y = floor; _v.y = 0; _raft = over; } else if (p.y < sea && !over && (out_ || !ShipSolids.OverHull(p))) { p.y = sea; _v.y = 0; _swim = true; } transform.position = p; if (want.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(new Vector3(want.x, 0, want.z));
+            _raft = false; bool wet = _swim; _swim = false; if (p.y <= floor) { p.y = floor; _v.y = 0; _raft = over; } else if (p.y < sea + (wet ? 0.6f : 0f) && !over && (out_ || !ShipSolids.OverHull(p))) { p.y = sea; _v.y = 0; _swim = true; } transform.position = p; if (want.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(new Vector3(want.x, 0, want.z));
         }
         Vector3 To(Vector3 p, Vector3 to, float pace = 5.5f) { var d = to - p; d.y = 0; return d.magnitude < 0.05f ? default : d.normalized * Mathf.Min(pace, d.magnitude * 8f); }
 

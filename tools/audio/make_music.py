@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The band: mandolin, bouzouki, squeezebox, fiddle, cello, a frame drum, boots and a pair of spoons, in one wooden room.
 The tune is original. One bar of 6/8 lasts exactly one second, so the music is also the clock: bar 42 is the mast, bar 60 is the bell.
-    PYTHONPATH=tools/audio python3 tools/audio/make_music.py [run title good poor dance_120] [--mix FILE.wav]
+    PYTHONPATH=tools/audio python3 tools/audio/make_music.py [run title good poor dance_120 dance_102 dance_87] [--mix FILE.wav]
 Stems start together and stay together; AudioRoot.cs decides how loud each one is."""
 import subprocess, sys
 import soundfile as sf
@@ -207,8 +207,9 @@ DC = 'D5 D5 - D5 C5 A4 -:2|-:4 A4 C5 D5:2|F5 F5 - F5 D5 C5 -:2|-:2 D5 E5 F#5 G5 
 
 
 class Dancer(Player):
-    """Keeps time in fours, quavers leaning a little. Everything is half a second late here and moved back when the loop is closed."""
-    def at(s, bar, pos): i = int(pos); return .5 + (bar * 8 + (i - i % 2) + (1.16 if i % 2 else 0) + (pos - i)) * s.beat / 6 + s.feel + s.r.normal(0, s.loose)
+    """Keeps time in fours, quavers leaning a little, more when it's slower. Everything is half a second late here and moved back when the loop is closed."""
+    lean = 1.16
+    def at(s, bar, pos): i = int(pos); return .5 + (bar * 8 + (i - i % 2) + (s.lean if i % 2 else 0) + (pos - i)) * s.beat / 6 + s.feel + s.r.normal(0, s.loose)
     def vel(s, pos, v): return v * (1.0 if pos in (0, 4) else .92 if int(pos) in (2, 6) else .72) * s.r.uniform(.88, 1.10)
 
 
@@ -225,32 +226,39 @@ def fours(t):
 
 
 def dance(bpm, name):
-    """bpm: exactly the dance's own. The loop is 48 beats, so the crew's round of 24 fits into it twice."""
+    """bpm: exactly the dance's own. The loop is 48 beats, so the crew's round of 24 fits into it twice; the slow one's 14 shares only the beat.
+    Under 95 the band sits back: the fiddle leads, the bass walks, fewer strokes and fewer hands."""
     from make_sfx import clap
-    q = 30 / bpm; n = int(round(96 * q * SR)); z = lambda: np.zeros(n + 5 * SR); man, bou, sq, fid, cel, dr, bt, sp, cl = (z() for _ in range(9))
+    easy = bpm < 95; Dancer.lean = float(np.interp(bpm, [87.5, 120], [1.30, 1.16])); q = 30 / bpm; n = int(round(96 * q * SR)); z = lambda: np.zeros(n + 5 * SR); man, bou, sq, fid, cel, dr, bt, sp, cl = (z() for _ in range(9))
     Mn, Bo, Sq, Fi, Ce, Dr, Bt, Sp, Cl = (Dancer(60 + i, f, l, 6 * q) for i, (f, l) in enumerate(((.001, .006), (-.003, .007), (.006, .009), (-.002, .009), (.004, .008), (0, .004), (.002, .008), (.002, .005), (.004, .010)))); a, b, c = fours(DA), fours(DB), fours(DC); ch = DAc + DBc + DCc
-    squeeze(sq, Sq, a, 0, v=.62); pick(man, Mn, a, 0, v=.74); fiddle(fid, Fi, b, 4, v=.62); pick(man, Mn, b, 4, v=.62); squeeze(sq, Sq, c, 8, v=.70); pick(man, Mn, c, 8, v=.74); fiddle(fid, Fi, c, 8, v=.56, octave=0)
-    strum(bou, Bo, ch, 0, v=.52, kind='bouzouki', octave=-1, pattern=((0, .8, 1), (2, 1, 1), (3, .5, -1), (5, .5, -1), (6, 1, 1), (7, .45, -1)), ring=.22); squeeze_chords(sq, Sq, ch[4:8], 4, v=.34, pattern=((2, .9), (6, .9)), length=.8)
-    cello(cel, Ce, ch, 0, v=.72, pattern=((0, 1.5), (3, .8), (4, 1.5), (6, 1.4)))
+    if easy: fiddle(fid, Fi, a, 0, v=.62, scoop=.3)
+    else: squeeze(sq, Sq, a, 0, v=.62)
+    pick(man, Mn, a, 0, v=.56 if easy else .74); fiddle(fid, Fi, b, 4, v=.62); pick(man, Mn, b, 4, v=.62); squeeze(sq, Sq, c, 8, v=.70); pick(man, Mn, c, 8, v=.74); fiddle(fid, Fi, c, 8, v=.56, octave=0)
+    strum(bou, Bo, ch, 0, v=.52, kind='bouzouki', octave=-1, pattern=((2, 1, 1), (5, .45, -1), (6, 1, 1)) if easy else ((0, .8, 1), (2, 1, 1), (3, .5, -1), (5, .5, -1), (6, 1, 1), (7, .45, -1)), ring=.22); squeeze_chords(sq, Sq, ch[0 if easy else 4:8], 0 if easy else 4, v=.34, pattern=((2, .9), (6, .9)), length=.8)
+    for k, h in enumerate(ch):      # the bass: root, root, fifth, and a step towards the next bar
+        r0 = ROOT[h] - (12 if ROOT[h] > 50 else 0); nx = ROOT[ch[(k + 1) % 12]]; nx -= 12 if nx > 50 else 0; up = r0 + 7 if r0 < 45 else r0 - 5
+        for (pos, l), nn in zip(((0, 1.7), (2, 1.6), (4, 1.7), (6, 1.6)) if easy else ((0, 1.5), (3, .8), (4, 1.5), (6, 1.4)), (r0, r0, up, up if nx == r0 else nx + (2 if nx < r0 else -2))):
+            y = bowed(hz(nn), l * q + .04, np.clip(Ce.vel(pos, .72), .1, 1), Ce.r, CELLO, vib=4.8, depth=.003, attack=.035, release=.08); put(cel, level(y, Ce.vel(pos, .72)), Ce.at(k, pos))
     for k in range(12):
         fill = k in (3, 7, 11); stop = k == 9
         for pos in range(8):
             t = Dr.at(k, pos); low = pos in (0, 3, 4); back = pos in (2, 6); v = Dr.vel(pos, .74 if low else .62 if back else .34)
-            if low or back or fill or Dr.r.random() < .75: put(dr, frame_drum(v, Dr.r, 80 if low else 122, .7, .55 if back else .3, .9 if low else .45), t)
-            put(sp, spoons(Sp.vel(pos, .5 if back else .3 if pos % 2 else .36), Sp.r), Sp.at(k, pos))
+            if low or back or fill or Dr.r.random() < (.4 if easy else .75): put(dr, frame_drum(v, Dr.r, 80 if low else 122, .7, .55 if back else .3, .9 if low else .45), t)
+            if not easy or pos in (2, 6, 7): put(sp, spoons(Sp.vel(pos, .5 if back else .3 if pos % 2 else .36), Sp.r), Sp.at(k, pos))
         for pos in (0, 4) if not stop else (0, 2, 4, 6):      # boots on one and three, and on every beat where the tune leaves them room
             for _ in range(2): put(bt, thump(Bt.vel(pos, .7) * Bt.r.uniform(.6, 1), Bt.r, .5, Bt.r.uniform(74, 100), .05, .6), Bt.at(k, pos) + abs(Bt.r.normal(0, .010)), .6)
         for pos in (2, 6):
-            for _ in range(3): put(cl, clap(Cl.r), Cl.at(k, pos) + abs(Cl.r.normal(0, .007)), Cl.r.uniform(.5, .9) * 2.2)
+            for _ in range(2 if easy else 3): put(cl, clap(Cl.r), Cl.at(k, pos) + abs(Cl.r.normal(0, .007)), Cl.r.uniform(.5, .9) * 2.2)
     warm = lambda x: peak(peak(x, 3200, -3, .7, 'high'), 220, 1.5, .7, 'low'); soft = lambda x: peak(lp(x, 7500, 1), 2600, -3, .9); skin = lambda x: peak(peak(x, 700, 6, .6, 'high'), 80, -3, .8, 'low'); x = np.zeros((2, 1))
-    for buf, p, g, eq in ((man, -.32, 1.0, None), (bou, -.08, .95, None), (sq, .30, .80, warm), (fid, -.16, .72, soft), (cel, .12, .85, soft), (dr, .04, .42, skin), (bt, -.18, .40, skin), (sp, .38, .30, None), (cl, .10, .55, None)): x = add(x, seat(buf, p, .19, eq) * g)
+    for buf, p, g, eq in ((man, -.32, 1.0, None), (bou, -.08, .95, None), (sq, .30, .80, warm), (fid, -.16, .72, soft), (cel, .12, .85, lambda q: peak(soft(q), 655, -9, 2.2)), (dr, .04, .42, skin), (bt, -.18, .40, skin), (sp, .38, .30, None), (cl, .10, .55, None)): x = add(x, seat(buf, p, .19, eq) * g)
     x = np.roll(wrap(x[:, :n + 5 * SR], n), -int(.5 * SR), 1); x *= 10 ** ((-18.5 - lufs(x)) / 20); ogg(name, limit(x, .8), 5)
 
 
 if __name__ == '__main__':
-    os.makedirs(OUT + '/Music', exist_ok=True); w = [a for a in sys.argv[1:] if a in ('run', 'title', 'good', 'poor', 'dance_120')] or ['run', 'title', 'good', 'poor', 'dance_120']
+    os.makedirs(OUT + '/Music', exist_ok=True); w = [a for a in sys.argv[1:] if a in ('run', 'title', 'good', 'poor', 'dance_120', 'dance_102', 'dance_87')] or ['run', 'title', 'good', 'poor', 'dance_120', 'dance_102', 'dance_87']
     if 'run' in w: run()
     if 'title' in w: title()
     if 'good' in w: sting('haul_good', 1)
     if 'poor' in w: sting('haul_poor', 0)
-    if 'dance_120' in w: dance(120, 'dance_120')
+    for name, bpm in (('dance_120', 120), ('dance_102', 102), ('dance_87', 87.5)):      # named for the whole beats, as Band.cs asks for them
+        if name in w: dance(bpm, name)

@@ -51,7 +51,7 @@ namespace Ahoy.Net
             Leave();
             Last = Fault.None;
             // Things are numbered by their place in the catalogue, so both copies must have the same one.
-            int things = ItemCatalog.All.Count + ItemCatalog.Driftwood; var names = new string[things + Mates.Length];
+            int things = ItemCatalog.Numbers; var names = new string[things + Mates.Length];
             for (int i = 0; i < things; i++) names[i] = ItemCatalog.Numbered(i).Id;
             Mates.CopyTo(names, things);
             var s = Session = new Session(link, Protocol.Rules(names), things, Mates.Length) { MyName = _myName };

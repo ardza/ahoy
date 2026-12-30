@@ -9,6 +9,13 @@ static partial class Program
     static string Numbers(string s) => string.Join(" ", Words(s).Select(x => x.TrimEnd('A', 'M', 'F', 'L', 'T')));
     static string Swapped(string s) => s.Replace('M', '?').Replace('F', 'M').Replace('?', 'F');
 
+    /// The number of the thing left behind on the ship, once it has been pulled in out here; otherwise -1.
+    static int LeftBehind(string leg)
+    {
+        foreach (var x in Words(leg.Split('/')[0])) { int cut = x.IndexOf('+'); if (cut > 0 && int.Parse(x.Substring(0, cut)) >= Ahoy.AtSea.LegPlan.FirstItem) return int.Parse(x.Substring(0, cut)) - Ahoy.AtSea.LegPlan.FirstItem; }
+        return -1;
+    }
+
     static void Finds(int seed, bool talk)
     {
         double delay = 0.01 + 0.03 * (seed % 4), jitter = 0.02 * (seed % 3), loss = 0.02 * (seed % 3); if (seed % 5 == 4) { delay = 0.12; jitter = 0.1; loss = 0.12; }
@@ -18,15 +25,17 @@ static partial class Program
         for (int go = 0; go < 2; go++)
         {
             string at = $"{line} go {go}"; Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(1.5 + slow); Both("again"); Both("gather 0"); Both("still 0"); w.A.Do("sail"); Check(w.For(4 + slow * 2, () => w.A["state"] == "Sea" && w.B["state"] == "Sea"), at + ": out at sea"); w.For(1 + slow);
-            int logs = seed % 3 == 0 ? 0 : seed % 3 == 1 ? 2 : 8; w.A.Do("driftwood " + logs); w.For(0.5 + slow);
-            string all = Numbers(w.A["about"]); int stowed = Words(w.A["about"]).Count(x => x.EndsWith("A")), lying = Words(w.A["about"]).Length - stowed; Check(lying >= 5 + logs && lying <= 7 + logs, $"{at}: things are washed up, {lying}: {w.A["about"]}");
-            string twice = null, gone = null, low = null, hands = null, lost = null; double next = 0, since = -1, longest = 0, deepest = 0; int looks = 0; var under = new Dictionary<string, double>();
+            int logs = seed % 3 == 0 ? 0 : seed % 3 == 1 ? 2 : 8; w.For(Environment.GetEnvironmentVariable("BIGGER") == "1" ? 5 : 0); w.A.Do("driftwood " + logs); w.For(0.5 + slow);
+            string all = Numbers(w.A["about"]); int stowed = Words(w.A["about"]).Count(x => x.EndsWith("A")), lying = Words(w.A["about"]).Length - stowed; Check(lying >= 5 + logs && lying <= 7 + logs + (Environment.GetEnvironmentVariable("BIGGER") == "1" ? 3 : 0), $"{at}: things are washed up, {lying}: {w.A["about"]}");
+            bool hauled = false; string twice = null, gone = null, low = null, hands = null, lost = null; double next = 0, since = -1, longest = 0, deepest = 0; int looks = 0; var under = new Dictionary<string, double>();
             w.Always = () =>
             {
                 if (w.Now < next) return; next = w.Now + 0.05; bool a = w.A["state"] == "Sea", b = w.B["state"] == "Sea"; looks++;
                 foreach (var p in new[] { w.A, w.B }) { if (p["state"] != "Sea") continue; var n = Words(Numbers(p["about"])); if (n.Distinct().Count() != n.Length) twice ??= $"{p.Name} at {w.Now:0.0}: {p["about"]}"; // Going into the side of a rock and up onto it is a moment; staying there would be a thing lost.
                     var l = Words(p["low"]).Where((_, k) => k % 2 == 0).Select(x => p.Name + x).ToHashSet(); foreach (var k in under.Keys.Where(k => k.StartsWith(p.Name) && !l.Contains(k)).ToList()) under.Remove(k); foreach (var k in l) { if (!under.ContainsKey(k)) under[k] = w.Now; deepest = Math.Max(deepest, w.Now - under[k]); if (w.Now - under[k] > 0.3) low ??= $"{k} at {w.Now:0.0}: {p["low"]}"; }
                 }
+                // What was left behind on the ship floats by and is pulled in: that one thing, once, is no surprise.
+                if (a && !hauled && LeftBehind(w.A["leg"]) is int left && left >= 0 && Words(Numbers(w.A["about"])).Contains(left.ToString())) { hauled = true; all = string.Join(" ", Words(all).Append(left.ToString()).OrderBy(int.Parse)); }
                 if (a && (Numbers(w.A["about"]) != all || Numbers(w.A["agreed"]) != all)) gone ??= $"at {w.Now:0.0}: was {all}\n   is     {w.A["about"]}\n   agreed {w.A["agreed"]}";
                 // The host's word is what counts: its own hands never hold what it has agreed is the friend's.
                 if (a) foreach (var (x, y) in Words(w.A["about"]).Zip(Words(w.A["agreed"]))) if (x.EndsWith("M") && y.EndsWith("F")) hands ??= $"at {w.Now:0.0}: {x} {y}";
@@ -71,6 +80,7 @@ static partial class Program
     }
 
     /// "One up, one down": two digging, together and apart, and what is in the chest.
+    static readonly int Shovel = Ahoy.ItemCatalog.All.FindIndex(d => d.Id == "shovel");
     static void Digs(int seed, bool talk)
     {
         double delay = 0.01 + 0.03 * (seed % 4), jitter = 0.02 * (seed % 3), loss = 0.02 * (seed % 3); if (seed % 5 == 4) { delay = 0.12; jitter = 0.1; loss = 0.12; }
@@ -83,11 +93,16 @@ static partial class Program
         double Time(int n) { double from = w.Now; Check(w.For(12 + slow, () => Dug(w.A, n) >= 100), $"{at}: cairn {n} comes off, {w.A["dug"]}"); double took = w.Now - from; Check(w.For(1 + slow, () => Dug(w.B, n) >= 100), $"{at}: and the friend sees it, {w.B["dug"]}"); return took; }
         w.B.Do("dig " + other); double guest = Time(other); w.B.Do("dig -1"); w.For(1);
         w.A.Do("dig " + third); double host = Time(third); w.A.Do("dig -1"); w.For(1); Check(Words(w.A["about"]).Length == before, at + ": nothing under the others");
+        // With the shovel in the hands it goes three times as fast, for either of them.
+        if (!w.A["about"].Contains(Shovel + "L")) w.A.Do("spade"); w.For(1 + slow); before = Words(w.A["about"]).Length;
+        w.B.Do("snatch " + Shovel); w.For(1 + slow); Check(Words(w.A["about"]).Contains(Shovel + "F"), $"{at}: the guest has the shovel, {w.A["about"]}"); w.B.Do("dig " + (r + 3) % 12); double guestDigs = Time((r + 3) % 12); w.B.Do("dig -1"); w.B.Do("empty 0"); w.For(1 + slow);
+        w.A.Do("snatch " + Shovel); w.For(1 + slow); Check(Words(w.A["about"]).Contains(Shovel + "M"), $"{at}: the host has the shovel, {w.A["about"]}"); w.A.Do("dig " + (r + 4) % 12); double hostDigs = Time((r + 4) % 12); w.A.Do("dig -1"); w.A.Do("empty 0"); w.For(1 + slow);
+        Check(guestDigs > 1.3 && hostDigs > 1.3 && guestDigs < 1.5 + 1 + slow && hostDigs < 1.5 + 0.8 && Words(w.A["about"]).Length == before, $"{at}: with the shovel: guest {guestDigs:0.0}, host {hostDigs:0.0} s");
         // Half way the friend's line goes dead. What is dug stays dug, and they see that when they are back.
         Both("dig " + r); w.For(8, () => Dug(w.A, r) >= 30); Check(Dug(w.A, r) >= 30, at + ": two at one"); w.Cut(); w.A.Do("dig -1"); w.For(10); int half = Dug(w.A, r); Check(half >= 30 && half < 100, $"{at}: it stops when nobody digs, {half}"); w.B.Do("dig -1"); w.Rejoin(); Check(w.For(15 + slow * 2, () => w.B["state"] == "Sea"), at + ": back"); w.B.Do("still 1"); w.For(3 + slow); Check(w.A["dug"] == w.B["dug"], $"{at}: as it was left\n   {w.A["dug"]}\n   {w.B["dug"]}");
         Both("dig " + r); double both = Time(r) / (1 - half / 100.0); Both("dig -1"); w.For(2 + slow);
         string a = w.A["about"], b = w.B["about"]; Check(Words(a).Length == before + 1 && a == Swapped(b), $"{at}: one thing in the chest, the same on both\n   host  {a}\n   guest {b}"); Check(a == w.A["agreed"] && b == w.B["agreed"], at + ": as agreed"); var off = new List<float>(); Strewn(w, off); Check(off.Count > 0 && off.Max() < 0.5f, $"{at}: in the same place, {off.DefaultIfEmpty().Max():0.00} m");
         Check(guest < 4.5 + 1 + slow && host < 4.5 + 0.8 && both < 2.25 + 1.2 + slow * 2, $"{at}: how long it takes: guest {guest:0.0}, host {host:0.0}, both {both:0.0} s"); w.B.Do("leave"); w.For(2); w.B.Do("join"); Check(w.For(15 + slow * 2, () => w.B["state"] == "Sea"), at + ": and again"); w.B.Do("still 1"); w.For(4 + slow); Check(Swapped(w.B["about"]) == w.A["about"] && Words(w.A["about"]).Length == before + 1, $"{at}: the chest gives once\n   {w.A["about"]}\n   {w.B["about"]}");
-        Clean(w.A, at); Clean(w.B, at); w.A.Do("title"); w.For(1 + slow * 2); Clean(w.A, at + " after"); Clean(w.B, at + " after"); if (talk) Console.WriteLine($"{at}: one cairn takes the guest {guest:0.0} s, the host {host:0.0} s, both {both:0.0} s");
+        Clean(w.A, at); Clean(w.B, at); w.A.Do("title"); w.For(1 + slow * 2); Clean(w.A, at + " after"); Clean(w.B, at + " after"); if (talk) Console.WriteLine($"{at}: one cairn takes the guest {guest:0.0} s, the host {host:0.0} s, both {both:0.0} s; with the shovel {guestDigs:0.0} and {hostDigs:0.0} s");
     }
 }

@@ -206,7 +206,7 @@ Owner's request: once you have made something, you never have to remember how.
 
 ### What spawns, and where
 
-- **26 items plus the Bell per run:** 21 useful, 5 junk, spread so every zone but the mast has at least four things worth carrying.
+- **27 things per run, the Bell among them:** 22 useful, 5 junk, spread so every zone but the mast has at least four things worth carrying.
 - Always present: rope, one water source or catcher, one way to patch, one way to repel sharks, two foods.
 - Each item has a 70% chance of its home zone, 20% of the next zone, 10% of an odd spot (a hen on the stairs). The Bell, pillow, cap and Doc's bag stay put.
 - An item missing for three runs is guaranteed next time.
@@ -399,7 +399,7 @@ The owner may record lines. The 60 lines in `story.md` (twelve per character) ar
 ### Milestone 1: first playable, ship phase only
 
 - One ship with every zone in `ship-v2.md`, simply dressed; full 60 s clock, tilt, flooding and mast fall
-- Movement, carry, throw, brace; the 26 things listed in `ship-v2.md`, the Bell among them, with shuffled places
+- Movement, carry, throw, brace; the 27 things listed in `ship-v2.md`, the Bell among them, with shuffled places
 - One rescue (Pip: the catch is the best test of feel), Biscuit as audio only
 - Third person only, both control schemes, quick restart, one sinking variant
 - Ends on the raft with a **haul shot**: camera orbits what you saved

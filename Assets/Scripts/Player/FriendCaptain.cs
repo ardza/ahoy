@@ -65,12 +65,14 @@ namespace Ahoy
             _body = CaptainModel.TryLoad(_pivot, true);
             if (_body == null) _body = new CaptainStandIn(_pivot, true);
             _carry = new CarryPose(transform, _body);
-            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _eatPose.Loud = 0.65f;
+            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _strike = new StrikePose(_pivot, _body); _eatPose.Loud = 0.65f;
             _body.Snap();
             _pivot.gameObject.SetActive(false);
         }
 
-        EatPose _eatPose; SpyPose _spy;
+        EatPose _eatPose; SpyPose _spy; StrikePose _strike; float _blowAt;
+        /// The number after the one they strike with, or 0: the best in their hands, as on their own PC.
+        int StrikesWith { get { var r = ItemCatalog.Numbered(_s.Right - 1); var l = ItemCatalog.Numbered(_s.Left - 1); return l != null && (r == null || StrikeRules.Kind(r.Id) != (SwingKind)(int)_pose.ActLength && StrikeRules.Kind(l.Id) == (SwingKind)(int)_pose.ActLength) ? _s.Left : _s.Right; } }
         /// The hand they eat with. With the thing itself at their mouth, the one that has something to eat or drink in it.
         bool EatsLeft
         {
@@ -118,9 +120,9 @@ namespace Ahoy
             if (act == BodyAct.Paddle) _s.ActTime = _s.OnRaft ? rig.S.FriendStroke : Mathf.Repeat(_s.ActTime / Captain.DigStroke, 1f);
             Sounds(act);
             Emoting(emote, dt);
-            if (act == BodyAct.Eat || act == BodyAct.Drink) _s.ActLength = Mathf.Round(_s.ActLength); // one of EatPose's kinds, back from a byte
+            if (act == BodyAct.Eat || act == BodyAct.Drink || act == BodyAct.Strike) _s.ActLength = Mathf.Round(_s.ActLength); // one of EatPose's kinds, back from a byte
             _act = act;
-            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride, Emote = emote };
+            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride, Emote = emote, Limps = _s.Limps };
             var lift = Duo.Lift; if (lift.Kind == LiftKind.Shoulders && lift.By != Duo.Me) _pose.Lifting = _pose.TwoHanded = true;
             _body.Tick(_pose, dt);
         }
@@ -179,6 +181,8 @@ namespace Ahoy
                 else if (act == BodyAct.Spy || _act == BodyAct.Spy) Sfx.PlayAt(act == BodyAct.Spy ? "glass_open" : "glass_shut", p, 0.4f);
                 else if (act == BodyAct.Stumble) Sfx.PlayAt("land", p, 0.7f);
             }
+            // One after another without a pause between them, too.
+            if (act == BodyAct.Strike && (_act != act || _s.ActTime < _blowAt - 0.1f)) Sfx.PlayAt("throw", p + Vector3.up, 0.45f); _blowAt = _s.ActTime;
             float half = Mathf.Floor(_s.Stride * 2f);
             if (act == BodyAct.Move && _s.Speed > 0.4f && half != Mathf.Floor(_stride * 2f)) Sfx.PlayAt(wet ? "step_wet" : "step_wood", p, Mathf.Lerp(0.2f, 0.5f, _s.Speed / 7f));
             _stride = _s.Stride;
@@ -200,6 +204,7 @@ namespace Ahoy
                 var mouthful = ItemCatalog.Numbered((EatsLeft ? _s.Left : _s.Right) - 1); _eatPose.Of = mouthful != null ? mouthful.Id : null;
                 _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
                 _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
+                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt);
             }
             Carry(dt);
         }
@@ -233,7 +238,7 @@ namespace Ahoy
                 float k = Mathf.SmoothStep(0f, 1f, g.Blend);
                 it.transform.SetPositionAndRotation(Vector3.Lerp(g.From, pos, k), Quaternion.Slerp(g.Turn, rot, k));
                 it.transform.localScale = Vector3.one * (slot == CarrySlot.Pocket ? Mathf.Max(0.001f, 1f - g.Blend) : 1f);
-                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_pose.ActLength == EatPose.Held && (_act == BodyAct.Eat || _act == BodyAct.Drink) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
+                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_act == BodyAct.Strike) { if (i + 1 == StrikesWith) _strike.Hold(it.transform); } else if (_pose.ActLength == EatPose.Held && (_act == BodyAct.Eat || _act == BodyAct.Drink) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
             }
         }
 

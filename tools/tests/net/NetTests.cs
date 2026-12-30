@@ -19,7 +19,7 @@ static partial class NetTests
     static int Main(string[] args)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); int size = args.Length > 0 ? int.Parse(args[0]) : 2;
-        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("off the raft", OffTheRaft), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
+        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("off the raft", OffTheRaft), ("the shark", SharkOnTheLine), ("hauled in", HauledIn), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
         for (int k = 0; k < 8; k++) { int n = k; parts.Add(("fuzz " + k, () => Fuzz(n, 250000 * size))); parts.Add(("hostile " + k, () => Hostile(n, 25 * size))); }
         for (int w = 0; w < Weather.All.Length; w++) for (int k = 0; k < 4; k++) { int a = w, b = k; parts.Add(("play", () => Play(a, b, 25 * size))); parts.Add(("cuts", () => Cuts(a, b, 25 * size))); }
         Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 2 }, p => { try { p.Item2(); } catch (Exception e) { Check(false, p.Item1 + " threw " + e); } });
@@ -329,6 +329,9 @@ static partial class NetTests
         for (int i = 0; i < t.Length; i++) t[i] = Thing.At(new Vector3(i, 1, 1), Quaternion.identity, false); void Go(int n) { for (int i = 0; i < n; i++) { net.Now += 1 / 60.0; a.Tick(net.Now, 1 / 60f); b.Tick(net.Now, 1 / 60f); } }
         Go(60); a.Start(1, 1, 1, t); a.SetStage(Stage.Scramble); Go(60); for (int i = 0; i < Session.MostBodies; i++) a.SetBody(i, new BodyPose { Pos = Vector3.one * i, Rot = Quaternion.identity }); Go(30);
         Check(b.World.Hash() == a.World.Hash() && b.World.Things[World.MostThings - 1].Place == Place.Loose, "the most there can be still fits in one message"); bool all = true; for (int i = 0; i < Session.MostBodies; i++) all &= b.Body(i, out var p) && (p.Pos - Vector3.one * i).magnitude < 0.02f || i == World.MostThings; Check(all, "and all of it can move at once");
+        // Movement fills one message after another right up to the limit, so its length says nothing. The whole world must go in one, and that is what grows with every new thing.
+        var whole = new Writer(4000); var full = new World(World.MostThings, World.MostMates); full.CopyFrom(a.World); for (int i = 0; i < full.Things.Length; i++) { full.Things[i].Place = Place.Flying; full.Things[i].Vel = Vector3.one; } whole.Begin(Msg.State); full.Write(whole, full.AllThings);
+        Check(whole.Length < Protocol.MaxMessage - 100, $"the whole world fits in one message with room to spare: {whole.Length} bytes"); Note($"the whole world at its largest: {whole.Length} bytes of {Protocol.MaxMessage}");
         Note($"everything at once: longest message {net.Longest} bytes of {Protocol.MaxMessage}");
     }
 

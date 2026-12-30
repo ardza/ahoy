@@ -13,13 +13,22 @@ float2 AhoyShoreUV(float2 xzSea)
     return float2(d.x * _AhoyShoreTurn.x - d.y * _AhoyShoreTurn.y, d.x * _AhoyShoreTurn.y + d.y * _AhoyShoreTurn.x) * _AhoyShore.z + 0.5;
 }
 
+// Height averaged over a stride or so (r in map units).
+float AhoyShoreSoft(TEXTURE2D_PARAM(map, samp), float2 uv, float r)
+{
+    float h = SAMPLE_TEXTURE2D_LOD(map, samp, uv, 0).r;
+    h += SAMPLE_TEXTURE2D_LOD(map, samp, uv + float2(r, r * 0.4), 0).r + SAMPLE_TEXTURE2D_LOD(map, samp, uv - float2(r, r * 0.4), 0).r;
+    h += SAMPLE_TEXTURE2D_LOD(map, samp, uv + float2(-r * 0.4, r), 0).r + SAMPLE_TEXTURE2D_LOD(map, samp, uv - float2(-r * 0.4, r), 0).r;
+    return h * 0.2;
+}
+
 // Height of the ground there, or deep water when there is no island.
 float AhoyShoreHeight(float2 xzSea)
 {
     if (_AhoyShore.w < 0.5) return -20.0;
     float2 uv = AhoyShoreUV(xzSea);
     float2 e = abs(uv - 0.5);
-    return max(e.x, e.y) < 0.495 ? SAMPLE_TEXTURE2D_LOD(_AhoyShoreTex, sampler_AhoyShoreTex, uv, 0).r : -20.0;
+    return max(e.x, e.y) < 0.495 ? AhoyShoreSoft(TEXTURE2D_ARGS(_AhoyShoreTex, sampler_AhoyShoreTex), uv, 0.9 * _AhoyShore.z) : -20.0;
 }
 
 // One wave after another: quickly up the sand, slowly back, each a little different, and not all along the beach at once.

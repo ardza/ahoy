@@ -8,17 +8,19 @@ namespace Ahoy.Audio
     /// </summary>
     sealed class Band
     {
+        /// What a sound takes to get from here to the speakers, about.
+        const double Late = 0.03;
         const int Bed = 0, Low = 1, Drums = 2, Fiddle = 3, Peril = 4;
         const float Lead = 0.25f;
 
-        readonly AudioSource[] _run = new AudioSource[5]; readonly float[] _mix = new float[5]; readonly AudioSource _title, _good, _poor;
-        float _stingVol = 1f, _titleVol = 0f, _runVol, _titleIn, _fiddle; bool _rolling; AudioSource _sting;
+        readonly AudioSource[] _run = new AudioSource[5]; readonly float[] _mix = new float[5]; readonly AudioSource _title, _good, _poor, _dance;
+        float _stingVol = 1f, _titleVol = 0f, _runVol, _titleIn, _fiddle; bool _rolling; AudioSource _sting; float _dancePace, _danceVol;
 
         public Band(AudioRoot root)
         {
             string[] names = { "bed", "low", "drums", "fiddle", "peril" };
             for (int i = 0; i < 5; i++) _run[i] = root.Bed("Band " + names[i], "Audio/Music/run_" + names[i], false);
-            _title = root.Bed("Band title", "Audio/Music/title", true); _good = root.Bed("Band good", "Audio/Music/haul_good", false); _poor = root.Bed("Band poor", "Audio/Music/haul_poor", false);
+            _title = root.Bed("Band title", "Audio/Music/title", true); _good = root.Bed("Band good", "Audio/Music/haul_good", false); _poor = root.Bed("Band poor", "Audio/Music/haul_poor", false); _dance = root.Bed("Band dance", "Audio/Music/dance_120", true);
         }
 
         public void OnState(RunState s)
@@ -47,6 +49,29 @@ namespace Ahoy.Audio
             foreach (var s in _run) { if (s.clip == null) continue; s.time = Mathf.Min(skip, s.clip.length - 0.1f); s.PlayScheduled(at); }
         }
 
+        /// While the crew dance on the raft. Recorded at the dance's own pace and held to the beat both PCs share, so nobody is ever a
+        /// little off. Named for the whole beats: dance_120, dance_102, dance_87 for 87.5. A pace nobody has recorded goes without, and the quiet tune plays as it always has.
+        bool Dance(float dt, float gain)
+        {
+            float pace = CrewDance.Pace; double now = Net.Duo.SharedTime;
+            if (pace > 0f && pace != _dancePace)
+            {
+                _dance.Stop(); _dancePace = pace; string name = "dance_" + Mathf.FloorToInt(pace);
+                if (_dance.clip == null || _dance.clip.name != name) _dance.clip = Resources.Load<AudioClip>("Audio/Music/" + name);
+            }
+            bool on = pace > 0f && _dance.clip != null;
+            if (on && now >= CrewDance.Began - Late)
+            {
+                double beat = 60d / pace, round = System.Math.Round(_dance.clip.length / beat) * beat, at = now + Late; at -= System.Math.Floor(at / round) * round;
+                if (!_dance.isPlaying) { _danceVol = 1f; _dance.time = Mathf.Clamp((float)at, 0f, _dance.clip.length - 0.02f); _dance.Play(); }
+                else { double off = System.Math.Abs(_dance.time - at); if (System.Math.Min(off, round - off) > 0.06) _dance.time = Mathf.Clamp((float)at, 0f, _dance.clip.length - 0.02f); }
+            }
+            else if (!on && _dance.isPlaying) { _danceVol -= dt * 2f; if (_danceVol <= 0f) _dance.Stop(); }
+            if (!on) _dancePace = 0f;
+            _dance.volume = gain * 0.85f * Mathf.Clamp01(_danceVol);
+            return on;
+        }
+
         public void Tick(float dt, float gain)
         {
             if (dt <= 0f) return; // paused: every source is frozen with the listener
@@ -70,7 +95,8 @@ namespace Ahoy.Audio
             _mix[Bed] = 1f; _mix[Low] = 1f; _mix[Drums] = 1f; _mix[Fiddle] = _fiddle; _mix[Peril] = Mathf.InverseLerp(42.5f, 49f, Run.Elapsed);
             for (int i = 0; i < 5; i++) _run[i].volume = gain * _runVol * _mix[i] * 0.78f;
 
-            bool calm = s == RunState.Title || s == RunState.Haul || Practice.Active;
+            bool dancing = Dance(dt, gain); if (dancing) _titleIn = 0.6f; // the quiet tune comes back when they have done
+            bool calm = !dancing && s == RunState.Haul || s == RunState.Title || Practice.Active;
             if (calm && _titleIn > 0f) _titleIn -= dt;
             _titleVol = Mathf.MoveTowards(_titleVol, calm && _titleIn <= 0f ? 1f : 0f, dt * (calm ? 0.4f : 1.4f));
             if (_title.clip != null)
@@ -79,7 +105,7 @@ namespace Ahoy.Audio
                 else if (_titleVol <= 0f && _title.isPlaying) _title.Stop();
             }
             _title.volume = gain * _titleVol * (s == RunState.Haul ? 0.6f : 0.9f);
-            _stingVol = Mathf.MoveTowards(_stingVol, s == RunState.Sea ? 0f : 1f, dt * 0.45f); // the tune ends as she draws away
+            _stingVol = Mathf.MoveTowards(_stingVol, s == RunState.Sea || dancing ? 0f : 1f, dt * (dancing ? 2.5f : 0.45f)); // the tune ends as she draws away
             if (_sting != null) { _sting.volume = gain * 0.9f * _stingVol; if (_stingVol <= 0f && _sting.isPlaying) _sting.Stop(); }
         }
     }

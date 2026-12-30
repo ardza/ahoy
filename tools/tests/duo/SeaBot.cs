@@ -39,6 +39,7 @@ namespace Ahoy
         Vector3 Sail(ref Vector3 p, float dt)
         {
             var sea = LegSea.Current; if (sea == null) return default; ref var s = ref sea.State; var raft = Raft.Current.transform; _seaWait -= dt; _seaTime += dt; _row = false;
+            if (Sharking(ref p, dt, out var swims)) return swims;
             if (Idle) { sea.Row(_raft, false, 0, 0f, 0f); return default; }
             if (_raft && _leg != 1)
             {

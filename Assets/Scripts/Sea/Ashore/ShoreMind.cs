@@ -173,7 +173,10 @@ namespace Ahoy.AtSea
         /// How near a captain comes to a heavy thing before she sets off, and how near to it she waits.
         const float Notice = 12f, By = 1.7f;
         const float Takes = 0.45f, Slips = 1.15f, Swing = 7.5f, Balk = 0.5f;
-        float balk, bad;
+        /// Seconds of getting no nearer to somebody who stands and waits before she says so, and how far they have to move before she tries afresh.
+        public const float Patience = 8f;
+        const float Shrug = 1.6f, Afresh = 2f;
+        float balk, bad, tried, least; Vector2 held, gave; bool room;
 
         public OdaAshore(Vector3 seat) : base(seat) { }
 
@@ -182,7 +185,7 @@ namespace Ahoy.AtSea
             balk -= dt;
             // Whoever has something first gets her, until it's down.
             if (With > 0 && !Needs(With - 1)) With = 0;
-            if (With == 0) With = Needs(0) ? 1 : Needs(1) ? 2 : 0;
+            if (With == 0) { With = Needs(0) ? 1 : Needs(1) ? 2 : 0; tried = 0f; least = float.MaxValue; }
             if (With > 0) { Lift(Scene.Captains[With - 1], dt); return true; }
 
             float near = Notice; int which = -1, who = 0;
@@ -203,7 +206,7 @@ namespace Ahoy.AtSea
             var end = End(c); bool fits = Ground.Stand(end) && Mathf.Abs(Ground.Height(end) - Ground.Height(c.At)) < 0.95f; float off = Chart2.Dist(Feet.At, end);
             if (Phase == AshorePhase.Carrying)
             {
-                bad = fits ? 0f : bad + dt;
+                bad = fits ? 0f : bad + dt; tried = 0f; least = float.MaxValue;
                 if (fits)
                 {
                     var step = (end - Feet.At) * Mathf.Min(1f, Swing * dt / Mathf.Max(off, 1e-4f)); if (Ground.Clear(Feet.At + step, ShoreGround.Body - 0.05f)) Feet.At += step;
@@ -212,6 +215,19 @@ namespace Ahoy.AtSea
                 // Round a tree, up a bank or onto the raft the captain goes alone for a moment.
                 if (off > Slips || bad > 0.3f) { balk = Balk; Feet.Forget(); To(AshorePhase.Standing); }
                 return;
+            }
+            bool still = Chart2.Dist(c.At, held) < 0.5f * dt; held = c.At;
+            if (Phase == AshorePhase.GivingUp)
+            {
+                if (Time < Shrug || Chart2.Dist(c.At, gave) < Afresh && (room || !fits)) return;
+                tried = 0f; least = float.MaxValue;
+            }
+            if (off < least - 0.5f) { least = off; tried = 0f; } else if (still) tried += dt;
+            if (tried > Patience && !(fits && off < Takes))
+            {
+                // Openly, and to their face.
+                Watch(c.At, dt); if (Phase != AshorePhase.Standing || Mathf.Abs(Chart2.Turn(Feet.Heading, Chart2.Heading(c.At - Feet.At))) > 50f) return;
+                gave = c.At; room = fits; Feet.Forget(); To(AshorePhase.GivingUp); return;
             }
             if (fits && balk <= 0f && off < Takes) { Feet.Forget(); bad = 0f; To(AshorePhase.Carrying); return; }
             if (!fits || balk > 0f && off < 2f) { if (Feet.Walk(end, 0.9f, RunSpeed, dt)) Watch(c.At, dt); else To(AshorePhase.Going); return; }

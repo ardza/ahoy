@@ -30,9 +30,9 @@ namespace Ahoy.AtSea
 }
 namespace Ahoy
 {
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp }
     public sealed class CrewLook { public string Model; public Color Coat, Skin, Hair, Legs; public Action<Transform> Extras; public float RunSpeed, SwimSpeed, StrokeAt, Hip, Arm, Thick, Shoulder, ShoulderUp, Feet, Head, Stoop, Swing, Beat; public int Strokes; public Vector3 Torso, Skull; public static readonly CrewLook Oda = new CrewLook(), Doc = new CrewLook(); }
-    public sealed class CrewBody { public static bool Dances; public CrewAct Now; public float RoundNow; public bool Has(CrewAct a) => Dances; public void At(CrewAct a, float round, float dt) { Now = a; RoundNow = round; } public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
+    public sealed class CrewBody { public static bool Dances; public CrewAct Now; public float RoundNow; public bool Has(CrewAct a) => Dances; public void At(CrewAct a, float round, float share, float dt) { Now = a; RoundNow = round; } public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
     public static class CaptainModel { public static ICaptainBody TryLoad(Transform p, bool friend = false) => null; }
     /// Nobody touches anything unless the test says so.
     public sealed class InputReader { public static bool JumpHeld, ThrowHeld, DebugViewDown; public static float LookFriction = 1f; }
@@ -60,4 +60,15 @@ namespace Ahoy
         public Plan Current => default; public float Grip => 0f; public bool Ready => false; public CaptainAim(CaptainHands h, Transform p) { } public void Dispose() { } public void Hide() { } public void TrackRaft(float dt) { } public void Guide(float dt) { }
         public Plan Solve(ItemObject i, Vector3 e, Vector3 l, Vector3 f, bool r) => default; public bool Quick(ItemObject i, Vector3 l, Vector3 f, bool r, out Plan p) { p = default; return false; } public void SeeHome(ItemObject i, float s) { } public void Draw(bool a, ItemObject i, Vector3 e, Vector3 l, Vector3 f, bool r, float dt) { }
     }
+}
+namespace Ahoy.Audio
+{
+    /// Nobody listens here.
+    public enum SharkPhase { None, Fin, Under, Rush, Hold, Swimmer, Dead }
+    public static class Shark { public static void Tell(SharkPhase p, Vector3 at, float k) { } public static void Bites(Vector3 onRaft, float left) { } public static void Struck(bool blade, Vector3 at) { } public static void Off() { } }
+}
+namespace Ahoy
+{
+    /// Nobody looks here either.
+    public static class SharkWater { public static void Show(in AtSea.SharkState s, float time, Vector3 at, float heading, float deep) { } public static void Clear() { } }
 }

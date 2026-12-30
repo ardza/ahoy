@@ -25,14 +25,23 @@ namespace Ahoy
         public float Mass => Size == ItemSize.Pocket ? 0.5f : Size == ItemSize.Small ? 2f : Size == ItemSize.Big ? 12f : 45f;
     }
 
-    /// What is aboard the ship every run: 26 things, more than anyone can save in a minute. Model for each is Resources/Models/item_{Id}.
+    /// What is aboard the ship every run: 27 things, more than anyone can save in a minute. Model for each is Resources/Models/item_{Id}.
     public static class ItemCatalog
     {
         /// How many pieces of driftwood there can be. They aren't from the ship, and their numbers follow on from All.
         public const int Driftwood = 8;
         public static readonly ItemDef Log = I("driftwood", "Driftwood", ItemSize.Big, Zone.Deck, false, 1.6f, 0.4f, 0.5f, "a08a70", "");
+        /// Old things somebody left in a hut ashore. They do what the ship's own do, so they share their ids; their numbers follow on from the driftwood.
+        public static readonly ItemDef[] Old =
+        {
+            I("rope", "Old rope", ItemSize.Small, Zone.Deck, false, 0.5f, 0.22f, 0.5f, "a58d68", ""), I("saw", "Rusty saw", ItemSize.Small, Zone.Hold, true, 0.2f, 0.08f, 0.78f, "8a6a52", ""),
+            I("pot", "Dented pot", ItemSize.Small, Zone.Galley, true, 0.48f, 0.34f, 0.42f, "3f4347", ""), I("blanket", "Threadbare blanket", ItemSize.Small, Zone.Berth, false, 0.5f, 0.2f, 0.4f, "7d8a5c", ""),
+            I("rum", "Rum jug", ItemSize.Small, Zone.Galley, false, 0.3f, 0.4f, 0.3f, "a8692f", ""),
+        };
+        /// How many numbers there are.
+        public static int Numbers => All.Count + Driftwood + Old.Length;
         /// What a number stands for, for every number two PCs can speak of.
-        public static ItemDef Numbered(int n) => n >= 0 && n < All.Count ? All[n] : n >= All.Count && n < All.Count + Driftwood ? Log : null;
+        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : Old[n - All.Count - Driftwood];
 
         public static readonly List<ItemDef> All = new List<ItemDef>
         {
@@ -62,6 +71,7 @@ namespace Ahoy
             I("rum", "Rum jug", ItemSize.Small, Zone.Galley, false, 0.3f, 0.4f, 0.3f, "a8692f", "For wounds, cold nights and flames"),
             I("tar", "Tar bucket", ItemSize.Small, Zone.Store, true, 0.36f, 0.36f, 0.36f, "2a2522", "Seals cracks before they spread"),
             I("barrel", "Empty barrel", ItemSize.Big, Zone.Hold, false, 0.7f, 0.9f, 0.7f, "8f5f36", "Floats, and holds rain"),
+            I("shovel", "Shovel", ItemSize.Small, Zone.Hold, true, 0.25f, 0.1f, 1.15f, "8b6a48", "Digs, and drives off sharks"),
         };
 
         public static ItemDef Get(string id) => All.Find(d => d.Id == id);

@@ -26,6 +26,7 @@ Shader "Ahoy/Surface"
         _Painted("Painted variation", Range(0,1)) = 0.35
         _Cutoff("Alpha cutoff", Range(0,1)) = 0
         [Toggle] _FlipBack("Light back faces", Float) = 1
+        _Stone("Stone of the islands laid over it", Range(0,1)) = 0
         _Wind("Moves in the wind (grass 1, bushes 0.5, palms 0.3)", Range(0,1)) = 0
         _FadeNear("Makes way within metres of the camera (0 never)", Float) = 0
         _FadeFrom("Thins out from metres", Float) = 0
@@ -57,6 +58,7 @@ Shader "Ahoy/Surface"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Assets/Shaders/Include/AhoyLight.hlsl"
             #include "Assets/Shaders/Include/AhoyLamps.hlsl"
+            #include "Assets/Shaders/Include/AhoyStone.hlsl"
 
             struct Attributes
             {
@@ -135,6 +137,16 @@ Shader "Ahoy/Surface"
 
                 float3 toEye = GetCameraPositionWS() - s.pos;
                 float dist = length(toEye);
+                // Loose rocks are the same stone as the hills: broken faces, moss only where the model has it.
+                [branch] if (_Stone > 0.0)
+                {
+                    float3 nOwn = normalize(mul((float3x3)GetWorldToObjectMatrix(), s.geoNormal));
+                    AhoyStoneAt r = AhoyStone(i.local + GetObjectToWorldMatrix()._m03_m13_m23 * float3(0.31, 0.0, 0.17), nOwn, 2.2, dist);
+                    float moss = saturate((base.g - base.r) * 8.0);
+                    s.albedo = lerp(s.albedo, lerp(r.colour * 1.1, s.albedo * (0.55 + 0.75 * r.height), max(moss, 0.12)), _Stone);
+                    s.normal = normalize(s.normal - TransformObjectToWorldDir(r.slope, false) * (1.5 * _Stone));
+                    s.occlusion *= lerp(1.0, 0.6 + 0.4 * r.height, _Stone);
+                }
                 float3 v = toEye / dist;
                 s.albedo = lerp(s.albedo, AhoyLuma(s.albedo).xxx, 0.72 * _AhoyNight.x);   // paint loses its colour at night
                 AhoyWeather(s, _Porous, _WetResponse, dist);

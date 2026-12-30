@@ -69,7 +69,7 @@ namespace Ahoy
             float k = Mathf.Clamp01(Dancing.Since / DanceRules.Steps), ease = k * k * (3f - 2f * k), far = new Vector2(Dancing.At.x - seat.x, Dancing.At.y - seat.z).magnitude;
             transform.localPosition = new Vector3(Mathf.Lerp(seat.x, Dancing.At.x, ease), seat.y, Mathf.Lerp(seat.z, Dancing.At.y, ease));
             transform.localRotation = Quaternion.Euler(0f, 90f + 180f * ease, 0f);
-            if (k < 1f && far > 0.1f) Body.Stride(CrewAct.Run, Mathf.Max(1.6f, far / DanceRules.Steps), dt); else Body.At(Dancing.Act, Dancing.Round, dt);
+            if (k < 1f && far > 0.1f) Body.Stride(CrewAct.Run, Mathf.Max(1.6f, far / DanceRules.Steps), dt); else Body.At(Dancing.Act, Dancing.Round, Dancing.Share, dt);
         }
 
         CrewGrip _grip;
@@ -85,6 +85,7 @@ namespace Ahoy
             {
                 case AtSea.AshorePhase.Hopping: case AtSea.AshorePhase.Boarding: Body.Tick(CrewAct.Leap, 1f, dt); return;
                 case AtSea.AshorePhase.Mending: Body.Tick(CrewAct.Sit, 1f, dt); return; // sits by her and tries the lashings
+                case AtSea.AshorePhase.GivingUp when speed < 0.25f: Body.Tick(CrewAct.GiveUp, 1f, dt); return; // a shrug, and hands on hips until something changes
                 case AtSea.AshorePhase.Swimming when s.Wet: Body.Stride(CrewAct.Swim, speed, dt); return;
                 case AtSea.AshorePhase.Carrying when speed > 0.25f: Body.Stride(CrewAct.Haul, -s.Speed, dt); break;
                 default: if (speed > 0.25f) Body.Stride(CrewAct.Run, speed, dt); else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
@@ -125,7 +126,7 @@ namespace Ahoy
                 case CrewPhase.Down: Body.Tick(CrewAct.Down, 1f, dt); break;
                 case CrewPhase.Refusing: Body.Tick(CrewAct.Refuse, 1f, dt); break;
                 case CrewPhase.Jumping: Body.Tick(CrewAct.Leap, 1f, dt); break;
-                case CrewPhase.Seated: Body.Tick(Run.State == RunState.Haul || s.Time < 1.6f ? CrewAct.Cheer : CrewAct.Sit, 1f, dt); break;
+                case CrewPhase.Seated: Body.Tick((Run.State == RunState.Haul || s.Time < 1.6f) && !CrewDance.Quiet ? CrewAct.Cheer : CrewAct.Sit, 1f, dt); break;
             }
             _pace = s.Speed;
         }

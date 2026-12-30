@@ -2,13 +2,13 @@
 #define AHOY_GROUND_INCLUDED
 #include "AhoyLight.hlsl"
 #include "AhoyShore.hlsl"
+#include "AhoyStone.hlsl"
 // The island underfoot: sand, turf, trodden earth and rock, which meet along broken edges, and the wash of the sea on the beach.
 // How much of each comes with the mesh (IslandShape.Paint); everything finer than a stride is made here.
 
 // They share the noise's sampler: a pixel shader has only sixteen, and the engine wants many of them.
 TEXTURE2D(_AhoySandTex);    // RG slope, B slope across wind ripples, A tone
 TEXTURE2D(_AhoyTurfTex);    // RG slope, B height, A tone
-TEXTURE2D(_AhoyRockTex);    // RG slope, B height, A tone
 
 TEXTURE2D(_IsleTex); SAMPLER(sampler_IsleTex);            // this island's own: R height, G shade under plants and rocks (GroundLook)
 
@@ -23,8 +23,6 @@ struct AhoyGroundIn
     float dist;
     float per;          // 1 / width of the island's map in metres, or 0 when it has none
 };
-
-float3 AhoyRgb(uint c) { float3 s = float3(c >> 16 & 255, c >> 8 & 255, c & 255) / 255.0; return s * (s * (s * 0.305306011 + 0.682171111) + 0.012522878); }
 
 // Fills albedo, roughness, occlusion and the two normals of s. s.pos and s.geoNormal must be set. nLocal: the finished normal in island space.
 void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
@@ -86,24 +84,17 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
     float rockHeight = 0.5;
     [branch] if (w.z > 0.02)
     {
-        float3 b = pow(abs(n0), 5.0);
-        b /= b.x + b.y + b.z;
-        float3 q = g.local * float3(1.0, 1.75, 1.0) / 6.5;       // broad flat blocks, wider than high
-        float4 rx = SAMPLE_TEXTURE2D(_AhoyRockTex, sampler_AhoyCloudTex, q.zy), ry = SAMPLE_TEXTURE2D(_AhoyRockTex, sampler_AhoyCloudTex, q.xz), rz = SAMPLE_TEXTURE2D(_AhoyRockTex, sampler_AhoyCloudTex, q.xy);
-        float4 r = rx * b.x + ry * b.y + rz * b.z;
-        rockSlope = float3(0, rx.g - 0.5, rx.r - 0.5) * b.x + float3(ry.r - 0.5, 0, ry.g - 0.5) * b.y + float3(rz.r - 0.5, rz.g - 0.5, 0) * b.z;
-        rockHeight = r.b;
-        rocky = smoothstep(0.36, 0.60, w.z + (ragged * 0.7 + (r.b - 0.5) * 0.7) * (1.0 - abs(w.z * 2.0 - 1.0)) * 1.2);
-        // layers, tilted a little, as the ledges are
-        float bed = sin(g.local.y * 2.1 + patchy.x * 2.4 + p.x * 0.10) * 0.5 + 0.5;
-        rockCol = lerp(AhoyRgb(0x544B45), AhoyRgb(0x8D7A67), saturate(bed * 0.65 + r.a * 0.7 - 0.12 + wide.x * 0.5));
-        rockCol *= (0.62 + 0.55 * r.b) * (1.0 + (r.a - 0.5) * 0.5);
+        AhoyStoneAt r = AhoyStone(g.local, n0, 6.5, g.dist);
+        rockSlope = r.slope;
+        rockHeight = r.height;
+        rocky = smoothstep(0.36, 0.60, w.z + (ragged * 0.7 + (r.height - 0.5) * 0.7) * (1.0 - abs(w.z * 2.0 - 1.0)) * 1.2);
+        rockCol = r.colour;
         // moss on what faces up and in the shade, never by the sea
         float facing = n0.y + rockSlope.y * 0.5;
-        float moss = smoothstep(0.42, 0.72, facing + patchy.y * 0.7 + (0.5 - r.b) * 0.35) * smoothstep(1.0, 2.6, level) * 0.85;
+        float moss = smoothstep(0.42, 0.72, facing + patchy.y * 0.7 + (0.5 - r.height) * 0.35) * smoothstep(1.0, 2.6, level) * 0.85;
         rockCol = lerp(rockCol, lerp(AhoyRgb(0x3E5426), AhoyRgb(0x76803A), turf.a) * (0.5 + 0.7 * turf.b), moss);
         // green slime and a dark band where the tide stands
-        rockCol = lerp(rockCol, AhoyRgb(0x34382A) * (0.6 + 0.6 * r.b), smoothstep(0.95, 0.35, level + patchy.x * 0.3) * 0.8);
+        rockCol = lerp(rockCol, AhoyRgb(0x34382A) * (0.6 + 0.6 * r.height), smoothstep(0.95, 0.35, level + patchy.x * 0.3) * 0.8);
         s.rough = lerp(0.80, 0.93, moss);
     }
 
@@ -124,30 +115,34 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
         float2 xz = AhoyToSea(s.pos).xz;
         float3 wash = AhoySwash(xz);
         float still = AhoyWaveHeight(xz, 1.0);
+        // The front of a wave runs smooth and round over the flat facets the ground is made of.
+        float flat = level;
+        [branch] if (g.per > 0.0 && rocky < 0.99)
+            flat = lerp(level, AhoyShoreSoft(TEXTURE2D_ARGS(_IsleTex, sampler_IsleTex), p * g.per + 0.5, 0.9 * g.per) + s.pos.y - g.local.y - _AhoySea.x, 0.85);
         float4 f0 = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, p / 5.2 + 0.13);
-        float uneven = (f0.b - 0.5) * 0.13 + (f0.g - 0.5) * 0.05;
+        float uneven = (SAMPLE_TEXTURE2D_LOD(_AhoyCloudTex, sampler_AhoyCloudTex, p / 21.0 + 0.6, 2.0).r - 0.5) * 0.16 + (f0.g - 0.5) * 0.025;   // long round tongues, not corners
         float reach = still + AHOY_SWASH * wash.x + uneven * (0.35 + wash.x);
         float highest = AHOY_SWASH + uneven * 1.5;                    // where the last strong ones got to
         // Wet as far as they reach, darkest where one has just been; a crust that has half dried above it.
         float open = 1.0 - rocky * 0.35;
-        float damp = smoothstep(0.34, -0.02, level - highest + patchy.x * 0.10);
-        float wet = smoothstep(0.05, -0.05, level - highest);
-        float fresh = wet * smoothstep(0.10, -0.03, level - reach);
+        float damp = smoothstep(0.34, -0.02, flat - highest + patchy.x * 0.10);
+        float wet = smoothstep(0.05, -0.05, flat - highest);
+        float fresh = wet * smoothstep(0.10, -0.03, flat - reach);
         float luma = AhoyLuma(col);
         col = lerp(col, lerp(luma.xxx, col, 1.12) * AhoyRgb(0xDDD0C4), damp * open * 0.85);
         col = lerp(col, lerp(luma.xxx, col, 0.96) * float3(0.34, 0.375, 0.42), wet * open);
         slope *= 1.0 - 0.72 * wet * (1.0 - cover);                    // the wash smooths it
         rough = lerp(rough, 0.46, wet);
-        rough = lerp(lerp(rough, 0.28, fresh), 0.75, smoothstep(0.0, 0.15, still - level));
+        rough = lerp(lerp(rough, 0.28, fresh), 0.75, smoothstep(0.0, 0.15, still - flat));
         // The tide line: what earlier, bigger waves left. A thin broken ribbon of weed and crumbs, and a fainter older one.
-        float l1 = level - highest - 0.10 - patchy.y * 0.16, l2 = level - highest - 0.34 - patchy.x * 0.22;
+        float l1 = flat - highest - 0.10 - patchy.y * 0.16, l2 = flat - highest - 0.34 - patchy.x * 0.22;
         float bits = f0.g * 0.55 + sand.a * 0.45;
         float weed = smoothstep(0.055, 0.0, abs(l1)) * smoothstep(0.42, 0.60, bits + patchy.z * 0.5) + smoothstep(0.045, 0.0, abs(l2)) * smoothstep(0.52, 0.66, bits + wide.y * 0.6) * 0.65;
         col = lerp(col, lerp(AhoyRgb(0x3A2E1C), AhoyRgb(0x5D4A2A), sand.a), saturate(weed) * (1.0 - rocky) * 0.34);
 
         // The sheet of water itself.
-        float deep = reach - level;
-        film = smoothstep(0.0, 0.035, deep) * (1.0 - rocky * 0.6) * (1.0 - smoothstep(0.02, 0.22, still - level));   // under the sea itself the bed does not shine
+        float deep = reach - flat;
+        film = smoothstep(0.0, 0.035, deep) * (1.0 - rocky * 0.6) * (1.0 - smoothstep(0.02, 0.22, still - flat));   // under the sea itself the bed does not shine
         float4 f1 = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 2.7 + float2(_AhoySea.w * 0.03, 0.02 * _AhoySea.w));
         float back = saturate((wash.y - 0.28) / 0.72);
         // a crisp lip while it runs up, that thins and tears as it slides back, and lace behind it
@@ -156,7 +151,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
         float lace = smoothstep(0.80, 0.93, max(f1.r, f1.a) + (1.0 - back) * 0.10) * smoothstep(0.26, 0.03, deep) * step(0.0, deep) * (1.0 - back) * smoothstep(0.35, 0.60, f1.b * 0.5 + f0.b * 0.5);
         // and the thin line each one leaves where it turned
         float turned = still + AHOY_SWASH * wash.z + uneven * 1.35;
-        float mark = smoothstep(0.009, 0.001, abs(level - turned)) * smoothstep(0.0, 0.15, back) * (1.0 - back) * smoothstep(0.42, 0.66, f1.b) * 0.5;
+        float mark = smoothstep(0.009, 0.001, abs(flat - turned)) * smoothstep(0.0, 0.15, back) * (1.0 - back) * smoothstep(0.42, 0.66, f1.b) * 0.5;
         foam = saturate(max(max(lip, lace * 0.75), mark)) * (1.0 - rocky * 0.4);
         // light net on the bed of the shallows
         float under = still - level;

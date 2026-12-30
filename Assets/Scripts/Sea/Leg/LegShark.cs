@@ -32,6 +32,11 @@ namespace Ahoy.AtSea
         public byte Scrapes, Fresh;
         /// How far it is hauled in, once dead, 0 .. 1.
         public float Hauled;
+        /// What came of the last go, and whom or what it was: the captain for KnockedIn, the thing's number for Took, the side for Cracked. Stays until the next go,
+        /// so that no PC can miss it. And how many boards are cracked.
+        public SharkDid Did; public byte Whom, Cracks;
+        /// Between the bump and the end of the bite.
+        public bool Comes => Phase == SharkPhase.Bump || Phase == SharkPhase.Rush || Phase == SharkPhase.Hold;
     }
 
     /// <summary>What outlasts a crossing: it is always the same shark, until it is killed.</summary>
@@ -85,11 +90,23 @@ namespace Ahoy.AtSea
         /// Where its nose is, seen from the raft, this long before the jaws close.
         public static Vector2 Coming(int edge, float before) => Out(edge) * (Half(edge) + RushFrom * Mathf.Clamp01(before / RushSeconds));
 
+        /// Where it is and what it is about between the bump and the bite, reckoned from this PC's own raft and clock.
+        public static void Place(ref SharkState s, float time, Vector2 raft, float heading)
+        {
+            float before = s.BiteAt - time; var at = Coming(s.Edge, before); var d = Chart2.Dir(heading);
+            s.At = raft + d * at.y + new Vector2(d.y, -d.x) * at.x; s.Heading = heading + s.Edge * 90f + 180f; s.Heading -= 360f * (float)System.Math.Floor(s.Heading / 360f); s.Phase = before > RushSeconds ? SharkPhase.Bump : before > 0f ? SharkPhase.Rush : SharkPhase.Hold;
+        }
+
+        /// A blow and the go it was meant for, in the one byte of an ask.
+        public static byte Blow(SharkHit with, int go) => (byte)((int)with | (go & 31) << 3);
+        public static SharkHit BlowWith(byte b) => (SharkHit)Mathf.Min(b & 7, (int)SharkHit.Harpoon);
+        public static int BlowGo(byte b) => b >> 3;
+
         /// Does a blow land? Judged on the PC of whoever strikes. before: seconds until the jaws close, as that PC sees it. looks: which way they face, seen from the raft.
         /// early: how often this captain has struck too soon in this go.
         public static bool Lands(SharkHit with, in SharkState s, float before, Vector2 onRaft, Vector2 looks, int early = 0)
         {
-            if (s.Phase != SharkPhase.Bump && s.Phase != SharkPhase.Rush && s.Phase != SharkPhase.Hold || before > Moment(with, early) || before < 0f) return false;
+            if (!s.Comes || before > Moment(with, early) || before < 0f) return false;
             if (FromEdge(onRaft, s.Edge) > Reach(with)) return false;
             return looks.sqrMagnitude < 1e-4f || Mathf.Abs(Chart2.Turn(Chart2.Heading(looks), s.Edge * 90f)) <= Facing;
         }
@@ -130,7 +147,7 @@ namespace Ahoy.AtSea
         public int Visits { get; private set; }
 
         readonly SharkCaptain[] c = new SharkCaptain[2]; readonly List<SharkLoot> loot = new List<SharkLoot>();
-        Rng r; float now, left, next = float.PositiveInfinity, since, round, side, spin, radius, soaked; int goes, beaten, missed, first; bool struck, cut, wide, pushed;
+        Rng r; float now, left, next = float.PositiveInfinity, since, round, side, spin, radius, soaked, empty = Hop; const float Hop = 1.2f; int goes, beaten, missed, first; bool struck, cut, wide, pushed;
 
         /// life: what it brought along. met: this player has made a crossing before.
         public LegShark(uint seed, SharkLife life)
@@ -160,8 +177,9 @@ namespace Ahoy.AtSea
         public void Step(float time, float dt, Vector2 raft, float heading, bool aground, float beach)
         {
             now = time; if (dt <= 0f) return;
-            bool manned = c[0].Here && c[0].Aboard || c[1].Here && c[1].Aboard; int prey = Swimmer();
-            soaked = prey >= 0 ? soaked + dt : 0f;
+            // A jump on the boards doesn't leave the raft empty, nor does a wave that lifts somebody for a moment make them dry.
+            empty = c[0].Here && c[0].Aboard || c[1].Here && c[1].Aboard ? 0f : empty + dt; bool manned = empty < Hop; int prey = Swimmer();
+            soaked = prey >= 0 ? soaked + dt : Mathf.Max(0f, soaked - 4f * dt);
             if (State.Phase == SharkPhase.None)
             {
                 bool called = soaked > SharkRules.SwimsTooLong && Life.Crossings > 1;
@@ -176,7 +194,7 @@ namespace Ahoy.AtSea
             left -= dt;
             if (State.Phase != SharkPhase.Swimmer && State.Phase != SharkPhase.Leaving)
             {
-                bool mid = State.Phase == SharkPhase.Bump || State.Phase == SharkPhase.Rush || State.Phase == SharkPhase.Hold;
+                bool mid = State.Comes;
                 if (aground || !manned && prey < 0) { Leave(); return; }
                 if (prey >= 0 && !mid) { After(prey); return; }
             }
@@ -195,11 +213,8 @@ namespace Ahoy.AtSea
                     break;
                 case SharkPhase.Bump: case SharkPhase.Rush: case SharkPhase.Hold:
                 {
-                    float before = State.BiteAt - now; var at = SharkRules.Coming(State.Edge, before); var d = Chart2.Dir(heading);
-                    State.At = raft + d * at.y + new Vector2(d.y, -d.x) * at.x; State.Heading = heading + State.Edge * 90f + 180f;
-                    if (before > SharkRules.RushSeconds) break;
-                    State.Phase = before > 0f ? SharkPhase.Rush : SharkPhase.Hold;
-                    if (before <= -SharkRules.HoldSeconds) { missed++; Bite(); Next(false); }
+                    SharkRules.Place(ref State, now, raft, heading);
+                    if (State.BiteAt - now <= -SharkRules.HoldSeconds) { missed++; Bite(); Next(false); }
                     break;
                 }
                 case SharkPhase.Turn:
@@ -232,13 +247,13 @@ namespace Ahoy.AtSea
         {
             // With two captains the second go comes at the other side, so that each has one to hold.
             bool two = c[0].Here && c[0].Aboard && c[1].Here && c[1].Aboard; State.Edge = (byte)(goes == 0 || !two ? r.Range(0, 4) : first + 2 & 3); if (goes == 0) first = State.Edge;
-            goes++; State.Go++; struck = cut = false; State.Phase = SharkPhase.Bump; State.BiteAt = now + SharkRules.Told;
+            goes++; State.Go++; State.Did = SharkDid.None; struck = cut = false; State.Phase = SharkPhase.Bump; State.BiteAt = now + SharkRules.Told;
         }
 
         /// A blow that landed, on the striker's own word. True: it counts, once in a go.
         public bool Struck(SharkHit with, int go)
         {
-            if (go != State.Go) return false; bool swims = State.Phase == SharkPhase.Swimmer, wounds = SharkRules.Wounds(with), here = swims || State.Phase == SharkPhase.Bump || State.Phase == SharkPhase.Rush || State.Phase == SharkPhase.Hold;
+            if ((go & 31) != (State.Go & 31)) return false; bool swims = State.Phase == SharkPhase.Swimmer, wounds = SharkRules.Wounds(with), here = swims || State.Comes;
             // A friend's oar in the same moment doesn't take the wound from whoever has the blade.
             if (here ? struck : !(struck && !cut && wounds && Living && now < State.BiteAt + SharkRules.HoldSeconds)) return false;
             if (!struck) beaten++; struck = true;
@@ -270,13 +285,14 @@ namespace Ahoy.AtSea
         {
             int near = -1; float best = SharkRules.AtTheEdge;
             for (int i = 0; i < 2; i++) { if (!c[i].Here || !c[i].Aboard) continue; float d = SharkRules.FromEdge(c[i].OnRaft, State.Edge); if (d <= best) { best = d; near = i; } }
-            if (near >= 0) { did = SharkDid.KnockedIn; whom = near; return; }
+            if (near >= 0) { Tell(SharkDid.KnockedIn, near); return; }
             int take = -1; float edge = 1.3f; foreach (var l in loot) { if (l.Kept) continue; float d = SharkRules.FromEdge(l.OnRaft, State.Edge); if (d < edge) { edge = d; take = l.Number; } }
-            if (take >= 0) { did = SharkDid.Took; whom = take; return; }
-            if (Cracks < 3) { Cracks++; did = SharkDid.Cracked; whom = State.Edge; }
+            if (take >= 0) { Tell(SharkDid.Took, take); return; }
+            if (Cracks < 3) { State.Cracks = (byte)++Cracks; Tell(SharkDid.Cracked, State.Edge); }
         }
+        void Tell(SharkDid d, int who) { did = State.Did = d; whom = who; State.Whom = (byte)who; }
 
-        void After(int who) { State.Phase = SharkPhase.Swimmer; State.Prey = (byte)(who + 1); State.Go++; struck = cut = false; State.BiteAt = 0f; round = now; left = SharkRules.GivesUp; wide = (State.At - c[who].At).magnitude < SharkRules.FirstFrom; }
+        void After(int who) { State.Phase = SharkPhase.Swimmer; State.Prey = (byte)(who + 1); State.Go++; State.Did = SharkDid.None; struck = cut = false; State.BiteAt = 0f; round = now; left = SharkRules.GivesUp; wide = (State.At - c[who].At).magnitude < SharkRules.FirstFrom; }
 
         void Hunt(int prey, bool manned, bool aground, float dt)
         {
@@ -303,9 +319,9 @@ namespace Ahoy.AtSea
             var d = Chart2.Dir(heading); var by = raft + new Vector2(d.y, -d.x) * (ShipLayout.RaftSize.x * 0.5f + 1.6f); State.At += (by - State.At) * (1f - Mathf.Exp(-0.6f * dt));
             bool a = c[0].Here && c[0].Hauls, b = c[1].Here && c[1].Hauls;
             if (a || b) { State.Hauled += dt / (a && b ? SharkRules.HaulTogether : SharkRules.HaulAlone); left = Mathf.Max(left, 5f); } else left -= dt;
-            if (State.Hauled >= 1f) { did = SharkDid.Hauled; whom = SharkRules.Meals; } else if (left > 0f) return;
+            bool got = State.Hauled >= 1f; if (!got && left > 0f) return;
             // Sunk or eaten. The next one, if there is one, has no marks.
-            byte go = State.Go; State = default; State.Go = go; since = now;
+            byte go = State.Go; State = default; State.Go = go; State.Cracks = (byte)Cracks; since = now; if (got) Tell(SharkDid.Hauled, SharkRules.Meals);
         }
     }
 }

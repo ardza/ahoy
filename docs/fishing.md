@@ -1,6 +1,6 @@
 # Fishing
 
-A plan, not built yet. Every number is a first guess, to be changed after playing it.
+Plan accepted, not built yet. Every number is a first guess, to be changed after playing it.
 
 ## In short
 
@@ -57,18 +57,16 @@ A fish is a thing like any other. You can carry it, stow it, drop it, or eat it 
 | Red snapper | 0.4 | 1.4, in two helpings |
 | Tunny | 0.7, in two helpings | 2.8, in four helpings |
 
-Cooking takes 8 s by the fire with the fish in hand. Fishing gives more than fruit, but costs time and attention.
+The rule is the one in docs/island-life.md under "Raw or cooked": raw works at once and fills you a little, cooked fills you a lot more. Left on the fire too long it burns, and is worth no more than raw. Cooking takes about 8 s on the stones by the fire. Fishing gives more than fruit, but costs time and attention.
 
 ## Where the pole comes from
 
-My choice: you make it on the island from two things.
+You make it on the island from two things.
 
 - **A long branch.** Two or three lie under the trees.
-- **Hooks and line.** A new small thing among the ship's cargo, on deck, that fits in a pocket. If it is left behind, it always washes up on the first island.
+- **Hooks and line.** A new small thing among the ship's cargo, on deck, that fits in a pocket. If it is left behind, it always washes up on the first island. The old hut at the cove may hold a rusty set too (docs/island-life.md).
 
-So a good haul lets you fish as soon as you have a branch, and nobody is ever shut out of fishing. I would not put a finished pole on the ship: making the first one is a good reason to look round the island.
-
-Another way, if fishing should also work on the first crossing: the oar with hooks and line makes a poor pole that only reaches 5 m.
+There is no finished pole on the ship, and the oar doesn't serve as one: the pole should be worth making. So there is no fishing on the first crossing.
 
 With a pole in the hands, holding Use casts and does not raise the spyglass. Putting the pole down gives the glass back.
 
@@ -91,7 +89,7 @@ The shark belongs to docs/shark.md. Fishing only needs two things from it, still
 
 ## What has to be made
 
-Nobody has been asked yet.
+The artist and the animator have been asked. Both come to it after the shark.
 
 | What | Who |
 |---|---|
@@ -115,9 +113,3 @@ It stays behind its own switch until each step is whole.
 - **Whether the fight feels good.** Only playing it can tell.
 - **Whether the shapes can be seen through our water.** I would try this first, because the wait depends on it. If not, rings and shadows on the surface have to do.
 - **Whether 0.7 s for the strike is fair.** It may need to be longer for new players.
-
-## To decide
-
-1. Is the pole made on the island, as above, or should one also be found on the ship?
-2. Should the oar work as a poor pole on the first crossing?
-3. Are three fish enough to begin with?

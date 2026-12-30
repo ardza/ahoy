@@ -45,14 +45,14 @@ The bow goes down, so water arrives **low and forward first, high and aft last**
 
 Wading slows, swimming slows more, and small things begin to float. Nobody is trapped: there are two ways up, and swimming to a hatch always works while there is air.
 
-## What is where: 26 things, all aboard every run
+## What is where: 27 things, all aboard every run
 
 Best things low, so going below early is a gamble worth taking. Things on top can wait.
 
 | Place | Items |
 |---|---|
 | Berth | concertina, blanket, hats, docbag |
-| Hold | lantern, sailcloth, barrel, saw |
+| Hold | lantern, sailcloth, barrel, saw, shovel |
 | Store | hammer, keg, tar, bell |
 | Galley | water, hardtack, limes, pot, rum, spoon |
 | Deck | rope, oar, harpoon |
@@ -61,7 +61,7 @@ Best things low, so going below early is a gamble worth taking. Things on top ca
 
 New ids beyond the 22: `blanket` (S), `rum` (S), `tar` (tar bucket, S), `barrel` (empty barrel, B). Places shuffle within a zone, and about a quarter of the items may swap to a neighbouring zone so runs differ.
 
-Haul targets out of 26: newcomer 5-8, strong player 11-14, perfect machine play never everything.
+Haul targets out of 27: newcomer 5-8, strong player 11-14, perfect machine play never everything.
 
 ## Above deck: a real ship, not just a deck
 

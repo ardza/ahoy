@@ -15,20 +15,22 @@ namespace Ahoy.AtSea
         readonly LegSea sea; readonly int spot; readonly Vector3[] at = new Vector3[Hang.Length]; readonly GameObject[] shown = new GameObject[Hang.Length];
         /// Seconds since this captain asked for it, or -1; and how long the friend's hand still needs to get to it.
         readonly float[] asked = new float[Hang.Length], lingers = new float[Hang.Length];
+        /// How far a new one has grown: 1 is ripe.
+        readonly float[] grown = new float[Hang.Length]; const float GrowSeconds = 30f;
         byte was; bool up; readonly float yaw, size;
 
         public LegFruit(LegSea s, int n)
         {
             sea = s; spot = n; was = s.State.Spots[n]; var place = s.Plan.Shape.Spots[s.Plan.Spots[n]].At; var bush = new IslandProp { At = place, Scale = 1f }; float near = 4f;
             foreach (var p in s.Plan.Shape.Props) if (p.Name == "isle_fruit_bush") { float d = new Vector2(p.At.x - place.x, p.At.z - place.z).magnitude; if (d < near) { near = d; bush = p; } }
-            for (int i = 0; i < at.Length; i++) asked[i] = -1f;
+            for (int i = 0; i < at.Length; i++) { asked[i] = -1f; grown[i] = 1f; }
             for (int i = 0; i < at.Length; i++) at[i] = s.Island.transform.TransformPoint(bush.At + Quaternion.Euler(0f, bush.Yaw, 0f) * (Hang[i] + Lean(Hang[i]) * new Vector3(0f, -EatPose.Middle, 0f)) * bush.Scale);
             yaw = bush.Yaw; size = bush.Scale;
             s.Thing("Eat fruit", () => at[Mathf.Max(0, Nearest())], 1.25f, p => Nearest() >= 0 && Captain.CanEat && !p.InWater, p => Pick());
         }
 
         bool Left(int i) => (sea.State.Spots[spot] >> i & 1) != 0;
-        bool Hangs(int i) => Left(i) && asked[i] < 0f;
+        bool Hangs(int i) => Left(i) && asked[i] < 0f && grown[i] >= 1f;
 
         /// The one nearest the captain's hand, or -1.
         int Nearest()
@@ -58,6 +60,8 @@ namespace Ahoy.AtSea
             {
                 // The friend took this one: it goes as their hand gets to it.
                 if ((was >> i & 1) != 0 && !Left(i) && asked[i] < 0f) { lingers[i] = LetGo; sea.PickedAt = at[i]; }
+                if ((was >> i & 1) == 0 && Left(i)) grown[i] = 0.05f;
+                if (grown[i] < 1f) { grown[i] = Mathf.Min(1f, grown[i] + dt / GrowSeconds); shown[i].transform.localScale = Vector3.one * (size * grown[i]); }
                 lingers[i] -= dt; bool hangs = Left(i) || lingers[i] > 0f;
                 if (asked[i] >= 0f)
                 {

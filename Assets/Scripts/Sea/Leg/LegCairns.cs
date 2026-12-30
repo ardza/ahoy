@@ -37,14 +37,14 @@ namespace Ahoy.AtSea
         {
             foreach (var o in s.Spots) if (o.Kind == SpotKind.View) hill = o.At + Vector3.up * Eye;
             var r = new Rng(Hash.Mix(seed, 0xCA124u));
-            foreach (var o in s.Props) if (Mathf.Abs(o.At.x * s.Side - IslandShape.Meadow.x) < IslandShape.MeadowHalf.x + 2f && Mathf.Abs(o.At.z - IslandShape.Meadow.y) < IslandShape.MeadowHalf.y + 2f) solid.Add(new Vector2(o.At.x, o.At.z));
+            foreach (var o in s.Props) if (Mathf.Abs(o.At.x - s.MeadowAt.x) < IslandShape.MeadowHalf.x + 2f && Mathf.Abs(o.At.z - s.MeadowAt.y) < IslandShape.MeadowHalf.y + 2f) solid.Add(new Vector2(o.At.x, o.At.z));
 
             // Scattered evenly: of several throws the one furthest from the others. The first is the right one, so it has room for its lines.
             var at = new List<Vector2>(); float most = float.MinValue; var mid = new Vector2(); var way = new float[Lines]; var turn = new float[Lines];
-            for (int go = 0; go < 90; go++)
+            for (int go = 0; go < 90 || most < 36f && go < 400; go++) // 36: every line has its six stones
             {
                 yield return false;
-                var p = new Vector2(r.Range(-9f, 9f), r.Range(-5.4f, 5.4f)); float start = r.Range(86f, 94f); var c = InMeadow(p); if (!Good(c, 0.6f)) continue;
+                var p = new Vector2(r.Range(-9f, 9f), r.Range(-6f, 6f)); float start = r.Range(86f, 94f); var c = InMeadow(p); if (Inside(c) > Deepest || !Good(c, 0.6f)) continue; // never the one furthest in: that would tell
                 float good = 0f, least = float.MaxValue; for (int l = 0; l < Lines; l++) { turn[l] = start + (l - 1) * 45f + r.Range(-3f, 3f); // mostly along the meadow, where there is length for them
                     int n = 0; for (int side = -1; side <= 1; side += 2) n += Along(c, turn[l] + (side < 0 ? 180f : 0f), l); good += n; least = Mathf.Min(least, n); }
                 // Any place where they fit, not the best one: that would be the middle.
@@ -59,7 +59,8 @@ namespace Ahoy.AtSea
                 for (int go = 0; go < 220; go++)
                 {
                     if (go % 12 == 0) yield return false;
-                    var p = InMeadow(new Vector2(r.Range(-10.4f, 10.4f), r.Range(-6.4f, 6.4f))); if (!Good(p, 0.6f)) continue;
+                    // The first few go further in than the right one can.
+                    float wide = k <= Central ? 7f : 10.4f, deep = k <= Central ? 3f : 6.4f; var p = InMeadow(new Vector2(r.Range(-wide, wide), r.Range(-deep, deep))); if (!Good(p, 0.6f)) continue;
                     float d = float.MaxValue; foreach (var o in at) d = Mathf.Min(d, Chart2.Dist(o, p)); d = Mathf.Min(d, Apart + r.Range(0f, 0.8f)); if (d > far && Spares(p, left)) { far = d; best = p; }
                 }
                 at.Add(best);
@@ -74,8 +75,8 @@ namespace Ahoy.AtSea
             // Odd stones beside the cairns, or the right one could be told by the bare ground round it. It comes last, and gets as many as some other has.
             for (int k = 0; k < at.Count; k++)
             {
-                yield return false; int i = k < at.Count - 1 ? k < Right ? k : k + 1 : Right; bool last = i == Right; int by = About(at[i], last ? Round : Beside), want = r.Range(0f, 1f) < 0.3f ? 2 : 1;
-                if (last) { int o = r.Range(0, at.Count - 1); want = Mathf.Clamp(About(at[o < Right ? o : o + 1], Round), 1, 5); }
+                yield return false; int i = k < at.Count - 1 ? k < Right ? k : k + 1 : Right; bool last = i == Right; int by = About(at[i], Beside), want = r.Range(0f, 1f) < 0.3f ? 2 : 1;
+                if (last) { int o = r.Range(0, at.Count - 1); want = Mathf.Clamp(About(at[o < Right ? o : o + 1], Round), 1, 5); if (by > 0) by = About(at[i], Round); }
                 for (int go = 0; go < 90 && by < want; go++) { var p = at[i] + Chart2.Dir(r.Range(0f, 360f)) * r.Range(Near + 0.1f, by == 0 || !last ? Beside : Round - 0.3f); if (!Odd(p, mid, at)) continue; Stones.Add(On(p, 0f, 1f)); LineOf.Add(-1); by++; }
             }
             for (int i = 0; i < Stones.Count; i++) { var t = Stones[i]; t.Yaw = r.Range(0f, 360f); t.Scale = r.Range(0.9f, 1.12f); Stones[i] = t; }
@@ -110,6 +111,9 @@ namespace Ahoy.AtSea
             foreach (float w in Runs) { var d = Chart2.Dir(w); if (Mathf.Abs((p.x - mid.x) * d.y - (p.y - mid.y) * d.x) < 0.7f) return false; }
             return true;
         }
+        /// How far in from the edge of the meadow.
+        float Inside(Vector2 p) => Mathf.Min(IslandShape.MeadowHalf.x - Mathf.Abs(p.x - s.MeadowAt.x), IslandShape.MeadowHalf.y - Mathf.Abs(p.y - s.MeadowAt.y));
+        const float Deepest = 4.2f; const int Central = 3;
         const float Beside = 3f, Round = 5f;
         int About(Vector2 p, float round) { int n = 0; foreach (var t in Stones) if (Chart2.Dist(new Vector2(t.At.x, t.At.z), p) < round) n++; return n; }
 
@@ -121,8 +125,8 @@ namespace Ahoy.AtSea
         }
         const int Fewest = 5;
 
-        Vector2 InMeadow(Vector2 p) => new Vector2((IslandShape.Meadow.x + p.x) * s.Side, IslandShape.Meadow.y + p.y);
-        bool Within(Vector2 p) => Mathf.Abs(p.x * s.Side - IslandShape.Meadow.x) <= IslandShape.MeadowHalf.x && Mathf.Abs(p.y - IslandShape.Meadow.y) <= IslandShape.MeadowHalf.y;
+        Vector2 InMeadow(Vector2 p) => new Vector2(s.MeadowAt.x + p.x * s.Side, s.MeadowAt.y + p.y);
+        bool Within(Vector2 p) => Mathf.Abs(p.x - s.MeadowAt.x) <= IslandShape.MeadowHalf.x && Mathf.Abs(p.y - s.MeadowAt.y) <= IslandShape.MeadowHalf.y;
         Thing On(Vector2 p, float yaw, float scale) => new Thing { At = new Vector3(p.x, s.Height(p.x, p.y), p.y), Yaw = yaw, Scale = scale };
 
         /// Level meadow, off the path, clear of what grows there.

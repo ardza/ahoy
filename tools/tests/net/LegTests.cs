@@ -10,11 +10,11 @@ static partial class NetTests
     static object Some(Type t, System.Random r, string name)
     {
         if (t == typeof(float)) return (float)r.NextDouble(); if (t == typeof(bool)) return true; if (t == typeof(uint)) return (uint)r.Next(1, int.MaxValue); if (t == typeof(sbyte)) return (sbyte)1;
-        if (t == typeof(byte)) return (byte)(name == "By" ? 1 : r.Next(1, 4)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
+        if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : r.Next(1, 4)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
         if (t.IsEnum) return Enum.ToObject(t, Convert.ToInt32(Enum.GetValues(t).GetValue(Enum.GetValues(t).Length - 1)));
         object o = Activator.CreateInstance(t); foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.Instance)) f.SetValue(o, Some(f.FieldType, r, f.Name)); return o;
     }
-    static bool Alike(object a, object b) => a is float x && b is float y ? Math.Abs(x - y) < 0.011f : a is Vector2 p && b is Vector2 q ? (p - q).magnitude < 0.01f : a.Equals(b);
+    static bool Alike(object a, object b) => a is float x && b is float y ? Math.Abs(x - y) < 0.011f : a is Vector2 p && b is Vector2 q ? (p - q).magnitude < 0.01f : a is SharkState ? Differs(a, b) == null : a.Equals(b);
     static string Differs(object a, object b)
     {
         foreach (var f in a.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))

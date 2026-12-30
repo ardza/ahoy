@@ -143,7 +143,7 @@ static partial class Program
                 }
             }
         }
-        Rest();
+        Rest(); Left();
         far.Sort(); mouth.Sort(); Console.WriteLine($"fruit: the wrist comes within {far[far.Count / 2]:0.00} m of it, at worst {longest:0.00}; within {mouth[mouth.Count / 2]:0.00} m of the mouth, at worst {mouth[^1]:0.00}; {walks} of {far.Count} were on the far side");
     }
 
@@ -159,6 +159,18 @@ static partial class Program
             var item = ItemSpawner.Live.First(x => x != null && x.Def.Id == id).transform.position; var stand = item + (Boat.position - item).normalized * 0.6f; stand.y = Boat.position.y + 0.05f; Me.Teleport(stand, 0f); Look(what, item); Have(what, act, () => act == BodyAct.Eat ? Sea.State.Food : Sea.State.Water, act == BodyAct.Eat);
         }
         body.Water = 0.3f; var sp = Sea.Island.transform.TransformPoint(Sea.Plan.Shape.Spots.First(x => x.Kind == SpotKind.Spring).At); var by = sp + new Vector3(1.4f, 0f, 0f); by.y = Ground.At(by.x, by.z, out _) + 0.05f; Me.Teleport(by, 0f); Look("Drink", sp); Have("Drink", BodyAct.Drink, () => Sea.State.Water, false);
+    }
+
+    /// The thing left behind, pulled in from the water: from then on it is that thing itself, once, and can be taken off the raft.
+    static void Left()
+    {
+        for (uint s = 1; s <= 6; s++)
+        {
+            Dt = 1 / 60f; SetOut(s * 51u, false, new string[0]); int n = Sea.State.Pieces[1].Kind - LegPlan.FirstItem; if (!Check(n >= 0, "something was left behind")) continue; string who = $"seed {s}, {ItemCatalog.All[n].Id}";
+            Check(!ItemSpawner.Live.Any(i => i != null && i.Number == n && i.gameObject.activeInHierarchy), who + ": it is about already"); Sea.Leg.Voyage.PutLeg(Sea.Plan.PieceAt(1, Sea.State.Time) + new Vector2(2.5f, 0f), Sea.State.Heading); Frame(false, default); Sea.Ask(LegDeed.Reach, 1); for (int i = 0; i < 240; i++) Frame(false, default);
+            var it = ItemSpawner.Live.Where(i => i != null && i.Number == n).ToList(); Check(it.Count == 1 && it[0].Aboard && it[0].gameObject.activeInHierarchy, $"{who}: {it.Count} of it aboard"); Check(!UnityEngine.Object.FindObjectsByType<ItemObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Any(i => i.Def.Id == ItemCatalog.All[n].Id && i.Number != n && i.gameObject.activeInHierarchy), who + ": its picture is still there"); if (it.Count != 1) continue;
+            Check(Links.Raft.Cargo.Count(d => d.Id == it[0].Def.Id) == 1, who + ": once in the cargo"); for (int i = 0; i < 20; i++) Frame(false, default); var hands = (CaptainHands)typeof(Captain).GetField("_hands", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Me); Me.Teleport(Boat.TransformPoint(new Vector3(0.9f, 0.03f, 0f)), 0f); Frame(false, default); Check(hands.Take(it[0]) && Links.Player.Held.Any(d => d.Id == it[0].Def.Id), who + ": taken in hand"); for (int i = 0; i < 20; i++) Frame(false, default); Check(!it[0].Aboard, who + ": off the raft");
+        }
     }
 
     /// Looks at the island and holds Grab, and nothing else, until she grounds.

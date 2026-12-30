@@ -513,12 +513,19 @@ def crate():
 
 
 def shovel():
+    """As the model is: honey shaft and crosspiece, the ship's teal band, a dark blade with one corner turned up and sand dried on it."""
     s = Sheet(); p = lambda q: turn((np.asarray(q, float) - 50) * .9 + 50, 40, 50, 50)
-    s.add(p(rrect(46.4, 0, 7.2, 62, 3)), '#b9803f', bevel=3.4, grain=130, gloss=.3)
-    s.add(p(rrect(36, -9, 28, 9, 4)), '#8a4f28', bevel=4, gloss=.3, grain=40)
-    s.add(p(smooth([(35, 58, 1), (65, 58, 1), (67, 80), (61, 97), (50, 108, 1), (39, 97), (33, 80)])), '#8b939b', bevel=5, gloss=.7, metal=True)
-    s.add(p(rrect(45, 50, 10, 24, 3.5)), '#666d75', bevel=3, gloss=.6, metal=True)
-    for y in (55, 66): s.add(p(ell(50, y, 1.6, 1.6)), '#c9ced3', bevel=1, cast=.2)
+    s.add(p(rrect(46.2, -4, 7.6, 66, 3)), '#c98d4c', bevel=3.4, grain=130, gloss=.3)
+    s.add(p(rrect(37, -10, 26, 8.6, 4.2)), '#c98d4c', bevel=4, gloss=.3, grain=40)
+    s.add(p(rrect(44.6, -2.4, 10.8, 6.4, 2)), '#3b3f4d', bevel=2.4, gloss=.5, metal=True)
+    s.add(p(rrect(45, 28, 10, 7.4, 1.8)), '#1a8d9a', bevel=2, gloss=.3)
+    blade = [(34, 71, 1), (66, 71, 1), (67.6, 88), (65.5, 98), (57, 107), (46, 108.5), (36, 103), (32.4, 88)]
+    s.add(p(smooth(blade)), '#6c7079', bevel=5, gloss=.6, metal=True)
+    s.add(p(smooth([(36.4, 97), (43, 100.5), (48, 98.6), (53, 102), (57.4, 98), (61, 91.5), (64.6, 90), (64.3, 97), (56.6, 105.4), (46.4, 106.8), (38, 102.6)])), '#d8ab66', bevel=1.6, gloss=.05, grain=30, cast=.15)
+    s.add(p(smooth([(57.4, 105.6, 1), (59.4, 98.6), (66.6, 94.4, 1), (67.4, 99.6), (62.8, 105)])), '#a9adb4', bevel=2.4, gloss=.7, metal=True)
+    s.add(p([(44.4, 53), (55.6, 53), (55.6, 72), (51.8, 91), (48.2, 91), (44.4, 72)]), '#3b3f4d', bevel=3, gloss=.55, metal=True)
+    for x in (33.6, 57): s.add(p(rrect(x, 67.6, 9.4, 5, 1.6)), '#3b3f4d', bevel=1.8, gloss=.5, metal=True)
+    for y in (57.5, 65): s.add(p(ell(50, y, 1.7, 1.7)), '#e0a83a', bevel=1, cast=.2)
     return s
 
 

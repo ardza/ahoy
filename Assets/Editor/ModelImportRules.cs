@@ -18,7 +18,7 @@ namespace Ahoy.EditorTools
         static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit", "work" };
 
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
         public override int GetPostprocessOrder() => 100;   // after URP's own material setup
 
         bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);
@@ -115,6 +115,7 @@ namespace Ahoy.EditorTools
                 material.SetFloat("_Through", 0.75f);
                 material.SetFloat("_Rim", 0.3f);
             }
+            else if (file.StartsWith("isle_boulder", StringComparison.OrdinalIgnoreCase) || file.StartsWith("isle_ledge", StringComparison.OrdinalIgnoreCase) || file.StartsWith("isle_stones", StringComparison.OrdinalIgnoreCase)) material.SetFloat("_Stone", 1f);
             else if (kind.Contains("sail") || kind.Contains("cloth") || kind.Contains("flag") || kind.Contains("map") || kind.Contains("blanket"))
             {
                 material.SetFloat("_Cloth", 0.7f);

@@ -126,6 +126,14 @@ namespace Ahoy
             return !Ducking;
         }
 
+        /// Off the raft whatever they hold on to, at this speed. They can't get up again for so many seconds.
+        public void ThrownOff(Vector3 velocity, float seconds)
+        {
+            if (Hauling) FinishHaul();
+            OnRaft = _raftHeld = Grounded = _rail = Ducking = false; _ride = null; _offRaft = 0.9f; _noGround = 0.2f; _buffer = _coyote = 0f;
+            Velocity = velocity; _stumble = _stumbleLength = seconds;
+        }
+
         void ClearNews() { JustJumped = JustHauled = false; JustLanded = JustSplashed = JustHitWall = 0f; }
 
         // ------------------------------------------------------------------ tick

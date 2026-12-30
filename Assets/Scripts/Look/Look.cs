@@ -92,7 +92,7 @@ namespace Ahoy
             if (_dressed != null) LookSettings.Dress(_dressed);
         }
 
-        void Clear() { _globals.Clear(); _weather.Clear(); _lamps.Clear(); Fx.Clear(); }
+        void Clear() { _globals.Clear(); _weather.Clear(); _lamps.Clear(); Fx.Clear(); SharkWater.Forget(); }
 
         void OnHazard(Hazard h) { _globals.OnHazard(h); _lamps.OnHazard(h); _weather.OnHazard(h); }
 
@@ -133,6 +133,7 @@ namespace Ahoy
             _weather.TickLightning(dt);
             _globals.Tick(dt, cam, _lamps, _weather);
             _sky.Tick(_globals);
+            SharkWater.Tick(dt);
             _sea.Tick(cam);
             _weather.Tick(dt, cam, _globals);
             _post.Tick(dt, cam, _globals);

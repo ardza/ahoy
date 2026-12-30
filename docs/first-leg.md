@@ -41,7 +41,7 @@ Left out on purpose, for later: sharks, storms, night, diving, the boar, raft da
 - **Pulling in:** near something afloat, the ordinary Grab prompt. An oar reaches further, a rope further still.
 - **Falling in** costs nothing but a wet captain: swim back and climb on, as at the ship. The raft can never be lost.
 - Hunger and thirst move slowly and show only as a small sign when they start to matter. Eating and drinking are the ordinary Grab on the cargo.
-- The crew sit where they sat, and stay with the raft. Except Oda, once `LegMore.Crew` is switched on: see `docs/crew.md`, Oda ashore.
+- The crew sit where they sat, and stay with the raft. Except Oda, who gets off and helps: see `docs/crew.md`, Oda ashore.
 
 ## Rules for the code
 

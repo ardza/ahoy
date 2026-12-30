@@ -33,6 +33,8 @@ namespace Ahoy
             _sail = at; _sailYaw = yaw; _sailGround = ground; Beached = aground;
             if (cut) { CastOff = ComeCloser = false; _bob = _bobV = _riseV = _dipV = 0f; _slopeV = Vector2.zero; _settled = aground ? 1f : 0f; Deck.Cut(); RideSea(0f, true); }
         }
+        /// Something hit her from below: she jumps, and heels over towards that side. x to starboard, y to the bow.
+        internal void Knock(Vector2 towards) { _bobV += 0.9f; _slopeV -= towards * 1.1f; }
         /// Resting on the bottom.
         public bool Beached { get; private set; }
         Vector3 _sail; float _sailYaw, _sailGround, _settled;

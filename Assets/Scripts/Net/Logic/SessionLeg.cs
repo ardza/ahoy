@@ -145,7 +145,7 @@ namespace Ahoy.Net
 
         const int Kept = 128;
         const double Grain = 0.015, Furthest = 1.5;
-        const float Ease = 7f, TooFar = 8f, SlowEase = 0.1f;
+        const float Ease = 7f, TooFar = 8f, SlowEase = 0.1f, SharkCatchesUp = 14f; // m/s, half as fast again as it ever swims
 
         readonly Doing[] _did = new Doing[Kept]; int _count;
         LegState _told = LegState.New(), _now = LegState.New();
@@ -155,6 +155,7 @@ namespace Ahoy.Net
         Vector2 _off, _offSpeed; float _turnOff, _turnSpeed, _hatch;
         readonly LegCrab[] _crabs = new LegCrab[LegState.CrabCount];
         readonly LegMate[] _crew = new LegMate[LegState.CrewCount];
+        Vector2 _sharkAt; float _sharkHeading; bool _shark;
 
         /// There is something to show.
         public bool Any { get; private set; }
@@ -228,6 +229,11 @@ namespace Ahoy.Net
                 ref var c = ref _crew[i]; var to = _now.Crew[i]; bool jump = c.Phase == AshorePhase.Seated || (to.At - c.At).sqrMagnitude > 9f; float by = jump ? 1f : k;
                 var at = c.At + (to.At - c.At) * by; float heading = Pack.Wrap(c.Heading + Pack.Between(c.Heading, to.Heading) * by, 360f); c = to; c.At = at; c.Heading = heading; _now.Crew[i] = c;
             }
+            // Coming at the raft it is reckoned from the raft as it is shown here and from the moment of the bite, so nothing need be waited for.
+            ref var h = ref _now.Shark; if (h.Phase == SharkPhase.None) { _shark = false; return; }
+            if (h.Comes) SharkRules.Place(ref h, _now.Time, _now.At, _now.Heading);
+            else if (_shark && (h.At - _sharkAt).sqrMagnitude < 100f) { h.At = _sharkAt + Vector2.ClampMagnitude((h.At - _sharkAt) * k, SharkCatchesUp * dt); h.Heading = Pack.Wrap(_sharkHeading + Pack.Between(_sharkHeading, h.Heading) * k, 360f); }
+            _sharkAt = h.At; _sharkHeading = h.Heading; _shark = true;
         }
     }
 
@@ -236,8 +242,8 @@ namespace Ahoy.Net
     {
         /// Further than anyone paddles.
         const float FarOff = 20000f;
-        public const LegDeed LastDeed = LegDeed.UseHeld;
-        const int LastHold = (int)LegHold.Heave, AllMore = 63, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.Swimming;
+        public const LegDeed LastDeed = LegDeed.Bitten;
+        const int LastHold = (int)LegHold.Haul, AllMore = 127, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)
         {
@@ -265,6 +271,8 @@ namespace Ahoy.Net
             for (int i = 0; i < LegState.CairnCount; i++) w.Byte(s.Cairns[i]);
             for (int i = 0; i < LegState.CrabCount; i++) { var c = s.Crabs[i]; w.Byte((byte)c.Phase); w.Byte(c.Carries); w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); }
             for (int i = 0; i < LegState.CrewCount; i++) { var c = s.Crew[i]; w.Byte((byte)((int)c.Phase | c.With << 4)); if (c.Phase == AshorePhase.Seated) continue; w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); w.Real(c.Speed); }
+            var h = s.Shark; w.Byte((byte)((int)h.Phase | h.Edge << 4 | h.Prey << 6)); w.Byte((byte)(h.Wounds | h.Cracks << 2 | (int)h.Did << 4)); w.Byte(h.Whom); w.Byte(h.Scrapes); w.Byte(h.Fresh); w.Byte(h.Go);
+            if (h.Phase != SharkPhase.None) { w.Real(h.At.x); w.Real(h.At.y); w.Turn(h.Heading); w.Real(h.BiteAt); w.Fine(h.Hauled); }
         }
 
         /// Into one made with New. Keep it only if the reader says all was well.
@@ -289,6 +297,9 @@ namespace Ahoy.Net
                 int b = r.Byte(), what = b & 15, with = b >> 4; if (what > LastAshore || with > 3) { r.Fail(); s.Crew[i] = default; continue; }
                 s.Crew[i] = what == 0 ? default : new LegMate { Phase = (AshorePhase)what, With = (byte)with, At = new Vector2(r.Real(FarOff), r.Real(FarOff)), Heading = r.Turn(), Speed = r.Real(50f) };
             }
+            int p1 = r.Byte(), p2 = r.Byte(); if ((p1 & 15) > LastShark || p1 >> 6 > 2 || p2 >> 4 > LastDid) r.Fail();
+            s.Shark = new SharkState { Phase = (SharkPhase)(p1 & 15), Edge = (byte)(p1 >> 4 & 3), Prey = (byte)(p1 >> 6), Wounds = (byte)(p2 & 3), Cracks = (byte)(p2 >> 2 & 3), Did = (SharkDid)(p2 >> 4), Whom = r.Byte(), Scrapes = r.Byte((1 << SharkRules.MostScrapes) - 1), Fresh = r.Byte(), Go = r.Byte() };
+            if (s.Shark.Phase != SharkPhase.None) { s.Shark.At = new Vector2(r.Real(FarOff), r.Real(FarOff)); s.Shark.Heading = r.Turn(); s.Shark.BiteAt = r.Real(1e7f); s.Shark.Hauled = r.Fine(); }
         }
     }
 }

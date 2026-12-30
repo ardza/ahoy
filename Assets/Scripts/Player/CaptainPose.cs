@@ -17,6 +17,8 @@ namespace Ahoy
         /// How long a stumble lasts, to fit the clip to it.
         public float ActLength;
         public bool TwoHanded, Aiming;
+        /// Hurt. Standing and running are done with a limp.
+        public bool Limps;
         /// Holding on to the friend who sits on their shoulders. TwoHanded is set as well.
         public bool Lifting;
         /// Running phase 0..1; the feet land at 0 and 0.5.

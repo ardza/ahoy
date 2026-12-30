@@ -78,6 +78,8 @@ static partial class Program
         CargoButton();
         Stores();
         Filling();
+        Striking();
+        Blow();
         Using.Enabled = false; Dt = 1 / 60f;
 
         void Get(string id) { Thing(id); Using.Cargo = true; Check(Me.TakeFromRaft(Thing(id)), id + " comes off the raft"); Using.Cargo = false; Rest(3); Check(InHands(id), id + " is in hand"); }
@@ -127,5 +129,55 @@ static partial class Program
         Aboard(4, "water", "keg"); var v = Sea.Leg.Voyage; int n = -1; for (int i = 0; i < Sea.State.SpotCount; i++) if (Sea.Plan.Shape.Spots[Sea.Plan.Spots[i]].Kind == SpotKind.Spring) n = i; if (!Check(n >= 0, "there is a spring")) return;
         Using.Cargo = true; Check(Me.TakeFromRaft(Thing("water")), "the cask in the arms"); Using.Cargo = false; Rest(3); LegAsk Fill() => new LegAsk { Deed = LegDeed.Spot, Which = (byte)(n | 1 << 4) };
         Check(!Sea.Leg.Do(Fill(), 0), "a full cask is not filled"); for (int i = 0; i < 8; i++) { Body.Water = 0.5f; Tap(); Rest(120); } Check(Sea.State.Left("water") == 0, "emptied"); Body.Water = 0.5f; Check(Sea.Leg.Do(Fill(), 0), "filled at the spring"); Rest(90); Check(Sea.State.Left("water") == 8, $"eight again, {Sea.State.Left("water")}"); Check(Body.Water < 0.51f, "and nobody has drunk");
+    }
+
+    /// Striking by the real button: once for each press, with the right thing, and nothing else of Use gets lost by it.
+    static void Striking()
+    {
+        var blows = new System.Collections.Generic.List<string>(); bool threat = false, hits = false; float pressed = 0f, clock = 0f, late = 0f;
+        void Step(bool use) { if (use && !_useWas) pressed = clock; Press(use); clock += Dt; } void Hit() { Step(true); Step(true); Step(false); }  void For(float s) { for (float t = 0f; t < s; t += Dt) Step(false); }
+        foreach (float dt in new[] { 1 / 60f, 1 / 30f, 1 / 144f })
+        {
+            Dt = dt; string at = $"{1 / dt:0}/s: "; Aboard(4, "cutlass", "harpoon", "oar", "shovel", "lantern", "spyglass", "hammer", "hardtack"); Stand(0f, 0.2f, 0f);
+            Swing.Threat = () => threat; Swing.Struck = (i, from, way) => { blows.Add(i == null ? "boot" : i.Def.Id); late = clock - pressed; Check((from - Me.transform.position).magnitude < 0.01f && Flat(way) > 0.99f, at + "from where they stand"); return hits; };
+            void Take(string id) { while (CaptainHands.Own.Active != null) { Drop(); Rest(25); } Get(id); Rest(20); blows.Clear(); threat = hits = false; }
+            void Get(string id) { Using.Cargo = true; Check(Me.TakeFromRaft(Thing(id)), at + id + " in hand"); Using.Cargo = false; }
+
+            Swing.Enabled = false; Take("cutlass"); threat = true; Hit(); For(0.6f); Check(blows.Count == 0 && Me.UseWords == "", at + "switched off, nothing"); Swing.Enabled = true;
+            foreach (var id in new[] { "cutlass", "harpoon", "oar", "shovel" })
+            {
+                Take(id); Rest(2); Check(Me.UseWords == "Swing", $"{at}{id}: the prompt is {Me.UseWords}"); Hit(); Check(Me.Act == BodyAct.Strike, at + id + ": seen striking"); For(0.6f);
+                Check(blows.Count == 1 && blows[0] == id, $"{at}{id}: one blow, {string.Join(" ", blows)}"); Check(late > 0.14f && late < 0.15f + dt * 1.6f, $"{at}{id}: lands {late:0.000} s after the press"); Check(Me.Act == BodyAct.Move && InHands(id), at + id + ": and is still in hand");
+            }
+            Take("hammer"); Hit(); For(0.6f); Check(blows.Count == 0, at + "a hammer doesn't swing at nothing"); threat = true; Hit(); For(0.6f); Check(blows.Count == 1 && blows[0] == "hammer", at + "but does when there is something to hit");
+            Take("harpoon"); threat = true; Hit(); For(1.4f); Hit(); For(0.4f); Check(blows.Count == 1, at + "a harpoon that missed isn't ready again yet"); For(0.3f); Hit(); For(0.6f); Check(blows.Count == 2, at + "and then it is"); hits = true; For(1.8f); Hit(); For(0.5f); Hit(); For(0.5f); Check(blows.Count == 4, $"{at}one that hit is ready at once, {blows.Count}");
+            while (CaptainHands.Own.Active != null) { Drop(); Rest(25); } blows.Clear(); Hit(); For(0.6f); Check(blows.Count == 1 && blows[0] == "boot", at + "empty hands: a boot"); threat = false; Hit(); For(0.6f); Check(blows.Count == 1, at + "and no kicking at nothing");
+
+            // Cutlass and lantern: the newer one answers, and when something comes it is the blade.
+            Take("cutlass"); Get("lantern"); Rest(20); var lamp = Thing("lantern"); bool lit = lamp.Lit; Hit(); For(0.6f); Check(blows.Count == 0 && lamp.Lit != lit, at + "the lantern in hand is the lantern"); threat = true; lit = lamp.Lit; Hit(); For(0.6f); Check(blows.Count == 1 && blows[0] == "cutlass" && lamp.Lit == lit, at + "when something comes it is the blade");
+            // Food in hand when it comes; and mid-bite.
+            Take("hardtack"); Body.Food = 0.3f; Rest(2); Tap(); Check(Captain.Eating, at + "eating"); threat = true; Hit(); For(0.6f); Check(blows.Count == 1 && !Captain.Eating, at + "a meal doesn't stand in the way");
+            // The spyglass comes down for it.
+            Take("spyglass"); for (float t = 0f; t < 0.6f; t += dt) Step(true); Check(Me.GlassUp, at + "looking"); threat = true; Step(true); Step(true); Step(false); For(0.5f); Check(!Me.GlassUp && blows.Count == 0, at + "the glass comes down, and that is no blow"); Hit(); For(0.6f); Check(blows.Count == 1, at + "the next press is");
+            // Dropped in the middle of it, and the menu in the middle of it.
+            Take("cutlass"); Step(true); Drop(); For(0.5f); Check(blows.Count == 0 || blows[0] == "cutlass", at + "let go in the middle"); Take("cutlass"); Step(true); Run.RequestTitle(); For(0.6f); Check(blows.Count == 0, at + "nothing lands at the menu");
+        }
+        Swing.Enabled = false; Swing.Threat = null; Swing.Struck = null; Dt = 1 / 60f;
+    }
+
+    /// What a blow looks like, measured: the hands stay on the thing, and at the contact its tip is out in front and lower than it was drawn back.
+    static void Blow()
+    {
+        Dt = 1 / 120f; Aboard(4, "cutlass", "harpoon", "oar", "shovel", "hammer"); Stand(0f, 0.2f, 0f); Swing.Enabled = true; Swing.Threat = () => true; Swing.Struck = (i, a, b) => false; var body = (ICaptainBody)typeof(Captain).GetField("_body", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(Me);
+        foreach (var id in new[] { "cutlass", "harpoon", "oar", "shovel", "hammer" })
+        {
+            while (CaptainHands.Own.Active != null) { Drop(); Rest(50); } Using.Cargo = true; Me.TakeFromRaft(Thing(id)); Using.Cargo = false; Rest(60); var it = Thing(id); bool both = CaptainHands.Own.TwoHanded; float half = it.Def.Bounds.z * 0.5f;
+            Vector3 In(Vector3 w) => Me.transform.InverseTransformPoint(w); Vector3 Tip() => In(it.transform.TransformPoint(new Vector3(0f, 0f, half))); Vector3 Hands() => both ? (body.HandR.position + body.HandL.position) * 0.5f : body.HandR.position;
+            float rest = (it.transform.position - Hands()).magnitude, worst = 0f, high = -9f, step = 0f; var before = Tip(); var start = before; Vector3 hit = default; Press(true);
+            for (float t = Dt; t < 0.9f; t += Dt) { Press(false); var now = Tip(); step = Mathf.Max(step, (now - before).magnitude / Dt); before = now; worst = Mathf.Max(worst, Mathf.Abs((it.transform.position - Hands()).magnitude - rest)); if (t < 0.1f) high = Mathf.Max(high, now.y); if (t < 0.155f) hit = now; }
+            Console.WriteLine($"{id}: tip {start.z:0.00} m ahead at {start.y:0.00}, drawn to {high:0.00}, lands {hit.z:0.00} ahead at {hit.y:0.00}; {worst:0.00} m off the hands at worst; {step:0} m/s at most");
+            Check(worst < 0.12f, $"{id}: comes away from the hands by {worst:0.00} m"); Check(hit.z > start.z + 0.1f || hit.z > 0.9f, $"{id}: the tip is no further out, {start.z:0.00} to {hit.z:0.00}"); Check(hit.y > -0.05f, $"{id}: lands {hit.y:0.00} under the boards"); Check(hit.y < high, $"{id}: doesn't come down"); Check((Tip() - start).magnitude < 0.05f, id + ": not back where it was");
+        }
+        Swing.Enabled = false; Swing.Threat = null; Swing.Struck = null; Dt = 1 / 60f;
     }
 }

@@ -18,5 +18,6 @@
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegState.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShore.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCairns.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
   </ItemGroup>
 </Project>

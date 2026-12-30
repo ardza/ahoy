@@ -70,7 +70,7 @@ static class CairnTests
             int stood = 0, tells = 0; float part = 0f;
             for (float x = -10f; x <= 10f; x += 1f) for (float z = -6f; z <= 6f; z += 1f)
                 {
-                    var e = new Vector3((IslandShape.Meadow.x + x) * sh.Side, 0f, IslandShape.Meadow.y + z); if (sh.Slope(e.x, e.z) > 15f) continue; e.y = sh.Height(e.x, e.z) + LegCairns.Eye; var k = new int[3]; int sum = 0;
+                    var e = new Vector3(sh.MeadowAt.x + x * sh.Side, 0f, sh.MeadowAt.y + z); if (sh.Slope(e.x, e.z) > 15f) continue; e.y = sh.Height(e.x, e.z) + LegCairns.Eye; var k = new int[3]; int sum = 0;
                     for (int i = 0; i < c.Stones.Count; i++) if (c.Sees(e, c.Stones[i].At)) { if (c.LineOf[i] >= 0) k[c.LineOf[i]]++; sum++; }
                     stood++; part += (float)sum / c.Stones.Count; if (k.Count(q => q >= 3) >= 2) tells++;
                 }
@@ -79,7 +79,7 @@ static class CairnTests
             var marks = new float[12][]; float rightHas = 0f, othersHave = 0f; for (int i = 0; i < c.Cairns.Length; i++) { float have = 0f; for (int d = 0; d < 8; d++) { var e = c.Cairns[i].At + new Vector3(MathF.Sin(d * 0.785f), 0f, MathF.Cos(d * 0.785f)); e.y = sh.Height(e.x, e.z) + LegCairns.Eye; var k = new int[3]; for (int q = 0; q < c.Stones.Count; q++) if (c.LineOf[q] >= 0 && c.Sees(e, c.Stones[q].At)) k[c.LineOf[q]]++; have += k.Count(q => q >= 2) / 8f; } if (i == c.Right) rightHas = have; else othersHave += have / 11f;
                 // What somebody going round them could compare: how many stones show from beside it, how near the nearest is, how many lie about it.
                 int show = 0, about = 0; float nearest = 99f; for (int q = 0; q < c.Stones.Count; q++) { float far = Chart2.Dist(F(c.Stones[q].At), F(c.Cairns[i].At)); nearest = Mathf.Min(nearest, far); if (far < 5f) about++; bool any = false; for (int d = 0; d < 8 && !any; d++) { var e = c.Cairns[i].At + new Vector3(MathF.Sin(d * 0.785f), 0f, MathF.Cos(d * 0.785f)); e.y = sh.Height(e.x, e.z) + LegCairns.Eye; any = c.Sees(e, c.Stones[q].At); } if (any) show++; }
-                float edge = Mathf.Min(IslandShape.MeadowHalf.x - Mathf.Abs(c.Cairns[i].At.x * sh.Side - IslandShape.Meadow.x), IslandShape.MeadowHalf.y - Mathf.Abs(c.Cairns[i].At.z - IslandShape.Meadow.y));
+                float edge = Mathf.Min(IslandShape.MeadowHalf.x - Mathf.Abs(c.Cairns[i].At.x - sh.MeadowAt.x), IslandShape.MeadowHalf.y - Mathf.Abs(c.Cairns[i].At.z - sh.MeadowAt.y));
                 marks[i] = new[] { show, nearest, about, edge }; }
             // Each of those, most and least, as a way of picking one: how often it would pick the right one, ties shared.
             for (int m = 0; m < 4; m++) for (int w = 0; w < 2; w++) { float best = marks.Max(q => w == 0 ? q[m] : -q[m]); int ties = marks.Count(q => (w == 0 ? q[m] : -q[m]) >= best - 0.001f); if ((w == 0 ? 1 : -1) * marks[c.Right][m] >= best - 0.001f) picks[m * 2 + w] += 1f / ties; }

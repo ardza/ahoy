@@ -102,9 +102,27 @@ static class PlayerLogicTests
 
     static int Main()
     {
-        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat(); Emoting(); Wheel(); Uses();
+        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat(); Emoting(); Wheel(); Uses(); Strikes();
         Console.WriteLine($"{_run - _failed} of {_run} checks passed");
         return _failed == 0 ? 0 : 1;
+    }
+
+    static void Strikes()
+    {
+        foreach (float dt in new[] { 1 / 20f, 1 / 30f, 1 / 60f, 1 / 144f })
+            foreach (var (id, threat, hits, wait) in new[] { ("cutlass", true, false, 0.35f), ("cutlass", false, false, 0.35f), ("harpoon", true, false, 1.8f), ("harpoon", true, true, 0.5f), ("harpoon", false, false, 0.5f), ("oar", true, false, 0.5f), ("shovel", true, false, 0.5f), ("keg", true, false, 0.5f), (null, true, false, 0.5f) })
+            {
+                // Hammering the button for ten seconds.
+                var c = new StrikeClock(); int begun = 0, landed = 0; float t = 0, last = -9, least = 99, most = 0, slow = 0; string at = $"{1 / dt:0}/s {id ?? "a boot"}, threat {threat}, hits {hits}";
+                for (; t < 10f; t += dt)
+                {
+                    if (c.Tick(dt)) { landed++; slow = MathF.Max(slow, t - last); Check(t - last > StrikeRules.Contact - 0.001f, at + ": not before the contact"); c.Landed(hits); }
+                    if (c.Begin(id, threat)) { begun++; if (last >= 0) { least = MathF.Min(least, t - last); most = MathF.Max(most, t - last); } last = t; }
+                }
+                Check(landed == begun || landed == begun - 1, $"{at}: each blow lands once, {begun} {landed}"); Check(least > wait - 0.002f && most < wait + dt + 0.002f, $"{at}: ready again after {least:0.000} to {most:0.000}"); Check(slow < StrikeRules.Contact + dt + 0.002f, $"{at}: lands after {slow:0.000}");
+            }
+        var x = new StrikeClock(); x.Begin("harpoon", true); x.Cancel(); for (int i = 0; i < 100; i++) Check(!x.Tick(0.016f), "cancelled, it never lands"); Check(x.Ready, "and may strike again");
+        foreach (var (id, k) in new[] { ("cutlass", SwingKind.Slash), ("harpoon", SwingKind.Stab), ("oar", SwingKind.Beat), ("shovel", SwingKind.Beat), ("keg", SwingKind.Shove), (null, SwingKind.Boot) }) Check(StrikeRules.Kind(id) == k && (int)k <= 5, $"{id}: {StrikeRules.Kind(id)}");
     }
 
     static void Uses()

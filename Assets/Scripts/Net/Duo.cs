@@ -103,6 +103,8 @@ namespace Ahoy.Net
         public static LegAsk FriendRow => Host && FriendAtSea ? S.FriendRow : default;
         /// Host, ashore. Lies here now, whether it had sunk, was carried off or rode the raft.
         public static void WashUp(int number, Vector3 pos, Quaternion rot) { if (Host) S.WashUp(number, pos, rot); }
+        /// Host, at sea: hauled in over the side and stowed, from wherever it was. The host has it on its own raft in the same frame. False: somebody has hold of it. Always true alone.
+        public static bool Haul(int number) => !On || Host && S.Haul(number);
         /// Host: off the raft and out of everyone's reach until it is washed up again.
         public static void Snatch(int number) { if (Host) S.Snatch(number); }
         /// Host: used up, straight out of the hands if need be.

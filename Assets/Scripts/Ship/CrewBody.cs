@@ -7,7 +7,7 @@ using UnityEngine.Playables;
 namespace Ahoy
 {
     /// The clips the crew have between them, by name. Nobody needs every one.
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp }
 
     /// <summary>What sets one of them apart to look at: the model, and the simple shapes that stand in until there is one.</summary>
     public sealed class CrewLook
@@ -60,9 +60,9 @@ namespace Ahoy
     public sealed class CrewBody
     {
         const float LeapTakeOff = 0.6f; // feet leave the ground at 0.63 s in the clip
-        static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer", "work", "turn", "down", "swim", "refuse", "haul", "emote_jig", "emote_smooth" };
+        static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer", "work", "turn", "down", "swim", "refuse", "haul", "emote_jig", "emote_smooth", "giveup" };
         /// What to show instead, by CrewAct.
-        static readonly CrewAct[] Instead = { CrewAct.Work, CrewAct.Cheer, CrewAct.Run, CrewAct.Turn, CrewAct.Down, CrewAct.Sit, CrewAct.Turn, CrewAct.Run, CrewAct.Sit, CrewAct.Run, CrewAct.Work, CrewAct.Run, CrewAct.Cheer, CrewAct.Cheer };
+        static readonly CrewAct[] Instead = { CrewAct.Work, CrewAct.Cheer, CrewAct.Run, CrewAct.Turn, CrewAct.Down, CrewAct.Sit, CrewAct.Turn, CrewAct.Run, CrewAct.Sit, CrewAct.Run, CrewAct.Work, CrewAct.Run, CrewAct.Cheer, CrewAct.Cheer, CrewAct.Turn };
 
         readonly Transform _root;
         readonly CrewLook _look;
@@ -161,10 +161,11 @@ namespace Ahoy
         public bool Has(CrewAct act) => _animated && _has[(int)act];
 
         /// This far round the clip, 0..1, whatever came before: for keeping time with somebody else.
-        public void At(CrewAct act, float round, float dt)
+        /// share: how much of it, 0..1; the rest is standing.
+        public void At(CrewAct act, float round, float share, float dt)
         {
             _act = act; _time = Mathf.Repeat(round, 1f) * (_animated ? _length[Shown(act)] : Round); Stroke = false;
-            if (_animated) Mix(dt); else if (_body != null) Pose(dt);
+            if (_animated) Mix(dt, share); else if (_body != null) Pose(dt);
         }
 
         /// The clip that will do for this: its own, the nearest thing to it, or any at all.
@@ -176,14 +177,15 @@ namespace Ahoy
             return i;
         }
 
-        static bool Once(CrewAct a) => a == CrewAct.Leap || a == CrewAct.Turn || a == CrewAct.Down || a == CrewAct.Refuse;
+        static bool Once(CrewAct a) => a == CrewAct.Leap || a == CrewAct.Turn || a == CrewAct.Down || a == CrewAct.Refuse || a == CrewAct.GiveUp;
 
-        void Mix(float dt)
+        void Mix(float dt, float share = 1f)
         {
-            int now = Shown(_act);
+            int now = Shown(_act), rest = share < 1f ? Shown(CrewAct.Turn) : now;
             float sum = 0f;
-            for (int i = 0; i < _weight.Length; i++) { _weight[i] = Mathf.MoveTowards(_weight[i], i == now ? 1f : 0f, dt * 8f); if (_has[i]) sum += _weight[i]; }
+            for (int i = 0; i < _weight.Length; i++) { _weight[i] = Mathf.MoveTowards(_weight[i], i == now ? share : i == rest ? 1f - share : 0f, dt * 8f); if (_has[i]) sum += _weight[i]; }
             for (int i = 0; i < _weight.Length; i++) if (_has[i]) _mixer.SetInputWeight(i, sum > 0f ? _weight[i] / sum : i == now ? 1f : 0f);
+            if (rest != now) _clips[rest].SetTime(_length[rest] - 0.001f); // the end of the turn is standing
             _clips[now].SetTime(Once((CrewAct)now) ? Mathf.Min(_time, _length[now] - 0.001f) : Mathf.Repeat(_time, _length[now]));
         }
 
@@ -266,6 +268,7 @@ namespace Ahoy
                 case CrewAct.Turn: al = ar = -20f * Mathf.Max(0f, 1f - t * 2f); break;
                 case CrewAct.Down: { float k = Mathf.Clamp01((t - 0.7f) / 0.5f); ll = lr = -85f * (1f - k); al = ar = 30f * (1f - k); drop = -0.38f * tall * (1f - k); lean = -10f * (1f - k); break; }
                 case CrewAct.Swim: { float s = Mathf.Sin(t * 5f); al = ar = -120f + 45f * s; ll = 25f * s; lr = -25f * s; lean = 55f; drop = 0.1f; break; }
+                case CrewAct.GiveUp: al = ar = t < 0.8f ? -60f : -35f; side = t < 0.8f ? 30f : 0f; break;
                 case CrewAct.Refuse: side = 0f; ar = t > 0.7f ? -75f : -15f; lean = 4f; break;
             }
             float f = 1f - Mathf.Exp(-16f * dt);

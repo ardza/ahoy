@@ -77,6 +77,8 @@ static class LegTests
                     Is(Use(1, 0) && Use(1, 1) && System.Numerics.BitOperations.PopCount(g.State.Spots[i]) == LegPlan.FruitOnBush - 3, "two hands on one fruit"); Is(Use(15, 0) && Use(4, 1) && g.State.Spots[i] == 0, "bush not bare after five"); Is(!Use(2, 0), "a sixth fruit");
                     g.Step(0.6f, default, default); g.Step(0.6f, default, default); Is(g.State.Spots[i] == 0, "it grew back");
                 }
+                // On the bigger island they grow again in about a day, each in its place, and on the present one never.
+                if (k < from + 2) { for (float t2 = 0; t2 < SeaTuning.DayLength + 5f; t2 += 5f) g.Step(5f, default, default); for (int i = 0; i < g.State.SpotCount; i++) if (g.Plan.Shape.Spots[g.Plan.Spots[i]].Kind == SpotKind.Fruit) Is(g.State.Spots[i] == (g.Plan.Shape.Kind == IslandKind.Wild ? 31 : 0), "fruit grows when it shouldn't, or doesn't when it should"); g.Voyage.Body.Food = g.Voyage.Body.Water = 1f; g.Step(0.02f, default, default); }
                 var late = Leg.Follow(g.State); late.Show(g.State); for (int i = 0; i < g.State.SpotCount; i++) Is(late.State.Spots[i] == g.State.Spots[i], "a late guest sees other fruit");
                 Is(g.State.Water > 0.99f && g.State.Food > 0.9f && g.State.Wood > 0, "the island does no good");
                 // A guest shown the state has the same picture.
@@ -85,7 +87,7 @@ static class LegTests
             // From every side: run aground, and off again, both by pushing off and by paddling.
             for (int a = 0; a < 360; a += k < from + 40 ? 30 : 90)
             {
-                var g = Leg.Lead(seed, a % 60 == 0 ? new[] { "bell", "keg", "water", "barrel", "sailcloth", "oar", "portrait", "harpoon" } : None, None, null); var isle = g.Plan.Island.At; var from_ = isle + Chart2.Dir(a) * 45f;
+                var g = Leg.Lead(seed, a % 60 == 0 ? new[] { "bell", "keg", "water", "barrel", "sailcloth", "oar", "portrait", "harpoon" } : None, None, null); var isle = g.Plan.Island.At; var from_ = isle + Chart2.Dir(a) * (g.Plan.Shape.LandRadius + 14f);
                 g.Voyage.PutLeg(from_, a * 1.7f); float t = Go(g, () => isle, 0, 120, 1 + a / 30 % 2, beat, () => g.State.Aground); Is(t >= 0, "can't land from here");
                 for (int i = 0; i < 240; i++) g.Step(beat, Towards(g.State, isle, 1), default); // hard on
                 float shoreAt = Chart2.Dist(g.State.At, isle); Is(shoreAt > 14f, "driven too far up the land");

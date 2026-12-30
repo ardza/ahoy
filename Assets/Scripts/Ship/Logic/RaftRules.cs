@@ -7,7 +7,7 @@ namespace Ahoy
     public static class RaftRules
     {
         /// The load that counts as fully laden: everything on the ship. Nothing is ever refused or lost for weighing too much.
-        public const float Laden = 35f;
+        public const float Laden = 36f;
 
         // Share of the way from RaftStart to RaftEnd. Heavy shoves (2 m) reach until about 0:25 and big throws (6 m)
         // until about 0:40, then the falling mast's splash pushes it off and the frayed rope lets it go.

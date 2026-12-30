@@ -25,6 +25,7 @@ half _Painted;
 half _Cutoff;
 half _FlipBack;
 half _Wind;
+half _Stone;
 half _FadeNear;
 float _FadeFrom;
 float _FadeTo;

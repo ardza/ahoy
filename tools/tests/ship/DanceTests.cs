@@ -22,23 +22,23 @@ namespace Ahoy.Tests
             foreach (var (few, many) in new[] { (0, 6), (7, 13), (14, 20), (21, 99) })
                 for (int captains = 1; captains <= 2; captains++)
                 {
-                    int most = captains == 1 ? 3 : 2, asked = 0, danced = 0, none = 0, hidden = 0, looks = 0, covered = 0; const int Tries = 400;
+                    int most = captains == 1 ? 3 : 2, asked = 0, danced = 0, none = 0, fullOut = 0, hidden = 0, looks = 0, covered = 0; const int Tries = 400;
                     for (int go = 0; go < Tries; go++)
                     {
                         var all = ItemCatalog.All.OrderBy(_ => rng.Next()).ToList(); int count = Math.Min(all.Count, rng.Next(few, Math.Min(many, all.Count) + 1));
                         var grid = new CargoGrid(); var cargo = new List<DanceRules.Thing>();
-                        foreach (var d in all.Take(count)) { var s = grid.Add(d); cargo.Add(new DanceRules.Thing { At = new Vector2(s.X, s.Z), Yaw = (s.Turned ? 90f : 0f) + (rng.Next(7) - 3) * 1.2f, Size = new Vector2(d.Bounds.x, d.Bounds.z), Top = s.Y + d.Bounds.y }); }
+                        foreach (var d in all.Take(count)) { var s = grid.Add(d); cargo.Add(new DanceRules.Thing { At = new Vector2(s.X, s.Z), Size = s.Turned ? new Vector2(d.Bounds.z, d.Bounds.x) : new Vector2(d.Bounds.x, d.Bounds.z), Top = s.Y + d.Bounds.y }); }
                         int n = rng.Next(1, most + 1); var seats = Enumerable.Range(0, n).Select(i => Flat(RaftRules.CrewSeat(i))).ToList(); var caps = Enumerable.Range(0, captains).Select(c => Flat(RaftRules.CaptainSeat(c))).ToList();
-                        var at = new Vector2[3]; var up = new bool[3]; double took = 1e9; for (int again = 0; again < 3; again++) { var watch = System.Diagnostics.Stopwatch.StartNew(); DanceRules.Places(seats, caps, cargo, at, up); took = Math.Min(took, watch.Elapsed.TotalMilliseconds); } ms.Add(took);
+                        var which = Enumerable.Range(0, n).Select(_ => rng.Next(2)).ToList(); var at = new Vector2[3]; var up = new bool[3]; float share = 1f; double took = 1e9; for (int again = 0; again < 3; again++) { var watch = System.Diagnostics.Stopwatch.StartNew(); share = DanceRules.Settle(seats, which, caps, cargo, at, up); took = Math.Min(took, watch.Elapsed.TotalMilliseconds); } ms.Add(took); float small = share < 1f ? DanceRules.Small : 1f; if (share == 1f) fullOut++;
                         asked += n; int here = 0;
                         for (int i = 0; i < n; i++)
                         {
                             if (!up[i]) { check((at[i] - seats[i]).magnitude < 1e-4f, "who doesn't dance stays put"); continue; }
                             here++;
                             check(Math.Abs(at[i].x) <= ShipLayout.RaftSize.x / 2 - DanceRules.FromEdge + 1e-3f && Math.Abs(at[i].y) <= ShipLayout.RaftSize.y / 2 - DanceRules.FromEdge + 1e-3f, "on the boards");
-                            foreach (var t in cargo) check(DanceRules.Beside(t, at[i]) >= DanceRules.Legs - 1e-3f, "not in the cargo");
-                            foreach (var c in caps) check((at[i] - c).magnitude > 0.69f, "not in a captain");
-                            for (int j = 0; j < n; j++) if (j != i) check((at[i] - at[j]).magnitude >= (up[j] ? 0.84f : 0.7f) - 1e-3f, "not in one another");
+                            foreach (var t in cargo) check(DanceRules.Past(t, at[i], small) && DanceRules.Beside(t, at[i]) >= 0.2f, "not in the cargo");
+                            foreach (var c in caps) check(DanceRules.PastStanding(at[i], c, small), "not in a captain");
+                            for (int j = 0; j < n; j++) if (j != i) check(up[j] ? DanceRules.PastDancer(at[i], at[j], which[i] == 0 && which[j] == 0, small) : DanceRules.PastStanding(at[i], at[j], small), "not in one another");
                             // As StageCamera.Haul has it, from one end of its swing to the other.
                             for (int k = -2; k <= 2; k++)
                             {
@@ -52,7 +52,7 @@ namespace Ahoy.Tests
                         }
                         danced += here; if (here == 0) none++;
                     }
-                    Console.WriteLine($"dancing, {few,2} to {Math.Min(many, ItemCatalog.All.Count),2} things, {captains} captain(s): {100f * danced / asked:0}% of the crew have room, nobody in {100f * none / Tries:0}% of hauls; hidden from the waist down {100f * hidden / Math.Max(1, looks):0}%, behind the page's pictures {100f * covered / Math.Max(1, looks):0}%");
+                    Console.WriteLine($"dancing, {few,2} to {Math.Min(many, ItemCatalog.All.Count),2} things, {captains} captain(s): {100f * danced / asked:0}% of the crew have room, nobody in {100f * none / Tries:0}% of hauls, full out in {100f * fullOut / Tries:0}%; hidden from the waist down {100f * hidden / Math.Max(1, looks):0}%, behind the page's pictures {100f * covered / Math.Max(1, looks):0}%");
                 }
             ms.Sort(); Console.WriteLine($"dancing: finding places took {ms[ms.Count / 2]:0.0} ms, {ms[ms.Count - 1]:0.0} at most");
         }

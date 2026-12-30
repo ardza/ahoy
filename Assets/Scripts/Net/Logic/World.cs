@@ -86,7 +86,7 @@ namespace Ahoy.Net
     public sealed class World
     {
         /// Things and crew this can hold: more than the ship has, and few enough that all of it fits one message.
-        public const int MostThings = 36, MostMates = 8;
+        public const int MostThings = 40, MostMates = 8;
         /// Crew the raft takes, and what one captain can carry: two hands and three pockets.
         public const int MateSeats = 2, Hands = 5;
 
@@ -235,6 +235,8 @@ namespace Ahoy.Net
         internal bool HostStow(int i, ref ulong changed) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; Stow(i, ref changed); return true; }
         /// Lies here now, wherever it was, unless somebody has hold of it.
         internal bool HostWash(int i, Vector3 at, Quaternion rot) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place == Place.Held || t.Place == Place.Flying) return false; t.Set(Place.Loose, Thing.Nobody); t.Pos = at; t.Vel = Vector3.zero; t.Rot = Pack.Sound(rot); return true; }
+        /// Hauled aboard from wherever it was, sunk or not, unless somebody has hold of it.
+        internal bool HostHaul(int i, ref ulong changed) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place == Place.Held || t.Place == Place.Flying || t.Place == Place.Aboard) return false; Stow(i, ref changed); return true; }
         /// Off the raft and out of everyone's reach until it is washed up again.
         internal bool HostSnatch(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Aboard) return false; t.Set(Place.Lashed, Thing.Nobody); return true; }
         /// Out of the hands and tied up here, until it is washed up again.

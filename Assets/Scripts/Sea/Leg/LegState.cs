@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
     }
 
     /// Which of the later parts of the island are switched on. The guest goes by the host's.
-    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32 }
+    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64 }
 
     public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
 
@@ -33,7 +33,7 @@ namespace Ahoy.AtSea
     }
 
     /// What one of the crew is about ashore. Goes on the wire: new ones at the end.
-    public enum AshorePhase : byte { Seated, Hopping, Standing, Mending, Going, Carrying, Boarding, Swimming }
+    public enum AshorePhase : byte { Seated, Hopping, Standing, Mending, Going, Carrying, Boarding, Swimming, GivingUp }
 
     /// One of the crew as everybody sees them. On the chart, like the raft.
     public struct LegMate
@@ -49,7 +49,7 @@ namespace Ahoy.AtSea
     /// <summary>Everything that is true at sea in the first leg. Make one with New; copy it with CopyFrom, which makes no garbage.</summary>
     public struct LegState
     {
-        public const int MostPieces = 8, MostSpots = 8, CrabCount = 3, CairnCount = 12, CrewCount = 3;
+        public const int MostPieces = 8, MostSpots = 16, CrabCount = 3, CairnCount = 12, CrewCount = 3;
         /// A cairn dug right down.
         public const byte Dug = 100;
 
@@ -97,6 +97,8 @@ namespace Ahoy.AtSea
         public LegCrab[] Crabs;
         /// Pip, Oda and Doc ashore. Whoever sits in their seat, or isn't here, is Seated.
         public LegMate[] Crew;
+        /// The shark. Its marks are told even while it is away.
+        public SharkState Shark;
 
         public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 
@@ -110,10 +112,10 @@ namespace Ahoy.AtSea
 
     /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
-    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld }
+    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
-    public enum LegHold : byte { None, Dig, Rope, Heave }
+    public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }
 
     /// <summary>What one captain is doing and asking for this frame.</summary>
     public struct LegAsk

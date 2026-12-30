@@ -188,7 +188,7 @@ namespace Ahoy.UI
 
             if (Duo.SailCalled && AtSea.OpenSea.Enabled && Run.State == RunState.Prelude) _dip = 1.2f; // called straight out to sea: nothing to see until it's there
             _dip = Mathf.MoveTowards(_dip, 0f, dt * 2.6f);
-            _dark.Tint(new Color(0.03f, 0.025f, 0.05f, Ease.InOut(_dip)));
+            _dark.Tint(new Color(0.03f, 0.025f, 0.05f, Ease.InOut(Mathf.Max(_dip, AtSea.LegSea.Current != null ? AtSea.LegSea.Current.Dark : 0f))));
 
             bool drowned = Run.State == RunState.Drowned && !Duo.Watching; // it falls again to show how the friend is getting on
             _level.Step(drowned ? 1.12f : -0.1f, drowned ? 0.45f : 0.9f, 1f, dt);

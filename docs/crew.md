@@ -63,7 +63,7 @@ Trigger names are `<trigger>`; speaker folder `oda` or `doc`. Lines show as subt
 
 Asked for by the owner. Each is good at something ashore and on the raft, and has one item that makes them better. Nobody is required: without them it is slower or takes another way.
 
-- **Oda**, ashore: moves heavy things with you (agreed, built, switched off until played: see Oda ashore). On the raft, proposed: mends twice as fast.
+- **Oda**, ashore: moves heavy things with you (built, see Oda ashore). On the raft, proposed: mends twice as fast.
 - **Doc**: healing (agreed in outline). With his bag he may bring someone back; that waits until there are ways to get hurt.
 - **Pip**, proposed: climbs palms and rocks, sees islands and weather sooner.
 
@@ -79,25 +79,27 @@ The shark lure, the glowing trap and the fire harpoon belong to nobody: they are
 
 ## Oda ashore
 
-Off until it has been played: `LegMore.Crew` in `OpenSea`, for one captain and for two. The code is in `Assets/Scripts/Sea/Ashore`.
+The switch is `LegMore.Crew` in `OpenSea`, for one captain and for two. The code is in `Assets/Scripts/Sea/Ashore`.
 
 - When the raft lies still on the sand she steps off and sits beside it, trying the lashings. Further than about 15 m from the raft she comes along, loosely, and starts out early when a captain comes near something heavy.
 - A captain takes hold of a heavy thing with the ordinary Grab, and she takes the other end. Together they go at three quarters of a run instead of less than half. The thing stays in the captain's hands all the time, so nothing about who has it changes. If there is no room for her she lets go, goes round, and takes it again.
+- If somebody stands and waits with it and she gets no nearer for eight seconds, she shrugs, puts her hands on her hips and stays like that. As soon as they move two metres, or there is room, she tries again.
 - With two captains, whoever took hold first gets her until it's down.
 - Pushing off, or paddling while the raft is aground, calls her. She answers at once and runs, and the raft waits for her, nine seconds at most. If she is further away than that she swims after it.
 - Nobody needs her: without her everything can still be carried, only more slowly.
 
 For whoever builds Pip or Doc ashore: a class beside `OdaAshore` with its own `Busy`, one line in `ShoreCrew`, and their lines. Stepping off, coming along, the way round things, getting back aboard, showing them and the other PC are there already.
 
-Clips she has to do without for now: `haul` (hands out in front at the height of the far end, walking backwards, a loop made for 2.2 m/s). Until it is there she does her run the other way round, with her hands put to the thing by `CrewGrip`. The game takes the clip up by its name.
+Clips: `haul` (walking backwards with the far end, a loop made for 2.2 m/s; `CrewGrip` puts her hands to the thing itself) and `giveup` (plays once and holds).
 
 ## Dancing after the escape
 
-Off until the clips are in and the owner has seen them: `AtStart` in `Assets/Scripts/Ship/CrewDance.cs`.
+The switch is `AtStart` in `Assets/Scripts/Ship/CrewDance.cs`.
 
 - On the page with Again and Set sail, whoever was saved gets up, turns to be seen and does one of the two dances. Each picks for themselves, by the run's numbers, so both PCs show the same without anything being sent.
 - The first begins 1.6 s after the page opens, the next 0.8 s later, always on a beat. The dances were made at 120 and 87.5 beats a minute. If all do the same one it goes at its own pace; if not, both go at 102, so that everybody is in time.
-- They look for room by their seat, clear of cargo, captains and one another (`DanceRules.Places`). Whoever has none, or no clip, cheers as before. The page's camera looks a little higher meanwhile, so that no head is behind the number.
+- They look for room by their seat, clear of cargo, captains and one another (`DanceRules.Places`). On a full raft they all dance smaller, so that more of them fit. Whoever still has no room, or no clip, cheers as before. The page's camera looks a little higher meanwhile, so that no head is behind the number.
+- If a captain went down with the ship, nobody dances or cheers. They sit.
 - Set sail and Again end it at once, behind the dark between the two.
 
 Clips: `emote_jig` and `emote_smooth` in each of the three models, loops, starting on a beat. If the number of beats changes, change `Beats` and `Tempo` in `DanceRules`.

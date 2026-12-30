@@ -17,13 +17,17 @@ namespace Ahoy
         /// Seconds after the page opens before anyone begins, between one and the next, and for the few steps to where there is room.
         public const float First = 1.6f, Between = 0.8f, Steps = 0.6f;
 
-        /// Half the room a dance takes, half what somebody standing takes, and what the legs alone need beside low cargo.
-        public const float Room = 0.42f, Standing = 0.28f, Legs = 0.3f, LowCargo = 0.5f;
+        /// They dance facing port, towards the page's camera. How far the hands get, measured on the clips: to the sides, in front and
+        /// behind. Below LowCargo only the legs are in the way.
+        public const float Side = 0.6f, Front = 0.44f, Back = 0.22f, LegSide = 0.28f, LegFront = 0.24f, LowCargo = 0.55f;
+        /// Side by side in the jig everybody swings the same way at once, so they can stand closer. In the smooth one hands go up to the head,
+        /// and next to Oda's nobody wants to be near.
+        public const float InStep = 0.84f, OutOfStep = 1.1f, Behind = 0.45f, Standing = 0.28f;
         /// How much higher the page's camera looks meanwhile, so that nobody's head is behind the number at the top.
         public const float Raise = 0.55f;
         /// From the edge of the boards to the middle of a dancer. Hands may reach out over the water.
         public const float FromEdge = 0.27f;
-        const float Step = 0.1f, Body = 0.2f, Furthest = 1.6f;
+        const float Step = 0.1f, Body = 0.2f, Furthest = 1.8f;
 
         /// Which dance this one does in this run. The same on every PC that knows the run's numbers.
         public static int Pick(int seed, int run, int who)
@@ -42,25 +46,52 @@ namespace Ahoy
         /// How far round its clip a dance is, 0..1, from the clock both PCs share.
         public static float Round(int dance, double time, float pace) { double r = time * pace / 60d / Beats[dance]; return (float)(r - System.Math.Floor(r)); }
 
-        /// Something stowed: where the middle of its foot is, which way it's turned (degrees), its size and how high its top is.
-        public struct Thing { public Vector2 At; public float Yaw, Top; public Vector2 Size; }
+        /// Something stowed, square to the raft: where the middle of its foot is, its size and how high its top is.
+        public struct Thing { public Vector2 At, Size; public float Top; }
 
         /// Metres from a point to the side of a thing. 0 inside it.
         public static float Beside(in Thing t, Vector2 p)
         {
-            float a = t.Yaw * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a), dx = p.x - t.At.x, dz = p.y - t.At.y;
-            float x = Mathf.Max(0f, Mathf.Abs(dx * c - dz * s) - t.Size.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(dx * s + dz * c) - t.Size.y * 0.5f);
+            float x = Mathf.Max(0f, Mathf.Abs(p.x - t.At.x) - t.Size.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(p.y - t.At.y) - t.Size.y * 0.5f);
             return Mathf.Sqrt(x * x + z * z);
         }
 
+        /// Room to dance here beside this thing.
+        public static bool Past(in Thing t, Vector2 p, float small = 1f)
+        {
+            bool low = t.Top <= LowCargo; float hx = t.Size.x * 0.5f, hz = t.Size.y * 0.5f;
+            return Mathf.Abs(p.y - t.At.y) >= hz + (low ? LegSide : Side * small) || t.At.x - p.x >= hx + Back || p.x - t.At.x >= hx + (low ? LegFront : Front * small);
+        }
+
+        /// Room to dance here beside somebody who only stands. / Beside somebody else who dances.
+        public static bool PastStanding(Vector2 p, Vector2 o, float small = 1f) => Mathf.Abs(p.y - o.y) >= Side * small + Standing || Mathf.Abs(p.x - o.x) >= Front * small + Standing;
+        public static bool PastDancer(Vector2 p, Vector2 o, bool bothJig, float small = 1f) => Mathf.Abs(p.y - o.y) >= (bothJig ? InStep : OutOfStep) * small || Mathf.Abs(p.x - o.x) >= Behind;
+
+        /// Places for them all, dancing full out if everyone has room for that, otherwise smaller if more of them can dance that way.
+        /// Returns how much of the dance they do, 0..1.
+        public static float Settle(IReadOnlyList<Vector2> seats, IReadOnlyList<int> which, IReadOnlyList<Vector2> captains, IReadOnlyList<Thing> cargo, Vector2[] at, bool[] dances)
+        {
+            Places(seats, which, captains, cargo, at, dances);
+            int full = 0; for (int i = 0; i < seats.Count; i++) if (dances[i]) full++;
+            if (full == seats.Count) return 1f;
+            var near = new Vector2[seats.Count]; var up = new bool[seats.Count]; Places(seats, which, captains, cargo, near, up, Small);
+            int more = 0; foreach (bool u in up) if (u) more++;
+            if (more <= full) return 1f;
+            for (int i = 0; i < near.Length; i++) { at[i] = near[i]; dances[i] = up[i]; }
+            return Share;
+        }
+        /// How far the hands may go in a crowd, as a share of what they do otherwise, and how much of the dance is left for that: the rest
+        /// is standing still.
+        public const float Small = 0.75f, Share = 0.65f;
+
         /// Finds each of them a place near their seat, clear of the cargo, the captains and one another. False in `dances` for whoever
         /// has none: they stay at their seat. As many as possible get to dance.
-        public static void Places(IReadOnlyList<Vector2> seats, IReadOnlyList<Vector2> captains, IReadOnlyList<Thing> cargo, Vector2[] at, bool[] dances)
+        public static void Places(IReadOnlyList<Vector2> seats, IReadOnlyList<int> which, IReadOnlyList<Vector2> captains, IReadOnlyList<Thing> cargo, Vector2[] at, bool[] dances, float small = 1f)
         {
             int n = seats.Count, nx = Mathf.FloorToInt((ShipLayout.RaftSize.x - 2f * FromEdge) / Step) + 1, nz = Mathf.FloorToInt((ShipLayout.RaftSize.y - 2f * FromEdge) / Step) + 1;
             float x0 = -(nx - 1) * Step * 0.5f, z0 = -(nz - 1) * Step * 0.5f;
             var free = new List<Vector2>();
-            for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { var p = new Vector2(x0 + i * Step, z0 + j * Step); if (Clear(p, captains, cargo)) free.Add(p); }
+            for (int i = 0; i < nx; i++) for (int j = 0; j < nz; j++) { var p = new Vector2(x0 + i * Step, z0 + j * Step); if (Clear(p, captains, cargo, small)) free.Add(p); }
             var spot = new Vector2[n]; var up = new bool[n]; int most = -1; float least = 0f;
             for (int order = 0; order < Orders(n); order++)
             {
@@ -72,7 +103,7 @@ namespace Ahoy
                     foreach (var p in free)
                     {
                         float d = Far(p, seats[i]); if (d >= best || d > Furthest) continue;
-                        bool ok = true; for (int j = 0; ok && j < n; j++) if (j != i) ok = Far(p, spot[j]) >= Room + (up[j] ? Room : Standing);
+                        bool ok = true; for (int j = 0; ok && j < n; j++) if (j != i) ok = up[j] ? PastDancer(p, spot[j], which[i] == 0 && which[j] == 0, small) : PastStanding(p, spot[j], small);
                         if (ok && Path(seats[i], p, cargo)) { best = d; to = p; }
                     }
                     if (best < float.PositiveInfinity) { spot[i] = to; up[i] = true; }
@@ -83,10 +114,10 @@ namespace Ahoy
             }
         }
 
-        static bool Clear(Vector2 p, IReadOnlyList<Vector2> captains, IReadOnlyList<Thing> cargo)
+        static bool Clear(Vector2 p, IReadOnlyList<Vector2> captains, IReadOnlyList<Thing> cargo, float small)
         {
-            for (int i = 0; i < captains.Count; i++) if (Far(p, captains[i]) < Room + Standing) return false;
-            for (int i = 0; i < cargo.Count; i++) if (Beside(cargo[i], p) < (cargo[i].Top > LowCargo ? Room : Legs)) return false;
+            for (int i = 0; i < captains.Count; i++) if (!PastStanding(p, captains[i], small)) return false;
+            for (int i = 0; i < cargo.Count; i++) if (!Past(cargo[i], p, small)) return false;
             return true;
         }
 

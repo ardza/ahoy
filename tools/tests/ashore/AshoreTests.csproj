@@ -19,6 +19,7 @@
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegState.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShore.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCairns.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Ashore/ShoreGround.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Ashore/ShoreWalker.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Ashore/ShoreMind.cs" />

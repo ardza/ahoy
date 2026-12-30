@@ -19,6 +19,7 @@
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegState.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShore.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCairns.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManaged)/UnityEngine.CoreModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.SharedInternalsModule"><HintPath>$(UnityManaged)/UnityEngine.SharedInternalsModule.dll</HintPath></Reference>
   </ItemGroup>

@@ -13,10 +13,11 @@ namespace Ahoy.AtSea
     /// It is worked out a little at a time, by Work.
     public sealed class LegShore
     {
-        const int Half = 38, Wide = Half * 2 + 1;
+        /// Metres from the island's middle to the edge of what is looked at: its land and a little water.
+        readonly int Half, Wide;
         const float Lowest = -0.5f, Steepest = 0.62f, Body = 0.45f;
 
-        readonly LegPlan plan; readonly float[] high = new float[Wide * Wide]; readonly bool[] on = new bool[Wide * Wide];
+        readonly LegPlan plan; readonly float[] high; readonly bool[] on;
         readonly List<Vector2> beach = new List<Vector2>();
 
         readonly IEnumerator<bool> steps;
@@ -26,7 +27,7 @@ namespace Ahoy.AtSea
         public List<Ashore> Washed { get; private set; } = new List<Ashore>();
 
         /// left: numbers of what this run left behind and isn't spoken for. None: nothing is laid out.
-        public LegShore(LegPlan p, List<int> left) { plan = p; steps = Steps(left); }
+        public LegShore(LegPlan p, List<int> left) { plan = p; Half = Mathf.CeilToInt(p.Shape.LandRadius) + 7; Wide = Half * 2 + 1; high = new float[Wide * Wide]; on = new bool[Wide * Wide]; steps = Steps(left); }
 
         /// Goes on with it until this much of the clock is used up. Always does something.
         public void Work(System.Diagnostics.Stopwatch clock, double ms) { while (!Ready) { if (!steps.MoveNext()) Ready = true; if (clock.Elapsed.TotalMilliseconds >= ms) return; } }
@@ -35,7 +36,7 @@ namespace Ahoy.AtSea
         IEnumerator<bool> Steps(List<int> left)
         {
             var s = plan.Shape;
-            for (int z = -Half; z <= Half; z++) { for (int x = -Half; x <= Half; x++) high[At(x, z)] = s.Height(x, z); yield return false; }
+            for (int z = -Half; z <= Half; z++) { for (int x = -Half; x <= Half; x++) high[At(x, z)] = s.Blocks(x, z, Body) ? float.NaN : s.Height(x, z); yield return false; }
             foreach (var o in s.Props)
             {
                 float r = Thick(o); if (r <= 0f) continue; r += Body;
@@ -77,9 +78,9 @@ namespace Ahoy.AtSea
         const int Tries = 2600;
         static int Enough(Where w) => w == Where.Tucked ? 60 : 14;
 
-        static int At(int x, int z) => (z + Half) * Wide + x + Half;
+        int At(int x, int z) => (z + Half) * Wide + x + Half;
         /// How far from its middle a prop stops somebody walking. Bushes are walked through.
-        public static float Thick(IslandProp o) => o.Name == "isle_boulder" ? 0.75f * o.Scale : o.Name == "isle_palm" || o.Name == "isle_palm_bent" ? 0.3f * o.Scale : 0f;
+        public static float Thick(IslandProp o) => o.Name == "isle_boulder" ? 0.75f * o.Scale : o.Name == "isle_palm" || o.Name == "isle_palm_bent" ? 0.3f * o.Scale : IslandShape.Post(o);
 
         /// Whether somebody who lands can walk here, and so walk back.
         public bool Reached(float x, float z) { int i = Mathf.RoundToInt(x), k = Mathf.RoundToInt(z); return Mathf.Abs(i) <= Half && Mathf.Abs(k) <= Half && on[At(i, k)]; }
@@ -146,7 +147,8 @@ namespace Ahoy.AtSea
             var s = plan.Shape;
             foreach (var o in s.Props) { float t = Thick(o); float d = Chart2.Dist(new Vector2(o.At.x, o.At.z), new Vector2(x, z)); if (d < (t > 0f ? t + more : 0.7f)) return false; }
             foreach (var p in s.Spots) if (Chart2.Dist(new Vector2(p.At.x, p.At.z), new Vector2(x, z)) < (p.Kind == SpotKind.Store ? 5.5f : p.Kind == SpotKind.RopePost ? 3.5f : p.Kind == SpotKind.Landing ? 0f : 3f)) return false;
-            return Mathf.Abs(x * s.Side - IslandShape.Meadow.x) > IslandShape.MeadowHalf.x || Mathf.Abs(z - IslandShape.Meadow.y) > IslandShape.MeadowHalf.y;
+            if (s.Blocks(x, z, more)) return false; var m = s.MeadowAt;
+            return Mathf.Abs(x - m.x) > IslandShape.MeadowHalf.x || Mathf.Abs(z - m.y) > IslandShape.MeadowHalf.y;
         }
 
         bool Growing(float x, float z) { foreach (var o in plan.Shape.Props) if ((o.Name == "isle_bush" || o.Name == "isle_fern") && Chart2.Dist(new Vector2(o.At.x, o.At.z), new Vector2(x, z)) < 2f) return true; return false; }

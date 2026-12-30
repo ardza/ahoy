@@ -14,9 +14,9 @@ namespace Ahoy.AtSea
 
         // Slow enough to start to matter about when the island comes near, and never so low that anyone suffers.
         const float LegWater = 540f, LegFood = 800f, LegLowest = 0.12f, LegDrinks = 12f;
-        const float SandGives = 0.07f, ShoveSeconds = 1.8f, ShoveSpeed = 1.5f, Fence = 430f;
+        const float SandGives = 0.07f, ShoveSeconds = 1.8f, ShoveSpeed = 1.5f, Fence = 366f; // metres from the island's shore waters
 
-        LegPlan leg; LegState sea; float shove; int leftBehind = -1;
+        LegPlan leg; LegState sea; float shove, touched = -9f; int leftBehind = -1;
 
         public static Voyage ForLeg(LegPlan plan, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None)
         {
@@ -31,6 +31,8 @@ namespace Ahoy.AtSea
             foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
             v.sea.More = more;
             if ((more & LegMore.Cairns) != 0) foreach (var i in Treasure) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (v.StillLeft.Remove(n)) { v.InChest = n; break; } }
+            // They saved all of those: then something else that can be carried off, so that nobody digs for nothing.
+            if ((more & LegMore.Cairns) != 0 && v.InChest < 0) foreach (int n in v.StillLeft) if (ItemCatalog.All[n].Size == ItemSize.Small || ItemCatalog.All[n].Size == ItemSize.Pocket) { v.InChest = n; v.StillLeft.Remove(n); break; }
 
             v.sea.Seed = plan.Seed; v.sea.Heading = v.Nav.Heading = plan.Chart.FirstHeading;
             v.sea.PieceCount = LegPlan.PieceCount; v.sea.SpotCount = (byte)plan.Spots.Length;
@@ -55,15 +57,16 @@ namespace Ahoy.AtSea
         /// The thing in the chest, or -1. Of what was left behind, the first of these: worth the digging, and small enough to go in.
         public int InChest { get; private set; } = -1;
         static readonly string[] Treasure = { "hammer", "docbag", "spyglass", "lantern", "tar", "rum", "limes", "candlestick", "pot", "concertina", "hardtack", "spoon" };
-        public const float DigSeconds = 4.5f; const int ChestFood = 3;
+        public const float DigSeconds = 4.5f;
+        /// How much faster than with bare hands each captain digs now. Whoever leads knows what they hold.
+        internal readonly float[] DigPace = { 1f, 1f };
         readonly float[] dug = new float[LegState.CairnCount];
 
         /// Whoever holds Grab at a cairn digs there, and two dig faster. What is dug stays dug.
-        void Dig(in LegAsk a, float dt)
+        void Dig(in LegAsk a, int who, float dt)
         {
             int n = a.At; if (a.Hold != LegHold.Dig || (sea.More & LegMore.Cairns) == 0 || n >= LegState.CairnCount || sea.Cairns[n] >= LegState.Dug) return;
-            dug[n] = Mathf.Min(1f, dug[n] + dt / DigSeconds); sea.Cairns[n] = dug[n] >= 1f ? LegState.Dug : (byte)Mathf.Min(LegState.Dug - 1, Mathf.FloorToInt(dug[n] * LegState.Dug));
-            if (sea.Cairns[n] >= LegState.Dug && n == leg.Cairns.Finish().Right) Stores.Food += ChestFood;
+            dug[n] = Mathf.Min(1f, dug[n] + dt * DigPace[who] / DigSeconds); sea.Cairns[n] = dug[n] >= 1f ? LegState.Dug : (byte)Mathf.Min(LegState.Dug - 1, Mathf.FloorToInt(dug[n] * LegState.Dug));
         }
 
         // What is left in a thing goes where the thing goes. Aboard, it is part of the stores; off the raft it is kept here.
@@ -106,17 +109,20 @@ namespace Ahoy.AtSea
         internal bool HoldFast;
         /// How the crew are, for Tell. Whoever moves them writes it here.
         internal LegMate[] CrewAshore => sea.Crew;
+        /// And the shark, for whoever minds it.
+        internal ref SharkState SharkNow => ref sea.Shark;
+        internal void Meat(int meals) => Stores.Food += meals;
 
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
-            Time += dt; Dig(one, dt); Dig(two, dt);
+            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen();
             for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
             Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt / LegFood);
 
             // The breeze sets towards the island and dies away under it. With nobody aboard she lies where she is.
-            float off = Chart2.Dist(sea.At, leg.Island.At), inshore = Chart2.Smooth01((off - 70f) / 60f);
+            float off = Chart2.Dist(sea.At, leg.Island.At), inshore = Chart2.Smooth01((off - leg.Island.Radius - 6f) / 60f);
             var breeze = Chart2.Dir(Chart.FirstHeading) * (0.12f * inshore);
-            if (off > Fence) breeze += (leg.Island.At - sea.At) * ((off - Fence) * 0.03f / off); // far out it brings her round again
+            float astray = off - leg.Island.Radius - Fence; if (astray > 0f) breeze += (leg.Island.At - sea.At) * (astray * 0.03f / off); // far out it brings her round again
             if (!one.Aboard && !two.Aboard) { breeze = Vector2.zero; sea.Velocity *= Mathf.Exp(-1.2f * dt); }
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
@@ -125,7 +131,7 @@ namespace Ahoy.AtSea
             LegMotion.Step(ref sea, one, two, dt);
             if (fast) shove = 0f; else if (shove > 0f) Shove(dt, was.At);
             float now = Touch(sea.At, sea.Heading);
-            sea.Aground = fast || now > bottom;
+            sea.Aground = fast || now > bottom; if (sea.Aground) touched = Time;
             if (sea.Aground && now > before + 1e-5f)
             {
                 // The sand gives a little, more and more slowly, and then it doesn't.
@@ -180,7 +186,7 @@ namespace Ahoy.AtSea
                         case SpotKind.Fruit:
                             // The one asked for. If the friend's hand was there first, the next one that hangs there.
                             if (fruit >= LegPlan.FruitOnBush || (sea.Spots[n] >> fruit & 1) == 0) for (fruit = 0; (sea.Spots[n] >> fruit & 1) == 0;) fruit++;
-                            sea.Spots[n] &= (byte)~(1 << fruit); Swallow(who, 0.21f / SeaTuning.MealFills, 0.06f / SeaTuning.DrinkFills); break;
+                            sea.Spots[n] &= (byte)~(1 << fruit); if (leg.Shape.Kind == IslandKind.Wild) picked.Add((n, fruit, Time)); Swallow(who, 0.21f / SeaTuning.MealFills, 0.06f / SeaTuning.DrinkFills); break;
                         default: sea.Spots[n]--; Stores.Wood += 2; break;
                     }
                     return true;
@@ -192,7 +198,7 @@ namespace Ahoy.AtSea
                     Swallow(who, 0f, 0.8f); return true;
                 case LegDeed.UseHeld: return UseHeld(n, who);
                 case LegDeed.PushOff:
-                    if (!sea.Aground) return false;
+                    if (!sea.Aground && Time - touched > 0.5f) return false; // she may be just lifting off and settling again
                     shove = ShoveSeconds; return true;
                 default: return false;
             }
@@ -204,6 +210,10 @@ namespace Ahoy.AtSea
         struct Mouthful { public float In, Food, Water; }
         readonly Mouthful[] mouthful = new Mouthful[2]; const float SwallowSeconds = 1.08f;
 
+        /// On the bigger island what is picked grows again, about a day after.
+        void Ripen() { while (picked.Count > 0 && Time - picked[0].At > SeaTuning.DayLength) { sea.Spots[picked[0].Spot] |= (byte)(1 << picked[0].Fruit); picked.RemoveAt(0); } }
+        readonly List<(int Spot, int Fruit, float At)> picked = new List<(int, int, float)>();
+
         bool CaskAboard => sea.Pieces[0].Bit == LegBit.Aboard;
 
         void PullIn(byte kind)
@@ -211,7 +221,7 @@ namespace Ahoy.AtSea
             if (kind == LegPlan.Cask) Stores.Drinks = Mathf.Min(LegDrinks, Stores.Drinks + 4f);
             else if (kind == LegPlan.Crate) Stores.Food += 2;
             else if (kind == LegPlan.Plank) Stores.Boards++;
-            else Stores.Add(new Loot(ItemCatalog.All[kind - LegPlan.FirstItem].Id));
+            else Stow(ItemCatalog.All[kind - LegPlan.FirstItem].Id); // the real thing comes aboard with it
         }
     }
 }

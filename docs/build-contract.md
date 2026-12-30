@@ -46,7 +46,7 @@ Flow: `Title` -> `RequestStart` -> `Prelude` (about 6 s first time, 2 s after) -
 | `ship_mast_stump` | What is left after it falls | base of the mast |
 | `ship_door`, `prop_cannon`, `prop_barrel`, `prop_crate`, `prop_lantern` (hangs, origin at the hook), `prop_wheel`, `prop_chest` | Movable set pieces | base centre; door at its hinge |
 | `raft` | The raft, 3.6 x 3.0 m | centre of its top surface |
-| `item_<id>` | The 26 items in `ItemCatalog` | base centre |
+| `item_<id>` | The 27 items in `ItemCatalog` | base centre |
 | `Characters/captain`, `Characters/pip`, `Characters/oda`, `Characters/doc` | Skinned, with clips | between the feet |
 
 Animation clip names (captain): `idle run sprint carry_idle carry_run aim throw brace stumble fall swim grab cheer slide`. Pip: `cling wave leap run sit cheer`. Oda and Doc: `work turn run leap sit cheer down swim refuse`. Loops at 30 fps, in place, no root motion. Bone names use `hand_L`, `hand_R`, `head`, `chest`, `hips`, `carry` (a bone in front of the chest where big items attach).
@@ -59,7 +59,7 @@ Animation clip names (captain): `idle run sprint carry_idle carry_run aim throw 
 
 ## Sound ids
 
-`step_wood step_wet land jump grab drop throw splash_small splash_big land_raft wood_creak wood_crack mast_fall cannon_roll door_jam pump glass bell_toll thunder wave_hit whistle ui_move ui_select ui_start tick`. Loops owned by audio: wind, rain, sea, hold flood, music.
+`step_wood step_wet land jump grab drop throw splash_small splash_big land_raft wood_creak wood_crack mast_fall cannon_roll door_jam pump glass bell_toll thunder wave_hit whistle ui_move ui_select ui_start tick`. Also: `bite crunch gulp swig lantern_on lantern_off glass_open glass_shut lift fan_open fan_take shark_tail shark_roll`; the rest of the shark goes through `Audio.Shark`. Loops owned by audio: wind, rain, sea, hold flood, music.
 
 ## Bark triggers
 

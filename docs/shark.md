@@ -1,6 +1,6 @@
 # The shark
 
-Design accepted; the shark itself isn't built yet. One shark, always the same one, that keeps coming back until it is killed. Behind a switch (`LegMore.Shark`), off until whole.
+Design accepted and playable in code, behind its switch, with a plain stand-in shape. `LegShark.cs` is its mind and the rules, `SharkRig.cs` puts it in the world, `LegHurt.cs` is being hurt, `SharkMemory.cs` keeps its scars from one evening to the next on the host's PC. To switch it on: `LegMore.Shark` in `OpenSea` (alone and for two) and `Swing.AtStart` in `CaptainStrike.cs`; without the second nobody can hit it. `SharkMemory.Always` brings it in every crossing, for trying it out. Still missing: the model and its clips, being hauled in after going down (she simply comes round on the raft), the crew's looks and words. One shark, always the same one, that keeps coming back until it is killed. Behind a switch (`LegMore.Shark`), off until whole.
 
 Less a fight than a wait. A fin, then nothing, then you know which side and have a moment. No blood, health bars, markers, or music that warns you.
 
@@ -30,6 +30,10 @@ Face that edge and press Use. The raft is only 3.6 by 3 m, so any edge is a seco
 | Cutlass | **wounds** | 0.9 m | 0.6 s | 0.35 s |
 
 **Harpoon or cutlass:** the harpoon strikes from where nobody can be knocked in, but too early and that go is lost. The cutlass needs you right at the edge, where you can be, and gives you a second try.
+
+**Hammering the button doesn't help.** Every swing too early in a go leaves less of the moment for the next one (0.4 of it): it has seen you coming.
+
+**Two at one edge:** if a friend's oar lands first, a blade still wounds if it lands before the bite. But the oar sends it off, so whoever holds one does well to let the blade have it.
 
 **Shoving** drives it off for now. It always comes back another time.
 
@@ -70,7 +74,7 @@ Whoever swims in water deeper than 1.6 m is what it wants. The fin turns to them
 - Two crossings in three, by the seed (one number), but never a player's very first. While it lives, never two crossings running without it.
 - Not in the first 40 s, nor within 40 m of the beach. A crossing takes 122 to 139 s alone, less for two.
 - One time in three on pushing off again. Surely, for anyone swimming over deep water longer than 40 s.
-- At most two visits in a leg, 4 minutes apart. It leaves when the raft touches sand and ignores an empty raft. Doing nothing is survivable: it gets bored.
+- At most two visits in a leg, 4 minutes apart. **Once wounded, three, 2 minutes apart**, and it is sure to come when they push off again: so it can be killed in one evening, by hitting well. It leaves when the raft touches sand and ignores an empty raft. Doing nothing is survivable: it gets bored.
 
 ## Two PCs
 
@@ -94,6 +98,6 @@ Whoever swims in water deeper than 1.6 m is what it wants. The fin turns to them
 
 **Order:** things off the raft; the shark, hits, marks and stolen cargo; swimmers and being hurt; killing it and hauling it in; cracked boards. The first goes out by itself, the rest is switched on together.
 
-**Checked first:** a thousand crossings with good, middling and hopeless captains, one and two, on every kind of line. The PCs agree, nothing is lost or doubled, nobody is stuck in the water or bitten twice in a visit. A middling captain beats it off two times in three with an oar, one in three with a boot. Harpoon and cutlass wound it about equally often. Of the crossings meant to have it, 19 in 20 get as far as a first bite, alone with bare hands and for two with oars. Whether it frightens, only the owner can say.
+**Checked first:** a thousand crossings with good, middling and hopeless captains, one and two, on every kind of line. The PCs agree, nothing is lost or doubled, nobody is stuck in the water or bitten twice in a visit. Simulated so far, with a guess at how quick people are: a middling captain beats off a go about 8 times in 10 with an oar, 7 to 8 with a blade, 5 to 6 with a boot; one who hammers away, never. Over five legs a middling captain alone with a blade kills it in about 7 evenings of 10. In every crossing meant to have it, it got as far as a first go. With two whole PCs (`tools/tests/duo`, `shark 0 12`): both see the same rush within a fifth of a second and the same wounds and scars, it dies of the third wound and gives its meat once, nothing it drags off is lost, and whoever leaves and comes back finds the same marks. Not tried in Unity yet. Whether it frightens, only the owner can say.
 
 **Not now:** several sharks, bait, the pistol, storms, night, losing boards. When this is switched on, `docs/first-leg.md` must change: it says falling in costs nothing and nobody is hurt.

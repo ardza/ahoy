@@ -24,7 +24,7 @@ namespace Ahoy
         public SpawnPlan(int seed) { _rng = new System.Random(seed); }
 
         /// These are always where people expect them.
-        public static bool StaysPut(ItemDef d) => d.Id == "rope" || d.Id == "pillow" || d.Id == "docbag" || d.Size == ItemSize.Heavy || Long(d) > 1.6f;
+        public static bool StaysPut(ItemDef d) => d.Id == "rope" || d.Id == "pillow" || d.Id == "docbag" || d.Id == "shovel" || d.Size == ItemSize.Heavy || Long(d) > 1.6f;
 
         public List<Place> Next(IReadOnlyList<ItemDef> items)
         {

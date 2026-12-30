@@ -26,14 +26,16 @@ namespace Ahoy
         bool LampLit { get { for (int i = 0; i < _hands.Count; i++) { var it = _hands.ItemAt(i); if (it != null && it.Def.Id == "lantern" && it.Lit) return true; } return false; } }
 
         /// The thing a tap would act on: the one Throw would let go of first, then the other hand, then the pockets, newest first.
-        UseKind Wanted(out ItemObject thing)
+        UseKind Wanted(out ItemObject thing, out ItemObject weapon)
         {
+            weapon = null;
             var sea = AtSea.LegSea.Current; ref var s = ref sea.State;
             for (int pass = 0; pass < 2; pass++)
                 for (int i = _hands.Count - 1; i >= 0; i--)
                 {
                     bool inHand = _hands.SlotAt(i) != CarrySlot.Pocket; if (inHand != (pass == 0)) continue;
                     thing = _hands.ItemAt(i); if (thing == null) continue;
+                    if (inHand && Swing.Here && StrikeRules.Weapon(thing.Def.Id)) { weapon = thing; return UseKind.None; }
                     var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None) return k;
                 }
             thing = null; return UseKind.None;
@@ -42,14 +44,19 @@ namespace Ahoy
         /// True while they look through the spyglass: they stand still for it and do nothing else.
         bool TickUse(bool press, float dt, ref Vector3 wish)
         {
-            bool here = Using.Here && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
-            bool glass = here && _motor.Grounded && !Eating && HasGlass();
+            // Something is coming at them: whatever else Use does waits, and it strikes at the press.
+            bool feet = press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null && !Carrying; bool threat = feet && Threatened;
+            TickStrike(feet && Swing.Here, dt);
+            if (threat) { _use.Cancel(); if (Controls.UseDown) { _eats = BodyAct.Move; Strike(BestToStrike(), true); } }
+            bool here = Using.Here && !threat && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
+            bool glass = here && _motor.Grounded && !Eating && !Striking && HasGlass();
             if (!here || _use.Looking && (Controls.JumpDown || Controls.GrabDown || Controls.DropDown || Controls.ThrowDown || Controls.AimHeld)) _use.Cancel();
             bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt);
 
-            var kind = UseKind.None; ItemObject thing = null; if (here && !_use.Looking) kind = Wanted(out thing);
-            UseWords = kind != UseKind.None ? UseRules.Words(kind) : glass && !_use.Looking ? "Hold to look" : "";
-            if (tap && kind != UseKind.None && !Eating) Use(kind, thing);
+            var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking) kind = Wanted(out thing, out weapon);
+            UseWords = kind != UseKind.None ? UseRules.Words(kind) : weapon != null ? "Swing" : glass && !_use.Looking ? "Hold to look" : "";
+            if (tap && kind != UseKind.None && !Eating && !Striking) Use(kind, thing);
+            if (tap && weapon != null && !Eating) Strike(weapon, false);
 
             if (_use.Looking != _wasLooking) { _wasLooking = _use.Looking; if (Run.State == RunState.Sea) Sfx.PlayAt(_wasLooking ? "glass_open" : "glass_shut", Eyeline, 0.6f); }
             // Dark, over to the other view, and clear again.

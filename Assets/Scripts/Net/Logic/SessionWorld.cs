@@ -157,6 +157,13 @@ namespace Ahoy.Net
             if (!HostOnly || i < 0 || i >= _truth.Things.Length || !_truth.HostStow(i, ref changed)) return false;
             _dirty |= changed; NoteTurns(changed); return true;
         }
+        /// At sea: hauled in over the side, from wherever it was.
+        public bool Haul(int i)
+        {
+            ulong changed = 0;
+            if (!HostOnly || i < 0 || i >= _truth.Things.Length || !_truth.HostHaul(i, ref changed)) return false;
+            _dirty |= changed; NoteTurns(changed); return true;
+        }
         /// The sea has it.
         public bool LoseToSea(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostSink(i));
         /// At sea: it lies here now. / A crab has it off the raft. / It hangs on the end of a rope. / It went on the fire.

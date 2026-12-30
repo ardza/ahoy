@@ -59,7 +59,7 @@ static class WildTests
 
     public static bool Check(int seeds)
     {
-        checks = wrong = 0; bad.Clear(); var quarter = new List<float>(); var layout = new List<double>(); float narrow = 99, tilt = 99, longest = 0; wettest = 0;
+        checks = wrong = 0; bad.Clear(); var quarter = new List<float>(); var layout = new List<double>(); var loot = new List<int>(); int rums = 0; float narrow = 99, tilt = 99, longest = 0; wettest = 0;
         for (uint k = 0; k < seeds; k++)
         {
             string at = "island " + k; var sw = System.Diagnostics.Stopwatch.StartNew(); var s = new IslandShape(IslandKind.Wild, 5000 + k * 131); if (k > 5) layout.Add(sw.Elapsed.TotalMilliseconds);
@@ -93,6 +93,8 @@ static class WildTests
             var hut = s.Spots.First(x => x.Kind == SpotKind.OldHut).At; bool Free(float x, float z) => !s.Blocks(hut.x + x, hut.z + z, 0.38f); bool door = true; for (float z = 3f; z >= -0.2f; z -= 0.1f) door &= Free(0, z); Is(door, "one can walk in at the door", at); Is(!Free(-1.9f, 0) && !Free(0, -1.7f), "its walls stand", at);
             foreach (var f in IslandShape.HutFinds) { bool near = false; for (float x = -1.4f; x <= 1.4f; x += 0.2f) for (float z = -1f; z <= 1.2f; z += 0.2f) near |= Free(x, z) && MathF.Sqrt((x - f.x) * (x - f.x) + (z - f.z) * (z - f.z)) < 1.2f; Is(near, "what lies in it can be reached", at); }
             Is(HiddenTop(s, s.Landing + new Vector2(0, -14), new Vector2(hut.x, hut.z), 2.9f), "the hut can't be seen from the landing", at);
+            var dice = new System.Random((int)k); var had = Ahoy.ItemCatalog.All.Select(d => d.Id).OrderBy(_ => dice.Next()).Take(dice.Next(0, 20)).ToList(); var found = HutFinds.Pick(s, 900 + k, had); loot.Add(found.Count); foreach (var f in found) { var id = Ahoy.ItemCatalog.Numbered(f.Number).Id; if (id == "rum") rums++; Is(id != "rum" || !had.Contains("rum"), "never a second jug of rum", at); Is(id is not ("hardtack" or "limes" or "saltpork" or "water"), "no food in the hut", at); }
+            Is(found.Count >= 1 && found.Select(f => f.Number).Distinct().Count() == found.Count && found.Select(f => f.At).Distinct().Count() == found.Count, "something lies in the hut, each in its own place", at); Is(HutFinds.Pick(s, 900 + k, had).Select(f => f.Number).SequenceEqual(found.Select(f => f.Number)), "the same again from the same seed", at);
             // Water at the landing beach, and all the way up.
             float drink = 99; for (int i = 0; i < land.On.Length; i++) if (land.On[i]) { var q = land.Of(i); if (Chart2.Dist(q, s.Landing) > 34) continue; var wa = s.WaterBy(q.x, q.y); if (Chart2.Dist(q, new Vector2(wa.x, wa.z)) < 1.5f) drink = MathF.Min(drink, Chart2.Dist(q, s.Landing)); } Is(drink < 34, "fresh water near the landing", at + $" {drink:0}"); wettest = drink < 99 ? MathF.Max(wettest, drink) : wettest;
             // The stream always runs down, and is nowhere deeper than a knee.
@@ -102,7 +104,7 @@ static class WildTests
             Is(s.Props.Count(p => p.Name == "isle_fruit_bush") == s.Spots.Count(p => p.Kind == SpotKind.Fruit), "one bush to each fruit spot", at);
         }
         foreach (var b in bad.OrderByDescending(b => b.Value)) Console.WriteLine($"  {b.Value,5} x {b.Key}");
-        Console.WriteLine($"wild: {seeds} islands, {checks} checks, {wrong} wrong; shore one can land on {quarter.Average() * 100:0}% (least on a side {quarter.Min() * 100:0}%), hill to far meadow at least {tilt:0} degrees down, fresh water at most {wettest:0} m from the landing, laid out in {layout.OrderBy(x => x).ElementAt(layout.Count / 2):0.0} ms"); return wrong == 0;
+        Console.WriteLine($"wild: {seeds} islands, {checks} checks, {wrong} wrong; shore one can land on {quarter.Average() * 100:0}% (least on a side {quarter.Min() * 100:0}%), hill to far meadow at least {tilt:0} degrees down, fresh water at most {wettest:0} m from the landing, in the hut {loot.Average():0.0} things ({loot.Count(n => n == 1)} times only one, rum {rums} times), laid out in {layout.OrderBy(x => x).ElementAt(layout.Count / 2):0.0} ms"); return wrong == 0;
     }
 
     static bool HiddenTop(IslandShape s, Vector2 a, Vector2 b, float top)

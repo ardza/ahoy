@@ -1,8 +1,8 @@
 """Checks on the exported files, by reading them back. verify.py <captain|pip|oda|doc>"""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *; from poses import bring, use, take
 import io_scene_fbx.parse_fbx as pf
-WANT = {'captain': 'idle run sprint carry_idle carry_run aim throw brace stumble fall swim grab cheer slide paddle_l paddle_r paddle_hands_l paddle_hands_r kneel_l kneel_r kneel ride lift_idle lift_run pull reach_up emote_wave emote_clap emote_smooth emote_jig'.split(), 'pip': 'cling wave leap run sit cheer emote_smooth emote_jig'.split()}; WANT['oda'] = WANT['doc'] = 'work turn run leap sit cheer down swim refuse emote_smooth emote_jig'.split()
-SPEED = {('captain', 'run'): 5.5, ('captain', 'sprint'): 7., ('captain', 'carry_run'): 3.85, ('pip', 'run'): 5.5, ('oda', 'run'): 5.2, ('doc', 'run'): 3.3}; ONCE = {'throw', 'reach_up', 'stumble', 'grab', 'leap', 'turn', 'down', 'refuse', 'emote_wave'}
+WANT = {'captain': 'idle run sprint carry_idle carry_run aim throw brace stumble fall swim grab cheer slide paddle_l paddle_r paddle_hands_l paddle_hands_r kneel_l kneel_r kneel ride lift_idle lift_run pull reach_up limp limp_walk hauled_in emote_wave emote_clap emote_smooth emote_jig'.split(), 'pip': 'cling wave leap run sit cheer emote_smooth emote_jig'.split()}; WANT['oda'] = WANT['doc'] = 'work turn run leap sit cheer down swim refuse haul giveup emote_smooth emote_jig'.split(); WANT['doc'] = [x for x in WANT['doc'] if x not in ('haul', 'giveup')]
+SPEED = {('captain', 'run'): 5.5, ('captain', 'sprint'): 7., ('captain', 'carry_run'): 3.85, ('captain', 'limp'): 3.9, ('captain', 'limp_walk'): 1.1, ('pip', 'run'): 5.5, ('oda', 'run'): 5.2, ('oda', 'haul'): -2.2, ('doc', 'run'): 3.3}; ONCE = {'throw', 'reach_up', 'stumble', 'grab', 'leap', 'turn', 'down', 'refuse', 'emote_wave', 'hauled_in', 'giveup'}
 def raw(path):
     root, ver = pf.parse(path); d = {e.id: e for e in root.elems}; st = [e.props[1].split(b'\x00')[0].decode() for e in d[b'Objects'].elems if e.id == b'AnimationStack']; out = {}
     for e in d[b'Objects'].elems:
@@ -40,6 +40,6 @@ for c in WANT[who]:
                 a_, b_ = H[i][idx], H[i + 1][idx]; m = (a_[:, 1] < .010) & (b_[:, 1] < .010)
                 if m.sum() > 3: sp[s].append(((a_[m, 2] - b_[m, 2]).mean() * 30, i)); con.setdefault(s, []).append(i)
         al = np.array([x for s in 'LR' for x, _ in sp[s]]); note += 'ground speed of planted boots %.2f m/s (%.2f to %.2f, wanted %.2f), planted from frames L %s R %s; ' % (al.mean(), al.min(), al.max(), v, con['L'], con['R'])
-        if abs(al - v).max() > .03 * v: bad.append(c + ' foot slip')
+        if abs(al - v).max() > .03 * abs(v): bad.append(c + ' foot slip')
     print('%-11s %6d %6.2f %5s  %s' % (c, n, n / 30, c not in ONCE, note))
 print('\nRESULT', 'all passed' if not bad else 'problems: %s' % bad)

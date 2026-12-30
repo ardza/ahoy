@@ -18,8 +18,28 @@ namespace UnityEngine
         public static float At(float x, float z, out Collider what)
         {
             what = Land; float h = -100f; var sea = LegSea.Current;
-            if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 90f * 90f) h = sea.Plan.Shape.Height(l.x, l.z); }
+            if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 90f * 90f) h = Mathf.Max(sea.Plan.Shape.Height(l.x, l.z), Stands(sea.Plan.Shape, l.x, l.z, 0f)); }
             if (h < Floor) h = Floor; if (Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f && h < Block.y) h = Block.y; float b = Top(x, z); if (b > h) { h = b; what = Boards; } return h;
+        }
+        // What stands on the bigger island, as tall ground: walls and trunks (IslandShape.Corners), trees and rocks as thick as the game makes them, and the hut's floor.
+        static IslandShape _of; static System.Collections.Generic.Dictionary<(int, int), System.Collections.Generic.List<Vector4>> _round; static Vector3 _hut;
+        /// How high the top of it is here, or -100. room: counted as that much thicker.
+        public static float Stands(IslandShape s, float x, float z, float room)
+        {
+            if (s.Kind != IslandKind.Wild) return -100f; float h = -100f;
+            if (_of != s)
+            {
+                _of = s; _round = new(); foreach (var p in s.Spots) if (p.Kind == SpotKind.OldHut) _hut = p.At;
+                foreach (var p in s.Props) { float t = p.Name == "isle_boulder" ? 0.7f * p.Scale : p.Name == "isle_palm" || p.Name == "isle_palm_bent" ? 0.3f * p.Scale : IslandShape.Post(p); if (t <= 0f) continue; var k = ((int)MathF.Floor(p.At.x / 4f), (int)MathF.Floor(p.At.z / 4f)); if (!_round.TryGetValue(k, out var l)) _round[k] = l = new(); l.Add(new Vector4(p.At.x, p.At.y + (p.Name == "isle_boulder" ? 1.4f * p.Scale : 5f), p.At.z, t)); }
+            }
+            int cx = (int)MathF.Floor(x / 4f), cz = (int)MathF.Floor(z / 4f);
+            for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (_round.TryGetValue((cx + i, cz + j), out var l)) foreach (var q in l) if ((q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < (q.w + room) * (q.w + room)) h = Mathf.Max(h, q.y);
+            foreach (var b in s.Corners())
+            {
+                float a = b.Yaw * MathF.PI / 180f, c = MathF.Cos(a), n = MathF.Sin(a), dx = x - b.At.x, dz = z - b.At.z; if (Mathf.Abs(dx * c - dz * n) < b.Half.x + room && Mathf.Abs(dx * n + dz * c) < b.Half.z + room) h = Mathf.Max(h, b.At.y + b.Half.y);
+            }
+            if (room == 0f && Mathf.Abs(x - _hut.x) < IslandShape.HutFloor.x && Mathf.Abs(z - _hut.z) < IslandShape.HutFloor.z) h = Mathf.Max(h, _hut.y + 2f * IslandShape.HutFloor.y);
+            return h;
         }
         static float Top(float x, float z)
         {
