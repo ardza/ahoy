@@ -88,6 +88,18 @@ namespace Ahoy.AtSea
             return found;
         }
 
+        /// For the book: everything for it is in their hands or pockets, on the raft they stand on, or within a step or two. What is made at the fire, too.
+        internal void Ready(IPlayer p, int who, bool[] into)
+        {
+            for (int i = 0; i < into.Length; i++) into[i] = false; if (p == null || p.Transform == null) return; Gather(p, who, 2.5f);
+            for (int i = 0; i < Crafts.All.Length && i < into.Length; i++)
+            {
+                var c = Crafts.All[i]; parts.Clear(); bool all = !Occupied(c);
+                foreach (var part in c.Parts) { if (part == "fire") { all &= Flame(p); continue; } ItemObject it = null; foreach (var n in near) if (Craft.Is(part, n.It.Def.Id) && !parts.Contains(n.It)) { it = n.It; break; } if (it == null) { all = false; break; } parts.Add(it); }
+                into[i] = all;
+            }
+        }
+
         internal float Seconds(int craft, IPlayer p) { var c = Crafts.All[craft]; return Mathf.Max(0.05f, c.Takes != null ? c.Takes(sea, p) : c.Seconds); }
         /// There is one already.
         bool Occupied(Craft c) { for (int k = 0; k < RaftRigs.Kinds; k++) if (Rigs.Has((RigKind)k) && RigCraft[k] == c.Id) return true; return false; }

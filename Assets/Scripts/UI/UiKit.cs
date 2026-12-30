@@ -39,7 +39,7 @@ namespace Ahoy.UI
         public static readonly Color DeepSea = Hex("0c3a4a");
 
         static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
-        static Texture2D _atlas, _more;
+        static Texture2D _atlas, _more, _book;
         static Font _display, _body;
 
         public static Font Display => _display != null ? _display : _display = LoadFont("UI/Fonts/LilitaOne");
@@ -53,17 +53,18 @@ namespace Ahoy.UI
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Forget() { Cache.Clear(); _atlas = _more = null; _display = _body = null; }
+        static void Forget() { Cache.Clear(); _atlas = _more = _book = null; _display = _body = null; }
 
         /// Atlas sprites are drawn at twice design size, hence 200 pixels per unit against the canvas's 100.
         public static Sprite Sprite(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
             if (Cache.TryGetValue(name, out var s) && s != null) return s;
-            // Two sheets: the first is full.
+            // Two sheets, for the first is full; and the notebook, which is only loaded once somebody has made something.
             Texture2D sheet; int wide, high;
             if (UiAtlas.Rects.TryGetValue(name, out var r)) { if (_atlas == null) _atlas = Resources.Load<Texture2D>("UI/atlas"); sheet = _atlas; wide = UiAtlas.Width; high = UiAtlas.Height; }
             else if (UiAtlasMore.Rects.TryGetValue(name, out r)) { if (_more == null) _more = Resources.Load<Texture2D>("UI/atlas2"); sheet = _more; wide = UiAtlasMore.Width; high = UiAtlasMore.Height; }
+            else if (UiBook.Rects.TryGetValue(name, out r)) { if (_book == null) _book = Resources.Load<Texture2D>("UI/book"); sheet = _book; wide = UiBook.Width; high = UiBook.Height; }
             else return null;
             if (sheet == null) return null;
             // Import settings could have resized the texture, so scale from the size it was drawn at.
@@ -75,7 +76,7 @@ namespace Ahoy.UI
             return s;
         }
 
-        public static bool HasSprite(string name) => UiAtlas.Rects.ContainsKey(name) || UiAtlasMore.Rects.ContainsKey(name);
+        public static bool HasSprite(string name) => UiAtlas.Rects.ContainsKey(name) || UiAtlasMore.Rects.ContainsKey(name) || UiBook.Rects.ContainsKey(name);
 
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString("#" + h, out var c); return c; }
         public static Color A(Color c, float a) { c.a = a; return c; }
@@ -240,7 +241,7 @@ namespace Ahoy.UI
                 case "R": case "RS": return "pad_rs";
                 case "Mouse": return "mouse";
                 case "Up": return "pad_up";
-                case "Down": return "pad_down";
+                case "Down": return "pad_down"; case "Right": return "pad_right";
                 case "Options": case "Menu": return "pad_options";
                 case "Left click": return "mouse_l";
                 case "Right click": return "mouse_r";

@@ -19,7 +19,7 @@ namespace Ahoy.UI
         public RectTransform Safe { get; private set; }
 
         StageCamera _stage;
-        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend; EmoteWheel _emotes; ScopeView _scope; UsePrompt _use; CargoFan _cargo;
+        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend; EmoteWheel _emotes; ScopeView _scope; UsePrompt _use; BookView _bookView; CargoFan _cargo;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -55,7 +55,7 @@ namespace Ahoy.UI
             _hints = new Hints(this);
             _friend = new FriendSigns(this, _prompt);
             _needs = new NeedSigns(this);
-            _emotes = new EmoteWheel(this); _cargo = new CargoFan(this);
+            _emotes = new EmoteWheel(this); _cargo = new CargoFan(this); _bookView = new BookView(this);
             _title = new TitleScreen(this);
             _curtain = new Curtain(this);
             _haul = new HaulScreen(this, _stage);
@@ -73,7 +73,7 @@ namespace Ahoy.UI
             Run.StateChanged -= OnState;
             Run.Restarting -= OnRestarting;
             InputSystem.onDeviceChange -= OnDevice;
-            _subs?.Dispose(); _hud?.Dispose(); _scope?.Dispose();
+            _subs?.Dispose(); _hud?.Dispose(); _scope?.Dispose(); _bookView?.Dispose();
             if (Instance == this) Instance = null;
         }
 
@@ -117,7 +117,7 @@ namespace Ahoy.UI
             _hints.Tick(game);
             _friend.Tick(dt);
             _needs.Tick(game);
-            _emotes.Tick(dt); _cargo.Tick(dt);
+            _emotes.Tick(dt); _cargo.Tick(dt); _bookView.Tick(game);
             _haul.Tick(game, !menuTook && !_pause.IsOpen);
             _curtain.Tick(game); // after the haul screen: going again cuts camera this frame, and the dip has to cover it
             _subs.Tick(game);

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ahoy
 {
-    public enum Act { Move, Look, Jump, Sprint, Grab, Drop, Aim, Throw, Brace, Whistle, Pause, Confirm, Back, Emote, Use, Cargo }
+    public enum Act { Move, Look, Jump, Sprint, Grab, Drop, Aim, Throw, Brace, Whistle, Pause, Confirm, Back, Emote, Use, Cargo, Book }
 
     /// <summary>What the player is pressing this frame. Player/InputReader fills it from keyboard+mouse or a gamepad.</summary>
     public static class Controls
@@ -20,6 +20,8 @@ namespace Ahoy
         public static Vector2 PointMouse, PointStick;
         /// Use what is in the hand; held, the spyglass.
         public static bool UseDown, UseHeld;
+        /// The notebook: opened, turned over, and shut after the last page.
+        public static bool BookDown;
         public static bool PauseDown, ConfirmDown, BackDown;
         public static bool UsingGamepad;
         /// Text for a prompt badge, e.g. "E" or "□". Follows whichever device was used last.
@@ -31,7 +33,7 @@ namespace Ahoy
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
-            Move = MenuMove = Look = PointMouse = PointStick = Vector2.zero; EmoteHeld = CargoHeld = UseDown = UseHeld = false;
+            Move = MenuMove = Look = PointMouse = PointStick = Vector2.zero; EmoteHeld = CargoHeld = UseDown = UseHeld = BookDown = false;
             JumpDown = SprintHeld = GrabDown = GrabHeld = DropDown = AimHeld = ThrowDown = BraceHeld = WhistleDown = false;
             PauseDown = ConfirmDown = BackDown = UsingGamepad = false;
             Glyph = a => a.ToString(); Rumble = (l, h, s) => { }; Lightbar = c => { };

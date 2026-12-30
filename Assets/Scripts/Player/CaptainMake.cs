@@ -31,12 +31,29 @@ namespace Ahoy
             if (job < 0) { if (Making) { _works = -1; HoldProgress = 0f; } return false; }
             var m = LegSea.Current.Making; float was = _made; if (_works != job) { _works = job; _made = was = 0f; EndEmote(); }
             float all = job >= 100 ? UndoSeconds : m.Seconds(job, this); _made += dt; HoldProgress = Mathf.Clamp01(_made / all); wish = Vector3.zero;
-            if (was <= 0f || Mathf.Floor(was / 0.62f) != Mathf.Floor(_made / 0.62f)) { Sfx.PlayAt("grab", _fitAt, 0.35f); Controls.Rumble(0.10f, 0.16f, 0.07f); }
+            if (was <= 0f || Mathf.Floor(was / 0.62f) != Mathf.Floor(_made / 0.62f)) { Sfx.PlayAt("craft_work", _fitAt, 0.6f); Controls.Rumble(0.10f, 0.16f, 0.07f); }
             if (_made < all) return true;
             // Whoever leads looks again and gives what comes of it.
-            LegSea.Current.Ask(job >= 100 ? LegDeed.TakeDown : LegDeed.Make, job >= 100 ? job - 100 : job); Sfx.PlayAt("drop", _fitAt, 0.7f); Controls.Rumble(0.35f, 0.5f, 0.14f);
+            LegSea.Current.Ask(job >= 100 ? LegDeed.TakeDown : LegDeed.Make, job >= 100 ? job - 100 : job); Sfx.PlayAt("craft_done", _fitAt, 0.8f); Controls.Rumble(0.35f, 0.5f, 0.14f);
             _works = _fits = _undoes = -1; HoldProgress = 0f; _makeSpent = true; _makeRest = Net.Duo.On ? 0.6f : 0.2f; // until the word has gone there and back
             return false;
+        }
+
+        // ---- the book
+
+        /// The captain has the notebook open. They can walk with it, and anything else they do puts it away.
+        internal bool Reads { get; private set; } int _bookTurns;
+        /// Goes up when a page is turned. The UI says when there is no page left to turn: CloseBook.
+        internal int BookTurns => _bookTurns;
+        internal void CloseBook() { if (!Reads) return; Reads = false; Sfx.PlayUi("page", 0.6f); }
+
+        void TickBook(bool may)
+        {
+            bool can = may && Using.Here && LegSea.Current?.Making != null && !_motor.Swimming && !_motor.Lifted && !Paddling && !Making && !Striking && !Eating && !Run.MenuOpen;
+            if (Reads && (!can || Controls.UseDown || Controls.GrabDown || Controls.ThrowDown || Controls.DropDown || Controls.AimHeld || Controls.JumpDown || Controls.EmoteHeld || Controls.CargoHeld || Controls.BackDown)) { CloseBook(); return; }
+            if (!Controls.BookDown || !can) return;
+            if (Reads) { _bookTurns++; return; }
+            Reads = true; _bookTurns = 0; EndEmote(); Sfx.PlayUi("page", 0.9f);
         }
 
         /// Beside the button: only what they have made before is called by its name.

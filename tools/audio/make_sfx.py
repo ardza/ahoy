@@ -489,8 +489,37 @@ def vine_fall(r):
     return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(X), [0, .75, X], [1, 1, 0]), -22)
 
 
+def pencil(r):
+    """Two or three quick strokes of a pencil on rough paper."""
+    X = .75; y = np.zeros(int(X * SR)); at = .01
+    for k in range(r.integers(3, 5)):
+        w = r.uniform(.07, .15); s = bp(noise(w, r), 1500, 5200, 1) * (.6 + .4 * np.abs(lp(noise(w, r), 90)) * 6).clip(.3, 1.6); put(y, sweep(s, np.interp(T(w), [0, w], [r.uniform(2200, 2700), r.uniform(3000, 3900)] if k % 2 else [r.uniform(3300, 3900), r.uniform(2200, 2600)]), .5) * env(w, [(0, 0), (.02, 1), (w, 0)], 1.4), at, r.uniform(.6, 1)); at += w + r.uniform(.015, .06)
+        if at > .6: break
+    return tidy(y * np.interp(T(X), [0, .62, X], [1, 1, 0]), -28)
+
+
+def page(r):
+    """One leaf of a small book turned over."""
+    X = .5; y = np.zeros(int(X * SR)); s = r.uniform(.22, .30); put(y, sweep(noise(s, r), np.interp(T(s), [0, s * .6, s], [900, 2600, 1500]), .6) * env(s, [(0, 0), (s * .55, 1), (s, 0)], 1.8), .005, .8)
+    for a in np.sort(r.uniform(.03, s, 5)): w = .012; put(y, bp(noise(w, r), 1400, 5200, 1) * env(w, [(0, 0), (.001, 1), (w, 0)], 2), a, r.uniform(.2, .5))
+    put(y, lp(noise(.05, r), 700) * env(.05, [(0, 0), (.003, 1), (.05, 0)], 2.5), .005 + s, 1.0); return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(X), [0, .4, X], [1, 1, 0]), -27)
+
+
+def craft_work(r):
+    """Hands at work: something pulled tight and rubbed against something else, dry."""
+    X = .5; y = np.zeros(int(X * SR)); s = r.uniform(.2, .28); g = np.repeat(r.uniform(.35, 1, 60), int(SR * .006))[:int(s * SR)]; g = np.pad(g, (0, int(s * SR) - len(g)), 'edge')
+    put(y, sweep(noise(s, r), np.interp(T(s), [0, s], [r.uniform(520, 700), r.uniform(1000, 1500)]), .9) * lp(g, 160) * env(s, [(0, 0), (.05, 1), (s, 0)], 1.5), .005, .9); put(y, knock(r, r.uniform(240, 310), .1), .01 + s, .55)
+    return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(X), [0, .4, X], [1, 1, 0]), -27)
+
+
+def craft_done(r):
+    """The last pull on a knot, and it sits."""
+    X = .6; y = np.zeros(int(X * SR)); s = .13; put(y, sweep(noise(s, r), np.interp(T(s), [0, s], [700, 1900]), .9) * env(s, [(0, 0), (.09, 1), (s, 0)], 1.4), .005, .8); put(y, knock(r, r.uniform(210, 240), .12), .14); put(y, knock(r, r.uniform(320, 360), .1), .235, .7); put(y, thump(.3, r, .2, 130, .03, .2), .14, .4)
+    return tidy(verb1(y, .06, **AIR)[:len(y)] * np.interp(T(X), [0, .5, X], [1, 1, 0]), -24)
+
+
 ONE = dict(step_wood=(step_wood, 8), step_wet=(step_wet, 6), land=(land, 4), jump=(jump, 4), grab=(grab, 5), drop=(drop, 4), throw=(throw, 4), splash_small=(splash_small, 5), splash_big=(splash_big, 4), land_raft=(land_raft, 5), wood_creak=(wood_creak, 7), wood_crack=(wood_crack, 5),
-           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), bite=(bite, 4), gulp=(gulp, 3), crunch=(crunch, 4), swig=(swig, 3), lantern_on=(lantern_on, 3), lantern_off=(lantern_off, 3), glass_open=(glass_open, 3), glass_shut=(glass_shut, 3), lift=(lift, 5), fan_open=(fan_open, 3), fan_take=(fan_take, 3), shark_knock=(shark_knock, 3), shark_rush=(shark_rush, 2), shark_bite=(shark_bite, 3), shark_wood=(shark_wood, 4), shark_blade=(shark_blade, 3), shark_tail=(shark_tail, 3), shark_roll=(shark_roll, 1), float_land=(float_land, 3), float_dip=(float_dip, 4), float_under=(float_under, 3), fish_out=(fish_out, 3), fish_flap=(fish_flap, 4), line_snap=(line_snap, 2), drip_pool=(drip_pool, 6), drip_rock=(drip_rock, 5), step_rock=(step_rock, 8), fire_strike=(fire_strike, 4), fire_catch=(fire_catch, 2), fire_burn=(fire_burn, 7), sizzle=(sizzle, 4), vine_cut=(vine_cut, 4), vine_fall=(vine_fall, 2), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
+           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), bite=(bite, 4), gulp=(gulp, 3), crunch=(crunch, 4), swig=(swig, 3), lantern_on=(lantern_on, 3), lantern_off=(lantern_off, 3), glass_open=(glass_open, 3), glass_shut=(glass_shut, 3), lift=(lift, 5), fan_open=(fan_open, 3), fan_take=(fan_take, 3), shark_knock=(shark_knock, 3), shark_rush=(shark_rush, 2), shark_bite=(shark_bite, 3), shark_wood=(shark_wood, 4), shark_blade=(shark_blade, 3), shark_tail=(shark_tail, 3), shark_roll=(shark_roll, 1), float_land=(float_land, 3), float_dip=(float_dip, 4), float_under=(float_under, 3), fish_out=(fish_out, 3), fish_flap=(fish_flap, 4), line_snap=(line_snap, 2), drip_pool=(drip_pool, 6), drip_rock=(drip_rock, 5), step_rock=(step_rock, 8), fire_strike=(fire_strike, 4), fire_catch=(fire_catch, 2), fire_burn=(fire_burn, 7), sizzle=(sizzle, 4), vine_cut=(vine_cut, 4), vine_fall=(vine_fall, 2), pencil=(pencil, 3), page=(page, 3), craft_work=(craft_work, 4), craft_done=(craft_done, 2), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
 
 
 # ---------- loops

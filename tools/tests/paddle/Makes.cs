@@ -62,6 +62,11 @@ static partial class Program
             // A patch over a sound raft: nobody offers it. Over a bitten one: they do, and it holds.
             Aboard(4, "tar", "sailcloth"); By("tar"); Take("sailcloth"); By("tar"); Check(Me.UseWords == "", at + "nothing to patch: " + Me.UseWords);
         }
+        // The book: opens, is walked about with, turns, and is put away by whatever else they do.
+        Dt = 1 / 60f; Aboard(4, "sailcloth", "barrel"); Stand(0f, 0f, 0f); Rest(20); void Book() { Controls.BookDown = true; Press(false); Controls.BookDown = false; Press(false); }
+        Book(); Check(Me.Reads, "the book opens"); var from = Me.transform.position; for (int i = 0; i < 20; i++) Press(false, false, new Vector2(0f, 1f)); Check(Me.Reads && (Me.transform.position - from).magnitude > 0.3f, "and one walks with it"); int turns = Me.BookTurns; Book(); Check(Me.Reads && Me.BookTurns == turns + 1, "a page turned"); Tap(); Check(!Me.Reads, "anything else puts it away");
+        var ready = new bool[Crafts.All.Length]; Sea.Making.Ready(Me, 0, ready); Check(ready[Crafts.Find("rain_catcher")] && !ready[Crafts.Find("float")] && !ready[Crafts.Find("spear")], "it knows what is to hand");
+        CraftBook.Forget(); var pages = new System.Collections.Generic.List<(Craft Craft, string Mate)>(); CraftBook.Open(new[] { "oda", "doc", "pip" }, pages); Check(pages.Count == 5 && pages[0].Mate == "oda", "five from the crew, " + pages.Count); CraftBook.Learn(1u << Crafts.Find("float")); CraftBook.Open(new[] { "oda" }, pages); Check(pages.Count == 2 && pages[0].Craft.Id == "float" && pages[0].Mate == null, "what they made themselves is theirs, and there once"); CraftBook.Forget();
         _more = LegMore.None; Using.Enabled = false;
     }
 }

@@ -198,6 +198,7 @@ namespace Ahoy
             TickEmote(press && !CargoOpen, Aiming || _throwIn >= 0f || _holding != null, stick, dt);
             bool armful = TickLift(press, steer, dt, ref wish);
             armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
+            TickBook(press && !busy && !armful && !CargoOpen);
             armful |= TickUse(press && !busy && !armful && !CargoOpen, dt, ref wish);
             if (_fishWords.Length > 0) UseWords = _fishWords;
             TickEat(stick, busy || armful, dt);
@@ -480,7 +481,7 @@ namespace Ahoy
             if (!_motor.Grounded && _motor.AirTime > 0.1f) return BodyAct.Fall;
             if (_motor.AtRail || _motor.Ducking && speed < 1.2f) return BodyAct.Brace;
             if (_use.Looking) return BodyAct.Spy;
-            if (Making) return BodyAct.Make;
+            if (Making) return BodyAct.Make; if (Reads) return BodyAct.Read;
             if (Striking) return BodyAct.Strike;
             if (_eats != BodyAct.Move) return _eats;
             return Emote.Now != null ? BodyAct.Emote : BodyAct.Move;

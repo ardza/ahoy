@@ -11,6 +11,7 @@ static partial class NetTests
     {
         if (t == typeof(float)) return (float)r.NextDouble(); if (t == typeof(bool)) return true; if (t == typeof(uint)) return (uint)r.Next(1, int.MaxValue); if (t == typeof(sbyte)) return (sbyte)1;
         if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : name == "Along" ? r.Next(1, RaftWear.Along) : r.Next(1, 4)); if (t == typeof(RaftWear)) return RaftWear.From((uint)r.Next(1, int.MaxValue)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
+        if (t == typeof(RaftRigs)) { var g = new RaftRigs(); for (int i = 0; i < RaftRigs.Kinds; i++) g.Put((RigKind)i, r.Next(-1, World.MostThings), r.Next(-1, World.MostThings)); return g; }
         if (t.IsEnum) return Enum.ToObject(t, Convert.ToInt32(Enum.GetValues(t).GetValue(Enum.GetValues(t).Length - 1)));
         object o = Activator.CreateInstance(t); foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.Instance)) f.SetValue(o, Some(f.FieldType, r, f.Name)); return o;
     }
@@ -40,7 +41,7 @@ static partial class NetTests
         {
             object o = LegState.New();
             foreach (var f in typeof(LegState).GetFields(BindingFlags.Public | BindingFlags.Instance))
-                if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs : Some(f.FieldType, r, f.Name));
+                if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs | LegMore.Making : Some(f.FieldType, r, f.Name));
             var s = (LegState)o; for (int i = 0; i < s.Crew.Length; i++) { ref var c = ref s.Crew[i]; int arms = (k + i) % (LegMate.MostArms + 1); c.Arms = c.Arm0 = c.Arm1 = c.Arm2 = 0; for (int j = 0; j < arms; j++) c.Load(r.Next(World.MostThings)); } s.PieceCount = LegState.MostPieces; s.SpotCount = LegState.MostSpots; s.Fire = (s.More & LegMore.Fire) != 0 ? SomeFire(r) : default; s.Heading = (float)r.NextDouble() * 9000f - 4000f;
             w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); longest = Math.Max(longest, w.Length);
             string no = !w.Ok || !rd.Done ? "unreadable" : Differs(s, back); if (no != null) { Check(false, "all of the leg survives the trip: " + no); break; }
