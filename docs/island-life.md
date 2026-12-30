@@ -7,6 +7,14 @@ What the owner asked for. The game is half water, half land: an island is a plac
 - **So the island must keep you alive.** Water, food, wood, fibre for rope, and shelter for the night, enough for several days, in different places, so that every day has a reason to go out and choose. Fruit runs out for the day, never all food for good: it can always be survived.
 - **Leaving is a choice.** Somebody with a sound raft can stay and stock up, or go. Neither is punished.
 
+## Huts
+
+Asked for by the owner: small huts you build yourselves, with Oda helping.
+
+- It grows from carried pieces: posts, a frame, walls, a roof of palm leaves. Every stage is already some use (a frame with sailcloth over it is a lean-to), and a finished hut is home: sleep dry, keep things in it, a fire before the door.
+- Oda builds along: she holds and fastens while you fetch, and keeps going by herself with what lies there. She is quicker with the hammer. Without her you build the same hut, only slower; two captains make up for her.
+- What washed up from the ship goes into it (sailcloth, rope, blanket, lantern), so no two look alike.
+
 ## Order
 
 1. The bigger first island, with places for all of this. (being built)
