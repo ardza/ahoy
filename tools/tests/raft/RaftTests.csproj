@@ -15,6 +15,7 @@
     <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftWear.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftState.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftMind.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/RaftRigs.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Logic/StrikeRules.cs" />
   </ItemGroup>
 </Project>

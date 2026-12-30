@@ -21,7 +21,7 @@ namespace Ahoy.Net
         float _legDue, _rowDue, _trip = -1f;
         readonly LegAhead _ahead = new LegAhead();
 
-        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; }
+        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; ForgetRaft(); }
         void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; }
 
         // ------------------------------------------------------------------ what the game says and asks
@@ -84,7 +84,7 @@ namespace Ahoy.Net
             if (_shown.Stage != Stage.Sea) return;
             if (IsHost)
             {
-                if (!Due(ref _legDue, dt, LegEvery) || !_legSet) return;
+                SpeakOfRaft(dt); if (!Due(ref _legDue, dt, LegEvery) || !_legSet) return;
                 _w.Begin(Msg.Leg); _w.Byte(_truth.Run); _w.UInt(_legAt); LegWire.Write(_w, _row); LegWire.Write(_w, _leg); SendLatest();
                 return;
             }
@@ -104,7 +104,7 @@ namespace Ahoy.Net
             if (!_r.Done) return false;
             if (run != _shown.Run || _shown.Stage != Stage.Sea || _legSet && time <= _legTime) return true;
             _legSet = true; _legTime = time;
-            _ahead.Told(_legIn, host, time / 1000.0);
+            _legIn.Raft = _raftWord; _ahead.Told(_legIn, host, time / 1000.0);
             return true;
         }
 

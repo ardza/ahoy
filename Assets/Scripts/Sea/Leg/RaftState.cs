@@ -25,7 +25,7 @@ namespace Ahoy.AtSea
         public uint Boards; public ushort Lash, Knots; public byte Leak, Plugs;
         /// 0 dry .. 1 the boards are awash.
         public float Water;
-        /// Goes up when the sea has broken her up, and when she runs on a rock: how often. / Where the rock was, a place as in RaftWear.
+        /// Goes up when the sea has broken her up (from 1: at 0 nobody has said yet how she is), and when she runs on a rock. / Where the rock was, a place as in RaftWear.
         public byte Wrecks, Knocks, KnockAt;
         /// Goes up with everything that is mended; and which that was, the kind in the upper four bits.
         public byte Mends, MendAt;
@@ -42,6 +42,17 @@ namespace Ahoy.AtSea
         /// The pillow is in one of them, or -1.
         public int Pillow { get { for (int i = 0; i < Leaks; i++) if (In(i) == Plug.Pillow) return i; return -1; } }
 
+        /// Nothing in it that can't be: for what comes over the line.
+        public bool Sound
+        {
+            get
+            {
+                const uint Twos = 0xAAAAAAAAu; if (Boards >> 24 != 0 || (Boards & Twos & Boards << 1) != 0 || Lash >> 12 != 0 || Knots >> 12 != 0) return false;
+                if ((Lash & Twos & (uint)Lash << 1) != 0 || (Knots & Twos & (uint)Knots << 1) != 0 || (Leak & Twos & (uint)Leak << 1) != 0) return false;
+                int k = MendAt >> 4, i = MendAt & 15; return k == 0 ? i == 0 : k == (int)HurtKind.Log ? i < RaftWear.Places : k == (int)HurtKind.Lash ? i < Lashes : k == (int)HurtKind.Leak && i < Leaks;
+            }
+        }
+
         // ---- where things are, on the boards: x to starboard, y to the bow
 
         /// The lashings hold the logs to the two cross beams: three along the starboard one from the bow, then three along the other.
@@ -56,8 +67,9 @@ namespace Ahoy.AtSea
 
         // ---- what it does to her
 
-        /// How much lower she lies, metres. All there is left of her freeboard, once she is full.
-        public float Sits(in RaftWear w) { float d = 0.27f * Water; for (int i = 0; i < RaftWear.Places; i++) if (Weak(w, i) == WearStage.Missing) d += 0.008f; return d; }
+        /// How high her deck lies over the water, of what it would be: lower with every log that is gone, and under the water once she is full.
+        public float Lies(float board, in RaftWear w) { float d = 0f; for (int i = 0; i < RaftWear.Places; i++) if (Weak(w, i) == WearStage.Missing) d += 0.008f; return Mathf.Lerp(Mathf.Max(Mathf.Min(board, 0.04f), board - d), Under, Water); }
+        public const float Under = -0.05f;
         /// Which way she hangs, as Raft.Hangs: towards what is broken and where the water comes in, and more so the more of it there is.
         public Vector2 Lists(in RaftWear w)
         {

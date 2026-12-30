@@ -16,13 +16,13 @@ static class Program
 
     static void Rules()
     {
-        var s = new RaftState(); var w = new RaftWear(); var r = new System.Random(3); Is(s.Pull(w) == 1f && s.Heavy == 1f && s.Sits(w) == 0f && s.Lists(w).magnitude == 0f && s.Bad(w) == 0f && s.Pillow == -1, "a new raft is as she always was");
+        var s = new RaftState(); var w = new RaftWear(); var r = new System.Random(3); Is(s.Pull(w) == 1f && s.Heavy == 1f && s.Lies(0.3f, w) == 0.3f && s.Lists(w).magnitude == 0f && s.Bad(w) == 0f && s.Pillow == -1, "a new raft is as she always was");
         for (int k = 0; k < 3000; k++)
         {
             s = default; var b = new int[12]; var l = new int[6]; var c = new int[6]; var d = new int[4]; var e = new int[4];
             for (int i = 0; i < 12; i++) s.SetBoard(i, (Patched)(b[i] = r.Next(3))); for (int i = 0; i < 6; i++) { s.SetLashing(i, (LashStage)(l[i] = r.Next(3))); s.SetKnot(i, (Patched)(c[i] = r.Next(3))); } for (int i = 0; i < 4; i++) { s.SetLeak(i, (LeakStage)(d[i] = r.Next(3))); s.SetIn(i, (Plug)(e[i] = r.Next(4))); }
-            Is(Enumerable.Range(0, 12).All(i => (int)s.Board(i) == b[i]) && Enumerable.Range(0, 6).All(i => (int)s.Lashing(i) == l[i] && (int)s.Knot(i) == c[i]) && Enumerable.Range(0, 4).All(i => (int)s.Leaking(i) == d[i] && (int)s.In(i) == e[i]), "every place keeps to itself");
-            w = RaftWear.From((uint)r.Next()); s.Water = (float)r.NextDouble(); Is(s.Pull(w) >= 0.35f && s.Pull(w) <= 1f && s.Lists(w).magnitude <= 0.0851f && s.Sits(w) < 0.38f && s.Bad(w) <= 1f, "never beyond what she can show");
+            Is(Enumerable.Range(0, 12).All(i => (int)s.Board(i) == b[i]) && Enumerable.Range(0, 6).All(i => (int)s.Lashing(i) == l[i] && (int)s.Knot(i) == c[i]) && Enumerable.Range(0, 4).All(i => (int)s.Leaking(i) == d[i] && (int)s.In(i) == e[i]), "every place keeps to itself"); Is(s.Sound, "and is sound");
+            w = RaftWear.From((uint)r.Next()); s.Water = (float)r.NextDouble(); Is(s.Pull(w) >= 0.35f && s.Pull(w) <= 1f && s.Lists(w).magnitude <= 0.0851f && s.Lies(0.05f, w) >= RaftState.Under && s.Lies(0.38f, w) <= 0.38f && s.Bad(w) <= 1f, "never beyond what she can show");
         }
         // Every hurt has a lashing and a leak on its own side, and everything can be reached from the boards.
         for (int i = 0; i < 12; i++) { var p = RaftState.LogAt(i); var l = RaftState.LashAt(RaftState.LashBy(i)); var k = RaftState.LeakAt(RaftState.LeakBy(i)); Is(p.x * l.x >= -0.01f && p.x * k.x >= -0.01f && p.y * k.y >= -0.01f, $"place {i}: the leak and the lashing by it"); }
@@ -49,7 +49,7 @@ static class Program
                     if (m.State.Find(with, new Vector2(x, z), Chart2.Dir(r.Next(360)), m.Wear, out var kind, out int at)) { Is((RaftState.At(kind, at) - new Vector2(x, z)).magnitude <= RaftState.Reach + 1e-4f, "within reach"); Is(m.Mend(with, kind, at, false, out _), "what is offered can be done"); any = true; went++; }
                 if (!any) break;
             }
-            Is(m.State.Bad(m.Wear) == 0f && m.State.Sits(m.Wear) == 0f, $"mended all over after {went}");
+            Is(m.State.Bad(m.Wear) == 0f && m.State.Lies(0.3f, m.Wear) == 0.3f, $"mended all over after {went}");
         }
         // The nearer of two is meant, unless they face the other.
         var f = new RaftMind(5); f.State.SetLashing(0, LashStage.Frayed); f.State.SetLashing(1, LashStage.Frayed); Is(f.State.Find(MendWith.Rope, new Vector2(1.2f, 0.5f), new Vector2(0f, 1f), f.Wear, out _, out int one) && one == 0 && f.State.Find(MendWith.Rope, new Vector2(1.2f, 0.55f), new Vector2(0f, -1f), f.Wear, out _, out int two) && two == 1, "whichever they face");
@@ -65,7 +65,7 @@ static class Program
         var l = new RaftMind(9); l.State.SetLeak(2, LeakStage.Runs); while (l.State.Water < 1f) l.Step(0.05f, true, true); for (int i = 0; i < 1900; i++) l.Step(0.05f, true, true); for (int i = 0; i < 4; i++) l.Mend(MendWith.Tar, HurtKind.Leak, i, true, out _); for (int i = 0; i < 1000; i++) l.Step(0.05f, true, true); Is(!l.Broken && l.State.Water < 0.85f, $"stopped at the last moment she comes up again, {l.State.Water}");
         var p = new RaftMind(10); p.State.SetLeak(1, LeakStage.Runs); p.Mend(MendWith.Pillow, HurtKind.Leak, 1, false, out _); float held = 0f; while (!p.PillowOut && held < 1000) { p.Step(0.05f, true, true); held += 0.05f; } Is(held > 200 && held < 220 && p.State.Open(1) == LeakStage.Runs, $"the pillow holds for a while, {held:0} s"); 
         // Broken up she can be made whole again, however often.
-        var b = new RaftMind(11); for (int k = 1; k < 6; k++) { b.Broken = false; for (int i = 0; i < 4; i++) b.State.SetLeak(i, LeakStage.Runs); b.State.Plugs = 0; while (!b.Broken) b.Step(0.05f, true, true); Is(b.State.Wrecks == k && b.State.Water <= 0.5f, "she breaks up once at a time"); Is(b.State.Bad(b.Wear) > 0.3f, "and needs mending after it"); for (int i = 0; i < 12; i++) b.Mend(MendWith.Wood, HurtKind.Log, i, false, out _); for (int i = 0; i < 6; i++) b.Mend(MendWith.Rope, HurtKind.Lash, i, false, out _); for (int i = 0; i < 4; i++) b.Mend(MendWith.Tar, HurtKind.Leak, i, false, out _); Is(b.State.Bad(b.Wear) == 0f, "which it can be"); }
+        var b = new RaftMind(11); for (int k = 1; k < 6; k++) { b.Broken = false; for (int i = 0; i < 4; i++) b.State.SetLeak(i, LeakStage.Runs); b.State.Plugs = 0; while (!b.Broken) b.Step(0.05f, true, true); Is(b.State.Wrecks == k + 1 && b.State.Water <= 0.5f, "she breaks up once at a time"); Is(b.State.Bad(b.Wear) > 0.3f, "and needs mending after it"); for (int i = 0; i < 12; i++) b.Mend(MendWith.Wood, HurtKind.Log, i, false, out _); for (int i = 0; i < 6; i++) b.Mend(MendWith.Rope, HurtKind.Lash, i, false, out _); for (int i = 0; i < 4; i++) b.Mend(MendWith.Tar, HurtKind.Leak, i, false, out _); Is(b.State.Bad(b.Wear) == 0f, "which it can be"); }
     }
 
     static void Rocks()

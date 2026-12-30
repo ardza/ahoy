@@ -10,7 +10,7 @@ namespace Ahoy.AtSea
     public sealed class RaftMind
     {
         /// Seconds afloat from one thing going to the next, while she is sound and light. / Before that nothing goes at all.
-        public const float Every = 105f, Grace = 70f;
+        public const float Every = 72f, Grace = 70f;
         /// Seconds: until a running leak alone has filled her, and until all that is in her has run out again, once nothing comes in.
         public const float Fills = 270f, Drains = 200f, Beached = 60f;
         /// A leak that only weeps never gets her further down than this.
@@ -23,9 +23,17 @@ namespace Ahoy.AtSea
         public RaftState State; public RaftWear Wear;
         /// The pillow has come out by itself since last asked.
         public bool PillowOut; public bool Broken;
+        /// What is left in a thing that mends: by its number, how often it still does.
+        readonly System.Collections.Generic.Dictionary<int, int> left = new System.Collections.Generic.Dictionary<int, int>();
+        public static int Uses(string id) => id == "rope" ? 4 : id == "tar" ? 5 : id == "sailcloth" ? 3 : 0;
+        /// One more use of it. True: that was the last.
+        public bool Used(int number, string id) { int most = Uses(id); if (most == 0) return false; if (!left.TryGetValue(number, out int n)) n = most; left[number] = --n; if (n > 0) return false; left.Remove(number); return true; }
+        /// Nothing hurts her for a moment: the sea is putting her on the beach.
+        public void Spare() => knocked = clock + 10f;
+
         Rng rng; float due = Grace + Every * 0.4f, awash, pillow, knocked = -99f, clock;
 
-        public RaftMind(uint seed) { rng = new Rng(Hash.Mix(seed, 0x2AF7u)); }
+        public RaftMind(uint seed) { State.Wrecks = 1; rng = new Rng(Hash.Mix(seed, 0x2AF7u)); }
 
         /// afloat: not on the sand. manned: somebody is aboard; with nobody there she lies quiet. ride: LegState.Ride. storm: 0 .. 1, once there are any.
         public void Step(float dt, bool afloat, bool manned, float ride = 0f, float storm = 0f)
