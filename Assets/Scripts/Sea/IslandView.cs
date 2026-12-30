@@ -25,7 +25,7 @@ namespace Ahoy.AtSea
         readonly List<Object> made = new List<Object>(), madeNear = new List<Object>();
         readonly List<Baking> baking = new List<Baking>();
         readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
-        IslandMesher far, near; GameObject farGo, nearGo; Material nearPaint; int tile, prop, tree; Transform trees; bool nearWanted;
+        IslandMesher far, near; GameObject farGo, nearGo; GroundLook farLook, nearLook; int tile, prop, tree; Transform trees; bool nearWanted; IslandGreens greens;
 
         public static IslandView Create(Find f, IslandShape shape, Transform parent)
         {
@@ -40,6 +40,7 @@ namespace Ahoy.AtSea
         {
             if (!nearWanted && distance < NearAt + Find.Radius) nearWanted = true;
             else if (nearWanted && distance > DropNearAt + Find.Radius) { nearWanted = false; ForgetNear(); }
+            nearLook?.Tell(transform, distance);
         }
 
         /// Does a little; false when there is nothing left to do.
@@ -54,24 +55,27 @@ namespace Ahoy.AtSea
             if (farGo == null)
             {
                 if (far.Step()) return true;
-                farGo = Child("Far", transform); var paint = Paint(far.Picture(), far.Side, far.Side, made);
+                farGo = Child("Far", transform); farLook = new GroundLook(transform); var paint = farLook.Paint;
                 foreach (var t in far.Tiles) Show(Child("Tile", farGo.transform), ToMesh(t, made), paint, ShadowCastingMode.Off);
-                far = null; trees = Child("Trees", transform).transform; return true;
+                far = null; trees = Child("Trees", transform).transform; if (Shape.Kind == IslandKind.Wild) greens = IslandGreens.Create(Shape, transform); return true;
             }
             // Palms belong to the outline, so they are there from the start.
-            if (tree < Shape.Props.Count) { var t = Shape.Props[tree++]; if (IsPalm(t)) Stand(t, trees); return true; }
+            if (greens != null) { if (greens.Work()) return true; }
+            else if (tree < Shape.Props.Count) { var t = Shape.Props[tree++]; if (IsPalm(t)) Stand(t, trees); return true; }
             if (!nearWanted || Solid && nearGo != null && nearGo.activeSelf) return false;
             if (near == null) { near = new IslandMesher(Shape); nearGo = Child("Near", transform); nearGo.SetActive(false); tile = prop = 0; return true; }
             if (near.Step()) return true;
-            if (nearPaint == null) { nearPaint = Paint(near.Picture(), near.Side, near.Side, madeNear); return true; }
-            if (tile < near.Tiles.Count) { Solidify(near.Tiles[tile++], nearPaint); return true; }
-            if (tile == near.Tiles.Count) { tile++; if (near.Roof != null) Solidify(near.Roof, Paint(near.RoofPicture, IslandMesher.RoofWide, near.RoofPicture.Length / IslandMesher.RoofWide, madeNear)); return true; }
-            if (prop < Shape.Props.Count) { var p = Shape.Props[prop++]; if (!IsPalm(p)) Stand(p, nearGo.transform); return true; }
+            if (nearLook == null) { nearLook = new GroundLook(nearGo.transform, Shape, near.Heights, near.Side, near.Cell); return true; }
+            if (tile < near.Tiles.Count) { Solidify(near.Tiles[tile++], nearLook.Paint); return true; }
+            if (tile == near.Tiles.Count) { tile++; if (near.Roof != null) Solidify(near.Roof, nearLook.Paint); return true; }
+            if (nearLook.Work()) return true;
+            if (prop < Shape.Props.Count) { var p = Shape.Props[prop++]; if (greens != null ? !IslandGreens.Draws(p.Name) : !IsPalm(p)) Stand(p, nearGo.transform); return true; }
             for (int i = baking.Count - 1; i >= 0; i--)
             {
                 if (!baking[i].Job.IsCompleted) continue;
                 baking[i].Job.Complete(); baking[i].Go.AddComponent<MeshCollider>().sharedMesh = baking[i].Mesh; baking.RemoveAt(i); return true;
             }
+            if (greens != null && !greens.Ready) return false;
             if (baking.Count > 0) return false; // the other cores are still at it: look again next frame
             nearGo.SetActive(true); farGo.SetActive(false); Solid = true;
             return false;
@@ -79,7 +83,7 @@ namespace Ahoy.AtSea
 
         void Solidify(MeshData d, Material paint)
         {
-            var go = Child("Ground", nearGo.transform); var m = ToMesh(d, madeNear); Show(go, m, paint, ShadowCastingMode.On);
+            var go = Child("Ground", nearGo.transform); var m = ToMesh(d, madeNear); Damp(m, d); Show(go, m, paint, ShadowCastingMode.On);
             baking.Add(new Baking { Go = go, Mesh = m, Job = new Bake { Mesh = m.GetEntityId() }.Schedule() }); JobHandle.ScheduleBatchedJobs();
         }
 
@@ -87,6 +91,7 @@ namespace Ahoy.AtSea
 
         void Stand(IslandProp p, Transform under)
         {
+            if (p.Name == "isle_oldhut") { OldHut.Stand(p, under); return; }
             Look(p.Name, out var size, out var tint, out float solid);
             var go = Art.Spawn(p.Name, under, size, tint, new Vector3(0f, size.y * 0.5f, 0f));
             go.transform.localPosition = p.At; go.transform.localRotation = Quaternion.Euler(0f, p.Yaw, 0f); go.transform.localScale = Vector3.one * p.Scale;
@@ -95,6 +100,7 @@ namespace Ahoy.AtSea
                 if (!paints.TryGetValue(p.Name, out var paint)) { paint = go.GetComponentInChildren<Renderer>().sharedMaterial; paints[p.Name] = paint; made.Add(paint); }
                 else { var r = go.GetComponentInChildren<Renderer>(); Destroy(r.sharedMaterial); r.sharedMaterial = paint; }
             }
+            if (p.Name == "isle_trunk") { var b = go.AddComponent<BoxCollider>(); b.center = new Vector3(0f, 0.4f, 0f); b.size = new Vector3(8f, 0.72f, 0.72f); }
             if (solid > 0f) { var c = go.AddComponent<CapsuleCollider>(); c.radius = solid; c.height = Mathf.Max(size.y, 2f * solid); c.center = new Vector3(0f, size.y * 0.5f, 0f); }
         }
 
@@ -105,6 +111,10 @@ namespace Ahoy.AtSea
             switch (name)
             {
                 case "isle_palm": case "isle_palm_bent": size = new Vector3(0.45f, 6f, 0.45f); solid = 0.3f; break;
+                case "isle_palm_low": size = new Vector3(0.45f, 4f, 0.45f); solid = 0.3f; break;
+                case "isle_old_tree": size = new Vector3(2f, 12f, 2f); solid = 1.05f; break;
+                case "isle_trunk": size = new Vector3(8f, 0.8f, 0.8f); break;
+                case "isle_stones": size = new Vector3(1.2f, 0.4f, 1f); tint = IslandShape.RockHigh; break;
                 case "isle_boulder": size = new Vector3(1.5f, 1.1f, 1.3f); tint = IslandShape.RockHigh; solid = 0.7f; break;
                 case "isle_bush": case "isle_fern": size = new Vector3(1.2f, 0.8f, 1.2f); tint = IslandShape.GrassLow; break;
                 case "isle_fruit_bush": size = new Vector3(1.3f, 1.4f, 1.3f); tint = new Color(0.85f, 0.45f, 0.2f); break;
@@ -129,6 +139,14 @@ namespace Ahoy.AtSea
             go.AddComponent<MeshFilter>().sharedMesh = m; var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = paint; r.shadowCastingMode = shadows;
         }
 
+        /// For the ground's paint: x how enclosed it is, y how wet from the stream.
+        void Damp(Mesh m, MeshData d)
+        {
+            if (Shape.Stream == null) return; var l = new Vector2[d.V.Length]; bool any = false;
+            for (int i = 0; i < l.Length; i++) { float wet = 1f - Chart2.Smooth01((Shape.FromStream(d.V[i].x, d.V[i].z, out _) - 0.7f) / 1.5f); l[i] = new Vector2(0f, wet); any |= wet > 0f; }
+            if (any) m.SetUVs(3, l);
+        }
+
         static Mesh ToMesh(MeshData d, List<Object> keep)
         {
             var m = new Mesh { name = "Island", indexFormat = d.V.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; keep.Add(m);
@@ -136,22 +154,13 @@ namespace Ahoy.AtSea
             return m;
         }
 
-        /// The colours as a small picture, because the stock surface cannot read them from the points.
-        static Material Paint(Color[] c, int w, int h, List<Object> keep)
-        {
-            var t = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "Island colours", wrapMode = TextureWrapMode.Clamp }; t.SetPixels(c); t.Apply(true, true); keep.Add(t);
-            var m = Art.Paint(Color.white); keep.Add(m);
-            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", t); if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.12f);
-            return m;
-        }
-
         void ForgetNear()
         {
             foreach (var b in baking) b.Job.Complete(); baking.Clear();
             if (nearGo != null) Destroy(nearGo); if (farGo != null) farGo.SetActive(true);
-            foreach (var o in madeNear) Destroy(o); madeNear.Clear(); near = null; nearGo = null; nearPaint = null; Solid = false;
+            foreach (var o in madeNear) Destroy(o); madeNear.Clear(); nearLook?.Drop(); near = null; nearGo = null; nearLook = null; Solid = false;
         }
 
-        void OnDestroy() { ForgetNear(); foreach (var o in made) if (o != null) Destroy(o); made.Clear(); }
+        void OnDestroy() { ForgetNear(); farLook?.Drop(); foreach (var o in made) if (o != null) Destroy(o); made.Clear(); }
     }
 }

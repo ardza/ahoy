@@ -65,12 +65,29 @@ namespace Ahoy
             _body = CaptainModel.TryLoad(_pivot, true);
             if (_body == null) _body = new CaptainStandIn(_pivot, true);
             _carry = new CarryPose(transform, _body);
-            _paddle = new PaddlePose(_pivot, _body);
+            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _eatPose.Loud = 0.65f;
             _body.Snap();
             _pivot.gameObject.SetActive(false);
         }
 
-        void OnDestroy() { _paddle?.Clear(); _body?.Dispose(); }
+        EatPose _eatPose; SpyPose _spy;
+        /// The hand they eat with. With the thing itself at their mouth, the one that has something to eat or drink in it.
+        bool EatsLeft
+        {
+            get
+            {
+                if (_pose.ActLength != EatPose.Held) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
+                var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
+            }
+        }
+        /// What their hand goes to: the fruit that has just gone from the bush by them, or whatever is in front of them.
+        Vector3 EatsAt(AtSea.LegSea sea)
+        {
+            var p = transform.position; if (sea != null && _pose.ActLength == EatPose.Fruit && (sea.PickedAt - p).sqrMagnitude < 4f) return sea.PickedAt;
+            return p + transform.rotation * new Vector3(0.05f, _pose.ActLength == EatPose.Spring ? 0.2f : _pose.ActLength == EatPose.Fruit ? 0.85f : 0.55f, 0.6f);
+        }
+
+        void OnDestroy() { _paddle?.Clear(); _eatPose?.Clear(); _body?.Dispose(); }
 
         void Update()
         {
@@ -94,13 +111,14 @@ namespace Ahoy
             transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
             var emote = Emotes.Enabled ? EmoteTable.FromAct(_s.Act) : null;
-            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Pull);
+            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Strike);
             OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
             // Off the raft the same kneeling is digging, at the pace their own PC shows it.
             if (act == BodyAct.Paddle) _s.ActTime = _s.OnRaft ? rig.S.FriendStroke : Mathf.Repeat(_s.ActTime / Captain.DigStroke, 1f);
             Sounds(act);
             Emoting(emote, dt);
+            if (act == BodyAct.Eat || act == BodyAct.Drink) _s.ActLength = Mathf.Round(_s.ActLength); // one of EatPose's kinds, back from a byte
             _act = act;
             _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride, Emote = emote };
             var lift = Duo.Lift; if (lift.Kind == LiftKind.Shoulders && lift.By != Duo.Me) _pose.Lifting = _pose.TwoHanded = true;
@@ -158,6 +176,7 @@ namespace Ahoy
             {
                 if (act == BodyAct.Swim) Sfx.PlayAt("splash_big", p, 0.8f);
                 else if (_act == BodyAct.Fall && act == BodyAct.Move) Sfx.PlayAt("land", p, 0.5f);
+                else if (act == BodyAct.Spy || _act == BodyAct.Spy) Sfx.PlayAt(act == BodyAct.Spy ? "glass_open" : "glass_shut", p, 0.4f);
                 else if (act == BodyAct.Stumble) Sfx.PlayAt("land", p, 0.7f);
             }
             float half = Mathf.Floor(_s.Stride * 2f);
@@ -178,6 +197,9 @@ namespace Ahoy
                 _pivot.rotation = _lean * transform.rotation;
                 var sea = AtSea.LegSea.Current;
                 _paddle.Tick(_pose, sea != null && sea.State.Oar && _s.OnRaft, dt);
+                var mouthful = ItemCatalog.Numbered((EatsLeft ? _s.Left : _s.Right) - 1); _eatPose.Of = mouthful != null ? mouthful.Id : null;
+                _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
+                _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
             }
             Carry(dt);
         }
@@ -203,6 +225,7 @@ namespace Ahoy
                     g = new Grip { Held = true, From = it.transform.position, Turn = it.transform.rotation };
                     if (Shown) { _body.Grab(); Sfx.PlayAt("grab", it.transform.position, 0.6f); }
                 }
+                if (it.Def.Id == "lantern" && (_s.Right == i + 1 || _s.Left == i + 1)) if (it.Lit != _s.Lit) { it.Lit = _s.Lit; Sfx.PlayAt(it.Lit ? "lantern_on" : "lantern_off", it.transform.position, 0.45f); }
                 if (!Shown || !it.Held) continue;
                 g.Blend = Mathf.MoveTowards(g.Blend, 1f, dt / TakeSeconds);
                 var slot = SlotOf(i + 1, it.Def);
@@ -210,6 +233,7 @@ namespace Ahoy
                 float k = Mathf.SmoothStep(0f, 1f, g.Blend);
                 it.transform.SetPositionAndRotation(Vector3.Lerp(g.From, pos, k), Quaternion.Slerp(g.Turn, rot, k));
                 it.transform.localScale = Vector3.one * (slot == CarrySlot.Pocket ? Mathf.Max(0.001f, 1f - g.Blend) : 1f);
+                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_pose.ActLength == EatPose.Held && (_act == BodyAct.Eat || _act == BodyAct.Drink) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
             }
         }
 

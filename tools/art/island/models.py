@@ -78,7 +78,7 @@ paint.MATS.update({
     'palm_a': [leafy('#cfd867', '#1f6a34', '#3f9a38', '#a9c43c', 3.)], 'palm_b': [leafy('#c6d25c', '#1b5f34', '#358c36', '#8fb83a', 3.)], 'palm_c': [leafy('#dcdc6c', '#2a7436', '#57a63a', '#d0c545', 3.)],
     'palm_dry': [leafy('#e0b66a', '#8a5526', '#bd8236', '#d8a951', 3., rough=.8)], 'palm_trunk': [trunk('#a9683f', '#4f2a1c', .44)], 'husk': [paint.plain('#7a4a26', .7, .3, .8, 6)], 'nut': [paint.plain('#7d5a2a', .42, .28, .4, 5, spots='#9aa23c')],
     'bush_leaf': [leafy('#b9d060', '#1d6a38', '#3c9a40', '#93c148', 1., 5., .5)], 'bush_leaf2': [leafy('#cddb6b', '#2b7a3a', '#58ab3f', '#b7cc4c', 1., 5., .5)], 'bush_core': [paint.plain('#1f5a33', .85, .3, .8, 5)],
-    'fern_leaf': [leafy('#dbe277', '#2f8138', '#63b33e', '#b9d351', 1., 7., .6, .6)], 'fruit_leaf': [leafy('#a9c95e', '#134f34', '#23753d', '#5fa342', 1., 5., .42)], 'fruit': [fruit()], 'stem': [_w('#7a4526', knots=False, seed=81)],
+    'fern_leaf': [leafy('#dbe277', '#2f8138', '#63b33e', '#b9d351', 1., 7., .6, .6)], 'fruit_leaf': [leafy('#a9c95e', '#134f34', '#23753d', '#5fa342', 1., 5., .42)], 'fruit': [fruit()], 'flesh': [paint.plain('#ffe2a0', .5, .16, .6, 14, spots='#f3b45c')], 'stem': [_w('#7a4526', knots=False, seed=81)],
     'isle_rock': [rock('#6b4a48', '#b97f58', True)], 'spring_rock': [rock('#6b4a48', '#b98560', True, True, .6)], 'spring_water': [water()], 'spring_fall': [fall()], 'drift': [drift('#d3a878')], 'drift_end': [paint.endg('#c99762')],
 })
 # ------------------------------------------------------------------ shapes
@@ -101,19 +101,20 @@ def frond(k, at, az, e0, e1, L, W, mat, segs, key, twist=0., fold=(.35, .75), we
     def put(p, u, v, f): P.append(p); uv.append((u * UL, v * UW, f)); return len(P) - 1
     for j, t in enumerate(T0):
         S, n = fr(t); th = thick * (1 - .75 * t); q = wide(t) if j > 1 else (.030 if j == 0 else .040) * (L / 3.) ** .6; w_ = web if j > 1 else 1.
-        last = j == len(T0) - 1; rib.append(put(c(t) + n * th, t, 0, 0.)); bot.append(rib[-1] if last or (web < .05 and j > 1) else put(c(t) - n * th, t, 0, 0.))
-        if last: [q_.append(rib[-1]) for q_ in (nl, nr, ml, mr)]; continue
+        last = j == len(T0) - 1; rib.append(put(c(t) + n * th, t, 0, 0.)); bot.append(put(c(t) - n * (0 if last or (web < .05 and j > 1) else th) + (n * th if last or (web < .05 and j > 1) else 0), t, 0, 0.))
+        if last: [q_.append(x_) for q_, x_ in ((nl, rib[-1]), (nr, rib[-1]), (ml, bot[-1]), (mr, bot[-1]))]; continue
         
-        if web < .05 and j > 0: [q_.append(rib[-1]) for q_ in (nl, nr, ml, mr)]; continue
-        a, b = (off(t + sweep * .35 * (j > 1), sg * w_, q) for sg in (-1, 1)); fv = w_ * .85 if j > 1 else .1; sv = fv if j > 1 else .05; e_ = n * thick * .45; nl.append(put(a + e_, t, -sv, fv)); nr.append(put(b + e_, t, sv, fv)); ml.append(put(a - e_, t, -sv, fv)); mr.append(put(b - e_, t, sv, fv))
+        if web < .05 and j > 0: [q_.append(x_) for q_, x_ in ((nl, rib[-1]), (nr, rib[-1]), (ml, bot[-1]), (mr, bot[-1]))]; continue
+        a, b = (off(t + sweep * .35 * (j > 1), sg * w_, q) for sg in (-1, 1)); fv = w_ * .85 if j > 1 else .1; sv = fv if j > 1 else .05; e_ = n * (thick * .45 if j == 0 else 0); nl.append(put(a + e_, t, -sv, fv)); nr.append(put(b + e_, t, sv, fv)); ml.append(put(a - e_, t, -sv, fv)); mr.append(put(b - e_, t, sv, fv))
     tl, tr = {}, {}
     for j in range(1, len(T0) - 1):
         tm = (T0[j] * .45 + T0[j + 1] * .55); g = k.r(.90, 1.10); q = wide(tm) * g
         tl[j] = put(off(tm + sweep, -1, q), tm + sweep * .5, -1, 1.); tr[j] = put(off(tm + sweep, 1, q * k.r(.93, 1.07)), tm + sweep * .5, 1, 1.)
     def add(*f): F.append(f); UV.append([uv[i] for i in f])
+    twin = lambda d: {j: (P.append(P[i]), uv.append(uv[i]), len(P) - 1)[2] for j, i in d.items()}; bl, br = twin(tl), twin(tr)   # each skin has a rim of its own, or its light would be averaged with the other's
     for R, o in ((rib, 1), (bot, -1)):
         for j in range(len(T0) - 1):
-            for A, tp, sg in ((nl if o > 0 else ml, tl, 1), (nr if o > 0 else mr, tr, -1)):
+            for A, tp, sg in ((nl if o > 0 else ml, tl if o > 0 else bl, 1), (nr if o > 0 else mr, tr if o > 0 else br, -1)):
                 if web < .05 and j in tp: t3 = [R[j], R[j + 1], tp[j]]; add(*(t3 if o * sg > 0 else t3[::-1])); continue
                 quad = [R[j], R[j + 1], A[j + 1], A[j]]; quad = [x for i, x in enumerate(quad) if x != quad[i - 1]]; add(*(quad if o * sg > 0 else quad[::-1]))
                 if j in tp: t3 = [A[j], A[j + 1], tp[j]]; add(*(t3 if o * sg > 0 else t3[::-1]))
@@ -122,7 +123,8 @@ def leaf(k, at, d, up, L, W, mat, key, cup=.22, droop=.25, thick=.016):
     """single pointed leaf, 12 triangles, closed"""
     d = unit(d); s = unit(np.cross(up, d)); n = np.cross(d, s); at = np.asarray(at, float); q = lambda t, x, z: at + d * L * t + s * x * W + n * (z - droop * L * t * t)
     P = [q(0, 0, 0), q(.36, -.50, cup * W), q(.72, -.36, cup * W * .7), q(1, 0, 0), q(.72, .36, cup * W * .7), q(.36, .50, cup * W), q(.50, 0, thick), q(.50, 0, -thick)]; U = [(0, 0, .0), (.36, -.5, 1), (.72, -.36, 1), (1, 0, .9), (.72, .36, 1), (.36, .5, 1), (.5, 0, 0), (.5, 0, 0)]; F = []; o = 6
-    for i in range(6): F += [(i, (i + 1) % 6, 7), ((i + 1) % 6, i, 6)]
+    P += P[1:6]; U += U[1:6]; lo = [0, 8, 9, 10, 11, 12]   # a rim for each skin, as in frond
+    for i in range(6): F += [(lo[i], lo[(i + 1) % 6], 7), ((i + 1) % 6, i, 6)]
     i0 = len(k.uv); k.add(P, F, [[U[i] for i in f] for f in F], mat, tint=1.); share(k, i0, key)
 def tube(k, path, rad, n, mat, end=None, u0=0., fl=None):
     """round timber along a path with its own radius at every point; u is true length so painted rings land on modelled ones"""
@@ -197,14 +199,24 @@ def fruit_bush(k):
     for i in range(38):
         q = (i + .5) / 38; el = math.radians(85 - 122 * q ** .92); a = i * GOLD + .4; d = V(math.cos(el) * math.sin(a), math.sin(el), math.cos(el) * math.cos(a)); b = c + V(d[0] * .33, d[1] * .36, d[2] * .33)
         leaf(k, b, d + Y * .25, Y + d * .3 if d[1] < .8 else V(math.sin(a), .2, math.cos(a)), k.r(.34, .42), k.r(.20, .25), 'fruit_leaf', 1, droop=.45)
-    k.group = 1
-    for i, (a, y, r) in enumerate(((.2, .98, .50), (1.0, .62, .60), (1.75, .90, .53), (2.6, .60, .60), (3.35, .96, .50), (4.1, .64, .60), (4.9, .92, .53), (5.6, .58, .61), (.55, .42, .55), (3.0, 1.22, .30), (5.9, 1.25, .28))):
-        p = V(math.sin(a) * r, y, math.cos(a) * r); s = k.r(.94, 1.08); n = 7; pr = [(0, 0), (.055, .012), (.092, .065), (.080, .130), (.040, .175), (0, .185)]; i0 = len(k.uv)
-        k.lathe([(x * s, -h * s) for x, h in pr][::-1], p + Y * .09, 'fruit', V(.12 * math.sin(a), 1, .12 * math.cos(a)), n, tint=1.)
-        hh = [h for _, h in pr][::-1]; pts = k.P[-1]; ax = to_bl(unit(V(.12 * math.sin(a), 1, .12 * math.cos(a)))); t = pts @ ax; lo, hi = t.min(), t.max()
-        base = k.nv - len(pts)
-        for m in range(i0, len(k.uv)): k.uv[m] = [(u[0], u[1], (hi - t[v - base]) / (hi - lo), 30000 + (i % 2)) for u, v in zip(k.uv[m], k.F[m])]
-    k.group = 0
+    for i in range(18):   # a second, closer layer over what the first leaves bare
+        el = math.radians(48 - 62 * (i + .5) / 18); a = i * GOLD + 1.55; d = V(math.cos(el) * math.sin(a), math.sin(el), math.cos(el) * math.cos(a)); leaf(k, c + V(d[0] * .40, d[1] * .34 + .06, d[2] * .40), d * .62 + Y * .55, Y * .5 + d * .8, .30, .22, 'fruit_leaf', 1, droop=.75)
+def fruit_one(k, bite=False):
+    """one fruit, hanging from its stalk at the origin. Whole all round, since it is held and eaten"""
+    n = 34 if bite else 14; pr = curve([V(0, 0, 0), V(.030, .010, 0), V(.062, .026, 0), V(.097, .075, 0), V(.101, .120, 0), V(.082, .165, 0), V(.040, .196, 0), V(0, .203, 0)], 5 if bite else 2); pr[0][0] = pr[-1][0] = 0; pr = [(max(0, x), h) for x, h, _ in pr]; P = [V(0, -pr[0][1], 0)]; F = []; UV = []
+    for x, h in pr[1:-1]: P += [V(math.sin(a) * x * (1 + .022 * math.cos(3 * a)), -h, math.cos(a) * x * (1 + .022 * math.cos(3 * a))) for a in np.arange(n) / n * TAU]
+    P.append(V(0, -pr[-1][1], 0)); m = len(pr) - 2; pi = lambda i, j: 1 + i * n + j % n; H = pr[-1][1]; u = lambda i, j: (j / n * TAU * .1, pr[i + 1][1] * 1.4, pr[i + 1][1] / H); P = np.array(P); eaten = np.zeros(len(P), bool)
+    if bite:   # toothmarks side by side, cut back to the pale flesh
+        for c, r in ((V(.004, -.078, .108), .056), (V(.056, -.092, .084), .046), (V(-.050, -.094, .088), .048), (V(.006, -.118, .098), .046)):
+            w = unit(V(0, -.098, 0) - c); d = P - c; q = d @ w; h = r * r - (d * d).sum(1) + q * q; inside = (d * d).sum(1) < r * r; eaten |= inside; P[inside] += (np.sqrt(np.maximum(h, 0)) - q)[inside][:, None] * w
+    mt = []; IS = []
+    def face(v, uv): F.append(v); e = sum(eaten[i] for i in v) >= len(v) - 1 and any(eaten[i] for i in v); mt.append('flesh' if e else 'fruit'); IS.append(1 if e else 0); UV.append([(P[i][0], P[i][1], .5) for i in v] if e else uv)
+    for j in range(n):
+        face((0, pi(0, j), pi(0, j + 1)), [((j + .5) / n * TAU * .1, 0, 0), u(0, j), u(0, j + 1)]); face((len(P) - 1, pi(m - 1, j + 1), pi(m - 1, j)), [((j + .5) / n * TAU * .1, H * 1.4, 1), u(m - 1, j + 1), u(m - 1, j)])
+        for i in range(m - 1): face((pi(i, j), pi(i + 1, j), pi(i + 1, j + 1), pi(i, j + 1)), [u(i, j), u(i + 1, j), u(i + 1, j + 1), u(i, j + 1)])
+    k.add(P, F, UV, mt, tint=1., isl=IS); tube(k, [V(0, -.012, 0), V(.003, .006, .002), V(.010, .022, .004)], [.009, .007, .009], 6, 'stem')
+    for a, l in ((.6, .085), (2.9, .070), (4.7, .060)): leaf(k, V(math.sin(a) * .004, .001, math.cos(a) * .004), V(math.sin(a), .10, math.cos(a)), Y, l, l * .62, 'fruit_leaf', 1, cup=.10, droop=.55, thick=.004)
+def fruit_bitten(k): fruit_one(k, True)
 def spring(k):
     """a cut in the rock, water over a lip into a pool ringed with stones, spilling out in front"""
     B = [(0, 5, .95), (55, 8, .9), (120, 0, .95), (180, 6, .95), (240, 4, .9), (300, 8, .95), (30, 52, .92), (150, 50, .95), (270, 55, .88), (0, 90, .92), (0, -90, 1.)]
@@ -256,4 +268,4 @@ def sea_plank(k):
     for x, z, s in ((-.86, -.22, -1), (-.86, -.13, -1), (.70, -.24, 1), (.70, -.16, 1), (.90, .02, 1), (.90, .11, 1), (-.62, .02, -1)): L = k.r(.08, .17); k.poly([V(x - s * .02, .027, z - .045), V(x - s * .02, .027, z + .045), V(x + s * L, .027, z + k.r(-.03, .03))], Y, .034, 'honey')   # torn ends
 paint.MATS['fruit_plain'] = [paint.plain('#f07a1e', .34, .22, .4, 8)]
 # name -> (shape, texture, longest strip before a cut)
-ALL = {'isle_palm': (palm, 1024), 'isle_palm_bent': (palm_bent, 1024), 'isle_boulder': (boulder, 512), 'isle_bush': (bush, 512), 'isle_fern': (fern, 512), 'isle_fruit_bush': (fruit_bush, 512), 'isle_spring': (spring, 1024), 'isle_driftwood': (driftwood, 512), 'sea_cask': (sea_cask, 512), 'sea_crate': (sea_crate, 512), 'sea_plank': (sea_plank, 512)}
+ALL = {'isle_palm': (palm, 1024), 'isle_palm_bent': (palm_bent, 1024), 'isle_boulder': (boulder, 512), 'isle_bush': (bush, 512), 'isle_fern': (fern, 512), 'isle_fruit_bush': (fruit_bush, 512), 'isle_spring': (spring, 1024), 'isle_driftwood': (driftwood, 512), 'sea_cask': (sea_cask, 512), 'sea_crate': (sea_crate, 512), 'sea_plank': (sea_plank, 512), 'isle_fruit': (fruit_one, 512), 'isle_fruit_bitten': (fruit_bitten, 512)}

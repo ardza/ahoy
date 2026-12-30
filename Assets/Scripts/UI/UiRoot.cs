@@ -19,7 +19,7 @@ namespace Ahoy.UI
         public RectTransform Safe { get; private set; }
 
         StageCamera _stage;
-        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend; EmoteWheel _emotes;
+        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend; EmoteWheel _emotes; ScopeView _scope; UsePrompt _use; CargoFan _cargo;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -48,13 +48,14 @@ namespace Ahoy.UI
             Safe = Kit.Fill("Safe", Canvas);
 
             _stage = new StageCamera(transform);
-            _hud = new Hud(this);
+            _scope = new ScopeView(this); // under everything else
+            _hud = new Hud(this); _use = new UsePrompt(this);
             _marker = new RaftMarker(this);
             _prompt = new PromptView(this);
             _hints = new Hints(this);
             _friend = new FriendSigns(this, _prompt);
             _needs = new NeedSigns(this);
-            _emotes = new EmoteWheel(this);
+            _emotes = new EmoteWheel(this); _cargo = new CargoFan(this);
             _title = new TitleScreen(this);
             _curtain = new Curtain(this);
             _haul = new HaulScreen(this, _stage);
@@ -72,7 +73,7 @@ namespace Ahoy.UI
             Run.StateChanged -= OnState;
             Run.Restarting -= OnRestarting;
             InputSystem.onDeviceChange -= OnDevice;
-            _subs?.Dispose(); _hud?.Dispose();
+            _subs?.Dispose(); _hud?.Dispose(); _scope?.Dispose();
             if (Instance == this) Instance = null;
         }
 
@@ -110,13 +111,13 @@ namespace Ahoy.UI
             float game = Run.Paused ? 0f : dt;
             _stage.Tick(game);
             _title.Tick(dt, !menuTook && !_pause.IsOpen, _pause);
-            _hud.Tick(game);
+            _scope.Tick(); _hud.Tick(game); _use.Tick(game);
             _marker.Tick(game);
             _prompt.Tick(game);
             _hints.Tick(game);
             _friend.Tick(dt);
             _needs.Tick(game);
-            _emotes.Tick(dt);
+            _emotes.Tick(dt); _cargo.Tick(dt);
             _haul.Tick(game, !menuTook && !_pause.IsOpen);
             _curtain.Tick(game); // after the haul screen: going again cuts camera this frame, and the dip has to cover it
             _subs.Tick(game);

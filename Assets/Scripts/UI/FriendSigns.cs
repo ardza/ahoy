@@ -10,16 +10,16 @@ namespace Ahoy.UI
     /// </summary>
     public sealed class FriendSigns
     {
-        const float Height = 52f, Told = 5f;
+        const float Height = 52f, Low = 34f, Told = 5f;
         /// Metres. Right beside you there is nobody else it could be, and a long way off the mark takes over.
         const float Beside = 2.2f, Clear = 3.4f, Fading = 13f, Far = 16f;
         readonly UiRoot _ui; readonly RectTransform _note, _mark, _arrow, _tag, _shade; readonly CanvasGroup _noteGroup, _markGroup, _tagGroup; readonly Text _words, _who, _name; readonly PromptView _prompt;
-        string _said = ""; string _called; float _noteAlpha, _markAlpha, _tagAlpha, _since, _hidden, _half = 65f; Fate _fate; Vector2 _at, _over;
+        string _said = ""; string _called; float _noteY = Low, _noteAlpha, _markAlpha, _tagAlpha, _since, _hidden, _half = 65f; Fate _fate; Vector2 _at, _over;
 
         public FriendSigns(UiRoot ui, PromptView prompt)
         {
             _ui = ui; _prompt = prompt; var mid = new Vector2(0.5f, 0.5f); var bottom = new Vector2(0.5f, 0f);
-            _note = Kit.Box("Friend note", ui.Safe, bottom, bottom, new Vector2(0f, 34f), new Vector2(300f, Height)); _noteGroup = Kit.Group(_note, 0f);
+            _note = Kit.Box("Friend note", ui.Safe, bottom, bottom, new Vector2(0f, Low), new Vector2(300f, Height)); _noteGroup = Kit.Group(_note, 0f);
             Kit.Plate("pill", _note, Height);
             _words = Kit.Words("", _note, Kit.Body, 26f, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, Vector2.zero, false);
             _mark = Kit.Box("Friend mark", ui.Canvas, mid, mid, Vector2.zero, new Vector2(130f, 40f)); _markGroup = Kit.Group(_mark, 0f);
@@ -75,7 +75,12 @@ namespace Ahoy.UI
             }
             if (say.Length > 0 && say != _said) { _said = say; _words.text = say; _note.sizeDelta = new Vector2(_words.preferredWidth + 56f, Height); }
             _noteAlpha = Mathf.MoveTowards(_noteAlpha, say.Length > 0 ? 1f : 0f, dt * 5f);
+            if (Subtitles.Showing && Captain.Instance != null && Captain.Instance.CargoOpen) _noteAlpha = 0f; // no room for all three; it comes when the talking is done
             _noteGroup.Show(Ease.InOut(_noteAlpha));
+            // Over whatever is being said or hinted at, not on top of it.
+            float y = Subtitles.Showing || Hints.Showing ? Layout.HintY + Layout.PromptHeight + 12f : Low;
+            _noteY = _noteAlpha <= 0f ? y : Mathf.MoveTowards(_noteY, y, dt * 1800f);
+            _note.anchoredPosition = new Vector2(0f, _noteY);
         }
 
         void Mark(float dt)

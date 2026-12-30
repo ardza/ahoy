@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests pointing at the raft's cargo without Unity. From this folder:
+       UnityManaged=<Editor>/Data/Managed/UnityEngine BaseOut=/tmp/ahoy-tests dotnet run
+       BaseOut keeps build output out of the repo. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS8632;MSB3277</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CargoTests.cs" />
+    <Compile Include="../../../Assets/Scripts/UI/CargoPick.cs" />
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManaged)/UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.SharedInternalsModule"><HintPath>$(UnityManaged)/UnityEngine.SharedInternalsModule.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

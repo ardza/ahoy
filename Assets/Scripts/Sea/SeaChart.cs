@@ -15,7 +15,7 @@ namespace Ahoy.AtSea
         public bool Guest, Again; public Vector2 Drift; public float Leaves = -1f; public Loot[] Cargo;
         public bool IsIsland => Kind == FindKind.SmallIsland || Kind == FindKind.LargeIsland;
         /// How far out its edge is.
-        public float Radius => Kind == FindKind.LargeIsland ? 115f : Kind == FindKind.SmallIsland ? (Island == IslandKind.Green ? 64f : 51f) : Kind == FindKind.FogBank ? 75f : Kind == FindKind.Whale ? 9f : 7f;
+        public float Radius => Kind == FindKind.LargeIsland ? 115f : Kind == FindKind.SmallIsland ? (Island == IslandKind.Green ? 64f : Island == IslandKind.Wild ? 64f + IslandShape.WiderBy : 51f) : Kind == FindKind.FogBank ? 75f : Kind == FindKind.Whale ? 9f : 7f;
         /// What it looks like from afar, so neighbours never look alike.
         public int Look => Kind == FindKind.SmallIsland ? 100 + (int)Island : Kind == FindKind.Wreck ? 200 + (int)Ship : (int)Kind;
 
@@ -50,8 +50,8 @@ namespace Ahoy.AtSea
             var r = new Rng(Hash.Mix(seed, 77u));
             if (firstLeg)
             {
-                FirstHeading = r.Range(0f, 360f); LegDistance = r.Range(208f, 232f);
-                FirstDay.Add(new Find { Id = -100, Kind = FindKind.SmallIsland, Island = IslandKind.Green, At = Chart2.Dir(FirstHeading) * LegDistance, Facing = FirstHeading + r.Range(-18f, 18f), Seed = r.Next() });
+                FirstHeading = r.Range(0f, 360f); LegDistance = r.Range(208f, 232f) + (IslandShape.Bigger ? IslandShape.WiderBy : 0f); // the same water to cross, whichever island
+                FirstDay.Add(new Find { Id = -100, Kind = FindKind.SmallIsland, Island = IslandShape.Bigger ? IslandKind.Wild : IslandKind.Green, At = Chart2.Dir(FirstHeading) * LegDistance, Facing = FirstHeading + r.Range(-18f, 18f), Seed = r.Next() });
                 return;
             }
             FirstHeading = Weather.WindTo(60f) + r.Range(-25f, 25f);
@@ -249,7 +249,7 @@ namespace Ahoy.AtSea
             if (f != null)
             {
                 var d = p - f.At; float dist = d.magnitude; var o = d / Mathf.Max(dist, 1f);
-                float land = f.Kind == FindKind.LargeIsland ? 74f : 21f, near = 1f - Chart2.Smooth01((dist - f.Radius + 10f) / 70f);
+                float land = f.Kind == FindKind.LargeIsland ? 74f : f.Island == IslandKind.Wild ? 52f : 21f, near = 1f - Chart2.Smooth01((dist - f.Radius + 10f) / 70f);
                 float into = Chart2.Dot(v, o); if (into < 0f) v -= o * (into * near);
                 v = v * Mathf.Lerp(1f, 0.25f, 1f - Chart2.Smooth01((dist - land) / (f.Radius - land)));
                 v -= o * (0.16f * near * new SeaClock(time).TideFlow);

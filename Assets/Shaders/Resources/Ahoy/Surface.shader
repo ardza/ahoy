@@ -26,6 +26,10 @@ Shader "Ahoy/Surface"
         _Painted("Painted variation", Range(0,1)) = 0.35
         _Cutoff("Alpha cutoff", Range(0,1)) = 0
         [Toggle] _FlipBack("Light back faces", Float) = 1
+        _Wind("Moves in the wind (grass 1, bushes 0.5, palms 0.3)", Range(0,1)) = 0
+        _FadeNear("Makes way within metres of the camera (0 never)", Float) = 0
+        _FadeFrom("Thins out from metres", Float) = 0
+        _FadeTo("Gone at metres (0 never)", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
     }
     SubShader
@@ -72,6 +76,7 @@ Shader "Ahoy/Surface"
                 float4 tangentWS : TEXCOORD3;
                 float3 local : TEXCOORD4;
                 half4 tint : TEXCOORD5;
+                half left : TEXCOORD6;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -82,7 +87,8 @@ Shader "Ahoy/Surface"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.positionWS = TransformObjectToWorld(i.positionOS.xyz);
+                o.positionWS = AhoySway(TransformObjectToWorld(i.positionOS.xyz));
+                o.left = AhoyLeft(o.positionWS, false);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
                 VertexNormalInputs n = GetVertexNormalInputs(i.normalOS, i.tangentOS);
                 o.normalWS = n.normalWS;
@@ -101,6 +107,7 @@ Shader "Ahoy/Surface"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                AhoyThin(i.left, i.positionCS);
                 half4 base = AhoyBase(i.uv);
                 half4 mask = lerp(half4(_Metallic, 1, 0, _Smoothness), SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, i.uv), _MaskOn);
 
@@ -112,7 +119,7 @@ Shader "Ahoy/Surface"
                 s.metallic = mask.r;
                 s.rough = 1.0 - mask.a;
                 s.occlusion = lerp(1.0, mask.g * i.tint.a, _OcclusionStrength);
-                s.skin = _Skin; s.cloth = _Cloth; s.through = _Through; s.rim = _Rim;
+                s.skin = _Skin; s.cloth = _Cloth; s.through = _Through * (_Wind > 0.0 ? saturate((base.g - base.r) * 6.0 + 0.1) : 1.0);   // on a plant only the green lets light through s.rim = _Rim;
                 s.indoors = AhoyIndoors(s.pos + s.geoNormal * 0.12);   // which side of the wall is this face on?
 
                 // Broad brushy variation in value and warmth, along the longest streaks of the object.
@@ -198,13 +205,14 @@ Shader "Ahoy/Surface"
             float3 _LightDirection;
             float3 _LightPosition;
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half left : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
             Varyings Vert(Attributes i)
             {
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
-                float3 p = TransformObjectToWorld(i.positionOS.xyz);
+                float3 p = AhoySway(TransformObjectToWorld(i.positionOS.xyz));
+                o.left = AhoyLeft(p, true);
                 float3 n = TransformObjectToWorldNormal(i.normalOS);
                 #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
                 float3 l = normalize(_LightPosition - p);
@@ -218,6 +226,7 @@ Shader "Ahoy/Surface"
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                AhoyThin(i.left, i.positionCS);
                 AhoyBase(i.uv);
                 return 0;
             }
@@ -238,20 +247,23 @@ Shader "Ahoy/Surface"
             #pragma multi_compile_instancing
             #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half left : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
             Varyings Vert(Attributes i)
             {
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.positionCS = TransformWorldToHClip(TransformObjectToWorld(i.positionOS.xyz));
+                float3 p = AhoySway(TransformObjectToWorld(i.positionOS.xyz));
+                o.left = AhoyLeft(p, false);
+                o.positionCS = TransformWorldToHClip(p);
                 o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
                 return o;
             }
             half Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                AhoyThin(i.left, i.positionCS);
                 AhoyBase(i.uv);
                 return i.positionCS.z;
             }
@@ -271,14 +283,16 @@ Shader "Ahoy/Surface"
             #pragma multi_compile_instancing
             #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
             struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 tangentOS : TANGENT; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 tangentWS : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 normalWS : TEXCOORD1; float4 tangentWS : TEXCOORD2; half left : TEXCOORD3; UNITY_VERTEX_INPUT_INSTANCE_ID UNITY_VERTEX_OUTPUT_STEREO };
             Varyings Vert(Attributes i)
             {
                 Varyings o = (Varyings)0;
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-                o.positionCS = TransformWorldToHClip(TransformObjectToWorld(i.positionOS.xyz));
+                float3 p = AhoySway(TransformObjectToWorld(i.positionOS.xyz));
+                o.left = AhoyLeft(p, false);
+                o.positionCS = TransformWorldToHClip(p);
                 VertexNormalInputs n = GetVertexNormalInputs(i.normalOS, i.tangentOS);
                 o.normalWS = n.normalWS;
                 o.tangentWS = float4(n.tangentWS, i.tangentOS.w * GetOddNegativeScale());
@@ -289,6 +303,7 @@ Shader "Ahoy/Surface"
             half4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                AhoyThin(i.left, i.positionCS);
                 AhoyBase(i.uv);
                 float3 n = AhoyMappedNormal(i.uv, i.normalWS, i.tangentWS, front);
                 #if defined(_GBUFFER_NORMALS_OCT)

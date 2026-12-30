@@ -79,6 +79,8 @@ namespace Ahoy
         [System.NonSerialized] public int Number = -1;
         /// Time it hit the water, or -1.
         public float WetSince = -1f;
+        /// For a lantern: burning. Stays as it was left.
+        [System.NonSerialized] public bool Lit = true;
     }
 
     /// Sound and speech. Audio owns the implementations; anyone may call.

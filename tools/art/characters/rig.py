@@ -76,7 +76,7 @@ class Solver:
             for i, q in enumerate(FING):
                 b, k = j(q + '_1'), j(q + '_2'); o = e + Rh @ (b - j('hand'))
                 if q == 'thumb': r1 = Rh @ axis(d, th * 48 * D2R) @ axis(-u, th * 18 * D2R); r2 = r1 @ axis(-u + d * .5, th * 45 * D2R)
-                else: x = np.clip(cu * (1 + .06 * (i - 1)), -.3, 1.15); r1 = Rh @ axis(n, sr * (1.5 - i) * -9 * D2R) @ axis(-u, x * 72 * D2R); r2 = r1 @ axis(-u, x * 92 * D2R)
+                else: x = np.clip((cu if q != 'index' else G('index', cu)) * (1 + .06 * (i - 1)), -.3, 1.15); r1 = Rh @ axis(n, sr * (1.5 - i) * -9 * D2R) @ axis(-u, x * 72 * D2R); r2 = r1 @ axis(-u, x * 92 * D2R)
                 ps[q + '_1'] = (r1, o); ps[q + '_2'] = (r2, o + r1 @ (k - b))
             for k, (R, p) in ps.items(): P[k + '_' + sd] = (M @ R @ M, M @ p)
             # legs: the ball of the foot is placed, the ankle follows from the heel lift. hang=1 places it relative to the hips instead of the ground
@@ -89,7 +89,7 @@ class Solver:
         for sd, m in (('L', 1), ('R', -1)):
             G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, J.get('brow_z', .003 if s.who == 'captain' else -.008) * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
             Y = axis(A(0, 1, 0), J['yaw_' + sd]); lk = g('look', A(0, 0)); put('eye_' + sd, E(A(-lk[1], lk[0], 0))); L = Y @ axis(A(0, 0, 1), J['tilt_' + sd]); bl = G('blink'); wd = G('wide'); cl = J['lid_close'][sd]; put('lid_up_' + sd, L @ axis(A(1, 0, 0), (bl * cl[0] - wd * 14) * D2R) @ L.T); put('lid_lo_' + sd, L @ axis(A(1, 0, 0), -(bl * cl[1] + G('squint') * 14 - wd * 8) * D2R) @ L.T)
-        if 'hat' in J: put('hat', E(g('hat', Z3)), up * g('hatup') + g('hatat', Z3))
+        if 'hat' in J: put('hat', E(g('hat', Z3)) if g('hatm', None) is None else np.reshape(c['hatm'], (3, 3)), up * g('hatup') + g('hatat', Z3))
         if 'tool' in J:      # slides along the roll, swings out and turns; the hand that holds it is aimed by the clip
             u, n = J['palm_u'], J['palm_n']; q = g('tool', Z3); put('tool', axis(n, q[2] * D2R), u * q[0] + n * q[1])
         for b in s.par:
@@ -146,3 +146,12 @@ def simulate(sol, frames, loop, wind, dt=1 / 30, sub=6, soft=1.):
     for b, v in out.items():
         for i in range(n): frames[i][b] = v[i % steps if loop else i]
     return frames
+
+def simulate_region(sol, fr, wind, region, soft):
+    """For a clip that plays in, loops over frames a to b, and plays out: the cloth goes round the loop twice, so that b really does run on into a."""
+    a, b = region; n = len(fr); idx = list(range(b + 1)) + list(range(a + 1, n)); cp = lambda P: {k: (v[0].copy(), v[1].copy()) for k, v in P.items()}; q = simulate(sol, [cp(fr[i]) for i in idx], False, lambda i: wind(idx[i]), soft=soft); two = b - a; out = [q[i] for i in range(a + 1)] + [q[i + two] for i in range(a + 1, n)]; end = q[b + two] if b + two < len(q) else q[-1]
+    sway = [b_ for bones, *_ in chains(sol.who) for b_ in bones if b_ in sol.head]; K = min(8, a); shift = {}
+    for j in range(K + 1):      # the last frames of the way in lean over to where the loop will find the cloth
+        i = a - K + j; k = j / K; k = k * k * (3 - 2 * k)
+        for b_ in sway: out[i][b_] = (part_of(out[i][b_][0], end[b_][0], k) if k < 1 else end[b_][0].copy(), out[i][b_][1] * (1 - k) + end[b_][1] * k)
+    out[b] = cp(out[b]); out[b].update({b_: (end[b_][0].copy(), end[b_][1].copy()) for b_ in sway}); return out

@@ -32,11 +32,11 @@ namespace Ahoy.Audio
             _below = Mathf.MoveTowards(_below, _root.Below ? 1f : 0f, dt * 3.5f);
             // Out at sea there is no ship to creak and no rain, and the wind drops.
             _open = Mathf.MoveTowards(_open, ShipMotion.AtSea ? 1f : 0f, dt * 0.9f);
-            float v = ShipMotion.Violence, air = gain * _calm * (1f - 0.85f * _root.Under), cut = Mathf.Lerp(20000f, 720f, Mathf.Sqrt(_below));
+            float v = ShipMotion.Violence, air = gain * _calm * (1f - 0.85f * _root.Under), still = _root.Still, cut = Mathf.Min(Mathf.Lerp(20000f, 720f, Mathf.Sqrt(_below)), Mathf.Lerp(20000f, 900f, Mathf.Sqrt(still)));
 
-            _wind.volume = Mathf.Lerp(1f, 0.38f, _open) * air * Mathf.Lerp(0.30f, 0.78f, v) * Mathf.Lerp(1f, 0.45f, _below); _wind.pitch = 0.94f + 0.16f * v;
+            _wind.volume = Mathf.Lerp(1f, 0.38f, _open) * Mathf.Lerp(1f, 0.3f, still) * air * Mathf.Lerp(0.30f, 0.78f, v) * Mathf.Lerp(1f, 0.45f, _below); _wind.pitch = 0.94f + 0.16f * v;
             _rain.volume = (1f - _open) * air * Mathf.Lerp(0.34f, 0.62f, v) * Mathf.Lerp(1f, 0.55f, _below);
-            _sea.volume = Mathf.Lerp(1f, 0.8f, _open) * air * Mathf.Lerp(0.50f, 0.85f, v) * Mathf.Lerp(1f, 0.6f, _below);
+            _sea.volume = Mathf.Lerp(1f, 0.8f, _open) * Mathf.Lerp(1f, 0.22f, still) * air * Mathf.Lerp(0.50f, 0.85f, v) * Mathf.Lerp(1f, 0.6f, _below);
             Cut(_windCut, cut); Cut(_rainCut, Mathf.Lerp(20000f, 1500f, Mathf.Sqrt(_below))); Cut(_seaCut, cut);
 
             // Water in the hold: starts as a jet, ends as a room full of sea.

@@ -370,7 +370,7 @@ namespace Ahoy.Net
         {
             if (!Has(it, out int i)) return false;
             var t = S.World.Things[i];
-            return S.World.Fates[S.Me] == Fate.Playing && S.World.InPlay && (t.Place == Place.Loose || t.Place == Place.Flying && t.Who == S.Me);
+            return S.World.Fates[S.Me] == Fate.Playing && S.World.InPlay && (S.World.Takeable(t) || t.Place == Place.Flying && t.Who == S.Me);
         }
 
         internal bool Claim(ItemObject it)

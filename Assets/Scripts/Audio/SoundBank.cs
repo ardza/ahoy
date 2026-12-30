@@ -50,6 +50,15 @@ namespace Ahoy.Audio
                 case "wave_hit": return Of(0.9f, 0.05f, 15f, 0.12f, 30);
                 case "whistle": return Of(0.7f, 0.04f, 9f, 0.25f, 60);
                 case "clap": return Of(0.75f, 0.05f, 7f, 0.05f, 100);
+                case "bite": case "gulp": case "crunch": case "swig": return Of(0.7f, 0.07f, 4f, 0.1f, 130);
+                case "lantern_on": case "lantern_off": return Of(0.7f, 0.05f, 5f, 0.1f, 120);
+                case "glass_open": case "glass_shut": return Of(0.65f, 0.04f, 4f, 0.1f, 120);
+                case "lift": return Of(0.8f, 0.06f, 6f, 0.04f, 120);
+                case "shark_knock": return Of(1f, 0.03f, 14f, 0.5f, 3);
+                case "shark_wood": case "shark_blade": return Of(1f, 0.05f, 10f, 0.1f, 15);
+                case "shark_tail": return Of(1f, 0.05f, 13f, 0.3f, 20);
+                case "shark_roll": return Of(1f, 0f, 14f, 1f, 20);
+                case "fan_open": case "fan_take": return Of(0.7f, 0.04f, 1f, 0.05f, 10);
                 case "ui_move": return Of(0.7f, 0.04f, 1f, 0.03f, 10);
                 case "tick": return Of(0.8f, 0.01f, 1f, 0.2f, 10);
                 default: return Of(0.85f, 0.03f, 8f, 0.04f, 100);

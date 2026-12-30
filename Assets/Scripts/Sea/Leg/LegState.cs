@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
     }
 
     /// Which of the later parts of the island are switched on. The guest goes by the host's.
-    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16 }
+    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32 }
 
     public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
 
@@ -32,10 +32,24 @@ namespace Ahoy.AtSea
         public Vector2 At; public float Heading;
     }
 
+    /// What one of the crew is about ashore. Goes on the wire: new ones at the end.
+    public enum AshorePhase : byte { Seated, Hopping, Standing, Mending, Going, Carrying, Boarding, Swimming }
+
+    /// One of the crew as everybody sees them. On the chart, like the raft.
+    public struct LegMate
+    {
+        public AshorePhase Phase;
+        /// Whose load they have the other end of, or are coming to take: 0 nobody's, 1 the host's or a lone captain's, 2 the guest's. 3: called back aboard.
+        public byte With;
+        public Vector2 At;
+        /// Degrees on the chart, and metres a second over the ground.
+        public float Heading, Speed;
+    }
+
     /// <summary>Everything that is true at sea in the first leg. Make one with New; copy it with CopyFrom, which makes no garbage.</summary>
     public struct LegState
     {
-        public const int MostPieces = 8, MostSpots = 8, CrabCount = 3, CairnCount = 12;
+        public const int MostPieces = 8, MostSpots = 8, CrabCount = 3, CairnCount = 12, CrewCount = 3;
         /// A cairn dug right down.
         public const byte Dug = 100;
 
@@ -59,11 +73,14 @@ namespace Ahoy.AtSea
         /// 1 full .. 0 empty. SeaBody.Stage says when it matters.
         public float Food, Water;
         public byte Drinks, Meals, Planks, Wood;
+        /// What is left in the water cask, the hardtack tin, the net of limes and the rum jug, wherever they are. Never over 15.
+        public byte Cask, Tin, Net, Jug;
+        public int Left(string id) => id == "water" ? Cask : id == "hardtack" ? Tin : id == "limes" ? Net : id == "rum" ? Jug : 0;
 
         // ---- what is about. Only the first PieceCount and SpotCount mean anything.
         public byte PieceCount, SpotCount;
         public LegPiece[] Pieces;
-        /// How often each of the island's spots can still be used, in the order of LegPlan.Spots. 255: always.
+        /// What each of the island's spots still has, in the order of LegPlan.Spots. 255: always. A fruit bush: a bit for each fruit that hangs there.
         public byte[] Spots;
 
 
@@ -78,20 +95,22 @@ namespace Ahoy.AtSea
         /// Pieces of driftwood in the ring of stones, and whether it burns.
         public byte FireWood; public bool FireLit;
         public LegCrab[] Crabs;
+        /// Pip, Oda and Doc ashore. Whoever sits in their seat, or isn't here, is Seated.
+        public LegMate[] Crew;
 
-        public static LegState New() => new LegState { Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
+        public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 
         public void CopyFrom(in LegState s)
         {
-            var p = Pieces ?? new LegPiece[MostPieces]; var b = Spots ?? new byte[MostSpots]; var c = Crabs ?? new LegCrab[CrabCount]; var d = Cairns ?? new byte[CairnCount];
-            System.Array.Copy(s.Pieces, p, MostPieces); System.Array.Copy(s.Spots, b, MostSpots); System.Array.Copy(s.Crabs, c, CrabCount); System.Array.Copy(s.Cairns, d, CairnCount);
-            this = s; Pieces = p; Spots = b; Crabs = c; Cairns = d;
+            var p = Pieces ?? new LegPiece[MostPieces]; var b = Spots ?? new byte[MostSpots]; var c = Crabs ?? new LegCrab[CrabCount]; var d = Cairns ?? new byte[CairnCount]; var e = Crew ?? new LegMate[CrewCount];
+            System.Array.Copy(s.Pieces, p, MostPieces); System.Array.Copy(s.Spots, b, MostSpots); System.Array.Copy(s.Crabs, c, CrabCount); System.Array.Copy(s.Cairns, d, CairnCount); System.Array.Copy(s.Crew, e, CrewCount);
+            this = s; Pieces = p; Spots = b; Crabs = c; Cairns = d; Crew = e;
         }
     }
 
-    /// Something asked for once. Which: the piece for Reach, the spot for Spot, the thing's number for Stack (driftwood on the fire)
+    /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
-    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh }
+    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
     public enum LegHold : byte { None, Dig, Rope, Heave }
@@ -227,7 +246,9 @@ namespace Ahoy.AtSea
         public Vector2 PieceAt(int i, float time) { float t = time * 0.35f + sway[i]; return home[i] + new Vector2(Mathf.Sin(t) * 0.35f, Mathf.Sin(t * 1.31f) * 0.3f); }
         public float PieceYaw(int i, float time) => sway[i] * 57.3f + 14f * Mathf.Sin(time * 0.3f + sway[i]);
 
-        public static byte UsesOf(SpotKind k) => k == SpotKind.Spring ? (byte)255 : k == SpotKind.Fruit ? (byte)3 : k == SpotKind.Wood ? (byte)1 : (byte)0;
+        /// A bit for each fruit on a bush. 255 is a spring, which is never empty.
+        public const int FruitOnBush = 5;
+        public static byte UsesOf(SpotKind k) => k == SpotKind.Spring ? (byte)255 : k == SpotKind.Fruit ? (byte)((1 << FruitOnBush) - 1) : k == SpotKind.Wood ? (byte)1 : (byte)0;
 
         /// <summary>
         /// The chart lies well away from the ship, which stays put at the middle of the world: nothing out here can be mistaken for being

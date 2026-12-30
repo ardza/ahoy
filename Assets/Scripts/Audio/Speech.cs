@@ -46,9 +46,9 @@ namespace Ahoy.Audio
             switch (t)
             {
                 case "mast_warning": case "countdown_10": case "aboard": return 5;
-                case "pip_leap": case "pip_catch": case "oda_go": case "doc_go": case "haul_good": case "haul_poor": return 4;
+                case "pip_leap": case "pip_catch": case "oda_go": case "doc_go": case "haul_good": case "haul_poor": case "oda_back": return 4;
                 case "countdown_60": case "countdown_30": case "rescued": case "full": case "oda_found": case "doc_found": case "restart": case "grab_bell": return 3;
-                case "wave": case "stumble": return 2;
+                case "wave": case "stumble": case "oda_ashore": case "oda_lift": return 2;
                 default: return 1;
             }
         }
@@ -63,6 +63,9 @@ namespace Ahoy.Audio
                 case "stumble": return 7f;
                 case "wave": return 9f;
                 case "junk": case "grab_bell": return 25f;
+                case "oda_lift": return 90f;
+                case "oda_ashore": return 900f;
+                case "oda_back": return 8f;
                 default: return 3f;
             }
         }

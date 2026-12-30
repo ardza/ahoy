@@ -61,6 +61,8 @@ namespace Ahoy.UI
         public const float HintY = 186f;
         public const float SkipText = 26f;
         public const float NameText = 34f;
+        public const float NameX = 48f;
+        public const float NameY = 352f; // over the pockets: a long line of speech reaches the hands' own level
 
         // A friend's name over their head
         public const float NameTagText = 27f;

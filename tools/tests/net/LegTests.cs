@@ -111,7 +111,7 @@ static partial class NetTests
         foreach (var sky in Weather.All)
         {
             string who = sky.Name; var c = new Crewed(11, sky); double wait = 1 + sky.Delay * 4 + sky.Loss * 10; var far = new Vector3(-900f, 3f, 790f); var a = c.A; var b = c.B; Check(b.World.Saved == 2 && b.World.Things[2].Place == Place.Sunk && b.World.Things[5].Place == Place.Sunk, "what wasn't saved went down with the ship, " + who); int dirt = 0; b.Changed += (i, x, y) => dirt++;
-            Check(!a.Claim(2) && !b.Claim(0), "nothing sunk or stowed can be picked up, " + who); Check(a.WashUp(2, far, Quaternion.identity) && a.WashUp(3, far + Vector3.right, Quaternion.identity), "washed up, " + who); c.For(wait); Check(b.World.Things[2].Place == Place.Loose && (b.World.Things[2].Pos - far).magnitude < 0.01f && dirt == 2, "in the same place on both, " + who);
+            Check(!a.Claim(2) && !b.Claim(2), "nothing sunk can be picked up, " + who); Check(a.WashUp(2, far, Quaternion.identity) && a.WashUp(3, far + Vector3.right, Quaternion.identity), "washed up, " + who); c.For(wait); Check(b.World.Things[2].Place == Place.Loose && (b.World.Things[2].Pos - far).magnitude < 0.01f && dirt == 2, "in the same place on both, " + who);
             bool one = a.Claim(2), two = b.Claim(2); c.For(wait); Check(one && two && a.World.Things[2].Who == 0 && b.World.Things[2].Who == 0, "two pairs of hands, one thing: both agree whose, " + who);
             Check(b.Claim(3) && b.Throw(3, far, Quaternion.identity, new Vector3(3, 3, 0)), "carried and thrown, " + who); c.For(0.3); b.Land(3, far + Vector3.right * 4f, Quaternion.identity, Vector3.zero); c.For(wait); Check(a.World.Things[3].Place == Place.Loose && (a.World.Things[3].Pos - far - Vector3.right * 4f).magnitude < 0.01f, "and lands there, " + who);
             Check(b.Claim(3) && b.Stow(3) && a.Stow(2), "stowed, " + who); c.For(wait); Check(a.World.Saved == 4 && b.World.Saved == 4 && a.World.Things[3].Order == b.World.Things[3].Order, "both on the raft, in the same order, " + who);
@@ -120,6 +120,34 @@ static partial class NetTests
             Check(b.World.Things[3].Place == Place.Sunk && a.World.Hash() == b.World.Hash(), "and gone, " + who); Check(!a.SendMate(0) && !b.Finish(Fate.Lost, far), "nobody is lost at sea, " + who);
             a.WashUp(4, far, Quaternion.identity); c.For(wait); b.Claim(4); c.For(wait); b.Leave(); c.For(1); Check(a.World.Things[4].Place == Place.Loose, "what they held stays behind, " + who); c.Join(); c.For(4 + sky.Loss * 10); Check(c.B.World.Hash() == a.World.Hash() && c.B.World.Stage == Stage.Sea, "and whoever comes back finds it all as it is, " + who); Check(a.BadMessages == 0, "nothing said was nonsense, " + who);
         }
+    }
+
+    /// Both take things off the raft and put them back, all evening: never in two hands, never lost, and packed alike on both.
+    static void OffTheRaft()
+    {
+        foreach (var sky in Weather.All)
+        {
+            string who = sky.Name; var c = new Crewed(23, sky, 12); double wait = 1 + sky.Delay * 4 + sky.Loss * 10; var a = c.A; var b = c.B; var far = new Vector3(40f, 1f, -60f); int n = a.World.Things.Length;
+            int first = 0; while (a.World.Things[first].Place != Place.Aboard) first++;
+            byte place = a.World.Things[first].Order; Check(b.Claim(first) && b.World.Things[first].Who == 1, "off the raft and in the hand at once, " + who); c.For(wait); Check(a.World.Things[first].Place == Place.Held && a.World.Things[first].Who == 1 && !a.Claim(first), "and nobody else can have it, " + who);
+            Check(b.Stow(first), "put back, " + who); c.For(wait); Check(a.World.Things[first].Place == Place.Aboard && a.World.Things[first].Order > place && a.World.Hash() == b.World.Hash(), "last of all now, on both, " + who);
+            bool one = b.Claim(first), two = a.Claim(first); c.For(wait); Check(one && two && a.World.Things[first].Who == 0 && b.World.Things[first].Who == 0, "both reach for the same thing: both agree whose, " + who); a.PutDown(first, far, Quaternion.identity, Vector3.zero); c.For(wait);
+            for (int i = 0; i < n; i++) if (a.World.Things[i].Place != Place.Aboard) { a.WashUp(i, far, Quaternion.identity); a.Catch(i); } c.For(wait); Check(a.World.Saved == n && b.World.Saved == n, "everything aboard, " + who);
+            var rng = new System.Random(5); int stows = 0; double next = 0; string wrong = null; var held = new int[2];
+            c.For(260, () =>
+            {
+                if (c.Net.Now < next) return; next = c.Net.Now + 0.05 + rng.NextDouble() * 0.15; int w = rng.Next(2), i = rng.Next(4) == 0 ? rng.Next(3) : rng.Next(n); var s = w == 0 ? a : b; var t = s.World.Things[i];
+                if (t.Place == Place.Aboard) s.Claim(i); else if (t.Place == Place.Held && t.Who == w) { if (s.Stow(i)) stows++; } else if (w == 0 && t.Place == Place.Loose && a.Catch(i)) stows++;
+                for (int k = 0; k < 2; k++) if (a.World.Carrying(k) > World.Hands) wrong ??= "too much in one pair of hands";
+                for (int x = 0; x < n; x++) for (int y = 0; y < x; y++) if (a.World.Things[x].Place == Place.Aboard && a.World.Things[y].Place == Place.Aboard && a.World.Things[x].Order == a.World.Things[y].Order) wrong ??= "two things in one place";
+            });
+            c.For(wait + 2); Check(wrong == null, wrong + ", " + who); Check(stows > 400, $"on and off {stows} times, {who}"); bool same = a.World.Hash() == b.World.Hash(); for (int i = 0; i < n; i++) if (a.World.Things[i].Place != b.World.Things[i].Place || a.World.Things[i].Who != b.World.Things[i].Who || a.World.Things[i].Place == Place.Aboard && a.World.Things[i].Order != b.World.Things[i].Order || a.World.Things[i].Place == Place.Sunk) same = false; Check(same, "and both rafts are alike after it, " + who);
+            int mine = 0; for (int i = 0; i < n; i++) if (b.World.Things[i].Place == Place.Aboard && b.Claim(i)) mine++; c.For(wait); b.Leave(); c.For(1); for (int i = 0; i < n; i++) if (a.World.Things[i].Place == Place.Held && a.World.Things[i].Who == 1) mine = -99; Check(mine >= 0, "what a friend had taken stays when they go, " + who);
+        }
+        // The count starting again keeps the order they were in.
+        var o = new World(5, 0) { Stage = Stage.Sea, NextOrder = 255 }; o.Fates[0] = Fate.Playing; byte[] was = { 250, 7, 254, 90, 0 }; for (int i = 0; i < 4; i++) { o.Things[i].Place = Place.Aboard; o.Things[i].Order = was[i]; }
+        ulong changed = 0; Check(o.HostStow(4, ref changed) && o.Things[1].Order == 0 && o.Things[3].Order == 1 && o.Things[0].Order == 2 && o.Things[2].Order == 3 && o.Things[4].Order == 4 && o.NextOrder == 5 && changed == 31, "counted again from nought, in the same order");
+        o.Stage = Stage.Scramble; Check(!o.Apply(0, new Op { Kind = OpKind.Claim, Index = 1 }, ref changed), "on the ship, what is aboard stays aboard");
     }
 
     /// Broken and made-up messages in the middle of the voyage: nothing throws, and what is shown stays a place.

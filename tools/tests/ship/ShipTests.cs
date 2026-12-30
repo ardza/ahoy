@@ -15,7 +15,7 @@ namespace Ahoy.Tests
 
         static int Main()
         {
-            if (Environment.GetEnvironmentVariable("HAULS") != "none") Hauls.Run(Check); if (Environment.GetEnvironmentVariable("HAULS") is "only" or "crew") return 0; if (Environment.GetEnvironmentVariable("CREW") == "only") { CrewTests.Run(Check); Console.WriteLine($"{_n - _bad}/{_n} checks passed"); return _bad == 0 ? 0 : 1; } CrewTests.Run(Check); Tosses(); Practising(); Garbage(); Schedule(); Rules(); Motion(); Solids(); Spawns(); Walking(); Loads(); Cargo(); Slides(); Routes(); Mast(); Timing(); Flooding(); Sinking(); Loose();
+            if (!(Environment.GetEnvironmentVariable("HAULS") is "none" or "dance")) Hauls.Run(Check); if (Environment.GetEnvironmentVariable("HAULS") is "only" or "crew") return 0; if (Environment.GetEnvironmentVariable("HAULS") == "dance") { DanceTests.Run(Check); Console.WriteLine($"{_n - _bad}/{_n} checks passed"); return _bad == 0 ? 0 : 1; } if (Environment.GetEnvironmentVariable("CREW") == "only") { CrewTests.Run(Check); Console.WriteLine($"{_n - _bad}/{_n} checks passed"); return _bad == 0 ? 0 : 1; } CrewTests.Run(Check); DanceTests.Run(Check); Tosses(); Practising(); Garbage(); Schedule(); Rules(); Motion(); Solids(); Spawns(); Walking(); Loads(); Cargo(); Slides(); Routes(); Mast(); Timing(); Flooding(); Sinking(); Loose();
             foreach (var v in SinkVariant.All.Where(v => v.Ready))
             { Console.WriteLine(v.Name); MotionReport.Print(v.List, v.Trim, new float[] { 0, 12, 15, 26, 30, 39, 45, 51, 60 }); }
             Console.WriteLine($"{_n - _bad}/{_n} checks passed");

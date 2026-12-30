@@ -52,11 +52,49 @@ namespace Ahoy
                 if (transform.parent != raft) transform.SetParent(raft, true);
                 transform.localPosition = RaftRules.CrewSeat(s.Seat);
                 transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // watching the ship go
+                if (Dancing.On) { transform.localScale = Vector3.one; Dance(transform.localPosition, dt); return; }
             }
             else transform.SetPositionAndRotation(s.At, Quaternion.Euler(0f, s.Yaw, 0f));
             transform.localScale = s.Phase == CrewPhase.Gone ? Vector3.zero : Vector3.one;
             if (s.Phase != CrewPhase.Gone) Act(s, dt);
         }
+
+        /// Set each frame while they dance. See CrewDance.
+        internal DanceStep Dancing;
+        internal bool CanDance(CrewAct act) => Body.Has(act);
+
+        /// Up, a step or two to where there is room while turning round to be seen, and into it.
+        void Dance(Vector3 seat, float dt)
+        {
+            float k = Mathf.Clamp01(Dancing.Since / DanceRules.Steps), ease = k * k * (3f - 2f * k), far = new Vector2(Dancing.At.x - seat.x, Dancing.At.y - seat.z).magnitude;
+            transform.localPosition = new Vector3(Mathf.Lerp(seat.x, Dancing.At.x, ease), seat.y, Mathf.Lerp(seat.z, Dancing.At.y, ease));
+            transform.localRotation = Quaternion.Euler(0f, 90f + 180f * ease, 0f);
+            if (k < 1f && far > 0.1f) Body.Stride(CrewAct.Run, Mathf.Max(1.6f, far / DanceRules.Steps), dt); else Body.At(Dancing.Act, Dancing.Round, dt);
+        }
+
+        CrewGrip _grip;
+
+        /// Off the raft and on the island: worked out elsewhere, and shown as it is.
+        internal void ShowAshore(in CrewAshore s, float dt)
+        {
+            if (transform.parent != _home) transform.SetParent(_home, true);
+            transform.SetPositionAndRotation(s.At, Quaternion.Euler(0f, s.Yaw, 0f)); transform.localScale = Vector3.one;
+            if (_grip == null) _grip = gameObject.AddComponent<CrewGrip>();
+            _grip.Hold(s.Load); float speed = Mathf.Abs(s.Speed);
+            switch (s.Phase)
+            {
+                case AtSea.AshorePhase.Hopping: case AtSea.AshorePhase.Boarding: Body.Tick(CrewAct.Leap, 1f, dt); return;
+                case AtSea.AshorePhase.Mending: Body.Tick(CrewAct.Sit, 1f, dt); return; // sits by her and tries the lashings
+                case AtSea.AshorePhase.Swimming when s.Wet: Body.Stride(CrewAct.Swim, speed, dt); return;
+                case AtSea.AshorePhase.Carrying when speed > 0.25f: Body.Stride(CrewAct.Haul, -s.Speed, dt); break;
+                default: if (speed > 0.25f) Body.Stride(CrewAct.Run, speed, dt); else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
+            }
+            _splash -= dt * speed; if (_splash > 0f || speed < 0.5f) return;
+            _splash = 1.4f; Sfx.PlayAt(s.At.y < 0.05f ? "step_wet" : "step_wood", s.At, 0.25f);
+        }
+
+        /// Back in the seat, with empty hands.
+        internal void LeaveShore() { if (_grip != null) _grip.Hold(null); }
 
         /// The sounds everybody makes.
         void Moved(CrewPhase from, in CrewState s)

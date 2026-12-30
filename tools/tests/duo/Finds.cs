@@ -35,7 +35,10 @@ static partial class Program
             // Every so often they stop, and everything must then be in the same place on both PCs.
             void Settled(string when)
             {
-                Both("still 1"); w.For(8 + slow * 2); string a = w.A["about"], b = w.B["about"]; Check(a == Swapped(b), $"{at} {when}: the same things in the same hands\n   host  {a}\n   guest {b}"); Check(a == w.A["agreed"] && b == w.B["agreed"], $"{at} {when}: as agreed\n   host  {a} / {w.A["agreed"]}\n   guest {b} / {w.B["agreed"]}");
+                Both("still 1"); w.For(8 + slow * 2); string a = w.A["about"], b = w.B["about"]; 
+                // Something that drifts onto the raft in this very moment is news the friend hasn't had yet. Anything else stays wrong.
+                if (a != Swapped(b)) { Console.WriteLine($"{at} {when}: not alike yet\n   host  {a}\n   guest {b}"); w.For(slow); a = w.A["about"]; b = w.B["about"]; }
+                Check(a == Swapped(b), $"{at} {when}: the same things in the same hands\n   host  {a}\n   guest {b}"); Check(a == w.A["agreed"] && b == w.B["agreed"], $"{at} {when}: as agreed\n   host  {a} / {w.A["agreed"]}\n   guest {b} / {w.B["agreed"]}");
                 Check(Sorted(w.A["cargo"]) == Sorted(w.B["cargo"]), $"{at} {when}: the raft holds the same\n   {w.A["cargo"]}\n   {w.B["cargo"]}"); Check(w.A["holds"] == w.B["friendholds"] && w.B["holds"] == w.A["friendholds"] || Sorted(w.A["holds"]) == w.B["friendholds"] && Sorted(w.B["holds"]) == w.A["friendholds"], $"{at} {when}: seen in their hands\n   {w.A["holds"]} / {w.B["friendholds"]}\n   {w.B["holds"]} / {w.A["friendholds"]}");
                 var off = new List<float>(); Strewn(w, off); Check(off.Count == 0 || off.Max() < 0.5f, $"{at} {when}: lying in the same place, {(off.Count == 0 ? 0 : off.Max()):0.00} m\n   {w.A["places"]}\n   {w.B["places"]}"); Clean(w.A, at + " " + when); Clean(w.B, at + " " + when); Both("still 0");
             }

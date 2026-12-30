@@ -132,6 +132,22 @@ namespace Ahoy
         }
     }
 
+    /// <summary>Through the spyglass: from the eye, narrow, and never quite still.</summary>
+    public sealed class SpyView : ICameraMode
+    {
+        public const float Fov = 13f;
+        float _y, _t;
+        public bool Steers => true;
+        public void Enter(CameraRig rig, in CameraPose from) { _y = rig.Subject.Eyeline.y; _t = 0f; }
+
+        public void Tick(CameraRig rig, ref CameraPose pose, float dt)
+        {
+            var eye = rig.Subject.Eyeline; _t += dt; _y = Mathf.Abs(_y - eye.y) > 1f ? eye.y : DeckFooting.Damp(_y, eye.y, 6f, dt); // the swell comes through softened
+            float s = ControlSettings.CameraShake; var breath = Quaternion.Euler(0.16f * s * Mathf.Sin(_t * 1.3f), 0.12f * s * Mathf.Sin(_t * 0.83f + 1f), 0f);
+            pose.Position = new Vector3(eye.x, _y + 0.38f, eye.z); pose.Rotation = rig.LookRotation * breath; pose.Fov = Fov; pose.HideCaptain = true;
+        }
+    }
+
     /// <summary>Lost, with a friend still at it: over their shoulder, turning as you like.</summary>
     public sealed class FriendView : ICameraMode
     {

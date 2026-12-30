@@ -31,7 +31,7 @@ namespace Ahoy.AtSea
         public IslandMesher(IslandShape shape, bool far = false)
         {
             Shape = shape; this.far = far;
-            Cell = far ? (shape.IsLarge ? 5f : 2.2f) : (shape.IsLarge ? 1.25f : 0.7f);
+            Cell = far ? (shape.IsLarge ? 5f : shape.Kind == IslandKind.Wild ? 2.9f : 2.2f) : (shape.IsLarge ? 1.25f : shape.Kind == IslandKind.Wild ? 0.8f : 0.7f);
             float ext = far ? shape.LandRadius + 6f : shape.Extent;
             cutBelow = far ? -0.4f : -9f;
             Side = Mathf.CeilToInt(2f * ext / Cell / Tile) * Tile + 1;
@@ -107,6 +107,8 @@ namespace Ahoy.AtSea
 
         /// The whole island's colours as one small picture, for materials that cannot read vertex colours.
         public Color[] Picture() => c;
+        /// Heights, Side by Side, row by row from -X -Z.
+        public float[] Heights => h;
 
         /// Colours of the lid, RoofWide across; its own Uv match.
         public Color[] RoofPicture; public const int RoofWide = 21;

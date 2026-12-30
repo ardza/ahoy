@@ -11,6 +11,7 @@ namespace Ahoy
         public bool Paddling { get; private set; }
         /// Down at the edge: a shuffle to get there is done on their feet.
         bool Kneeling => Paddling && _down;
+        readonly CargoPress _cargo = new CargoPress(); bool _waits;
         PaddlePose _paddle; int _side; Vector3 _kneel; bool _down; float _shuffle;
 
         /// Up onto the raft from beside it.
@@ -20,10 +21,14 @@ namespace Ahoy
         bool TickPaddle(bool press, bool steer, Vector2 stick, float dt, ref Vector3 wish, out Vector3 outward)
         {
             outward = Vector3.zero; var sea = AtSea.LegSea.Current; var raft = Links.Raft?.Transform;
-            if (sea == null || raft == null || !_motor.OnRaft) { Paddling = false; sea?.Row(false, false, 0, 0f, 0f); return false; }
+            if (sea == null || raft == null || !_motor.OnRaft) { Paddling = _waits = false; _cargo.Cancel(); sea?.Row(false, false, 0, 0f, 0f); return false; }
 
             // Only a fresh press begins it: whoever is still holding the button after taking something isn't asking to paddle.
-            if (!Paddling && press && Controls.GrabDown && _reach.Focus == null && AtEdge())
+            // Over cargo a tap takes the thing and holding on is the paddle.
+            bool cargo = !Paddling && press && Using.Here && _reach.FocusItem != null && _reach.FocusItem.Aboard, edge = !Paddling && press && (_reach.Focus == null || cargo) && AtEdge();
+            var asked = _cargo.Tick(press && Controls.GrabDown, Controls.GrabHeld, cargo && edge, dt); if (asked == CargoPress.Out.Take && cargo) Take(_reach.FocusItem);
+            if (asked != CargoPress.Out.Nothing) _grabBuffer = -1f; _waits = asked != CargoPress.Out.Nothing;
+            if (edge && (asked == CargoPress.Out.Paddle || !cargo && Controls.GrabDown))
             {
                 Paddling = true; _down = false; _shuffle = 0f;
                 if (_hands.Active != null) _hands.DropAll(Vector3.zero, true, 0f); // it takes both hands: whatever is in them goes with the cargo

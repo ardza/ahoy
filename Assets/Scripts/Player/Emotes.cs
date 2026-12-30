@@ -10,7 +10,7 @@ namespace Ahoy
     public static class Emotes
     {
         /// Set AtStart to false to take emotes out of the game: no button, no wheel, nothing said or shown.
-        const bool AtStart = false;
+        const bool AtStart = true;
         public static bool Enabled = AtStart;
         /// By number: the captain's model lacks the clip, so it is left off the wheel.
         public static readonly bool[] Missing = new bool[16];

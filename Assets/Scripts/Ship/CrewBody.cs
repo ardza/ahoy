@@ -7,7 +7,7 @@ using UnityEngine.Playables;
 namespace Ahoy
 {
     /// The clips the crew have between them, by name. Nobody needs every one.
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth }
 
     /// <summary>What sets one of them apart to look at: the model, and the simple shapes that stand in until there is one.</summary>
     public sealed class CrewLook
@@ -15,6 +15,8 @@ namespace Ahoy
         public string Model;
         /// Ground speed the run clip is made for, or 0 to play it at its own pace.
         public float RunSpeed, SwimSpeed;
+        /// The same for carrying one end of something, going backwards.
+        public float HaulSpeed = 2.2f;
         /// Pump strokes in one round of the work clip, and how far into each the sound of it starts.
         public int Strokes; public float StrokeAt;
         // The stand-in. Hip is the length of the legs; the rest are sizes and places above the hip.
@@ -58,9 +60,9 @@ namespace Ahoy
     public sealed class CrewBody
     {
         const float LeapTakeOff = 0.6f; // feet leave the ground at 0.63 s in the clip
-        static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer", "work", "turn", "down", "swim", "refuse" };
+        static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer", "work", "turn", "down", "swim", "refuse", "haul", "emote_jig", "emote_smooth" };
         /// What to show instead, by CrewAct.
-        static readonly CrewAct[] Instead = { CrewAct.Work, CrewAct.Cheer, CrewAct.Run, CrewAct.Turn, CrewAct.Down, CrewAct.Sit, CrewAct.Turn, CrewAct.Run, CrewAct.Sit, CrewAct.Run, CrewAct.Work };
+        static readonly CrewAct[] Instead = { CrewAct.Work, CrewAct.Cheer, CrewAct.Run, CrewAct.Turn, CrewAct.Down, CrewAct.Sit, CrewAct.Turn, CrewAct.Run, CrewAct.Sit, CrewAct.Run, CrewAct.Work, CrewAct.Run, CrewAct.Cheer, CrewAct.Cheer };
 
         readonly Transform _root;
         readonly CrewLook _look;
@@ -136,8 +138,10 @@ namespace Ahoy
         /// Moving over the ground: the clip keeps step with the speed, so the feet never slide.
         public void Stride(CrewAct act, float speed, float dt)
         {
-            float made = act == CrewAct.Swim ? _look.SwimSpeed : _look.RunSpeed;
-            Tick(act, made > 0f ? Mathf.Clamp(speed / made, act == CrewAct.Swim ? 0.5f : 0f, 1.6f) : 1f, dt);
+            // Until there is a clip for hauling: the run, the other way round.
+            if (act == CrewAct.Haul && !_has[(int)act]) { act = CrewAct.Run; speed = -speed; }
+            float made = act == CrewAct.Swim ? _look.SwimSpeed : act == CrewAct.Haul ? _look.HaulSpeed : _look.RunSpeed;
+            Tick(act, made > 0f ? Mathf.Clamp(speed / made, act == CrewAct.Swim ? 0.5f : -1.6f, act == CrewAct.Haul ? 2f : 1.6f) : 1f, dt);
         }
 
         /// `pace` scales the clip's speed. Leaping, turning, being sat down and refusing play once and hold; the rest go round.
@@ -151,6 +155,16 @@ namespace Ahoy
             Stroke = act == CrewAct.Work && _look.Strokes > 0 && round > 0f && Mathf.FloorToInt(_time / round * _look.Strokes - _look.StrokeAt) != Mathf.FloorToInt(was / round * _look.Strokes - _look.StrokeAt);
             if (_animated) Mix(dt);
             else if (_body != null) Pose(dt);
+        }
+
+        /// Has a clip of its own for this.
+        public bool Has(CrewAct act) => _animated && _has[(int)act];
+
+        /// This far round the clip, 0..1, whatever came before: for keeping time with somebody else.
+        public void At(CrewAct act, float round, float dt)
+        {
+            _act = act; _time = Mathf.Repeat(round, 1f) * (_animated ? _length[Shown(act)] : Round); Stroke = false;
+            if (_animated) Mix(dt); else if (_body != null) Pose(dt);
         }
 
         /// The clip that will do for this: its own, the nearest thing to it, or any at all.

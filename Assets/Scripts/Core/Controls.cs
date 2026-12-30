@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Ahoy
 {
-    public enum Act { Move, Look, Jump, Sprint, Grab, Drop, Aim, Throw, Brace, Whistle, Pause, Confirm, Back, Emote }
+    public enum Act { Move, Look, Jump, Sprint, Grab, Drop, Aim, Throw, Brace, Whistle, Pause, Confirm, Back, Emote, Use, Cargo }
 
     /// <summary>What the player is pressing this frame. Player/InputReader fills it from keyboard+mouse or a gamepad.</summary>
     public static class Controls
@@ -15,7 +15,11 @@ namespace Ahoy
         public static bool JumpDown, SprintHeld, GrabDown, GrabHeld, DropDown, AimHeld, ThrowDown, BraceHeld, WhistleDown;
         /// Held to choose an emote, and what chooses it: the mouse in pixels moved this frame, the right stick as it stands.
         public static bool EmoteHeld;
+        /// Held to look over what is on the raft, and chosen the same way.
+        public static bool CargoHeld;
         public static Vector2 PointMouse, PointStick;
+        /// Use what is in the hand; held, the spyglass.
+        public static bool UseDown, UseHeld;
         public static bool PauseDown, ConfirmDown, BackDown;
         public static bool UsingGamepad;
         /// Text for a prompt badge, e.g. "E" or "□". Follows whichever device was used last.
@@ -27,7 +31,7 @@ namespace Ahoy
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
-            Move = MenuMove = Look = PointMouse = PointStick = Vector2.zero; EmoteHeld = false;
+            Move = MenuMove = Look = PointMouse = PointStick = Vector2.zero; EmoteHeld = CargoHeld = UseDown = UseHeld = false;
             JumpDown = SprintHeld = GrabDown = GrabHeld = DropDown = AimHeld = ThrowDown = BraceHeld = WhistleDown = false;
             PauseDown = ConfirmDown = BackDown = UsingGamepad = false;
             Glyph = a => a.ToString(); Rumble = (l, h, s) => { }; Lightbar = c => { };

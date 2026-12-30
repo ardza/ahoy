@@ -30,6 +30,9 @@ namespace Ahoy.UI
 
         static Hints _live;
 
+        /// A hint is up.
+        public static bool Showing => _live != null && _live._alpha > 0f;
+
         readonly List<Hint> _all = new List<Hint>(); readonly RectTransform _rt, _skip; readonly CanvasGroup _group, _skipGroup;
         readonly GlyphView _glyph, _skipGlyph; readonly Text _text, _skipText; readonly Image _skipRing;
         Hint _showing; float _alpha, _skipAlpha, _hold, _turned, _walked, _onTheMove, _rowed; Spring _pop = new Spring(1f);
@@ -73,6 +76,7 @@ namespace Ahoy.UI
             Add("drop", Act.Drop, "Drop", () => Playing && _hands > 0 && _p.Focus != null && !_p.Focus.CanUse(_p), () => _dropped, 0.8f, 9f);
             Add("sprint", Act.Sprint, "Run", () => Playing && _onTheMove > 1.6f && !_heavy && !Controls.SprintHeld, () => Playing && Controls.SprintHeld && _onTheMove > 0.4f, 0f, 25f);
             Add("paddle", Act.Grab, "Hold to paddle", AtEdge, () => _rowed > 2f, 0.8f, 9999f);
+            Add("cargo", Act.Cargo, "What's aboard", () => CanLook && _hands == 0, () => Looking, 6f, 9999f);
             Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && PipWaiting && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
         }
 
@@ -110,6 +114,10 @@ namespace Ahoy.UI
         {
             get { var c = Links.Raft?.Crew; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i] == "pip") return true; return false; }
         }
+
+        /// By the raft, with enough on it to be worth a look. / Looking.
+        static bool CanLook => Captain.Instance != null && Captain.Instance.CargoNear && Links.Raft.Cargo.Count > 2;
+        static bool Looking => Captain.Instance != null && Captain.Instance.CargoOpen;
 
         static bool PipWaiting => CrewRig.Current != null && CrewRig.Current.PipWaiting;
 
@@ -153,7 +161,7 @@ namespace Ahoy.UI
                     if (want == null && h.Timer >= (h.Done >= h.Need ? h.Stuck : h.Wait)) want = h;
                 }
             }
-            bool show = want != null && (GameSettings.Hints || Practice.Active);
+            bool show = want != null && (GameSettings.Hints || Practice.Active) && !Looking;
             if (show && want != _showing && _alpha > 0f) show = false; // let the last one leave first
             bool fresh = show && want != _showing;
             if (fresh) { _showing = want; _text.text = want.Words; _pop.Snap(0.85f); }

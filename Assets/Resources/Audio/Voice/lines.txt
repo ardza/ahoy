@@ -45,6 +45,12 @@ pip/aboard_1 | Is that everyone?
 wren/haul_good_1 | All right. We can live on that.
 wren/haul_poor_1 | Is that all of it?
 pip/haul_poor_1 | I can fish. I've seen people fish.
+oda/oda_ashore_1 | Go and look about. I'll see to her ropes.
+oda/oda_lift_1 | I've this end. You lead.
+oda/oda_lift_2 | Mind the stones.
+oda/oda_lift_3 | Straight on. I'm with you.
+oda/oda_back_1 | Hold her there. I'm coming.
+oda/oda_back_2 | Wait for me, Captain.
 wren/restart_1 | I was just...
 wren/restart_2 | Same rain.
 wren/restart_3 | All right. Again.

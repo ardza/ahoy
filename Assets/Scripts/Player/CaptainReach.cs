@@ -21,7 +21,7 @@ namespace Ahoy
             public string Prompt => Item == null ? "" : (_hands.WouldSwap(Item.Def.Size) ? "Swap for " : "") + Item.Def.Name;
             public Vector3 PromptPoint => Item == null ? Vector3.zero : Item.transform.position + Vector3.up * (Item.Def.Bounds.y + 0.18f);
             public float HoldSeconds => 0f;
-            public bool CanUse(IPlayer p) => Item != null && !Item.Held && !Item.Aboard;
+            public bool CanUse(IPlayer p) => Item != null && !Item.Held && (!Item.Aboard || Using.Here);
             public void Use(IPlayer p) { if (CanUse(p)) _take(Item); }
         }
 
@@ -79,11 +79,28 @@ namespace Ahoy
                     if (use is Component comp && _seen.Add(comp)) Consider(use, comp.transform, c.bounds);
                 }
             }
+            if (Using.Here && Links.Raft != null) Cargo();
             for (int i = _bare.Count - 1; i >= 0; i--)
             {
                 if (Dead(_bare[i])) { _bare.RemoveAt(i); continue; }
                 var comp = (Component)_bare[i];
                 if (comp.gameObject.activeInHierarchy) Consider(_bare[i], comp.transform, new Bounds(_bare[i].PromptPoint, Vector3.zero));
+            }
+
+            // Among cargo the view settles which is meant, for the raft's own jobs as much as for the things.
+            float Seen(Vector3 at) { var lens = Links.Camera != null ? Links.Camera.transform : null; return lens == null ? 0f : 1.2f * (1f - Mathf.Clamp01(Vector3.Angle(lens.forward, at - lens.position) / 30f)); }
+
+            // Stowed things have no colliders, so they are gone through one by one. They stand close together: the view settles which is meant.
+            void Cargo()
+            {
+                var live = ItemSpawner.Live;
+                for (int i = 0; i < live.Count; i++)
+                {
+                    var item = live[i]; if (item == null || !item.Aboard || item.Held || item.Def == null || !Net.Duo.Free(item)) continue;
+                    var size = item.Def.Bounds; var mid = item.transform.TransformPoint(new Vector3(0f, size.y * 0.5f, 0f)); float wide = Mathf.Max(size.x, size.z);
+                    float s = Score(chest, feet, facing, view, mid, new Bounds(mid, new Vector3(wide, size.y, wide)), item.transform, 2.4f); if (s <= 0f) continue;
+                    s += Seen(mid) + (item == keepItem ? 0.2f : 0f) - 0.3f; if (s > bestScore) { bestScore = s; best = _pickup; bestItem = item; }
+                }
             }
 
             void Consider(IInteractable use, Transform t, Bounds b)
@@ -94,6 +111,7 @@ namespace Ahoy
                 if (s <= 0f) return;
                 // A friend standing among things worth having is the last of them.
                 s += (use is LiftGrip ? -0.6f : 0.35f) + (ReferenceEquals(use, keep) ? Sticky : 0f);
+                if (Using.Here) s += Seen(use.PromptPoint);
                 if (s > bestScore) { bestScore = s; best = use; bestItem = null; }
             }
 

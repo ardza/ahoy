@@ -23,9 +23,9 @@ namespace Ahoy
 
         public Quaternion LookRotation => Quaternion.FromToRotation(Vector3.up, Up) * Quaternion.Euler(Pitch, Yaw, 0f);
 
-        readonly ICameraMode _orbit = new OrbitView(), _first = new FirstPersonView(), _drowned = new DrownedView(), _friend = new FriendView();
+        readonly ICameraMode _orbit = new OrbitView(), _first = new FirstPersonView(), _drowned = new DrownedView(), _friend = new FriendView(), _spy = new SpyView();
         const float BlendSeconds = 0.6f;
-        ICameraMode _mode;
+        ICameraMode _mode, _was;
         CameraPose _pose, _shown, _from;
         float _blend = 1f, _trauma, _fov = 60f, _seed;
         bool _snap = true;
@@ -70,6 +70,7 @@ namespace Ahoy
         ICameraMode Wanted()
         {
             if (Run.State == RunState.Drowned) return Net.Duo.Watching ? _friend : _drowned;
+            if (Subject.GlassUp) return _spy;
             return FirstPerson ? _first : _orbit;
         }
 
@@ -99,13 +100,14 @@ namespace Ahoy
             var want = Wanted();
             if (want != _mode || _snap)
             {
-                bool first = _mode == null;
+                bool first = _mode == null || want == _spy || _mode == _spy; // the spyglass goes up and down in the dark: no blend
                 _mode = want;
                 _from = _shown;
                 _mode.Enter(this, first ? new CameraPose { Position = transform.position, Rotation = transform.rotation } : _shown);
                 _blend = _snap || first ? 1f : 0f;
             }
 
+            if (_mode == _spy) look *= SpyView.Fov / ControlSettings.FieldOfView; // a degree is a long way through it
             if (_mode.Steers)
             {
                 Yaw = Mathf.Repeat(Yaw + look.x, 360f);
@@ -124,8 +126,8 @@ namespace Ahoy
                 _shown.Rotation = Quaternion.Slerp(_from.Rotation, _pose.Rotation, k);
                 _shown.HideCaptain = _pose.HideCaptain && k > 0.8f;
             }
-            _fov = _snap ? _pose.Fov : DeckFooting.Damp(_fov, _pose.Fov, 7f, dt);
-            _snap = false;
+            _fov = _snap || _mode == _spy || _was == _spy ? _pose.Fov : DeckFooting.Damp(_fov, _pose.Fov, 7f, dt);
+            _snap = false; _was = _mode;
 
             Subject.ShowBody(!_shown.HideCaptain);
             Shake(dt, out var nudge, out var twist);
@@ -143,6 +145,7 @@ namespace Ahoy
             float hit = _trauma * _trauma;
             var slow = new Vector3(Noise(0, t * 0.8f), Noise(1, t * 0.7f), Noise(2, t * 0.6f)) * (storm * s);
             var fast = new Vector3(Noise(3, t * 21f), Noise(4, t * 21f), Noise(5, t * 17f)) * (hit * s);
+            if (_mode == _spy) { slow *= 0.2f; fast *= 0.2f; }
             twist = Quaternion.Euler(slow.x + fast.x * 3.4f, slow.y + fast.y * 3.4f, slow.z * 0.8f + fast.z * 4.5f);
             nudge = new Vector3(fast.y, fast.x, 0f) * 0.06f; // small, so shaking near a wall can't look through it
         }

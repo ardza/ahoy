@@ -21,7 +21,7 @@ namespace Ahoy.AtSea
         public static Voyage ForLeg(LegPlan plan, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None)
         {
             var v = new Voyage(plan.Chart) { leg = plan, sea = LegState.New() };
-            foreach (var i in haul) v.Stores.Add(new Loot(i));
+            foreach (var i in haul) { v.Stores.Add(new Loot(i)); v.on.Add(i); }
             if (crew != null) v.CrewAboard.AddRange(crew);
             // One thing they ran past in the minute. It floats, or it wouldn't be here. The Bell never comes back by itself.
             var out_ = new List<string>(); foreach (var i in left) if (i != "bell" && !Leavings.IsSinker(i) && ItemCatalog.Get(i) != null) out_.Add(i);
@@ -44,6 +44,7 @@ namespace Ahoy.AtSea
         {
             sea.Time = Time; sea.Ride = Ride; sea.Oar = Has("oar"); sea.Food = Body.Food; sea.Water = Body.Water;
             sea.Drinks = Few(Stores.Drinks); sea.Meals = Few(Stores.Meals + Stores.Limes); sea.Planks = Few(Stores.Boards); sea.Wood = Few(Stores.Wood);
+            sea.Cask = Helpings("water"); sea.Tin = Helpings("hardtack"); sea.Net = Helpings("limes"); sea.Jug = Helpings("rum");
             s.CopyFrom(sea);
         }
         static byte Few(float n) => (byte)Mathf.Clamp(Mathf.FloorToInt(n), 0, 255);
@@ -65,9 +66,34 @@ namespace Ahoy.AtSea
             if (sea.Cairns[n] >= LegState.Dug && n == leg.Cairns.Finish().Right) Stores.Food += ChestFood;
         }
 
-        /// Ashore: a real thing has gone onto the raft, or come off it again.
-        public void Stow(string id) { if (!Has(id)) Stores.Add(new Loot(id)); }
-        public void Unstow(string id) => Stores.Drop(id);
+        // What is left in a thing goes where the thing goes. Aboard, it is part of the stores; off the raft it is kept here.
+        const int CaskHolds = 8; const float RumWets = 0.1f; // a swig of rum: hardly a drink at all
+        readonly HashSet<string> on = new HashSet<string>(); readonly Dictionary<string, int> kept = new Dictionary<string, int> { ["water"] = CaskHolds, ["hardtack"] = 6, ["limes"] = 4, ["rum"] = 4 };
+        byte Helpings(string id) => (byte)Mathf.Clamp(!on.Contains(id) || id == "rum" ? kept[id] : id == "hardtack" ? Stores.Hardtack : id == "limes" ? Stores.Limes : Mathf.Min(CaskHolds, Mathf.FloorToInt(Stores.Drinks)), 0, 15);
+
+        /// A real thing has gone onto the raft, or come off it again.
+        public void Stow(string id)
+        {
+            if (!on.Add(id)) return;
+            float drinks = Stores.Drinks; int n = kept.TryGetValue(id, out int k) ? k : 0; if ((id == "hardtack" || id == "limes") && n <= 0) return; // empty
+            if (!Has(id)) Stores.Add(new Loot(id));
+            if (id == "hardtack") Stores.Hardtack = n; else if (id == "limes") Stores.Limes = n; else if (id == "water") Stores.Drinks = Mathf.Min(LegDrinks, drinks + n);
+        }
+        public void Unstow(string id)
+        {
+            if (!on.Contains(id)) return;
+            float drinks = Stores.Drinks; if (kept.ContainsKey(id)) kept[id] = Helpings(id);
+            on.Remove(id); Stores.Drop(id); if (id == "water") Stores.Drinks = drinks - kept[id];
+        }
+
+        /// Whoever asks has it in their hands or a pocket; that has been seen to.
+        bool UseHeld(int number, int who)
+        {
+            var id = ItemCatalog.Numbered(number)?.Id; if (id == null || !kept.ContainsKey(id)) return false;
+            Unstow(id); // taken up this very moment, before anyone counted
+            bool food = id == "hardtack" || id == "limes"; if (kept[id] <= 0 || (food ? Body.Food : Body.Water) > 0.98f) return false;
+            kept[id]--; Swallow(who, food ? 0.7f : 0f, food ? 0f : id == "rum" ? RumWets : 0.8f); return true;
+        }
 
         // ------------------------------------------------------------ time
 
@@ -76,9 +102,15 @@ namespace Ahoy.AtSea
             for (; dt > 1e-6f; dt -= 1f / 60f) StepLegOnce(Mathf.Min(dt, 1f / 60f), one, two);
         }
 
+        /// While one of the crew is ashore she lies where she is, whoever paddles and however little she carries.
+        internal bool HoldFast;
+        /// How the crew are, for Tell. Whoever moves them writes it here.
+        internal LegMate[] CrewAshore => sea.Crew;
+
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
             Time += dt; Dig(one, dt); Dig(two, dt);
+            for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
             Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt / LegFood);
 
             // The breeze sets towards the island and dies away under it. With nobody aboard she lies where she is.
@@ -89,11 +121,11 @@ namespace Ahoy.AtSea
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
             var was = sea; float bottom = -LegDraught(Ride), before = Touch(was.At, was.Heading);
-            sea.Aground = false; sea.Oar = Has("oar"); sea.Ride = Ride;
+            bool fast = HoldFast && sea.Aground; sea.Aground = fast; sea.Oar = Has("oar"); sea.Ride = Ride;
             LegMotion.Step(ref sea, one, two, dt);
-            if (shove > 0f) Shove(dt, was.At);
+            if (fast) shove = 0f; else if (shove > 0f) Shove(dt, was.At);
             float now = Touch(sea.At, sea.Heading);
-            sea.Aground = now > bottom;
+            sea.Aground = fast || now > bottom;
             if (sea.Aground && now > before + 1e-5f)
             {
                 // The sand gives a little, more and more slowly, and then it doesn't.
@@ -138,27 +170,39 @@ namespace Ahoy.AtSea
                     sea.Pieces[n].Bit = LegBit.Aboard; sea.Pieces[n].By = (byte)who; PullIn(sea.Pieces[n].Kind);
                     return true;
                 case LegDeed.Spot:
-                    if (n >= sea.SpotCount || sea.Spots[n] == 0) return false;
-                    if (sea.Spots[n] != 255) sea.Spots[n]--;
+                    int fruit = n >> 4; n &= 15; if (n >= sea.SpotCount || sea.Spots[n] == 0) return false;
                     switch (leg.Shape.Spots[leg.Spots[n]].Kind)
                     {
-                        case SpotKind.Spring: Body.Water = 1f; Stores.Drinks = Mathf.Max(Stores.Drinks, Has("water") ? LegDrinks : Has("barrel") || Has("pot") || CaskAboard ? 6f : 2f); break;
-                        case SpotKind.Fruit: Body.Food = Mathf.Min(1f, Body.Food + 0.35f); Body.Water = Mathf.Min(1f, Body.Water + 0.1f); Stores.Food++; break;
-                        default: Stores.Wood += 2; break;
+                        // Asked for with a 1 above the spot: the cask in their arms is filled, and nobody drinks.
+                        case SpotKind.Spring when fruit == 1: Unstow("water"); if (kept["water"] >= CaskHolds) return false; kept["water"] = CaskHolds; break;
+                        case SpotKind.Spring: Swallow(who, 0f, 1f / SeaTuning.DrinkFills); // as much as they can hold
+                            Stores.Drinks = Mathf.Max(Stores.Drinks, Has("water") ? LegDrinks : Has("barrel") || Has("pot") || CaskAboard ? 6f : 2f); break;
+                        case SpotKind.Fruit:
+                            // The one asked for. If the friend's hand was there first, the next one that hangs there.
+                            if (fruit >= LegPlan.FruitOnBush || (sea.Spots[n] >> fruit & 1) == 0) for (fruit = 0; (sea.Spots[n] >> fruit & 1) == 0;) fruit++;
+                            sea.Spots[n] &= (byte)~(1 << fruit); Swallow(who, 0.21f / SeaTuning.MealFills, 0.06f / SeaTuning.DrinkFills); break;
+                        default: sea.Spots[n]--; Stores.Wood += 2; break;
                     }
                     return true;
                 case LegDeed.Eat:
                     if (Body.Food > 0.98f || !Spend("food") && !Spend("limes")) return false;
-                    Body.Eat(0.7f); return true;
+                    Swallow(who, 0.7f, 0f); return true;
                 case LegDeed.Drink:
                     if (Body.Water > 0.98f || !Spend("drink")) return false;
-                    Body.Drink(0.8f); return true;
+                    Swallow(who, 0f, 0.8f); return true;
+                case LegDeed.UseHeld: return UseHeld(n, who);
                 case LegDeed.PushOff:
                     if (!sea.Aground) return false;
                     shove = ShoveSeconds; return true;
                 default: return false;
             }
         }
+
+        /// It does them good once it is down, not when the hand goes out.
+        void Swallow(int who, float food, float water) { ref var m = ref mouthful[who & 1]; Down(ref m); m = new Mouthful { In = SwallowSeconds, Food = food, Water = water }; }
+        void Down(ref Mouthful m) { if (m.In <= 0f) return; m.In = 0f; if (m.Food > 0f) Body.Eat(m.Food); if (m.Water > 0f) Body.Drink(m.Water); }
+        struct Mouthful { public float In, Food, Water; }
+        readonly Mouthful[] mouthful = new Mouthful[2]; const float SwallowSeconds = 1.08f;
 
         bool CaskAboard => sea.Pieces[0].Bit == LegBit.Aboard;
 

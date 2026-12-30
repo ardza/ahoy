@@ -35,7 +35,7 @@ namespace Ahoy.AtSea
         public static LegSea Follow(in LegState first) => Open(Leg.Follow(first));
 
         /// While the haul is being counted: everything that will be seen out there.
-        public static void Prepare() { PrepareMore(OpenSea.Alone | OpenSea.ForTwo); Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar"); }
+        public static void Prepare() { PrepareMore(OpenSea.Alone | OpenSea.ForTwo); Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_fruit", "isle_fruit_bitten", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar"); }
         static void PrepareMore(LegMore m) { if ((m & LegMore.Cairns) != 0) Art.Ahead("isle_cairn", "isle_cairn_dug", "isle_markstone", "isle_grass", "isle_chest", "isle_chest_open"); }
 
         static LegSea Open(Leg leg)
@@ -46,6 +46,7 @@ namespace Ahoy.AtSea
             s.Island = IslandView.Create(leg.Plan.Island, leg.Plan.Shape, s.transform);
             for (int i = 0; i < leg.State.PieceCount; i++) s.floaters[i] = new Floater(s, i);
             foreach (var i in ItemSpawner.Live) if (i != null && i.Aboard && i.Number >= 0 && i.Number < s.stowed.Length) s.stowed[i.Number] = true;
+            if ((leg.State.More & LegMore.Crew) != 0) s.crew = new ShoreRig(s);
             s.LayPrompts();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
@@ -56,6 +57,7 @@ namespace Ahoy.AtSea
         public void End()
         {
             if (Current == this) Current = null;
+            crew?.End();
             Look.StormOverride = Look.RainOverride = null; Look.SunOverride = null; Look.Cut();
             foreach (var f in floaters) f?.Drop();
             foreach (var o in made) if (o != null) Destroy(o);
@@ -82,21 +84,43 @@ namespace Ahoy.AtSea
             Net.Duo.Ask(ask);
             if (Leg.Leads)
             {
-                Leg.Do(ask, 0);
-                while (Net.Duo.FriendDeed(out var f)) Leg.Do(f, 1);
-                Leg.Step(dt, ask, Net.Duo.FriendRow);
+                // Pushing off waits until the crew are aboard.
+                if (crew == null || !crew.Keeps(ask, 0)) { if (Leg.Do(ask, 0)) Emptied(ask); }
+                while (Net.Duo.FriendDeed(out var f)) if ((crew == null || !crew.Keeps(f, 1)) && (f.Deed != LegDeed.UseHeld || Net.Duo.FriendHolds(f.Which)) && Leg.Do(f, 1)) Emptied(f);
+                Clear(dt);
+                var row = Net.Duo.FriendRow; crew?.Think(ask, row, dt);
+                Leg.Step(dt, ask, row);
                 Net.Duo.ShowLeg(State);
             }
             else if (Net.Duo.Leg(ref word)) Leg.Show(word);
             Put(false);
+            crew?.Show(dt);
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
             if (Leg.Leads && Leg.Shore != null) LayOut();
             if (Leg.Leads) CountCargo();
             if (meadow != null) Meadow();
+            for (int i = 0; i < bushes.Count; i++) bushes[i].Tick(dt);
             Splashes();
             clock.Restart(); Island.Watch(0f); Island.Work(clock, age < 0.35f ? HiddenMs : BuildMs);
+        }
+
+        // An empty tin or net is no use to anyone: it goes once the last of it is eaten. Whoever leads sees to it.
+        readonly List<(int Number, float In)> empty = new List<(int, float)>();
+        void Emptied(in LegAsk a)
+        {
+            var d = a.Deed == LegDeed.UseHeld ? ItemCatalog.Numbered(a.Which) : null; if (d != null && (d.Id == "hardtack" || d.Id == "limes") && State.Left(d.Id) == 0) empty.Add((a.Which, EatPose.Seconds));
+        }
+        void Clear(float dt)
+        {
+            for (int k = empty.Count - 1; k >= 0; k--)
+            {
+                var (n, left) = empty[k]; if ((left -= dt) > 0f) { empty[k] = (n, left); continue; }
+                empty.RemoveAt(k); ItemObject it = null; foreach (var i in ItemSpawner.Live) if (i != null && i.Number == n) it = i;
+                if (it == null || it.Aboard) continue;
+                Net.Duo.Burn(n); it.Held = false; ItemSpawner.Sink(it);
+            }
         }
 
         void Put(bool cut)
@@ -141,7 +165,10 @@ namespace Ahoy.AtSea
         static bool Aboard(string id) { var c = Links.Raft?.Cargo; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i].Id == id) return true; return false; }
 
         internal static bool OnRaft => Captain.Instance != null && Captain.Instance.OnRaft;
-        Transform water, food; float look;
+        ShoreRig crew;
+        Transform water, food; float look; readonly List<LegFruit> bushes = new List<LegFruit>();
+        /// Where the friend last took a fruit.
+        internal Vector3 PickedAt;
 
         void LayPrompts()
         {
@@ -149,18 +176,22 @@ namespace Ahoy.AtSea
             for (int i = 0; i < Plan.Spots.Length; i++)
             {
                 int n = i; var spot = Plan.Shape.Spots[Plan.Spots[i]]; if (spot.Kind == SpotKind.Wood) continue; // the driftwood is carried, once there's a fire to carry it to
-                bool spring = spot.Kind == SpotKind.Spring; var at = Island.transform.TransformPoint(spot.At) + Vector3.up * (spring ? 0.5f : 0.9f);
-                Thing(spring ? "Drink" : "Pick fruit", () => at, 2.3f, p => State.Spots[n] > 0 && (spring ? State.Water < 0.97f : State.Food < 0.97f), p => { Ask(LegDeed.Spot, n); Sfx.PlayAt(spring ? "splash_small" : "grab", at, 0.5f); });
+                if (spot.Kind == SpotKind.Fruit) { bushes.Add(new LegFruit(this, n)); continue; }
+                var at = Island.transform.TransformPoint(spot.At) + Vector3.up * 0.25f;
+                Thing("Fill the cask", () => at + Vector3.up * 0.25f, 2.3f, p => Using.Here && State.Cask < 8 && !p.InWater && Carries("water"), p => { Ask(LegDeed.Spot, n | 1 << 4); Sfx.PlayAt("splash_small", at, 0.8f); Fx.Splash(at, 0.3f); });
+                Thing("Drink", () => at + Vector3.up * 0.25f, 2.3f, p => State.Water < 0.97f && Captain.CanEat && !p.InWater, p => { Ask(LegDeed.Spot, n); var to = p.Transform.position + Vector3.ClampMagnitude(at - p.Transform.position, 0.75f); to.y = at.y; Captain.Instance.Eat(BodyAct.Drink, EatPose.Spring, to); });
             }
-            Thing("Drink", () => Stored(ref water, "water", "barrel", "sea_cask"), 1.5f, p => State.Water < 0.6f && State.Drinks > 0 && OnRaft, p => { Ask(LegDeed.Drink); Sfx.PlayAt("grab", p.Transform.position, 0.6f); });
-            Thing("Eat", () => Stored(ref food, "hardtack", "limes", "sea_crate"), 1.5f, p => State.Food < 0.6f && State.Meals > 0 && OnRaft, p => { Ask(LegDeed.Eat); Sfx.PlayAt("grab", p.Transform.position, 0.6f); });
-            Thing("Push off", ByTheSide, 1.5f, p => State.Aground && !OnRaft && !p.InWater, p => { Ask(LegDeed.PushOff); Sfx.PlayAt("land_raft", p.Transform.position, 0.6f); Captain.Instance.ClimbAboard(); });
+            Thing("Drink", () => Stored(ref water, "water", "barrel", "sea_cask"), 1.5f, p => State.Water < 0.6f && State.Drinks > 0 && OnRaft && Captain.CanEat, p => { Ask(LegDeed.Drink); Captain.Instance.Eat(BodyAct.Drink, EatPose.Cask, Stored(ref water, "water", "barrel", "sea_cask")); });
+            Thing("Eat", () => Stored(ref food, "hardtack", "limes", "sea_crate"), 1.5f, p => State.Food < 0.6f && State.Meals > 0 && OnRaft && Captain.CanEat, p => { Ask(LegDeed.Eat); Captain.Instance.Eat(BodyAct.Eat, EatPose.Biscuit, Stored(ref food, "hardtack", "limes", "sea_crate")); });
+            Thing("Push off", ByTheSide, 1.5f, p => State.Aground && !OnRaft && !p.InWater, p => { Ask(LegDeed.PushOff); crew?.Asked(); Sfx.PlayAt("land_raft", p.Transform.position, 0.6f); Captain.Instance.ClimbAboard(); });
         }
 
         internal LegThing Thing(string words, System.Func<Vector3> at, float reach, System.Func<IPlayer, bool> can, System.Action<IPlayer> use)
         {
             var g = new GameObject(words); g.transform.SetParent(transform, false); var t = g.AddComponent<LegThing>(); t.Words = words; t.At = at; t.Reach = reach; t.Can = can; t.Did = use; return t;
         }
+
+        static bool Carries(string id) { var h = Links.Player?.Held; if (h != null) foreach (var d in h) if (d != null && d.Id == id) return true; return false; }
 
         /// Where the food or the water stands on the raft.
         Vector3 Stored(ref Transform at, string a, string b, string c)

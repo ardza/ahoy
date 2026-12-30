@@ -37,19 +37,26 @@ namespace Ahoy
         public static CaptainHands Own { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Own = null;
+        static void ResetStatics() { Own = null; Help = 0f; }
 
         public CaptainHands(CharacterController cc) { _cc = cc; _t = cc.transform; Own = this; }
 
         public IReadOnlyList<ItemDef> Held => _held;
         public ItemObject Active => _load.Active;
         public bool TwoHanded => _load.TwoHanded != null;
+        internal int Count => _load.Count; internal ItemObject ItemAt(int i) => _load.ItemAt(i); internal CarrySlot SlotAt(int i) => _load.SlotAt(i);
         internal bool Holds(CarrySlot slot) { for (int i = 0; i < _load.Count; i++) if (_load.SlotAt(i) == slot) return true; return false; }
         public ItemObject TwoHandedItem => _load.TwoHanded;
         public bool WouldSwap(ItemSize s) => _load.WouldSwap(s);
 
         /// The slowest thing carried sets the pace.
-        public float Speed { get { float s = 1f; foreach (var d in _held) s = Mathf.Min(s, d.Speed); return s; } }
+        public float Speed { get { float s = 1f; foreach (var d in _held) s = Mathf.Min(s, d.Speed); return Shared ? Mathf.Lerp(s, SharedSpeed, Help) : s; } }
+        bool Shared => _load.TwoHanded != null && _load.TwoHanded.Def.Size == ItemSize.Heavy && Help > 0f;
+        const float SharedSpeed = 0.75f, SharedTurn = 160f;
+        /// How far somebody has the other end of something too heavy for one, 0..1. Set by whoever shows them.
+        internal static float Help;
+        /// Most degrees a second this captain can turn, or 0 for as many as they like: whoever has the other end has to get round too.
+        public float MostTurn => Shared && Help > 0.5f ? SharedTurn : 0f;
         public float Burden => _load.TwoHanded == null ? 0f : _load.TwoHanded.Def.Size == ItemSize.Heavy ? 1f : 0.35f;
 
         /// Call while the body is still in its rest pose.
@@ -83,12 +90,13 @@ namespace Ahoy
         {
             if (!Net.Duo.Free(item)) return false;
             _evicted.Clear();
-            var spot = item.transform.position;
+            var spot = item.transform.position; bool stowed = item.Aboard;
             var slot = _load.Add(item, item.Def.Size, _evicted);
             if (slot == CarrySlot.None) return false;
             // What makes way goes down where the new thing was, so a bad swap is easy to undo.
-            foreach (var old in _evicted) { Release(old, spot + Vector3.up * 0.25f, Vector3.up * 1.2f + _t.right * 0.6f, true); Net.Duo.PutDown(old); }
+            foreach (var old in _evicted) if (stowed) { Release(old, old.transform.position, Vector3.zero, true); if (Net.Duo.Stow(old)) Links.Raft.Take(old); } else { Release(old, spot + Vector3.up * 0.25f, Vector3.up * 1.2f + _t.right * 0.6f, true); Net.Duo.PutDown(old); }
             if (!Net.Duo.Claim(item)) { _load.Remove(item); Recount(); return false; }
+            if (stowed) { Raft.Current.GiveUp(item); foreach (var c in item.GetComponentsInChildren<Collider>(true)) c.enabled = true; item.Body.interpolation = RigidbodyInterpolation.Interpolate; item.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; } // off the raft
 
             var g = new Grip { Item = item, Slot = slot, FromPos = item.transform.position, FromRot = item.transform.rotation };
             var body = BodyOf(item);

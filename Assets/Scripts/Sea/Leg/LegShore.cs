@@ -79,7 +79,7 @@ namespace Ahoy.AtSea
 
         static int At(int x, int z) => (z + Half) * Wide + x + Half;
         /// How far from its middle a prop stops somebody walking. Bushes are walked through.
-        static float Thick(IslandProp o) => o.Name == "isle_boulder" ? 0.75f * o.Scale : o.Name == "isle_palm" || o.Name == "isle_palm_bent" ? 0.3f * o.Scale : 0f;
+        public static float Thick(IslandProp o) => o.Name == "isle_boulder" ? 0.75f * o.Scale : o.Name == "isle_palm" || o.Name == "isle_palm_bent" ? 0.3f * o.Scale : 0f;
 
         /// Whether somebody who lands can walk here, and so walk back.
         public bool Reached(float x, float z) { int i = Mathf.RoundToInt(x), k = Mathf.RoundToInt(z); return Mathf.Abs(i) <= Half && Mathf.Abs(k) <= Half && on[At(i, k)]; }

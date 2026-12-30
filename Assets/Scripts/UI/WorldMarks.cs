@@ -140,7 +140,10 @@ namespace Ahoy.UI
             Sfx.LineStarted += OnLine;
         }
 
-        public void Dispose() => Sfx.LineStarted -= OnLine;
+        /// Somebody's words are up.
+        public static bool Showing { get; private set; }
+
+        public void Dispose() { Sfx.LineStarted -= OnLine; Showing = false; }
         public void Clear() { _left = 0f; }
 
         void OnLine(string speaker, string words, float seconds)
@@ -166,7 +169,7 @@ namespace Ahoy.UI
         {
             _left -= dt;
             _alpha = Mathf.MoveTowards(_alpha, _left > 0f ? 1f : 0f, dt * (_left > 0f ? 10f : 5f));
-            _group.Show(_alpha);
+            _group.Show(_alpha); Showing = _alpha > 0f;
             if (_alpha <= 0f) return;
             _rt.localScale = Vector3.one * _pop.Step(1f, 3.2f, 0.55f, dt);
             // Ride above the haul screen's shelf, and clear of the bars in the prelude.

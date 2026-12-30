@@ -164,7 +164,7 @@ namespace Ahoy.UI
             {
                 var box = Kit.Fill("Hands", root); _group = Kit.Group(box, 0f); root = box;
                 float step = Layout.HandSlot + Layout.HandGap, y = Layout.Edge + Layout.HandSlot * 0.5f, x = Layout.Edge + Layout.HandSlot * 0.5f;
-                _name = Kit.Words("", root, Kit.Display, Layout.NameText, Kit.Cream, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0f, 0.5f), new Vector2(Layout.Edge + Layout.HandSlot * 2f + Layout.HandGap + 20f, y)); _name.enabled = false;
+                _name = Kit.Words("", root, Kit.Display, Layout.NameText, Kit.Cream, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0f, 0.5f), new Vector2(Layout.NameX, Layout.NameY)); _name.enabled = false;
                 _left = Disc(root, "Left hand", new Vector2(x, y), Layout.HandSlot, Layout.HandIcon, "hand_l");
                 _right = Disc(root, "Right hand", new Vector2(x + step, y), Layout.HandSlot, Layout.HandIcon, "hand_r");
                 _both = Disc(root, "Both hands", new Vector2(x + step * 0.5f, y + (Layout.BigSlot - Layout.HandSlot) * 0.5f), Layout.BigSlot, Layout.BigIcon, null);

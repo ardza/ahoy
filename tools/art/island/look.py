@@ -5,6 +5,17 @@ except ImportError: pass
 from paint import N, lin
 from models import V, paint
 CAP = 'Characters/captain'
+FRUIT = ((.302, .78, .483), (.537, 1.1, -.056), (.131, .752, -.616), (-.449, 1.08, -.351), (-.528, 1.0, .214))   # where the game hangs them, bottoms tilted 16 degrees outwards
+_spawn = pv.spawn
+def spawn(name, at=(0, 0, 0), yaw=0., hide=()):
+    _spawn(name, at, yaw, hide)
+    if name != 'isle_fruit_bush' or at[1] < -99 or at[2] < -99 or at[2] > 99: return
+    M = pv.Matrix; T = M.Translation(pv.BL(at)) @ M.Rotation(-math.radians(yaw), 4, 'Z')
+    for x, y, z in FRUIT:
+        old = set(bpy.data.objects); _spawn('isle_fruit'); r = math.hypot(x, z); s = math.sin(math.radians(16)) / r; q = pv.BL((0, -1, 0)).rotation_difference(pv.BL((x * s, -math.cos(math.radians(16)), z * s))).to_matrix().to_4x4()
+        for o in set(bpy.data.objects) - old:
+            if not o.hide_render: o.matrix_world = T @ M.Translation(pv.BL((x, y, z))) @ q
+pv.spawn = spawn
 def sand(h, col='#ebc98a', span=70, n=180, green=True):
     r = np.linspace(-1, 1, n); r = np.sign(r) * abs(r) ** 1.6 * span; x, z = np.meshgrid(r, r); P = np.stack([x, h(x, z), z], -1).reshape(-1, 3); i = np.arange((n - 1) * n).reshape(n - 1, n)[:, :-1].ravel(); me = bpy.data.meshes.new('ground'); me.from_pydata(pv.to_bl(P).tolist(), [], np.stack([i, i + 1, i + n + 1, i + n], 1).tolist()); me.shade_smooth()
     m = bpy.data.materials.new('ground'); m.use_nodes = True; q = N(m); g = q.n('ShaderNodeNewGeometry'); y = q.n('ShaderNodeSeparateXYZ', {0: g.outputs['Position']}).outputs[2]; a = q.noise(g.outputs['Position'], (.35, .35, .35), 3); c = q.mix(q.step(y, .15, .7), lin('#b98c58'), lin(col))
@@ -26,14 +37,23 @@ def row(names, gap=.35, z=0., x=0.):
     return x - gap
 def main():
     out, what = sys.argv[1:3]; a = [int(q) for q in sys.argv[3:6]] or [1600, 900, 40]; bpy.ops.wm.read_factory_settings(use_empty=True); day()
-    if what[0] == '@': ns = what[1:].split('+'); sand(lambda x, z: x * 0, '#d9c39a', 60, 40, False); W = row(ns); H = max(v.co.z for n in ns for c in pv.CACHE[n] for v in c.data.vertices); d = max(W * a[1] / a[0], H * 1.2) * 1.15 * 2; el = float(os.environ.get('EL', .32)); shot(out, (W / 2 + .3 * d, H * .5 + el * d, .95 * d), (W / 2, H * .45, 0), 30, a)
+    if what[0] == '@': ns = what[1:].split('+'); sand(lambda x, z: x * 0, os.environ.get('GROUND', '#d9c39a'), 60, 40, False); W = row(ns); H = max(v.co.z for n in ns for c in pv.CACHE[n] for v in c.data.vertices); d = max(W * a[1] / a[0], H * 1.2) * 1.15 * 2; el = float(os.environ.get('EL', .32)); shot(out, (W / 2 + .3 * d, H * .5 + el * d, .95 * d), (W / 2, H * .45, 0), 30, a)
     elif what == 'kit':
-        sand(lambda x, z: x * 0, '#d9c39a', 60, 40, False); pv.spawn('isle_palm', (-4.6, 0, -2.6)); pv.spawn('isle_palm_bent', (3.9, 0, -3.4), 60); pv.spawn(CAP, (-1.6, 0, -.6), 10)
-        x = row(NAMES[2:7], .30, .2, 0.) ; row(NAMES[7:], .40, 2.5, -1.3); shot(out, (.8, 3.6, 13.2), (.8, 2.25, -1.), 34, a)
+        sand(lambda x, z: x * 0, '#d9c39a', 60, 40, False); mid = lambda ns, gap, z: row(ns, gap, z, -(row(ns, gap, 500) / 2))
+        for n, x, z, yw in (('isle_palm', -8.2, -5.5, 0), ('isle_palm_bent', -4.2, -6.5, 60), ('isle_palm_low', -.6, -5.2, 20), ('isle_ledge', 3.3, -5.4, 20), ('isle_store', 8.2, -4.0, -12)): pv.spawn(n, (x, 0, z), yw)
+        mid(['isle_boulder', 'isle_spring', 'isle_beacon', 'isle_crab_pile', 'isle_cairn_dug', 'isle_rope_post'], .45, -1.2)
+        mid(['isle_bush', 'isle_fruit_bush', 'isle_fern', 'isle_grass', 'isle_driftwood', 'isle_beacon_wood', 'isle_cairn', 'isle_markstone'], .38, 1.1); mid(['sea_cask', 'sea_crate', 'sea_plank', 'isle_chest', 'isle_chest_open', 'isle_coconut', 'Characters/isle_crab'], .45, 2.9); pv.spawn(CAP, (-5.6, 0, 2.6), 10); shot(out, (0, 6.2, 17.0), (0, 1.15, -1.6), 32, a)
     elif what == 'far':
         g = (lambda x, z: 4.2 * np.exp(-((x + 8) ** 2 + (z + 6) ** 2) / 90) + 7 * np.exp(-((x - 9) ** 2 + (z + 14) ** 2) / 60) + 1.9 - .0045 * (x ** 2 + 1.5 * z ** 2)); sand(g); sea(g); rg = np.random.default_rng(4)
         for i in range(11): t = rg.uniform(0, 6.28); x, z = 15 * math.sin(t), 11 * math.cos(t); pv.spawn('isle_palm' if i % 3 else 'isle_palm_bent', (x, 1. - .0045 * (x * x + 1.5 * z * z) + .8, z), math.degrees(t))
         shot(out, (0, 2.6, 300), (0, 5, 0), 8, a)
+    elif what in ('store', 'inside'):
+        import mathutils; g = lambda x, z: np.maximum(0, np.minimum(3.0, (-z - .30) * 1.15 * (1 + .15 * np.sin(x)))) * (1 / (1 + np.exp(-(np.abs(x) - 1.95) * 9))) + np.where(z < -3.6, 2.5, 0) * (np.abs(x) < 1.95); sand(g, '#7f9f45', 40, 400); pv.spawn('isle_store'); o0 = set(bpy.data.objects); pv.spawn('isle_hatch', (0, 2.05, 0))
+        for o in set(bpy.data.objects) - o0:
+            if not o.hide_render: o.matrix_world = mathutils.Matrix.Translation((0, 0, 2.05)) @ mathutils.Matrix.Rotation(-math.radians(float(os.environ.get('HATCH', 100))), 4, 'X')
+        pv.spawn('isle_rope_post', (.4, 0, 4.2), 0); pv.spawn(CAP, (1.5, 0, 1.7), 200); pv.spawn('isle_chest', (-.7, 0, -2.4), 20)
+        if what == 'inside': pv.light('POINT', (0, 1.7, -1.2), 25, (1, .8, .6), .2); shot(out, (.45, 1.5, .5), (-.25, .9, -2.6), 74, a)
+        else: shot(out, (-3.4, 2.5, 7.2), (.1, 1.1, .2), 40, a)
     elif what == 'under': sand(lambda x, z: x * 0); pv.spawn('isle_palm', (0, 0, 0)); pv.spawn('isle_palm_bent', (3.8, 0, -1.5), 60); shot(out, (1.3, 1.55, 2.6), (.6, 4.3, -.6), 72, a)
     elif what == 'beach':
         g = lambda x, z: .95 - .115 * (z + .10 * x + .8 * np.sin(x * .22)) + 5.5 * np.exp(-((x - 11) ** 2 + (z + 19) ** 2) / 70) + 1.3 / (1 + np.exp((z + 7.5) * .9)) + .05 * np.sin(x * .9 + z * .5); G = lambda x, z: float(g(np.float64(x), np.float64(z))); sand(g); sea(g)

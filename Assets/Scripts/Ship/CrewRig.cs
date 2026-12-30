@@ -14,6 +14,8 @@ namespace Ahoy
         public readonly CrewWorld World = new CrewWorld();
         readonly CrewPlaces _places = new CrewPlaces();
         CrewFigure[] _all;
+        CrewDance _dance;
+        readonly bool[] _ashore = new bool[3];
         PipRescue _pip;
         SlidingCargo _cargo;
         DoorRig _door;
@@ -42,6 +44,7 @@ namespace Ahoy
             var doc = Make<CrewPost>("Doc");
             doc.Build(home, PostMind.Doc(_places), CrewLook.Doc, "Fetch Doc", 0.9f, 0.3f);
             _all = new CrewFigure[] { _pip, oda, doc };
+            _dance = new CrewDance(_all);
             PumpHandle.Build(home, oda);
         }
 
@@ -61,7 +64,8 @@ namespace Ahoy
         /// find can be saved and there are never more than four on the raft; the one who is away changes from run to run.
         public void Muster(int attempt, int captains)
         {
-            _places.Clear(captains);
+            _places.Clear(captains); _dance.Stop();
+            for (int i = 0; i < _all.Length; i++) BackAboard(i);
             int away = CrewPlaces.Away(attempt, captains);
             for (int i = 0; i < _all.Length; i++) { _all[i].Mind.Away = i == away; _all[i].Restart(); }
         }
@@ -82,6 +86,14 @@ namespace Ahoy
 
         /// Out at sea: whoever isn't on the raft is out of sight until everyone is put back.
         internal void PutAway() { foreach (var f in _all) if (!f.Mind.Aboard) f.transform.localScale = Vector3.zero; }
+
+        // ------------------------------------------------------------------ ashore. Their seats stay theirs meanwhile.
+
+        /// Somebody who came along on the raft, and where they sit on her.
+        internal bool Seat(int i, out Vector3 at) { var m = _all[i].Mind; at = m.Aboard ? RaftRules.CrewSeat(m.Now.Seat) : default; return m.Aboard; }
+        internal string Id(int i) => _all[i].Mind.Id;
+        internal void ShowAshore(int i, in CrewAshore s, float dt) { _ashore[i] = true; _all[i].ShowAshore(s, dt); }
+        internal void BackAboard(int i) { if (_ashore[i]) { _ashore[i] = false; _all[i].LeaveShore(); } }
 
         /// Guest: whoever the host counted aboard is aboard, and whoever was on the way and isn't counted didn't make it.
         void Counted()
@@ -114,7 +126,8 @@ namespace Ahoy
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             if (dt <= 0f || _all == null) return;
-            if (ShipMotion.AtSea) { foreach (var f in _all) if (f.Mind.Aboard) f.Show(f.Mind.Now, dt); return; } // sitting where they sat
+            _dance.Tick(dt);
+            if (ShipMotion.AtSea) { for (int i = 0; i < _all.Length; i++) if (_all[i].Mind.Aboard && !_ashore[i]) _all[i].Show(_all[i].Mind.Now, dt); return; } // sitting where they sat
             Look();
             if (Net.Duo.Guest)
             {

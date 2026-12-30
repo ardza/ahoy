@@ -1,0 +1,74 @@
+using UnityEngine;
+
+namespace Ahoy
+{
+    /// Using what is carried: eating, drinking, the lantern and the spyglass.
+    public sealed partial class Captain
+    {
+        readonly UsePress _use = new UsePress(); float _dark; bool _glassUp, _wasLooking;
+        /// Seen through the glass now. The view changes over while the picture is dark.
+        internal bool GlassUp => _glassUp;
+        /// 0 clear .. 1 black: the moment between.
+        internal float GlassDark => _dark;
+        /// For the prompt: what a tap would do, or how to raise the glass if a tap would do nothing.
+        internal string UseWords { get; private set; } = "";
+        const float DarkSeconds = 0.09f;
+
+        /// The spyglass, if there is one and a hand to hold it with.
+        bool HasGlass()
+        {
+            if (_hands.TwoHanded || _hands.Holds(CarrySlot.RightHand) && _hands.Holds(CarrySlot.LeftHand)) return false;
+            foreach (var d in _hands.Held) if (d.Id == "spyglass") return true;
+            return false;
+        }
+
+        /// A lantern in the hands is burning.
+        bool LampLit { get { for (int i = 0; i < _hands.Count; i++) { var it = _hands.ItemAt(i); if (it != null && it.Def.Id == "lantern" && it.Lit) return true; } return false; } }
+
+        /// The thing a tap would act on: the one Throw would let go of first, then the other hand, then the pockets, newest first.
+        UseKind Wanted(out ItemObject thing)
+        {
+            var sea = AtSea.LegSea.Current; ref var s = ref sea.State;
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = _hands.Count - 1; i >= 0; i--)
+                {
+                    bool inHand = _hands.SlotAt(i) != CarrySlot.Pocket; if (inHand != (pass == 0)) continue;
+                    thing = _hands.ItemAt(i); if (thing == null) continue;
+                    var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None) return k;
+                }
+            thing = null; return UseKind.None;
+        }
+
+        /// True while they look through the spyglass: they stand still for it and do nothing else.
+        bool TickUse(bool press, float dt, ref Vector3 wish)
+        {
+            bool here = Using.Here && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
+            bool glass = here && _motor.Grounded && !Eating && HasGlass();
+            if (!here || _use.Looking && (Controls.JumpDown || Controls.GrabDown || Controls.DropDown || Controls.ThrowDown || Controls.AimHeld)) _use.Cancel();
+            bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt);
+
+            var kind = UseKind.None; ItemObject thing = null; if (here && !_use.Looking) kind = Wanted(out thing);
+            UseWords = kind != UseKind.None ? UseRules.Words(kind) : glass && !_use.Looking ? "Hold to look" : "";
+            if (tap && kind != UseKind.None && !Eating) Use(kind, thing);
+
+            if (_use.Looking != _wasLooking) { _wasLooking = _use.Looking; if (Run.State == RunState.Sea) Sfx.PlayAt(_wasLooking ? "glass_open" : "glass_shut", Eyeline, 0.6f); }
+            // Dark, over to the other view, and clear again.
+            if (_glassUp != _use.Looking) { _dark = Run.State == RunState.Sea ? Mathf.MoveTowards(_dark, 1f, dt / DarkSeconds) : 1f; if (_dark >= 1f) _glassUp = _use.Looking; }
+            else _dark = Mathf.MoveTowards(_dark, 0f, dt / (DarkSeconds * 2f));
+            if (!_use.Looking) return false;
+            wish = Vector3.zero; _faceTime = 0.1f; EndEmote();
+            return true;
+        }
+
+        void Use(UseKind kind, ItemObject thing)
+        {
+            if (kind == UseKind.Light || kind == UseKind.PutOut)
+            {
+                thing.Lit = kind == UseKind.Light; Sfx.PlayAt(thing.Lit ? "lantern_on" : "lantern_off", thing.transform.position, 0.7f); Controls.Rumble(0.05f, 0.25f, 0.06f);
+                return;
+            }
+            AtSea.LegSea.Current.Ask(AtSea.LegDeed.UseHeld, thing.Number);
+            EatHeld(kind == UseKind.Eat ? BodyAct.Eat : BodyAct.Drink, thing);
+        }
+    }
+}

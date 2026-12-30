@@ -113,6 +113,7 @@ namespace Ahoy
                 case "splash_small": Fx.Splash(at, 0.35f * volume); break;
                 case "splash_big": Fx.Splash(at, 1.3f * volume); break;
                 case "wave_hit": Fx.WaveHit(at, ShipMotion.WorldUp, 1.5f * volume); break;
+                case "step_wet": case "step_wood": AtSea.GroundLook.Step(at); break;
                 case "land_raft": Fx.Splash(at, 0.3f * volume); break;
                 case "land": Fx.Dust(at, 0.5f * volume); break;
                 case "drop": Fx.Dust(at, 0.3f * volume); break;

@@ -1,6 +1,7 @@
 #ifndef AHOY_WATER_INCLUDED
 #define AHOY_WATER_INCLUDED
 #include "AhoyGlobals.hlsl"
+#include "AhoyShore.hlsl"
 // Sea shading, in sea space (y is real up). Big smooth translucent rollers with ribbon foam.
 
 struct AhoySeaPoint
@@ -10,6 +11,7 @@ struct AhoySeaPoint
     float crest;       // 0 trough .. 1 top of the tallest wave
     float foam;        // hard-edged foam cover
     float soft;        // milky water under and around the foam
+    float edge;         // 1 nearly everywhere .. 0 where it thins out to nothing on a beach
 };
 
 // Two crossing layers of rounded ripples. Never geometry, so the water stays where gameplay thinks it is.
@@ -93,10 +95,34 @@ AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
     float rings = (1.0 - smoothstep(0.04, 0.11, abs(wob - r0))) * (1.0 - ring) + (1.0 - smoothstep(0.04, 0.11, abs(wob - r1))) * (1.0 - frac(ring + 0.5));
     foam = max(foam, max(edge, rings * step(n.g, 0.66)));
     soft = max(soft, 0.75 * (1.0 - smoothstep(0.2, 3.2, d + (n.b - 0.5))));
+    o.edge = 1.0;
     // Anything else that breaks the surface gets a thin outline.
     float aboard = step(hullDist, -0.36);
     float outline = 1.0 - smoothstep(0.10, 0.22, touch + (n.g - 0.5) * 0.12 + aboard * 0.05);
-    foam = max(foam, outline * lerp(1.0, smoothstep(0.48, 0.60, n.g), aboard));
+    outline *= lerp(1.0, smoothstep(0.48, 0.60, n.g), aboard);
+    // The beach: no hard outline where the sea thins out over sand, because the ground shader draws the wash there. Instead
+    // low rollers come in over the shallows, steepen, turn white and run out just as that wash starts up the sand.
+    float bed = _AhoySea.x + w.z - AhoyShoreHeight(xz);          // metres of water here, by the island's map
+    [branch] if (bed < 2.2)
+    {
+        outline *= smoothstep(0.10, 0.30, bed - touch);          // a stone or a leg still gets one
+        float3 wash = AhoySwash(xz);
+        float come = saturate((wash.y - 0.30) / 0.70);
+        float at = lerp(0.95, 0.02, come) + (n.b - 0.5) * 0.13;   // depth where the roller is now
+        float behind = bed - at;                                  // positive out to sea of it
+        float4 lace = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 2.9 + float2(t * 0.02, -t * 0.015));
+        float grown = smoothstep(0.15, 0.65, come);
+        float thick = lerp(0.015, 0.055, grown) * (0.35 + 1.3 * n.g);
+        float crestLine = smoothstep(-0.02, 0.015, behind) * (1.0 - smoothstep(thick * 0.6, thick, behind + (n.g - 0.5) * 0.06)) * smoothstep(0.34, 0.58, n.b * 0.45 + lace.g * 0.55 + grown * 0.16);
+        float torn = smoothstep(0.86, 0.97, max(lace.r, lace.a) - (n.g - 0.5) * 0.16 + grown * 0.04) * smoothstep(0.55, 0.05, behind) * step(0.0, behind) * grown * smoothstep(0.38, 0.62, n.b * 0.5 + lace.g * 0.5) * 0.75;
+        // what the last one left lies on the shallows for a while
+        float left = smoothstep(0.88, 0.98, max(lace.r, lace.a) - (n.b - 0.5) * 0.2) * smoothstep(0.55, 0.10, bed) * (1.0 - smoothstep(0.0, 0.55, wash.y)) * smoothstep(0.40, 0.65, n.b);
+        float ends = smoothstep(0.0, 0.05, bed);
+        o.edge = smoothstep(0.0, 0.25, bed);
+        foam = max(foam * smoothstep(0.3, 1.8, bed), max(max(crestLine * grown, torn), left * 0.7) * ends);
+        soft = max(soft * smoothstep(0.2, 1.5, bed), 0.35 * grown * exp(-behind * behind * 14.0));
+    }
+    foam = max(foam, outline);
     o.foam = saturate(foam);
     o.soft = saturate(soft);
     return o;
@@ -153,8 +179,11 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
     float3 h = normalize(sun + v);
     float rough = lerp(0.125, 0.32, saturate(dist / 120.0));
     float spec = lerp(0.22, 0.55, saturate(dist / 14.0)) * AhoyGGX(saturate(dot(n, h)), rough) * (0.02 + 0.98 * pow(1.0 - saturate(dot(v, h)), 5.0)) * saturate(dot(n, sun) * 4.0);
+    spec *= lerp(0.12, 1.0, smoothstep(0.2, 3.0, thick));   // over a pale bed in the shallows it would be one white glare
     col += sunCol * (spec / (1.0 + spec * 0.75)) * shadow;
     col += lamps;
+
+    col = lerp(behind, col, s.edge);                   // no line where it meets the wet sand
 
     // Foam is a matt, slightly rounded skin lit by sun and sky.
     float wrap = saturate(dot(s.normal, sun) * 0.7 + 0.35);

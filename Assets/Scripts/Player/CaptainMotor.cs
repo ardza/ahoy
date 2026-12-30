@@ -19,6 +19,8 @@ namespace Ahoy
             public float LoadSpeed;
             /// 0 light .. 1 the heaviest.
             public float Burden;
+            /// Degrees a second at most, or 0 for no limit.
+            public float MostTurn;
             public bool CanJump;
             /// Goes under instead of floating.
             public bool Sinking;
@@ -688,6 +690,7 @@ namespace Ahoy
             float before = Yaw;
             if (face.sqrMagnitude > 0.01f)
                 Yaw = Mathf.LerpAngle(Yaw, Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg, 1f - Mathf.Exp(-rate * dt));
+            if (o.MostTurn > 0f) Yaw = before + Mathf.Clamp(Mathf.DeltaAngle(before, Yaw), -o.MostTurn * dt, o.MostTurn * dt);
             float turn = Mathf.DeltaAngle(before, Yaw) / dt;
             float bank = Grounded && !_rail ? Mathf.Clamp(turn / 360f, -1f, 1f) * Mathf.Clamp01(Flat(Velocity).magnitude / SprintSpeed) * -13f : 0f;
             Bank = DeckFooting.Damp(Bank, bank, 9f, dt);

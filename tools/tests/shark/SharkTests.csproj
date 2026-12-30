@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shark's mind and being hurt, without Unity: a thousand crossings for each kind of captain. From this folder:
+       BaseOut=/tmp/ahoy-shark dotnet run -c Release [crossings] -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../sea/UnityShim.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/Items.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/ShipLayout.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/SeaRandom.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegHurt.cs" />
+  </ItemGroup>
+</Project>

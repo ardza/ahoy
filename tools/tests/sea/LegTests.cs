@@ -67,7 +67,17 @@ static class LegTests
                 Is(g.Do(new LegAsk { Deed = LegDeed.Drink }, 0) && g.Do(new LegAsk { Deed = LegDeed.Eat }, 0), "can't eat and drink");
                 // Nobody aboard for a long while: she stays.
                 var where = g.State.At; for (int i = 0; i < 600; i++) g.Step(0.5f, default, default); Is(Chart2.Dist(where, g.State.At) < 0.6f, "she wandered off the beach"); Is(g.State.Water > 0.1f && g.State.Food > 0.1f && !g.Voyage.Over, "someone died");
-                for (int i = 0; i < g.State.SpotCount; i++) { int left = g.State.Spots[i]; Is(left > 0, "a spot that can't be used"); for (int j = 0; j < Math.Min(left, 4); j++) Is(g.Do(new LegAsk { Deed = LegDeed.Spot, Which = (byte)i }, j & 1), "spot can't be used"); if (left != 255) Is(!g.Do(new LegAsk { Deed = LegDeed.Spot, Which = (byte)i }, 0), "spot never runs out"); }
+                for (int i = 0; i < g.State.SpotCount; i++)
+                {
+                    var kind = g.Plan.Shape.Spots[g.Plan.Spots[i]].Kind; int left = g.State.Spots[i]; Is(left > 0, "a spot that can't be used"); bool Use(int which, int who) => g.Do(new LegAsk { Deed = LegDeed.Spot, Which = (byte)(i | which << 4) }, who);
+                    if (kind != SpotKind.Fruit) { for (int j = 0; j < Math.Min(left, 4); j++) Is(Use(0, j & 1), "spot can't be used"); g.Step(0.6f, default, default); g.Step(0.6f, default, default); if (left != 255) Is(!Use(0, 0), "spot never runs out"); else { g.Voyage.Body.Water = 0.1f; Is(Use(0, 0), "the spring is dry"); g.Step(0.6f, default, default); g.Step(0.6f, default, default); Is(g.State.Water > 0.98f, "one drink at the spring doesn't fill them"); g.Voyage.Body.Food = 0.3f; g.Step(0.02f, default, default); } continue; }
+                    // The fruit asked for goes, and only that one. Both hands on one: the second gets another, and never the same.
+                    Is(left == (1 << LegPlan.FruitOnBush) - 1, "bush isn't full"); float food = g.State.Food; Is(Use(3, 0) && g.State.Spots[i] == (left & ~8), "another fruit than the one asked for"); Is(g.State.Food <= food, "fed before the bite");
+                    g.Step(0.6f, default, default); g.Step(0.6f, default, default); Is(food > 0.78f || MathF.Abs(g.State.Food - food - 0.21f) < 0.02f, "a fruit doesn't feed as it should");
+                    Is(Use(1, 0) && Use(1, 1) && System.Numerics.BitOperations.PopCount(g.State.Spots[i]) == LegPlan.FruitOnBush - 3, "two hands on one fruit"); Is(Use(15, 0) && Use(4, 1) && g.State.Spots[i] == 0, "bush not bare after five"); Is(!Use(2, 0), "a sixth fruit");
+                    g.Step(0.6f, default, default); g.Step(0.6f, default, default); Is(g.State.Spots[i] == 0, "it grew back");
+                }
+                var late = Leg.Follow(g.State); late.Show(g.State); for (int i = 0; i < g.State.SpotCount; i++) Is(late.State.Spots[i] == g.State.Spots[i], "a late guest sees other fruit");
                 Is(g.State.Water > 0.99f && g.State.Food > 0.9f && g.State.Wood > 0, "the island does no good");
                 // A guest shown the state has the same picture.
                 var f = Leg.Follow(g.State); f.Show(g.State); bool same = Chart2.Dist(f.Plan.Island.At, g.Plan.Island.At) == 0 && f.Plan.Spots.Length == g.Plan.Spots.Length; for (int i = 0; i < g.State.PieceCount; i++) same &= f.State.Pieces[i].Kind == g.State.Pieces[i].Kind && Chart2.Dist(f.Plan.PieceAt(i, 77), g.Plan.PieceAt(i, 77)) == 0; Is(same && !f.Leads, "the guest sees another world");

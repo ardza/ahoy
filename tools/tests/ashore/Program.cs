@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Ahoy;
+using Ahoy.AtSea;
+using UnityEngine;
+
+/// Oda ashore, over many islands: she never sticks, never goes through anything solid or into deep water, her feet keep step with the ground, and
+/// the raft never leaves without her, whenever they push off.
+static class Program
+{
+    static int checks, wrong;
+    static void Check(bool ok, string what) { checks++; if (!ok && ++wrong <= 30) Console.WriteLine("WRONG " + what); }
+
+    /// A captain who has things to do.
+    sealed class Bot
+    {
+        public ShoreWalker Feet; public Vector2 Goal; public int Has = -1; public float Rest, Yaw, Hurry = 1f; public bool Aboard, There = true;
+    }
+
+    static readonly List<double> come = new(), boarded = new(), tick = new(), ready = new(), slice = new(), search = new(); static double carrying, laden, walked; static int swims, times, alone, stayed; static long garbage;
+
+    static int Main(string[] a)
+    {
+        int n = a.Length > 0 ? int.Parse(a[0]) : 300, from = a.Length > 1 ? int.Parse(a[1]) : 0; var clock = Stopwatch.StartNew();
+        for (int s = from + 1; s <= from + n; s++) Island((uint)s);
+        come.Sort(); boarded.Sort(); tick.Sort(); ready.Sort(); slice.Sort();
+        Console.WriteLine($"{n} islands, {walked / 60:0} minutes ashore. Aboard all along on {stayed}.");
+        Console.WriteLine($"from grab to her hands on it: {come[come.Count / 2]:0.0} s at the middle, {come[(int)(come.Count * 0.95)]:0.0} at the 95th, {come[^1]:0.0} at most, {come.Count} times, not at all {alone} times. Hands on {100 * carrying / laden:0} % of the way");
+        Console.WriteLine($"from push off to her seat: {boarded[boarded.Count / 2]:0.0} s, {boarded[(int)(boarded.Count * 0.95)]:0.0} at the 95th, {boarded[^1]:0.0} at most, {boarded.Count} times; {swims} of them swimming");
+        Console.WriteLine($"thinking: {tick[tick.Count / 2] * 1000:0.0} us at the middle, {tick[(int)(tick.Count * 0.999)]:0.00} ms at the 99.9th, {tick[^1]:0.00} at most; ground {ready[ready.Count / 2]:0} ms in all, a step {slice[^1]:0.0} at most; garbage {garbage} bytes"); search.Sort(); Console.WriteLine($"one search for a way: {search[search.Count / 2]:0.00} ms at the middle, {search[^1]:0.00} at most");
+        Console.WriteLine($"ashore: {checks} checks, {wrong} wrong, {clock.Elapsed.TotalSeconds:0} s"); return wrong > 0 ? 1 : 0;
+    }
+
+    static void Island(uint seed)
+    {
+        var r = new System.Random((int)seed * 7919); float R(float lo, float hi) => lo + (hi - lo) * (float)r.NextDouble();
+        var plan = new LegPlan(seed); var shore = new LegShore(plan, null).Finish(); var crew = new ShoreCrew(plan, shore, new Vector3?[] { null, new Vector3(-1.0f, 0f, -0.69f), null }); var sw = new Stopwatch(); double all = 0;
+        while (!crew.Ready) { sw.Restart(); crew.Work(sw, 0.0); double t = sw.Elapsed.TotalMilliseconds; all += t; slice.Add(t); } ready.Add(all);
+        var g = crew.Scene.Ground; var sh = plan.Shape; var isl = plan.Island; var oda = crew.Minds[1]; var c = crew.Scene.Captains;
+
+        // Aground somewhere about the landing, at any angle.
+        var s = LegState.New(); s.Seed = seed; float heading = isl.Facing + R(-60f, 60f); var land = new Vector2(sh.Landing.x + R(-4f, 4f), sh.Landing.y); var at = land + new Vector2(0f, -14f);
+        while (plan.Under(isl.ToChart(at), heading) < -0.12f) at.y += 0.05f; s.At = isl.ToChart(at); s.Heading = heading; s.Aground = true;
+
+        var walkable = new List<Vector2>(); for (int z = -60; z <= 60; z++) for (int x = -60; x <= 60; x++) if (shore.Reached(x, z) && sh.Height(x, z) > 0.3f) walkable.Add(new Vector2(x, z));
+        if (seed % 10 == 1) // how long one search takes, at best of five: this PC may be busy
+        {
+            var way = new Vector2[1024]; for (int i = 0; i < 40; i++) { var p0 = walkable[r.Next(walkable.Count)]; var p1 = walkable[r.Next(walkable.Count)]; double best = 1e9; for (int k = 0; k < 5; k++) { sw.Restart(); g.Way(p0, p1, way); best = Math.Min(best, sw.Elapsed.TotalMilliseconds); } search.Add(best); }
+        }
+        Vector2 Any() => walkable[r.Next(walkable.Count)];
+        var things = new List<Vector2> { Any(), Any() }; var held = new bool[2]; int captains = r.Next(3) == 0 ? 1 : 2; var bots = new Bot[2];
+        for (int i = 0; i < 2; i++) { bots[i] = new Bot { Feet = new ShoreWalker(g), There = i < captains }; bots[i].Feet.Put(land + new Vector2(i * 1.5f, 5f), 0f); bots[i].Goal = Any(); }
+        float leave = R(4f, 110f), time = 0f, grabbed = -1f, called = -1f, stuck = 0f, away = 0f; int grabber = -1; bool off = false, was = false, everOff = false; var last = oda.At; var phase = oda.Phase; int pusher = r.Next(captains);
+        var mates = new LegMate[3]; float drift = 0f, skew = 0f;
+
+        while (time < 160f)
+        {
+            float dt = R(1f / 120f, 1f / 30f); time += dt; walked += dt;
+            // ---- the captains
+            crew.Scene.Heavy.Clear(); for (int i = 0; i < things.Count; i++) if (!held[i]) crew.Scene.Heavy.Add(things[i]);
+            for (int i = 0; i < 2; i++)
+            {
+                var b = bots[i]; if (!b.There) { c[i] = default; continue; }
+                bool helped = b.Has >= 0 && oda.Phase == AshorePhase.Carrying && oda.With == i + 1; float top = b.Has < 0 ? R(5f, 6.5f) : helped ? 4.1f : 2.5f;
+                if (b.Rest > 0f) b.Rest -= dt;
+                else if (time > leave && i == pusher && !b.Aboard)
+                { if (b.Has >= 0) { held[b.Has] = false; b.Has = -1; } if (b.Feet.Walk(g.RaftSide(b.Feet.At), 1.3f, 6f, dt) || r.Next(400) == 0) { b.Aboard = true; b.Feet.Put(g.OnRaft(0.4f, 0f), 0f); crew.Wait(i); called = time; everOff |= !oda.Seated; if (oda.Seated) off = true; } }
+                else if (!b.Aboard && b.Feet.Walk(b.Goal, 0.5f, top, dt))
+                {
+                    b.Rest = R(0f, 4f);
+                    if (b.Has >= 0) { things[b.Has] = b.Feet.At + Chart2.Dir(b.Yaw) * 0.8f; held[b.Has] = false; if (grabber == i) { if (grabbed >= 0f) alone++; grabbed = -1f; } b.Has = -1; b.Goal = Any(); }
+                    else
+                    {
+                        int near = -1; for (int k = 0; k < 2; k++) if (!held[k] && Chart2.Dist(things[k], b.Feet.At) < 1.5f) near = k;
+                        if (near >= 0) { b.Has = near; held[near] = true; b.Goal = Any(); if (oda.With == 0 && !oda.Seated && time < leave) { grabbed = time; grabber = i; } }
+                        else b.Goal = r.Next(2) == 0 && !held[i] ? things[i] : Any();
+                    }
+                }
+                // She turns as the captain in the game does, more slowly with a load, and slower yet when it has another end to it.
+                float want = b.Feet.Speed > 0.2f ? b.Feet.Heading : b.Yaw, turn = Chart2.Turn(b.Yaw, want), give = turn * (1f - MathF.Exp(-(b.Has >= 0 ? 6.5f : 14f) * dt)); if (helped) give = Mathf.Clamp(give, -160f * dt, 160f * dt); b.Yaw += give;
+                c[i] = new ShoreCaptain { Here = true, Aboard = b.Aboard, At = b.Feet.At, Heading = b.Yaw, Laden = b.Has >= 0, Reach = 1.37f };
+                if (b.Has >= 0 && b.Feet.Speed > 1f) { laden += dt; if (helped) carrying += dt; }
+            }
+            // ---- the raft
+            if (off || crew.Scene.Gone) { drift = Mathf.Min(1.4f, drift + dt); var away_ = (s.At - isl.At).normalized; s.At += away_ * drift * dt; s.Aground = plan.Under(s.At, s.Heading) > -0.12f; }
+            foreach (var b in bots) if (b.Aboard) b.Feet.Put(g.OnRaft(0.4f, 0f), 0f);
+
+            long g0 = GC.GetAllocatedBytesForCurrentThread(); sw.Restart(); crew.Tick(s, false, dt); crew.Tell(mates); double ms = sw.Elapsed.TotalMilliseconds; long g1 = GC.GetAllocatedBytesForCurrentThread() - g0; if (time > 0.2f) { garbage += g1; tick.Add(ms); }
+            while (crew.Push(out int who)) { off = true; Check(who == pusher, seed + ": the wrong one pushed off"); if (called >= 0f && everOff) { if (oda.Seated) boarded.Add(time - called); } }
+
+            // ---- what must always be so
+            string here = $"{seed} at {time:0.0} {oda.Phase} {oda.At}"; var p = oda.At; var ph = oda.Phase; if (ph != phase) times++;
+            Check(!float.IsNaN(p.x + p.y + oda.Heading), here + ": nowhere");
+            Check(crew.Hold == (!oda.Seated && !crew.Scene.Gone), here + ": the raft could go");
+            Check(!(off && !crew.Scene.Gone) || oda.Seated, here + ": left behind");
+            if (ph is AshorePhase.Standing or AshorePhase.Mending or AshorePhase.Going or AshorePhase.Carrying)
+            {
+                Check(g.Clear(p, 0.3f), here + ": inside something solid"); Check(g.Height(p) > -0.6f, here + $": in deep water, {g.Height(p):0.00}");
+                Check(crew.Scene.Gone || g.RaftGap(p) > 0.33f, here + $": in the raft, {g.RaftGap(p):0.00}");
+                Check(shore.Reached(p.x, p.y) || Near(shore, p), here + ": where nobody can walk");
+                float moved = Chart2.Dist(p, last); if (ph == phase && (int)ph != 1) { Check(moved <= (ph == AshorePhase.Carrying ? 7.6f : 5.25f) * dt + 1e-3f, here + $": {moved / dt:0.0} m/s"); Check(Mathf.Abs(moved / dt - oda.Speed) < 0.15f, here + $": slides, {moved / dt:0.00} at {oda.Speed:0.00}");
+                    if (ph == AshorePhase.Going && moved / dt > 1.5f) { skew = Mathf.Abs(Chart2.Turn(oda.Heading, Chart2.Heading(p - last))) > 60f ? skew + dt : 0f; Check(skew < 0.15f, here + ": walks sideways"); } if (ph is AshorePhase.Standing or AshorePhase.Mending) Check(moved < 0.02f, here + ": drifts while standing"); }
+                stuck = ph == AshorePhase.Going && moved / dt < 0.1f ? stuck + dt : 0f; Check(stuck < 2.5f || stuck > 2.6f, here + $": stuck, with {oda.With} c0 {c[0].At} {c[0].Laden} c1 {c[1].At} {c[1].Laden} leaving {crew.Scene.Leaving} heavy {string.Join(" ", crew.Scene.Heavy)}");
+            }
+            if (ph == AshorePhase.Carrying) { var k = c[oda.With - 1]; Check(k.Laden && !k.Aboard, here + ": carries nothing"); var end = k.At + Chart2.Dir(k.Heading) * k.Reach; Check(Chart2.Dist(end, p) < 1.4f, here + ": not at her end of it"); if (grabbed >= 0f && oda.With == grabber + 1) { come.Add(time - grabbed); grabbed = -1f; } }
+            if (ph == AshorePhase.Swimming && phase != ph) swims++;
+            var there = isl.ToLocal(mates[1].At); Check(ph == AshorePhase.Seated ? mates[1].Phase == ph : Chart2.Dist(there, p) < 0.01f, here + ": told wrongly");
+            was |= ph != AshorePhase.Seated; last = p; phase = ph; if (off) { away += dt; if (oda.Seated && away > 6f) break; }
+        }
+        Check(oda.Forced == 0, seed + ": put into her seat"); Check(off && oda.Seated, seed + ": never left with her"); if (!was) stayed++; Check(was || leave < 5f, seed + ": never got off");
+    }
+
+    static bool Near(LegShore s, Vector2 p) { for (int i = 0; i < 4; i++) if (s.Reached(MathF.Floor(p.x) + (i & 1), MathF.Floor(p.y) + (i >> 1))) return true; return false; }
+}

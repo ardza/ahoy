@@ -30,19 +30,28 @@ namespace Ahoy.AtSea
 }
 namespace Ahoy
 {
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth }
     public sealed class CrewLook { public string Model; public Color Coat, Skin, Hair, Legs; public Action<Transform> Extras; public float RunSpeed, SwimSpeed, StrokeAt, Hip, Arm, Thick, Shoulder, ShoulderUp, Feet, Head, Stoop, Swing, Beat; public int Strokes; public Vector3 Torso, Skull; public static readonly CrewLook Oda = new CrewLook(), Doc = new CrewLook(); }
-    public sealed class CrewBody { public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
+    public sealed class CrewBody { public static bool Dances; public CrewAct Now; public float RoundNow; public bool Has(CrewAct a) => Dances; public void At(CrewAct a, float round, float dt) { Now = a; RoundNow = round; } public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
     public static class CaptainModel { public static ICaptainBody TryLoad(Transform p, bool friend = false) => null; }
     /// Nobody touches anything unless the test says so.
     public sealed class InputReader { public static bool JumpHeld, ThrowHeld, DebugViewDown; public static float LookFriction = 1f; }
     public static class FriendCoat { public static void PutOn(GameObject g) { } }
     public sealed class CaptainStandIn : ICaptainBody
     {
-        public CaptainStandIn(Transform p, bool friend = false) { Root = Make(p, Vector3.zero); HandL = Make(Root, new Vector3(-0.4f, 0.8f, 0.3f)); HandR = Make(Root, new Vector3(0.4f, 0.8f, 0.3f)); Carry = Make(Root, new Vector3(0, 1f, 0.4f)); Head = Make(Root, new Vector3(0, 1.5f, 0)); }
-        static Transform Make(Transform p, Vector3 at) { var t = new GameObject("joint").transform; t.SetParent(p, false); t.localPosition = at; return t; }
+        /// Bones where the real model has them, so that a reach can be measured.
+        public CaptainStandIn(Transform p, bool friend = false)
+        {
+            Root = Make(p, Vector3.zero); Head = Make(Root, new Vector3(0f, 1.085f, 0.005f), "head"); Carry = Make(Root, new Vector3(0f, 0.86f, 0.34f), "carry"); Make(Head, new Vector3(-0.03f, 0.09f, 0.17f), "mouth_L"); Make(Head, new Vector3(0.03f, 0.09f, 0.17f), "mouth_R"); HandL = ArmOf(-1f, "L"); HandR = ArmOf(1f, "R");
+        }
+        readonly System.Collections.Generic.List<Transform> arms = new System.Collections.Generic.List<Transform>();
+        Transform ArmOf(float m, string s)
+        {
+            var u = Make(Root, new Vector3(0.16f * m, 0.972f, -0.008f), "upper_arm_" + s); var f = Make(u, new Vector3(0.7f * m, -0.7f, -0.06f).normalized * 0.215f, "forearm_" + s); var h = Make(f, new Vector3(0.69f * m, -0.7f, 0.16f).normalized * 0.2f, "hand_" + s); arms.Add(u); arms.Add(f); arms.Add(h); return h;
+        }
+        static Transform Make(Transform p, Vector3 at, string name = "joint") { var t = new GameObject(name).transform; t.SetParent(p, false); t.localPosition = at; return t; }
         public Transform Root { get; } public Transform HandL { get; } public Transform HandR { get; } public Transform Carry { get; } public Transform Head { get; }
-        public void Tick(in CaptainPose p, float dt) { } public void Throw(float r) { } public void Grab() { } public void Snap() { } public void Dispose() { }
+        public void Tick(in CaptainPose p, float dt) { foreach (var a in arms) a.localRotation = Quaternion.identity; } public void Throw(float r) { } public void Grab() { } public void Snap() { } public void Dispose() { }
     }
     /// Throwing isn't what is tried here.
     public sealed class CaptainAim

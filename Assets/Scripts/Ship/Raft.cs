@@ -338,21 +338,14 @@ namespace Ahoy
             body.isKinematic = false; body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; body.interpolation = RigidbodyInterpolation.Interpolate;
         }
 
-        /// Puts the cargo in the order the two PCs have agreed on, if it isn't already, and packs it again. Hardly ever needed: only
-        /// when both captains put something aboard in the same moment.
+        /// Puts the cargo in the order the two PCs have agreed on, if it isn't already, and packs it again. Needed when both
+        /// put something aboard in the same moment, and when something is hauled in out of the water.
         internal void Sort(Net.Thing[] all)
         {
-            // What was drawn in over the side has no number and keeps its place; the rest change places among themselves.
+            // What was drawn in over the side has no number. It comes first, by its kind, so that a friend who comes back later packs alike.
             bool moved = false;
             for (int i = 1; i < _stowed.Count; i++)
-            {
-                int o = Order(all, _stowed[i]); if (o < 0) continue;
-                for (int at = i, k = i - 1; k >= 0; k--)
-                {
-                    int p = Order(all, _stowed[k]); if (p < 0) continue; if (p <= o) break;
-                    var s = _stowed[k]; _stowed[k] = _stowed[at]; _stowed[at] = s; at = k; moved = true;
-                }
-            }
+                for (int k = i; k > 0 && Before(all, _stowed[k], _stowed[k - 1]); k--) { var s = _stowed[k]; _stowed[k] = _stowed[k - 1]; _stowed[k - 1] = s; moved = true; }
             if (moved) Repack();
         }
 
@@ -372,6 +365,23 @@ namespace Ahoy
                 s.T = 0f; s.Landed = false;
             }
             Lean();
+        }
+
+        /// Where everything stands, or will once it has settled, square to the raft: the same on both PCs.
+        internal void Standing(List<DanceRules.Thing> into)
+        {
+            foreach (var s in _stowed)
+            {
+                if (s.Item == null) continue;
+                var b = s.Item.Def.Bounds; bool turned = Mathf.Abs(Mathf.Sin(s.ToRot.eulerAngles.y * Mathf.Deg2Rad)) > 0.7f;
+                into.Add(new DanceRules.Thing { At = new Vector2(s.ToPos.x, s.ToPos.z), Size = turned ? new Vector2(b.z, b.x) : new Vector2(b.x, b.z), Top = s.ToPos.y + b.y });
+            }
+        }
+
+        static bool Before(Net.Thing[] all, Stowed a, Stowed b)
+        {
+            int x = Order(all, a), y = Order(all, b);
+            return x != y ? x < y : x < 0 && a.Item != null && b.Item != null && string.CompareOrdinal(a.Item.Def.Id, b.Item.Def.Id) < 0;
         }
 
         static int Order(Net.Thing[] all, Stowed s) => s.Item != null && s.Item.Number >= 0 && s.Item.Number < all.Length ? all[s.Item.Number].Order : -1;

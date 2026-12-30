@@ -179,11 +179,14 @@ File names are `<speaker>/<trigger>_<n>`. A trigger with several lines picks one
 | `haul_good` | Wren | "All right. We can live on that." |
 | `haul_poor` | Wren | "Is that all of it?" |
 | | Pip | "I can fish. I've seen people fish." |
+| `oda_ashore` | Oda | "Go and look about. I'll see to her ropes." |
+| `oda_lift` | Oda | "I've this end. You lead." / "Mind the stones." / "Straight on. I'm with you." |
+| `oda_back` | Oda | "Hold her there. I'm coming." / "Wait for me, Captain." |
 | `drowned` | nobody | Silence, then the Bell. |
 | `restart` | Wren | "I was just..." / "Same rain." / "All right. Again." |
 | | Biscuit | "Again." (quiet, the only time he is) |
 
-When Oda's and Doc's lines are spoken is in `docs/crew.md`. `rescued` is only ever said by the person they happen to.
+When Oda's and Doc's lines are spoken is in `docs/crew.md`. `oda_ashore`, `oda_lift` and `oda_back` belong to the island. `rescued` is only ever said by the person they happen to.
 
 ### Later phases (draft, to be cut down when those phases are played)
 

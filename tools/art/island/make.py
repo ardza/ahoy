@@ -1,5 +1,5 @@
 """python make.py [--geo] [names]   builds the island and flotsam models into Assets/Resources/Models. No names = all."""
-import sys, os, time, models, sites; import bpy, bmesh, numpy as np
+import sys, os, time, models, sites, items; import bpy, bmesh, numpy as np
 from models import paint, Kit
 def pack(ob, margin=.006):
     me = ob.data; me.uv_layers['pack'].name = 'UVMap'; me.uv_layers.active = me.uv_layers['UVMap']; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob

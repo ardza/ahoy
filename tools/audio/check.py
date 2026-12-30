@@ -19,7 +19,7 @@ def bands(x):
 bad = 0; rows = []
 for f in sorted(glob.glob(OUT + '/**/*.wav', recursive=True) + glob.glob(OUT + '/**/*.ogg', recursive=True)):
     if '/Voice/' in f: continue
-    x, sr = sf.read(f, always_2d=True); x = x.T; name = f[len(OUT) + 1:]; is_loop = '/Loops/' in f or 'title' in f; pk = np.abs(x).max(); dc = np.abs(x.mean(1)).max(); L = lufs(x) if '/Sfx/' not in f else lufs(x, gate=False)
+    x, sr = sf.read(f, always_2d=True); x = x.T; name = f[len(OUT) + 1:]; is_loop = '/Loops/' in f or 'title' in f or 'dance' in f; pk = np.abs(x).max(); dc = np.abs(x.mean(1)).max(); L = lufs(x) if '/Sfx/' not in f else lufs(x, gate=False)
     a = np.abs(x).max(0); start = 1000 * np.argmax(a > pk * .1) / SR; b, c = bands(x); flat = max((np.diff(np.where(np.r_[1, np.diff(x[0]) != 0, 1])[0]) * 1).max() if pk > .9 else 0, 0); w = []
     if sr != SR: w.append('rate')
     if pk > .99: w.append('peak')
@@ -28,7 +28,7 @@ for f in sorted(glob.glob(OUT + '/**/*.wav', recursive=True) + glob.glob(OUT + '
         ck, st = seam(x)
         if ck > 1.6: w.append('click')
         if abs(st) > 6: w.append('step')
-    elif '/Sfx/' in f and start > 60 and 'creak' not in f and 'groan' not in f: w.append('late')
+    elif '/Sfx/' in f and start > 60 and not any(k in f for k in ('creak', 'groan', 'rush', 'roll_')): w.append('late')
     bad += bool(w); print(f"{name:28s} {x.shape[1] / SR:6.2f}s pk {20 * np.log10(pk):6.1f} dB  {L:6.1f} LUFS  dc {dc:.5f}  start {start:4.0f}ms  bands {b}  centre {c:5.0f}" + (f"  seam click {ck:.2f} step {st:+.1f}dB" if is_loop else '') + ('   <<< ' + ' '.join(w) if w else ''))
 if '--pictures' in sys.argv:
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; d = sys.argv[sys.argv.index('--pictures') + 1]; os.makedirs(d, exist_ok=True)

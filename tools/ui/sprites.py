@@ -2,6 +2,7 @@
 """Paints every UI sprite, packs them into Assets/Resources/UI/atlas.png and writes Assets/Scripts/UI/UiAtlas.cs.
 
     PYTHONPATH=tools/ui python3 tools/ui/sprites.py [--only name,name] [--cache DIR]
+    PYTHONPATH=tools/ui python3 tools/ui/sprites.py --second     only the second sheet, where new pictures go
 Needs numpy, scipy, pillow, fonttools."""
 import os, sys, math
 import numpy as np
@@ -9,7 +10,7 @@ from PIL import Image, ImageFont, ImageDraw
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from relief import *
-from icons import ICONS, CREW, EMOTES, BRASS, rope_line, head_wren
+from icons import ICONS, CREW, EMOTES, BRASS, LATER, KINDS, sign, rope_line, head_wren
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FONTS = ROOT + '/Assets/Resources/UI/Fonts/'
@@ -186,11 +187,11 @@ def stick(txt=None):
     return s
 
 
-def dpad():
-    """The cross, with its top arm lit."""
-    s = Sheet(112, ss=4); a = (rrect(35, 5, 30, 90, 8), rrect(5, 35, 90, 30, 8)); s.add(list(a), CREAM, bevel=3, tex=0, cast=0, shade=.3)
-    s.add([rrect(39.5, 9.5, 21, 81, 5), rrect(9.5, 39.5, 81, 21, 5)], '#2a2436', bevel=5, tex=0, cast=0, shade=.5); s.add(rrect(39.5, 9.5, 21, 27, 5), AMBER, bevel=4, tex=0, cast=0, gloss=.3)
-    s.add(smooth([(50, 15, 1), (56.5, 25, 1), (43.5, 25, 1)]), NIGHT, **FLAT); return s
+def dpad(down=False):
+    """The cross, with one arm lit."""
+    s = Sheet(112, ss=4); f = (lambda q: turn(q, 180, 50, 50)) if down else (lambda q: q); a = (rrect(35, 5, 30, 90, 8), rrect(5, 35, 90, 30, 8)); s.add(list(a), CREAM, bevel=3, tex=0, cast=0, shade=.3)
+    s.add([rrect(39.5, 9.5, 21, 81, 5), rrect(9.5, 39.5, 81, 21, 5)], '#2a2436', bevel=5, tex=0, cast=0, shade=.5); s.add(f(rrect(39.5, 9.5, 21, 27, 5)), AMBER, bevel=4, tex=0, cast=0, gloss=.3)
+    s.add(f(smooth([(50, 15, 1), (56.5, 25, 1), (43.5, 25, 1)])), NIGHT, **FLAT); return s
 
 
 def options():
@@ -288,6 +289,8 @@ SPR = {**{'item_' + k: (lambda f=f: f().outline(2.0).drop(.5, 1.6, 1.6, .4)) for
        'mouse': lambda: mouse(''), 'mouse_l': lambda: mouse('l'), 'mouse_r': lambda: mouse('r'), 'key': keycap, 'pill': pill, 'select': select, 'panel': panel, 'tag': tag, 'track': track, 'fill': fill, 'knob': knob,
        'ring_track': lambda: ring('#2a2436'), 'ring_fill': lambda: ring(AMBER), 'raft': raft_badge, 'arrow': arrow, 'chevron': chevron, 'soft': soft, 'vignette': vignette,
        **{'emote_' + k: (lambda f=f: f().outline(2.4).drop(.5, 1.6, 1.6, .4)) for k, f in EMOTES.items()}, 'pad_up': dpad}
+# The second sheet: the first is full. New pictures go here.
+MORE = {**{'item_' + k: (lambda f=f: f().outline(2.0).drop(.5, 1.6, 1.6, .4)) for k, f in LATER.items()}, **{'kind_' + k: (lambda n=n: sign(n)) for k, n in KINDS.items()}, 'pad_down': lambda: dpad(True)}
 # 9-slice borders in sprite pixels: left, bottom, right, top
 SLICE = dict(key=(40, 40, 40, 40), pill=(90, 90, 90, 90), select=(98, 98, 98, 98), panel=(52, 52, 52, 52), tag=(64, 40, 28, 40), track=(30, 30, 30, 30), fill=(30, 30, 30, 30))
 
@@ -309,7 +312,26 @@ def pack(ims, W, pad=6):
     return pos, y
 
 
+def second(only=None):
+    """atlas2.png and UiAtlasMore.cs, leaving the first sheet as it is."""
+    ims = {n: (lambda r: r.image() if isinstance(r, Sheet) else r)(f()) for n, f in MORE.items()}; W = 1024; pos, h = pack(ims, W); write(ims, pos, W, 1 << math.ceil(math.log2(h)), 'atlas2.png', 'UiAtlasMore', MORE); print('used', h)
+
+
+def write(ims, pos, W, H, png, cs, names):
+    atlas = np.zeros((H, W, 4), 'uint8')
+    for n, (x, y) in pos.items():
+        a = np.asarray(ims[n]); hh, ww = a.shape[:2]; atlas[y:y + hh, x:x + ww] = a
+        for k in range(1, 3):  # stretch the edge so mip levels don't bleed
+            atlas[y - k, x:x + ww] = a[0]; atlas[y + hh - 1 + k, x:x + ww] = a[-1]; atlas[y:y + hh, x - k] = a[:, 0]; atlas[y:y + hh, x + ww - 1 + k] = a[:, -1]
+    out = ROOT + '/Assets/Resources/UI/'; os.makedirs(out, exist_ok=True); Image.fromarray(atlas, 'RGBA').save(out + png, optimize=True)
+    L = ['// Written by tools/ui/sprites.py. Do not edit by hand.', 'using System.Collections.Generic;', '', 'namespace Ahoy.UI', '{', f'    /// Where each sprite sits in Resources/UI/{png}: x, y (from the top), width, height, then slice borders left, bottom, right, top.',
+         f'    public static class {cs}', '    {', f'        public const int Width = {W}, Height = {H};', '        public static readonly Dictionary<string, int[]> Rects = new Dictionary<string, int[]>', '        {']
+    for n in names: x, y = pos[n]; L.append('            ["%s"] = new[] { %s },' % (n, ', '.join(map(str, (x, y, *ims[n].size, *SLICE.get(n, (0, 0, 0, 0)))))))
+    L += ['        };', '    }', '}', '']; open(f'{ROOT}/Assets/Scripts/UI/{cs}.cs', 'w').write('\n'.join(L)); print(png, W, H, len(ims), 'sprites')
+
+
 def main():
+    if '--second' in sys.argv: return second()
     cache = sys.argv[sys.argv.index('--cache') + 1] if '--cache' in sys.argv else None; only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
     ims = {}
     for n, f in SPR.items():
@@ -317,16 +339,7 @@ def main():
         if p and os.path.exists(p) and not (only and any(n.startswith(o) for o in only)): ims[n] = Image.open(p).convert('RGBA'); continue
         r = f(); ims[n] = r.image() if isinstance(r, Sheet) else r
         if p: ims[n].save(p)
-    W = 2048; pos, h = pack(ims, W); H = 1 << math.ceil(math.log2(h)); atlas = np.zeros((H, W, 4), 'uint8')
-    for n, (x, y) in pos.items():
-        a = np.asarray(ims[n]); hh, ww = a.shape[:2]; atlas[y:y + hh, x:x + ww] = a
-        for k in range(1, 3):  # stretch the edge so mip levels don't bleed
-            atlas[y - k, x:x + ww] = a[0]; atlas[y + hh - 1 + k, x:x + ww] = a[-1]; atlas[y:y + hh, x - k] = a[:, 0]; atlas[y:y + hh, x + ww - 1 + k] = a[:, -1]
-    out = ROOT + '/Assets/Resources/UI/'; os.makedirs(out, exist_ok=True); Image.fromarray(atlas, 'RGBA').save(out + 'atlas.png', optimize=True)
-    L = ['// Written by tools/ui/sprites.py. Do not edit by hand.', 'using System.Collections.Generic;', '', 'namespace Ahoy.UI', '{', '    /// Where each sprite sits in Resources/UI/atlas.png: x, y (from the top), width, height, then slice borders left, bottom, right, top.',
-         '    public static class UiAtlas', '    {', f'        public const int Width = {W}, Height = {H};', '        public static readonly Dictionary<string, int[]> Rects = new Dictionary<string, int[]>', '        {']
-    for n in SPR: x, y = pos[n]; L.append('            ["%s"] = new[] { %s },' % (n, ', '.join(map(str, (x, y, *ims[n].size, *SLICE.get(n, (0, 0, 0, 0)))))))
-    L += ['        };', '    }', '}', '']; open(ROOT + '/Assets/Scripts/UI/UiAtlas.cs', 'w').write('\n'.join(L)); print('atlas', W, H, 'used', h, len(ims), 'sprites')
+    W = 2048; pos, h = pack(ims, W); write(ims, pos, W, 1 << math.ceil(math.log2(h)), 'atlas.png', 'UiAtlas', SPR); print('used', h); second()
 
 
 if __name__ == '__main__': main()

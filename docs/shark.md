@@ -1,0 +1,99 @@
+# The shark
+
+Design accepted; the shark itself isn't built yet. One shark, always the same one, that keeps coming back until it is killed. Behind a switch (`LegMore.Shark`), off until whole.
+
+Less a fight than a wait. A fin, then nothing, then you know which side and have a moment. No blood, health bars, markers, or music that warns you.
+
+## One visit, about 30 seconds
+
+| | Seconds | Seen and heard |
+|---|---|---|
+| Fin | 8-12 | 25 m off, then round the raft, closer each time. Crew aboard look after it. Time to stop paddling and take something in hand |
+| Under | 3-5 | It goes down, and the sea's sounds drop back. Once, a long dark shape passes beneath the boards |
+| Bump | 1.5 | A knock from below, and the raft tips towards the edge it will come at. A bump never lies |
+| Rush | 0.8 | A bulge of water runs straight at that edge, louder and louder |
+| Bite | 0.4 | Its head over the boards, jaws on the edge |
+
+Then it turns under for 5 to 7 s and comes once more, or leaves. Two goes at most. Beaten off, it often leaves; beaten off twice, or missed twice, always. **With two captains** the second go can be at the opposite edge after only 3 s, so each has to hold a side.
+
+## Hitting it
+
+Face that edge and press Use. The raft is only 3.6 by 3 m, so any edge is a second away: what is hard is which, and when.
+
+| In hand | Does | From the edge | Counts, before the bite | Ready again after a miss |
+|---|---|---|---|---|
+| Oar | shoves | 1.3 m | 0.8 s | 0.5 s |
+| Shovel | shoves | 1.1 m | 0.7 s | 0.5 s |
+| Any other thing | shoves | 0.9 m | 0.45 s | 0.5 s |
+| Empty hands: a boot | shoves | 0.9 m | 0.35 s | 0.5 s |
+| Harpoon | **wounds** | 1.6 m | 0.6 s | 1.8 s |
+| Cutlass | **wounds** | 0.9 m | 0.6 s | 0.35 s |
+
+**Harpoon or cutlass:** the harpoon strikes from where nobody can be knocked in, but too early and that go is lost. The cutlass needs you right at the edge, where you can be, and gives you a second try.
+
+**Shoving** drives it off for now. It always comes back another time.
+
+**Wounding** does too, and stays. One wound at most in a go, and after one it leaves three times in four. Three wounds kill it, so mostly in three visits, sometimes two.
+
+## It carries its marks
+
+Every hit shows, on both PCs, for as long as it lives, across visits and islands. No counter: you read it off its body.
+
+- **First wound:** a slash along the side. **Second:** a piece out of the fin, so you know it from afar, and it swims a little crooked. Fresh during that visit, pale scars from the next one on.
+- **Shoves:** scrapes and bruises, smaller, up to six. They don't count towards killing it.
+
+## Killing it
+
+The third wound. It rolls over and lies still, a dark cloud in the water at most. The sea goes calm, the crew say a few words. It floats alongside for a minute and can be hauled in: 6 s for one captain, 2 for two together. That is six meals.
+
+Then no shark for three islands. Whether another ever comes is one number; if it does, it looks different.
+
+## If it isn't hit, one of these
+
+1. Someone right at that edge is **knocked into the water**, not bitten. It needs at least 5 s to come round to them; climbing back takes about 2.
+2. Otherwise it **drags off one thing** from that side, which floats and can be fetched. What nobody fetches, the sea lays on the beach, as it does now. Never the oar, the Bell, or the last food or water.
+3. If nothing is there, **a board cracks**: three at most, and only to look at for now.
+
+She always floats and steers as before. Nothing is lost for good and nobody is stranded.
+
+## In the water, and being hurt
+
+Whoever swims in water deeper than 1.6 m is what it wants. The fin turns to them from at least 20 m, at 5.5 m/s against their 3.6 to 4.6. It bites once and leaves. A friend on the raft can still beat it off as it passes the edge.
+
+- **Bitten: limping.** Each captain for themselves. Runs at 0.7 of the speed, no sprint. Jumping, swimming, carrying, lifting and paddling stay as they are, so no place or puzzle is closed. Shown by walk and breath alone.
+- **It always mends**, in 4 minutes: twice as fast when well fed and watered, twice again at rest. A meal takes off half a minute.
+- **Bitten while limping, the worst case:** one decision in one place (`BadlyHurt`), so that it can later become going down and being revived by a friend or Doc. For now: dark and quiet for 3 s, then they come round on the raft. The friend aboard pulled them in, or the crew, or they lie across the edge. The limp starts again, what they held floats. Nobody dies, nothing starts over.
+- **Doc's place:** all mending is one function with a rate and a "treated" mark, for him, his bag and rum to use later. Other ways of being hurt go through the same place.
+
+## When
+
+- Two crossings in three, by the seed (one number), but never a player's very first. While it lives, never two crossings running without it.
+- Not in the first 40 s, nor within 40 m of the beach. A crossing takes 122 to 139 s alone, less for two.
+- One time in three on pushing off again. Surely, for anyone swimming over deep water longer than 40 s.
+- At most two visits in a leg, 4 minutes apart. It leaves when the raft touches sand and ignores an empty raft. Doing nothing is survivable: it gets bored.
+
+## Two PCs
+
+- The host decides, and says with the bump which edge and the exact time of the bite, 2.3 s ahead. Both PCs show the same rush at the same moment, on a slow line too.
+- A hit is judged on the PC of whoever swings. Nothing is taken until the jaws have held for 0.4 s, so a guest's hit has time to arrive. If the line is slower than that, the bite stands.
+- Whether a swimmer is bitten is judged on the swimmer's PC, as with barrels now.
+- Wounds and scrapes are the host's to count, and belong to the voyage, not to the visit. A guest who comes back is told them.
+- About 22 bytes more in `LegState`, two new deeds (Strike, Bitten), and a new protocol version.
+
+## What is needed
+
+`SharkWatch` in `RaftHull.cs` already has the phases, the 1.5 and 0.8 s and the shorter moment for poorer weapons. It gets edges, swimmers and captains.
+
+| Needed | Who |
+|---|---|
+| **First, and on its own: taking things off the raft at sea.** Until then everyone out there is empty-handed | net: the shared rule. Items: reaching and the prompt |
+| Swing on Use, clip and sound, one call at the hit that answers yes or no. From bump to bite, Use strikes for everyone aboard, whatever they hold (agreed) | items |
+| Shark, our own: broad, blunt, few big shapes, dark slate over pale. A tall leaning fin with a notch, and old line trailing from it: somebody tried before you. Marks as masks on one texture (slash, scrapes, fresh or healed), and a second, torn shape for the fin. A cracked board to lay on | ship and island artist |
+| Cruise, rush, bite and hold, struck, turn under, roll over dead. Captain: limp, hauled in | character artist |
+| Fin, knock, rush, jaws on wood, struck, tail slap, the drop in the sea's sound | sound |
+
+**Order:** things off the raft; the shark, hits, marks and stolen cargo; swimmers and being hurt; killing it and hauling it in; cracked boards. The first goes out by itself, the rest is switched on together.
+
+**Checked first:** a thousand crossings with good, middling and hopeless captains, one and two, on every kind of line. The PCs agree, nothing is lost or doubled, nobody is stuck in the water or bitten twice in a visit. A middling captain beats it off two times in three with an oar, one in three with a boot. Harpoon and cutlass wound it about equally often. Of the crossings meant to have it, 19 in 20 get as far as a first bite, alone with bare hands and for two with oars. Whether it frightens, only the owner can say.
+
+**Not now:** several sharks, bait, the pistol, storms, night, losing boards. When this is switched on, `docs/first-leg.md` must change: it says falling in costs nothing and nobody is hurt.

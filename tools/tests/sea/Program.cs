@@ -3,8 +3,12 @@ static class Program
 {
     static int Main(string[] a)
     {
+        if (a.Length > 0 && a[^1] == "bigger") { Ahoy.AtSea.IslandShape.Bigger = true; a = a[..^1]; } // the first leg goes to the bigger island
         string what = a.Length > 0 ? a[0] : "all"; bool ok = true;
         if (what == "export") { IslandTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5u); return 0; }
+        if (what == "wild") { ok = WildTests.Check(a.Length > 1 ? int.Parse(a[1]) : 300); WildTests.Times(a.Length > 2 ? int.Parse(a[2]) : 40); Console.WriteLine(ok ? "ALL GOOD" : "PROBLEMS"); return ok ? 0 : 1; }
+        if (what == "greens") { WildTests.Greens(a.Length > 1 ? int.Parse(a[1]) : 12); return 0; }
+        if (what == "wildmap") { WildTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5000u); return 0; }
         if (what == "trace")
         {
             var (h, l) = VoyageTests.Haul(7, int.Parse(a[2])); Console.WriteLine("haul " + string.Join(" ", h)); string was = ""; float wt = 0;

@@ -18,7 +18,7 @@ namespace Ahoy.EditorTools
         static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit", "work" };
 
-        public override uint GetVersion() => 3;
+        public override uint GetVersion() => 4;
         public override int GetPostprocessOrder() => 100;   // after URP's own material setup
 
         bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);
@@ -109,12 +109,30 @@ namespace Ahoy.EditorTools
                 material.SetFloat("_Porous", 0.4f);
                 material.SetFloat("_Painted", 0f);
             }
+            else if (Sway(file) > 0f)
+            {
+                material.SetFloat("_Wind", Sway(file));
+                material.SetFloat("_Through", 0.75f);
+                material.SetFloat("_Rim", 0.3f);
+            }
             else if (kind.Contains("sail") || kind.Contains("cloth") || kind.Contains("flag") || kind.Contains("map") || kind.Contains("blanket"))
             {
                 material.SetFloat("_Cloth", 0.7f);
                 material.SetFloat("_Through", 0.6f);
                 material.SetFloat("_Cull", 0f);
             }
+        }
+
+        /// How far the island's plants move in the wind.
+        static float Sway(string file)
+        {
+            file = file.ToLowerInvariant();
+            if (file.StartsWith("isle_palm")) return 0.3f;
+            if (file.StartsWith("isle_grass") || file.StartsWith("isle_tallgrass") || file.StartsWith("isle_reed")) return 1f;
+            if (file == "isle_bush" || file == "isle_fruit_bush" || file.StartsWith("isle_fern") || file.StartsWith("isle_vine") || file.StartsWith("isle_flower") || file.StartsWith("isle_bigleaf")) return 0.5f;
+            if (file.StartsWith("isle_jungle_tree")) return 0.2f;
+            if (file.StartsWith("isle_old_tree")) return 0.1f;
+            return 0f;
         }
 
         // Ship pieces carry a tint per plank (RGB, linear, stored at half strength) and soft shade between parts (A) in their vertex colours.

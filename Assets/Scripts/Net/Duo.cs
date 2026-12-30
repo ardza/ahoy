@@ -97,6 +97,8 @@ namespace Ahoy.Net
         public static void Ask(in LegAsk a) { if (On) S.Ask(a); }
         /// Host: the next thing the friend has asked for once. Call until it's false.
         public static bool FriendDeed(out LegAsk a) { a = default; return Host && S.FriendDeed(out a); }
+        /// Host: the friend has this thing in their hands or a pocket.
+        internal static bool FriendHolds(int number) { if (!Host || number < 0 || number >= S.World.Things.Length) return false; var t = S.World.Things[number]; return t.Place == Place.Held && t.Who == 1; }
         /// Host: what the friend is doing now. Nothing if there is no friend.
         public static LegAsk FriendRow => Host && FriendAtSea ? S.FriendRow : default;
         /// Host, ashore. Lies here now, whether it had sunk, was carried off or rode the raft.
@@ -117,8 +119,8 @@ namespace Ahoy.Net
 
         // ------------------------------------------------------------------ things
 
-        /// Could it be picked up, as far as the friend is concerned?
-        public static bool Free(ItemObject i) => !On || Rig.Free(i);
+        /// Could it be picked up, as far as the friend and the raft are concerned? What is aboard stays there until they are at sea.
+        public static bool Free(ItemObject i) => On ? Rig.Free(i) : !i.Aboard || Run.State == RunState.Sea;
         /// Picking it up. False: the friend was first.
         public static bool Claim(ItemObject i) => !On || Rig.Claim(i);
         public static bool Untie(ItemObject i) => !On || i.Number < 0 || S.Untie(i.Number);

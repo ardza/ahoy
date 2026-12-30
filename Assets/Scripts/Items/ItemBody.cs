@@ -42,9 +42,13 @@ namespace Ahoy
         void Update()
         {
             if (_glow == null) return;
-            bool lit = !Afloat;
+            bool lit = !Afloat && _item.Lit;
             if (_glow.enabled != lit) _glow.enabled = lit;
-            if (lit) _glow.intensity = 4f + 0.5f * Mathf.Sin(Time.time * 11f) * Mathf.Sin(Time.time * 7.3f);
+            if (!lit) return;
+            // To see by, once it can be carried about out there: further, and from higher up, so that the light falls round the feet and not only on them.
+            bool far = Using.Here; float strong = far ? 10f : 4f; _glow.range = far ? 13f : 6f;
+            _glow.transform.position = transform.TransformPoint(new Vector3(0f, _item.Def.Bounds.y * 0.5f, 0f)) + Vector3.up * (far && _item.Held ? 0.55f : 0f);
+            _glow.intensity = strong * (1f + 0.125f * Mathf.Sin(Time.time * 11f) * Mathf.Sin(Time.time * 7.3f));
         }
 
         void FixedUpdate()

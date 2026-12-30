@@ -141,7 +141,7 @@ def skip(s, g):
     bar(s, 'pill', x, cy - L.PromptHeight / 2, w, L.PromptHeight, a=.9); glyph(s, g, x + L.PromptPad, cy, L.PromptGlyph); text(s, 'Skip', x + L.PromptPad + gw + L.PromptGap, cy, 'b', L.SkipText, shadow=False)
 
 
-def named(s, t): text(s, t, L.Edge + L.HandSlot * 2 + L.HandGap + 20, H - L.Edge - L.HandSlot / 2, 'd', L.NameText)
+def named(s, t): text(s, t, L.NameX, H - L.NameY, 'd', L.NameText)
 
 
 SAY = [('biscuit', 'Thirty! Raft! Raft!', (255, 122, 112)), ('pip', 'Captain! Now!', (255, 154, 99))]

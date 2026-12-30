@@ -481,6 +481,62 @@ ICONS = dict(water=water, hardtack=hardtack, limes=limes, hammer=hammer, lantern
              spyglass=spyglass, pot=pot, saw=saw, harpoon=harpoon, cutlass=cutlass, docbag=docbag, concertina=concertina, candlestick=candlestick, hats=hats, spoon=spoon, blanket=blanket, rum=rum, tar=tar, barrel=empty_barrel)
 
 
+# ---------- what comes aboard from the sea and the shore (drawn for the look at the raft's cargo; not in the atlas yet)
+def driftwood():
+    s = Sheet(); p = lambda q: turn(q, -24, 50, 52)
+    s.add(p(smooth([(60, 46), (70, 30), (80, 21), (85, 24), (78, 36), (72, 52)])), '#a8947a', bevel=4, grain=60, gloss=.06)
+    body = s.add(p(smooth([(3, 52), (10, 42), (30, 41), (52, 43), (74, 40), (96, 47), (98, 54), (90, 62), (66, 62), (40, 66), (14, 64)])), '#b9a68a', bevel=9, grain=4, gloss=.06)
+    s.add(stroke=[p([(14, 50), (34, 48), (56, 51)]), p([(24, 58), (50, 57), (70, 54), (86, 55)])], width=1.5, color='#6f5d48', bevel=.6, cast=0, edge=0, clip=body)
+    s.add(p(ell(9, 53, 5, 9)), '#8b765b', bevel=2, gloss=.05); s.add(p(ell(9, 53, 2.4, 4.6)), '#6a563f', bevel=1, cast=0, inset=True); s.add(p(ell(46, 52, 4.4, 3)), '#7d6850', bevel=1, cast=0, inset=True)
+    return s
+
+
+def plank():
+    s = Sheet()
+    for a, dy, c in ((-31, 9, '#a8743f'), (-22, -6, '#c08a50')):
+        p = lambda q: turn((np.asarray(q, float) - 50) * .9 + (50, 50 + dy), a, 50, 50)
+        s.add(p([(0, 41), (97, 40), (101, 46), (97, 50), (102, 57), (98, 61), (1, 60), (-3, 54), (1, 49)]), c, bevel=3, grain=3, gloss=.16)
+        s.add(stroke=[p([(8, 47), (40, 46), (70, 48)]), p([(30, 55), (64, 54), (90, 55)])], width=1.1, color='#6f4522', bevel=.4, cast=0, edge=0)
+        for x in (8, 91): s.add(p(ell(x, 50.5, 2, 2)), '#4a4d52', bevel=1.2, gloss=.6, cast=.2)
+    return s
+
+
+def crate():
+    s = Sheet(); s.add([(12, 30), (88, 30), (88, 90), (12, 90)], '#8d5c30', bevel=2)
+    for y in (31, 50.5, 70): s.add(rrect(13, y, 74, 18.6, 1.5), '#b27a43', bevel=2.4, grain=0, gloss=.14)
+    s.add([(20, 82), (76, 34), (84, 40), (28, 88)], '#c08a50', bevel=2.6, grain=140, gloss=.16)
+    for x in (9, 80): s.add(rrect(x, 27, 12, 66, 2), '#cb9558', bevel=3, grain=90, gloss=.16)
+    s.add(rrect(7, 21, 86, 13, 2.5), '#d3a065', bevel=3.4, grain=0, gloss=.2)
+    for x in (15, 86):
+        for y in (27.5, 86): s.add(ell(x, y, 1.9, 1.9), '#4a4d52', bevel=1.2, gloss=.6, cast=.2)
+    return s
+
+
+def shovel():
+    s = Sheet(); p = lambda q: turn((np.asarray(q, float) - 50) * .9 + 50, 40, 50, 50)
+    s.add(p(rrect(46.4, 0, 7.2, 62, 3)), '#b9803f', bevel=3.4, grain=130, gloss=.3)
+    s.add(p(rrect(36, -9, 28, 9, 4)), '#8a4f28', bevel=4, gloss=.3, grain=40)
+    s.add(p(smooth([(35, 58, 1), (65, 58, 1), (67, 80), (61, 97), (50, 108, 1), (39, 97), (33, 80)])), '#8b939b', bevel=5, gloss=.7, metal=True)
+    s.add(p(rrect(45, 50, 10, 24, 3.5)), '#666d75', bevel=3, gloss=.6, metal=True)
+    for y in (55, 66): s.add(p(ell(50, y, 1.6, 1.6)), '#c9ced3', bevel=1, cast=.2)
+    return s
+
+
+ABOARD = dict(shovel=shovel, driftwood=driftwood, plank=plank, crate=crate)
+LATER = dict(shovel=shovel, driftwood=driftwood)
+KINDS = dict(tools='hammer', weapons='cutlass', keepsakes='portrait', food='hardtack', building='driftwood')
+
+
+def sign(n, w=160):
+    """A kind's own sign: the shape of one of its things in plain cream, so it isn't taken for the thing itself."""
+    from PIL import Image
+    from scipy import ndimage as ndi
+    a = np.asarray({**ICONS, **ABOARD}[n]().outline(2.0).image(), float); lum = a[..., :3].mean(-1) / 255; solid = ndi.gaussian_filter(a[..., 3] / 255 * (lum > .16), .8)
+    v = np.clip((lum - .12) / .5, 0, 1) * .42 + .58; o = np.dstack([np.array((255, 233, 189))[None, None] * v[..., None], np.clip(solid, 0, 1) * 255]); im = Image.fromarray(o.clip(0, 255).astype('uint8'), 'RGBA')
+    p = np.asarray(im, np.float32); q = [np.asarray(Image.fromarray(c).resize((w, w), Image.LANCZOS)) for c in (*(p[..., i] * p[..., 3] / 255 for i in range(3)), p[..., 3])]; al = np.clip(q[3], 0, 255)
+    return Image.fromarray(np.dstack([*(np.clip(c * 255 / np.maximum(al, 1), 0, 255) for c in q[:3]), al]).astype('uint8'), 'RGBA')
+
+
 # ---------- the emotes: the captain's own hands, boots and hat
 COAT = '#e6a226'; CUFF = '#f7eedb'; NAVY = '#2c4f86'
 
@@ -554,7 +610,7 @@ EMOTES = dict(wave=emote_wave, jig=emote_jig, clap=emote_clap, smooth=emote_smoo
 
 if __name__ == '__main__':
     import sys
-    ALL = {**ICONS, **CREW, **EMOTES}; names = sys.argv[2:] or list(ALL); ims = []
+    ALL = {**ICONS, **ABOARD, **CREW, **EMOTES}; names = sys.argv[2:] or list(ALL); ims = []
     for n in names: ims.append(ALL[n]().outline(2.0).image()); print(n)
     W = 6; o = Image.new('RGB', (W * 256, 256 * ((len(ims) + W - 1) // W)), (70, 104, 118))
     for i, im in enumerate(ims): o.paste(im, (i % W * 256, i // W * 256), im)

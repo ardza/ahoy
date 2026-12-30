@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Ahoy;
 using UnityEngine;
 
@@ -101,9 +102,39 @@ static class PlayerLogicTests
 
     static int Main()
     {
-        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat(); Emoting(); Wheel();
+        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat(); Emoting(); Wheel(); Uses();
         Console.WriteLine($"{_run - _failed} of {_run} checks passed");
         return _failed == 0 ? 0 : 1;
+    }
+
+    static void Uses()
+    {
+        // In the hand: whatever there is room for. Out of a pocket: only what is plainly wanted.
+        foreach (var (id, kind, food) in new[] { ("hardtack", UseKind.Eat, true), ("limes", UseKind.Eat, true), ("water", UseKind.Drink, false), ("rum", UseKind.Drink, false) })
+            foreach (bool hand in new[] { true, false }) for (int left = 0; left < 3; left++) for (float need = 0f; need <= 1f; need += 0.01f)
+            {
+                var got = UseRules.Of(id, hand, left, true, food ? need : 0f, food ? 0f : need); bool may = left > 0 && need < (hand ? 0.98f : 0.42f);
+                Check(got == (may ? kind : UseKind.None), $"{id}, in the hand {hand}, {left} left, need {need:0.00}: {got}");
+            }
+        Check(UseRules.Of("lantern", true, 0, true, 1, 1) == UseKind.PutOut && UseRules.Of("lantern", true, 0, false, 1, 1) == UseKind.Light, "the lantern goes out and on");
+        Check(UseRules.Of("lantern", false, 0, true, 0, 0) == UseKind.None, "a lantern that isn't in the hand is let be");
+        foreach (var id in new[] { "hats", "keg", "saw", "hammer", "spyglass", "nothing at all" }) Check(UseRules.Of(id, true, 5, true, 0, 0) == UseKind.None, id + " does nothing by a tap");
+        foreach (UseKind k in Enum.GetValues(typeof(UseKind))) Check((UseRules.Words(k) == "") == (k == UseKind.None), k + " says what it does");
+
+        foreach (float dt in new[] { 1 / 20f, 1 / 30f, 1 / 60f, 1 / 144f })
+        {
+            var p = new UsePress(); Check(p.Tick(true, true, false, dt) && !p.Tick(false, true, false, dt) && !p.Tick(false, false, false, dt), $"{1 / dt:0}/s: with no glass a press acts at once, and once");
+            int taps = 0; bool looked = false; for (int i = 0; i < 200; i++) { if (p.Tick(i == 0, i < 100, true, dt)) taps++; looked |= p.Looking; if ((i + 1) * dt < 0.19f) Check(!p.Looking, "not before it is held"); }
+            Check(looked && taps == 0 && !p.Looking, $"{1 / dt:0}/s: held it looks, does nothing else, and ends when let go");
+            taps = 0; for (int i = 0; i < 20; i++) if (p.Tick(i == 0, i < 2, true, dt)) taps++; Check(taps == 1 && !p.Looking, $"{1 / dt:0}/s: a tap is a tap, {taps}");
+            for (int i = 0; i < 100; i++) p.Tick(i == 0, true, i < 60, dt); Check(!p.Looking, "the glass gone, it is down");
+            for (int i = 0; i < 60; i++) p.Tick(i == 0, true, true, dt); p.Cancel(); for (int i = 0; i < 60; i++) Check(!p.Tick(false, true, true, dt) && !p.Looking, "lowered, it stays down until the next press");
+
+            var c = new CargoPress(); var seen = new List<CargoPress.Out>(); for (int i = 0; i < 60; i++) seen.Add(c.Tick(i == 0, true, true, dt));
+            Check(seen.Count(o => o == CargoPress.Out.Paddle) == 1 && !seen.Contains(CargoPress.Out.Take), $"{1 / dt:0}/s: held over cargo it is the paddle, once"); Check(c.Tick(false, false, true, dt) == CargoPress.Out.Nothing, "and letting go takes nothing");
+            seen.Clear(); for (int i = 0; i < 20; i++) seen.Add(c.Tick(i == 0, i < 2, true, dt)); Check(seen.Count(o => o == CargoPress.Out.Take) == 1 && !seen.Contains(CargoPress.Out.Paddle), $"{1 / dt:0}/s: a tap takes it, once");
+            for (int i = 0; i < 30; i++) Check(c.Tick(i == 0, true, false, dt) == CargoPress.Out.Nothing, "no cargo there: not its business");
+        }
     }
 
     static void Carry()

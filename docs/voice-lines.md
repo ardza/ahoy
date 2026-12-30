@@ -1,6 +1,6 @@
 # Recording the voices
 
-There are 49 short lines, about half an hour's work. The game runs without them: each line shows as a subtitle until you record it, and starts playing as soon as its file is in place. Do a few, play, do a few more.
+There are 55 short lines, about half an hour's work. The game runs without them: each line shows as a subtitle until you record it, and starts playing as soon as its file is in place. Do a few, play, do a few more.
 
 **Change any wording that doesn't sound like something you would say.** These are a starting point. If a line comes out differently and it feels right, keep the take, and update the words in `docs/story.md` so the subtitle matches.
 
@@ -106,6 +106,12 @@ Gives instructions.
 | 43 | "It'll hold a minute. Go." | You let go of the pump and make for the raft. | `oda/oda_go_1.wav` |
 | 44 | "Good. I'm away." | You let go of the pump and make for the raft. | `oda/oda_go_2.wav` |
 | 45 | "Who tied this?" | You have just landed on the raft, safe, and are not making a fuss of it. | `oda/rescued_1.wav` |
+| 46 | "Go and look about. I'll see to her ropes." | The raft lies on the beach and she has just stepped off. | `oda/oda_ashore_1.wav` |
+| 47 | "I've this end. You lead." | The captain has picked up something too heavy for one, and she takes the other end. | `oda/oda_lift_1.wav` |
+| 48 | "Mind the stones." | The captain has picked up something too heavy for one, and she takes the other end. | `oda/oda_lift_2.wav` |
+| 49 | "Straight on. I'm with you." | The captain has picked up something too heavy for one, and she takes the other end. | `oda/oda_lift_3.wav` |
+| 50 | "Hold her there. I'm coming." | The captain wants to push off while she is still ashore. She is already running. | `oda/oda_back_1.wav` |
+| 51 | "Wait for me, Captain." | The captain wants to push off while she is still ashore. She is already running. | `oda/oda_back_2.wav` |
 
 ### Doc
 
@@ -113,7 +119,7 @@ Polite because he is frightened.
 
 | # | Say | When | File name |
 |---|---|---|---|
-| 46 | "Captain. One moment, I'm nearly packed." | The captain has found you packing your instruments. | `doc/doc_found_1.wav` |
-| 47 | "My bag's below, by the beds. If you're passing." | The captain has found you packing your instruments. | `doc/doc_found_2.wav` |
-| 48 | "Yes. Yes, all right. I'm going." | A hand on your shoulder: time to leave. | `doc/doc_go_1.wav` |
-| 49 | "Is anybody hurt? Let me see." | You have just landed on the raft, safe, and are not making a fuss of it. | `doc/rescued_1.wav` |
+| 52 | "Captain. One moment, I'm nearly packed." | The captain has found you packing your instruments. | `doc/doc_found_1.wav` |
+| 53 | "My bag's below, by the beds. If you're passing." | The captain has found you packing your instruments. | `doc/doc_found_2.wav` |
+| 54 | "Yes. Yes, all right. I'm going." | A hand on your shoulder: time to leave. | `doc/doc_go_1.wav` |
+| 55 | "Is anybody hurt? Let me see." | You have just landed on the raft, safe, and are not making a fuss of it. | `doc/rescued_1.wav` |

@@ -39,7 +39,7 @@ namespace Ahoy.UI
         public static readonly Color DeepSea = Hex("0c3a4a");
 
         static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
-        static Texture2D _atlas;
+        static Texture2D _atlas, _more;
         static Font _display, _body;
 
         public static Font Display => _display != null ? _display : _display = LoadFont("UI/Fonts/LilitaOne");
@@ -53,25 +53,29 @@ namespace Ahoy.UI
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Forget() { Cache.Clear(); _atlas = null; _display = _body = null; }
+        static void Forget() { Cache.Clear(); _atlas = _more = null; _display = _body = null; }
 
         /// Atlas sprites are drawn at twice design size, hence 200 pixels per unit against the canvas's 100.
         public static Sprite Sprite(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
             if (Cache.TryGetValue(name, out var s) && s != null) return s;
-            if (_atlas == null) _atlas = Resources.Load<Texture2D>("UI/atlas");
-            if (_atlas == null || !UiAtlas.Rects.TryGetValue(name, out var r)) return null;
+            // Two sheets: the first is full.
+            Texture2D sheet; int wide, high;
+            if (UiAtlas.Rects.TryGetValue(name, out var r)) { if (_atlas == null) _atlas = Resources.Load<Texture2D>("UI/atlas"); sheet = _atlas; wide = UiAtlas.Width; high = UiAtlas.Height; }
+            else if (UiAtlasMore.Rects.TryGetValue(name, out r)) { if (_more == null) _more = Resources.Load<Texture2D>("UI/atlas2"); sheet = _more; wide = UiAtlasMore.Width; high = UiAtlasMore.Height; }
+            else return null;
+            if (sheet == null) return null;
             // Import settings could have resized the texture, so scale from the size it was drawn at.
-            float kx = (float)_atlas.width / UiAtlas.Width, ky = (float)_atlas.height / UiAtlas.Height;
-            var rect = new Rect(r[0] * kx, _atlas.height - (r[1] + r[3]) * ky, r[2] * kx, r[3] * ky);
-            s = UnityEngine.Sprite.Create(_atlas, rect, new Vector2(0.5f, 0.5f), 200f * kx, 0, SpriteMeshType.FullRect, new Vector4(r[4] * kx, r[5] * ky, r[6] * kx, r[7] * ky));
+            float kx = (float)sheet.width / wide, ky = (float)sheet.height / high;
+            var rect = new Rect(r[0] * kx, sheet.height - (r[1] + r[3]) * ky, r[2] * kx, r[3] * ky);
+            s = UnityEngine.Sprite.Create(sheet, rect, new Vector2(0.5f, 0.5f), 200f * kx, 0, SpriteMeshType.FullRect, new Vector4(r[4] * kx, r[5] * ky, r[6] * kx, r[7] * ky));
             s.name = name;
             Cache[name] = s;
             return s;
         }
 
-        public static bool HasSprite(string name) => UiAtlas.Rects.ContainsKey(name);
+        public static bool HasSprite(string name) => UiAtlas.Rects.ContainsKey(name) || UiAtlasMore.Rects.ContainsKey(name);
 
         public static Color Hex(string h) { ColorUtility.TryParseHtmlString("#" + h, out var c); return c; }
         public static Color A(Color c, float a) { c.a = a; return c; }
@@ -236,6 +240,7 @@ namespace Ahoy.UI
                 case "R": case "RS": return "pad_rs";
                 case "Mouse": return "mouse";
                 case "Up": return "pad_up";
+                case "Down": return "pad_down";
                 case "Options": case "Menu": return "pad_options";
                 case "Left click": return "mouse_l";
                 case "Right click": return "mouse_r";

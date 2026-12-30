@@ -86,6 +86,7 @@ namespace Ahoy.UI
             Place(ShipMotion.WorldToShipPoint(eye), ShipMotion.WorldToShipPoint(look), 50f);
         }
 
+        float _raise;
         /// Swings to and fro on the seaward side of the raft, so the wreck is always behind it and never in the way.
         void Haul(float dt)
         {
@@ -95,7 +96,8 @@ namespace Ahoy.UI
             float a = (-90f + 58f * Mathf.Sin(_time * 0.21f - 0.7f)) * Mathf.Deg2Rad;
             var flat = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
             float far = Mathf.Lerp(12f, 7.4f, Ease.InOut(_time / 2.4f)) - 0.9f * Closeness;
-            Place(_centre + flat * far + _up * (2.7f + 1.6f * (1f - Ease.InOut(_time / 2.4f))), _centre - _up * 0.35f, 42f);
+            _raise = _fresh ? 0f : Mathf.MoveTowards(_raise, CrewDance.On ? 1f : 0f, dt * 0.7f); // room above the heads of whoever dances
+            Place(_centre + flat * far + _up * (2.7f + 1.6f * (1f - Ease.InOut(_time / 2.4f))), _centre + _up * (DanceRules.Raise * Ease.InOut(_raise) - 0.35f), 42f);
         }
 
         /// Nobody at the helm: high and still, drawing back while the raft gets smaller and the ship goes down behind it.

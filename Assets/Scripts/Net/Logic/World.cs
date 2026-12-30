@@ -155,7 +155,7 @@ namespace Ahoy.Net
                     t.Set(Place.Loose, Thing.Nobody); t.Vel = Vector3.zero;
                     break;
                 case OpKind.Claim:
-                    if (!playing || t.Place != Place.Loose || Carrying(who) >= Hands) return false;
+                    if (!playing || !Takeable(t) || Carrying(who) >= Hands) return false;
                     t.Set(Place.Held, who);
                     break;
                 case OpKind.Throw:
@@ -172,7 +172,7 @@ namespace Ahoy.Net
                     break;
                 case OpKind.Stow:
                     if (!held && !flying) return false;
-                    Stow(ref t);
+                    Stow(op.Index, ref changed);
                     break;
                 case OpKind.Sink:
                     if (!flying) return false;
@@ -185,7 +185,26 @@ namespace Ahoy.Net
         }
 
         static void Put(ref Thing t, in Op op) { t.Pos = op.Pos; t.Vel = op.Vel; t.Rot = op.Rot; }
-        void Stow(ref Thing t) { t.Set(Place.Aboard, Thing.Nobody); t.Order = NextOrder++; }
+        /// There for whoever is first. What the raft carries can be taken off it again, but only once the ship is behind them.
+        public bool Takeable(in Thing t) => t.Place == Place.Loose || t.Place == Place.Aboard && Stage == Stage.Sea;
+
+        void Stow(int i, ref ulong changed)
+        {
+            if (NextOrder == byte.MaxValue) CountAgain(ref changed);
+            Things[i].Set(Place.Aboard, Thing.Nobody); Things[i].Order = NextOrder++; changed |= 1UL << i;
+        }
+
+        /// On and off the raft all day, the numbers would run out: count what is aboard from nought again, in the same order.
+        void CountAgain(ref ulong changed)
+        {
+            for (NextOrder = 0; ; NextOrder++)
+            {
+                int next = -1; // no two have the same number, so whatever is still to come has at least this one
+                for (int i = 0; i < Things.Length; i++) if (Things[i].Place == Place.Aboard && Things[i].Order >= NextOrder && (next < 0 || Things[i].Order < Things[next].Order)) next = i;
+                if (next < 0) return;
+                if (Things[next].Order != NextOrder) { Things[next].Order = NextOrder; changed |= 1UL << next; }
+            }
+        }
 
         bool Finish(byte who, in Op op, ref ulong changed)
         {
@@ -195,7 +214,7 @@ namespace Ahoy.Net
             {
                 ref var t = ref Things[i];
                 if (t.Place != Place.Held || t.Who != who) continue;
-                if (Made(op.Fate)) Stow(ref t); else { t.Set(Place.Loose, Thing.Nobody); t.Pos = op.Pos; t.Vel = Vector3.zero; t.Rot = op.Rot; }
+                if (Made(op.Fate)) Stow(i, ref changed); else { t.Set(Place.Loose, Thing.Nobody); t.Pos = op.Pos; t.Vel = Vector3.zero; t.Rot = op.Rot; }
                 changed |= 1UL << i;
             }
             return true;
@@ -213,7 +232,7 @@ namespace Ahoy.Net
 
         // Only the host's PC may do these.
 
-        internal bool HostStow(int i) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; Stow(ref t); return true; }
+        internal bool HostStow(int i, ref ulong changed) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; Stow(i, ref changed); return true; }
         /// Lies here now, wherever it was, unless somebody has hold of it.
         internal bool HostWash(int i, Vector3 at, Quaternion rot) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place == Place.Held || t.Place == Place.Flying) return false; t.Set(Place.Loose, Thing.Nobody); t.Pos = at; t.Vel = Vector3.zero; t.Rot = Pack.Sound(rot); return true; }
         /// Off the raft and out of everyone's reach until it is washed up again.

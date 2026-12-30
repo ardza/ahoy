@@ -22,3 +22,23 @@ Asked for by the owner: small huts you build yourselves, with Oda helping.
 3. Days and nights ashore: hunger, thirst and cold that matter.
 4. A raft that can be damaged, mended and built anew.
 5. The boulder that wrecks it, on a later island.
+
+## Raw or cooked (agreed)
+
+One rule for shellfish and fish alike: raw works at once and fills you a little; cooked over a fire fills you a lot more. Mussels and crabs are the exception: they need the fire.
+
+- **Shellfish depend on the kind:**
+  - **Oysters**, on the rocks: good raw. Shut tight, so they need a blade (the cutlass) or a stone. The best bite to be had without a fire.
+  - **Mussels**, in clumps in the tide pools: pulled off by hand, plenty of them, but only for the fire, where they open by themselves.
+  - **Crabs**, on the sand: they run and pinch, so they have to be caught. Cooked only, and the biggest meal of the three.
+- **Fire:** shellfish go straight onto the stones by the fire and open when they're done. With the cooking pot, several things together make a stew, which feeds everyone and lasts longest.
+- Left on the fire too long, it burns and is worth no more than raw.
+- **Fruit** and coconuts are for eating as they are.
+
+## The old hut at the cove (asked for by the owner)
+
+Where the map had the upper shelter spot. Somebody lived here once: a small hut of driftwood and ship's planks, one wall down, half the roof fallen in, plants growing through the floor. It can't be seen from the landing beach.
+
+- **Something inside, not the same every game:** two or three modest things, never food: a bottle of rum now and then, an old rope, rusty hooks and line, a worn tool, a candle end, a scrap of sailcloth, a tin cup. They lie under a fallen beam, in a sea chest, on a shelf, below a loose floorboard (the shovel or two hands).
+- **Who lived here is shown, never told:** marks scratched in a post, a second cup, a bed for one. No notes to read.
+- **It can be mended** into the first shelter, with fewer materials than a new one. The jungle spot stays for those who'd sooner build their own.

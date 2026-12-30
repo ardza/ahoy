@@ -151,7 +151,12 @@ namespace Ahoy.Net
         /// Crew who arrived, were lost, or are to be fetched again.
         public void SetMate(int i, MatePhase phase) { if (HostOnly && i >= 0 && i < _truth.Mates.Length && _truth.Mates[i].Phase != phase) { _truth.Mates[i].Phase = phase; _headDirty = true; } }
         /// The raft caught a loose thing, or its crew hooked one out of the water.
-        public bool Catch(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostStow(i));
+        public bool Catch(int i)
+        {
+            ulong changed = 0;
+            if (!HostOnly || i < 0 || i >= _truth.Things.Length || !_truth.HostStow(i, ref changed)) return false;
+            _dirty |= changed; NoteTurns(changed); return true;
+        }
         /// The sea has it.
         public bool LoseToSea(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostSink(i));
         /// At sea: it lies here now. / A crab has it off the raft. / It hangs on the end of a rope. / It went on the fire.
