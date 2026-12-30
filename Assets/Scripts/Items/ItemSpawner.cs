@@ -52,8 +52,9 @@ namespace Ahoy
             var all = Net.Duo.World.Things;
             for (int n = 0; n < all.Length; n++)
             {
-                if (all[n].Place == Net.Place.Sunk) continue;
-                var i = Make(ItemCatalog.All[n], all[n].Pos, all[n].Rot);
+                // Coming aboard at sea: only what is on the raft. The rest lies ashore, and DuoRig sees to it.
+                if (all[n].Place == Net.Place.Sunk || Net.Duo.World.Stage == Net.Stage.Sea && all[n].Place != Net.Place.Aboard) continue;
+                var i = Make(ItemCatalog.Numbered(n), all[n].Pos, all[n].Rot); i.Number = n;
                 _live.Add(i);
                 if (all[n].Place == Net.Place.Lashed) Lashing.Tie(i, transform);
             }

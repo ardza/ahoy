@@ -68,7 +68,7 @@ namespace Ahoy
             _pivot.SetParent(transform, false);
             _body = CaptainModel.TryLoad(_pivot);
             if (_body == null) _body = new CaptainStandIn(_pivot);
-            _paddle = new PaddlePose(_pivot);
+            _paddle = new PaddlePose(_pivot, _body);
             _hands.Attach(_body); // before the first animation, while the bones are at rest
             _renderers = _body.Root.GetComponentsInChildren<Renderer>(true);
 
@@ -104,7 +104,7 @@ namespace Ahoy
 
         void BackToStart()
         {
-            Aiming = Paddling = false; ForgetLift(); _aim.Hide(); _reach.Clear();
+            Aiming = Paddling = false; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
             Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
@@ -148,6 +148,7 @@ namespace Ahoy
         public void Stumble(Vector3 impulse, float seconds)
         {
             if (Run.State == RunState.Haul || Run.State == RunState.Drowned) return;
+            EndEmote();
             bool lost = _motor.Stumble(impulse, seconds);
             if (!lost)
             {
@@ -176,6 +177,7 @@ namespace Ahoy
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            if (Run.Paused) _emotePress.Cancel();
             if (Run.Paused || dt <= 0f) return;
             _stateTime += dt;
             if (_rescan) { _rescan = false; _reach.Rescan(); }
@@ -192,6 +194,7 @@ namespace Ahoy
             var stick = steer ? Controls.Move : Vector2.zero;
             var wish = Rig.Heading * new Vector3(stick.x, 0f, stick.y);
             var ahead = Rig.Heading * Vector3.forward;
+            TickEmote(press, Aiming || _throwIn >= 0f || _holding != null, stick, dt);
             bool armful = TickLift(press, steer, dt, ref wish);
             if (!TickPaddle(press && !busy && !armful, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy, steer, dt, ref wish);
             if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
@@ -240,7 +243,7 @@ namespace Ahoy
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.05f);
             if (dt > 0f) RideAlong(dt);
             if (dt > 0f) Lean(dt);
-            if (dt > 0f) _paddle.Tick(_showing, AtSea.LegSea.Current != null && AtSea.LegSea.Current.State.Oar, dt);
+            if (dt > 0f) _paddle.Tick(_showing, AtSea.LegSea.Current != null && AtSea.LegSea.Current.State.Oar && !Digging, dt);
             _hands.Follow(dt);
             var raft = Links.Raft?.Transform;
             if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
@@ -261,6 +264,13 @@ namespace Ahoy
             if (f is Object o && o == null) f = null;
 
             if (f == null || !press) { StopHolding(); return; }
+            if (f is AtSea.LegThing going && going.Goes)
+            {
+                if (!Controls.GrabHeld || _holdSpent) { StopHolding(); return; }
+                if (!f.CanUse(this)) { _holdSpent = true; StopHolding(); _reach.Clear(); return; }
+                _holding = f; wish = Vector3.zero; HoldProgress = going.Work(); Controls.Rumble(0.12f, 0.04f, 0.06f);
+                return;
+            }
             if (f.HoldSeconds <= 0f)
             {
                 StopHolding();
@@ -282,6 +292,11 @@ namespace Ahoy
             Controls.Rumble(0.4f, 0.6f, 0.15f);
             _reach.Clear();
         }
+
+        /// Down on their knees at it, with their hands.
+        /// One pull at the sand, in seconds.
+        internal const float DigStroke = 0.95f;
+        bool Digging => _holding is AtSea.LegThing t && t.Goes;
 
         void StopHolding() { _holding = null; _hold = 0f; HoldProgress = 0f; }
 
@@ -410,9 +425,10 @@ namespace Ahoy
             if (act != _act) { _act = act; _actTime = 0f; } else _actTime += dt;
             _showing = new CaptainPose
             {
-                Act = act, Speed = pace, ActTime = act == BodyAct.Paddle ? AtSea.LegSea.Current.Stroke : act == BodyAct.Stumble ? _motor.StumbleTime : _actTime, ActLength = act == BodyAct.Paddle ? (_side > 0 ? 1f : 0f) : _motor.StumbleLength,
+                Act = act, Speed = pace, ActTime = act == BodyAct.Paddle ? Digging ? Mathf.Repeat(_actTime / DigStroke, 1f) : AtSea.LegSea.Current.Stroke : act == BodyAct.Stumble ? _motor.StumbleTime : _actTime, ActLength = act == BodyAct.Paddle ? (_side > 0 ? 1f : 0f) : _motor.StumbleLength,
                 TwoHanded = _hands.TwoHanded || Carrying, Lifting = Carrying, Aiming = Aiming || _throwIn >= 0f, Stride = _stride,
             };
+            if (act == BodyAct.Emote) { _showing.Emote = Emote.Now; _showing.ActTime = Emotes.ClipTime(Emote.Now, Emote.Time); }
             _body.Tick(_showing, dt);
         }
         CaptainPose _showing;
@@ -421,7 +437,7 @@ namespace Ahoy
         internal void Tell(ref Net.CaptainState s)
         {
             s.Pos = transform.position; s.Vel = _motor.Velocity; s.Yaw = transform.eulerAngles.y; s.LookYaw = Rig.Yaw; s.LookPitch = Rig.Pitch;
-            s.Act = (byte)_showing.Act; s.ActTime = _showing.ActTime; s.ActLength = _showing.ActLength; s.Speed = _showing.Speed; s.Stride = _showing.Stride;
+            s.Act = _showing.Act == BodyAct.Emote ? EmoteTable.ToAct(_showing.Emote, Emote.Turn) : (byte)_showing.Act; s.ActTime = _showing.ActTime; s.ActLength = _showing.ActLength; s.Speed = _showing.Speed; s.Stride = _showing.Stride;
             s.Aiming = _showing.Aiming; s.OnRaft = _motor.OnRaft; s.InWater = _motor.Swimming;
             s.Hidden = Run.State == RunState.Drowned && _stateTime > 4f; // gone down out of sight
             _hands.Tell(ref s);
@@ -441,13 +457,13 @@ namespace Ahoy
             if (_motor.Lifted) return BodyAct.Ride;
             if (_motor.Stumbling) return BodyAct.Stumble;
             if (Pulling) return BodyAct.Pull;
-            if (Paddling && AtSea.LegSea.Current != null) return BodyAct.Paddle;
+            if ((Kneeling || Digging) && AtSea.LegSea.Current != null) return BodyAct.Paddle;
             if (_motor.Swimming) return BodyAct.Swim;
             if (_motor.OnNet || _motor.Hauling) return BodyAct.Climb;
             if (_motor.Sliding) return BodyAct.Slide;
             if (!_motor.Grounded && _motor.AirTime > 0.1f) return BodyAct.Fall;
             if (_motor.AtRail || _motor.Ducking && speed < 1.2f) return BodyAct.Brace;
-            return BodyAct.Move;
+            return Emote.Now != null ? BodyAct.Emote : BodyAct.Move;
         }
 
         /// Stands the body up against the tilt, leans into turns, and squashes and stretches on jumps and landings.

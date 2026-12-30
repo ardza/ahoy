@@ -117,7 +117,7 @@ namespace UnityEngine
         public float width => xMax - xMin; public float height => yMax - yMin; public Vector2 center => new Vector2((xMin + xMax) / 2, (yMin + yMax) / 2); public Vector2 size => new Vector2(width, height); public Vector2 min => new Vector2(xMin, yMin); public Vector2 max => new Vector2(xMax, yMax);
         public bool Contains(Vector2 p) => p.x >= xMin && p.x < xMax && p.y >= yMin && p.y < yMax; public static Rect MinMaxRect(float a, float b, float c, float d) => new Rect { xMin = a, yMin = b, xMax = c, yMax = d };
     }
-    public struct Bounds { public Vector3 center, size; public Bounds(Vector3 c, Vector3 s) { center = c; size = s; } }
+    public struct Bounds { public Vector3 center, size; public Bounds(Vector3 c, Vector3 s) { center = c; size = s; } public Vector3 ClosestPoint(Vector3 p) => new Vector3(Mathf.Clamp(p.x, center.x - size.x * 0.5f, center.x + size.x * 0.5f), Mathf.Clamp(p.y, center.y - size.y * 0.5f, center.y + size.y * 0.5f), Mathf.Clamp(p.z, center.z - size.z * 0.5f, center.z + size.z * 0.5f)); }
     public struct Color
     {
         public float r, g, b, a; public Color(float r, float g, float b, float a = 1) { this.r = r; this.g = g; this.b = b; this.a = a; } public static Color white => new Color(1, 1, 1); public static Color black => new Color(0, 0, 0);

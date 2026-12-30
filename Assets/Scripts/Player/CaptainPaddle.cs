@@ -9,12 +9,14 @@ namespace Ahoy
 
         /// Kneeling at the edge and at it.
         public bool Paddling { get; private set; }
-        PaddlePose _paddle; int _side; Vector3 _kneel;
+        /// Down at the edge: a shuffle to get there is done on their feet.
+        bool Kneeling => Paddling && _down;
+        PaddlePose _paddle; int _side; Vector3 _kneel; bool _down; float _shuffle;
 
         /// Up onto the raft from beside it.
         internal void ClimbAboard() => _motor.ClimbAboard();
 
-        /// True while Grab belongs to the paddle. The stick then says where she goes, and the captain stays put.
+        /// True while Grab belongs to the paddle. She goes where they look, or where the stick says, and the captain stays put.
         bool TickPaddle(bool press, bool steer, Vector2 stick, float dt, ref Vector3 wish, out Vector3 outward)
         {
             outward = Vector3.zero; var sea = AtSea.LegSea.Current; var raft = Links.Raft?.Transform;
@@ -23,24 +25,21 @@ namespace Ahoy
             // Only a fresh press begins it: whoever is still holding the button after taking something isn't asking to paddle.
             if (!Paddling && press && Controls.GrabDown && _reach.Focus == null && AtEdge())
             {
-                Paddling = true; _body.Grab();
+                Paddling = true; _down = false; _shuffle = 0f;
                 if (_hands.Active != null) _hands.DropAll(Vector3.zero, true, 0f); // it takes both hands: whatever is in them goes with the cargo
             }
             else if (Paddling && (!steer || !Controls.GrabHeld || _motor.Stumbling || Controls.JumpDown)) Paddling = false;
             if (!Paddling) { sea.Row(true, false, 0, 0f, 0f); return false; }
 
             _grabBuffer = 0f; StopHolding(); _reach.Clear();
-            float push = 0.85f, turn = _side < 0 ? 0.3f : -0.3f; // no stick: a plain stroke, which takes her a little away from this side
-            if (stick.sqrMagnitude > 0.04f)
-            {
-                var way = Rig.Heading * new Vector3(stick.x, 0f, stick.y);
-                AtSea.LegMotion.Aim(new Vector2(way.x, way.z), sea.State.Heading, out push, out turn);
-            }
-            sea.Row(true, true, _side, push, turn);
-
+            // Nothing but Grab: she goes where they look. A stick says it more exactly, and pulled back it backs her.
+            bool led = stick.sqrMagnitude > 0.04f; var way = Rig.Heading * (led ? new Vector3(stick.x, 0f, stick.y) : Vector3.forward);
+            AtSea.LegMotion.Aim(new Vector2(way.x, way.z), sea.State.Heading, out float push, out float turn, sea.State.Turning, !led || stick.y > -0.5f * stick.magnitude, _side);
             // A shuffle to the edge, then still.
             var to = _kneel - _motor.OnBoard; to.y = 0f; float far = to.magnitude;
-            wish = far < 0.05f ? Vector3.zero : raft.rotation * to / far * Mathf.Clamp(far * 1.6f, 0.08f, 0.5f);
+            if (far < 0.22f || (_shuffle += dt) > 1.5f) _down = true;
+            sea.Row(true, _down, _side, push, turn);
+            wish = far < 0.05f ? Vector3.zero : raft.rotation * to / far * Mathf.Clamp(far * 1.6f, 0.08f, _down ? 0.2f : 0.5f);
             outward = raft.rotation * _faceOut; outward.y = 0f;
             return true;
         }

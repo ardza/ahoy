@@ -9,7 +9,7 @@ from PIL import Image, ImageFont, ImageDraw
 from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from relief import *
-from icons import ICONS, CREW, BRASS, rope_line, head_wren
+from icons import ICONS, CREW, EMOTES, BRASS, rope_line, head_wren
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FONTS = ROOT + '/Assets/Resources/UI/Fonts/'
@@ -186,6 +186,13 @@ def stick(txt=None):
     return s
 
 
+def dpad():
+    """The cross, with its top arm lit."""
+    s = Sheet(112, ss=4); a = (rrect(35, 5, 30, 90, 8), rrect(5, 35, 90, 30, 8)); s.add(list(a), CREAM, bevel=3, tex=0, cast=0, shade=.3)
+    s.add([rrect(39.5, 9.5, 21, 81, 5), rrect(9.5, 39.5, 81, 21, 5)], '#2a2436', bevel=5, tex=0, cast=0, shade=.5); s.add(rrect(39.5, 9.5, 21, 27, 5), AMBER, bevel=4, tex=0, cast=0, gloss=.3)
+    s.add(smooth([(50, 15, 1), (56.5, 25, 1), (43.5, 25, 1)]), NIGHT, **FLAT); return s
+
+
 def options():
     s = Sheet(112, ss=4); s.add(rrect(22, 8, 56, 84, 28), '#2a2436', bevel=8, gloss=.25, tex=0, cast=0, shade=.7); s.add(rrect(22, 8, 56, 84, 28), CREAM, hole=rrect(27, 13, 46, 74, 23), bevel=2, tex=0, cast=0, shade=.3)
     s.add([rrect(37, y, 26, 5.4, 2.7) for y in (34, 47, 60)], CREAM, **FLAT); return s
@@ -279,18 +286,26 @@ SPR = {**{'item_' + k: (lambda f=f: f().outline(2.0).drop(.5, 1.6, 1.6, .4)) for
        'ps_cross': lambda: ps('cross'), 'ps_circle': lambda: ps('circle'), 'ps_square': lambda: ps('square'), 'ps_triangle': lambda: ps('triangle'),
        **{'pad_' + t.lower(): (lambda t=t: shoulder(t)) for t in ('L1', 'R1', 'L2', 'R2')}, 'pad_l3': lambda: stick('L3'), 'pad_ls': lambda: stick('L'), 'pad_rs': lambda: stick('R'), 'pad_face': pad_face, 'pad_stick': stick, 'pad_options': options,
        'mouse': lambda: mouse(''), 'mouse_l': lambda: mouse('l'), 'mouse_r': lambda: mouse('r'), 'key': keycap, 'pill': pill, 'select': select, 'panel': panel, 'tag': tag, 'track': track, 'fill': fill, 'knob': knob,
-       'ring_track': lambda: ring('#2a2436'), 'ring_fill': lambda: ring(AMBER), 'raft': raft_badge, 'arrow': arrow, 'chevron': chevron, 'soft': soft, 'vignette': vignette}
+       'ring_track': lambda: ring('#2a2436'), 'ring_fill': lambda: ring(AMBER), 'raft': raft_badge, 'arrow': arrow, 'chevron': chevron, 'soft': soft, 'vignette': vignette,
+       **{'emote_' + k: (lambda f=f: f().outline(2.4).drop(.5, 1.6, 1.6, .4)) for k, f in EMOTES.items()}, 'pad_up': dpad}
 # 9-slice borders in sprite pixels: left, bottom, right, top
 SLICE = dict(key=(40, 40, 40, 40), pill=(90, 90, 90, 90), select=(98, 98, 98, 98), panel=(52, 52, 52, 52), tag=(64, 40, 28, 40), track=(30, 30, 30, 30), fill=(30, 30, 30, 30))
 
 
 def pack(ims, W, pad=6):
-    order = sorted(ims, key=lambda n: (-ims[n].height, -ims[n].width)); shelves = []; pos = {}; y = pad
+    """Shelves, tallest first. What is left under a shorter sprite takes smaller ones side by side."""
+    order = sorted(ims, key=lambda n: (-ims[n].height, -ims[n].width)); shelves = []; holes = []; pos = {}; y = pad
     for n in order:
         w, h = ims[n].size
-        for sh in shelves:
-            if h <= sh[1] and sh[2] + w + pad <= W: pos[n] = (sh[2], sh[0]); sh[2] += w + pad; break
-        else: shelves.append([y, h, pad + w + pad]); pos[n] = (pad, y); y += h + pad
+        gap = next((g for g in holes if w <= g[2] and h <= g[3]), None)
+        if gap: pos[n] = (gap[0], gap[1]); gap[0] += w + pad; gap[2] -= w + pad; continue
+        sh = next((sh for sh in shelves if h <= sh[1] and sh[2] + w + pad <= W), None)
+        if not sh: sh = [y, h, pad]; shelves.append(sh); y += h + pad
+        pos[n] = (sh[2], sh[0]); sh[2] += w + pad
+        if sh[1] - h - pad > 60:
+            last = holes[-1] if holes else None
+            if last and last[1] == sh[0] + h + pad and last[0] + last[2] + pad == pos[n][0]: last[2] += w + pad   # carries on under its neighbour
+            else: holes.append([pos[n][0], sh[0] + h + pad, w, sh[1] - h - pad])
     return pos, y
 
 

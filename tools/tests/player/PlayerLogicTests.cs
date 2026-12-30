@@ -32,9 +32,76 @@ static class PlayerLogicTests
         Check(CoatDye.Of(new Color(0.9f, 0.65f, 0.1f, 0.5f)).a == 0.5f, "see-through stays as it was");
     }
 
+    /// What may begin an emote, everything that ends one, and what is heard and sent while it plays.
+    static void Emoting()
+    {
+        const float dt = 1f / 60f; var fine = new EmoteState { Free = true };
+        var seen = new HashSet<int>(); foreach (var d in EmoteTable.All)
+        {
+            Check(d.Number < 16 && seen.Add(d.Number), d.Id + " has a number of its own"); Check(d.Frames > 0 && !string.IsNullOrEmpty(d.Name), d.Id + " is filled in");
+            foreach (bool t in new[] { false, true }) { byte b = EmoteTable.ToAct(d, t); Check(b >= EmoteTable.FirstAct && b <= 63 && EmoteTable.FromAct(b) == d, $"{d.Id} comes back off the wire"); }
+
+            // Every way it ends, each at once.
+            var ends = new (string, EmoteState)[] { ("walking", new EmoteState { Free = true, Walking = true }), ("another button", new EmoteState { Free = true, Acting = true }), ("anything else going on", new EmoteState()), ("both arms full", new EmoteState { Free = true, Both = true }), ("something in the left hand", new EmoteState { Free = true, Left = true }) };
+            foreach (var (why, state) in ends)
+            {
+                var m = new EmoteMind(); m.Step(dt, state); m.Ask(d); m.Step(dt, state); Check(m.Now == null, $"{d.Id} doesn't begin with {why}");
+                m = new EmoteMind(); m.Ask(d); m.Step(dt, fine); Check(m.Now == d && m.Time == 0f, d.Id + " begins"); for (int i = 0; i < 20; i++) m.Step(dt, fine); Check(m.Now == d, d.Id + " goes on");
+                m.Step(dt, state); Check(m.Now == null && !m.Clapped, $"{why} ends {d.Id} in the same frame"); for (int i = 0; i < 90; i++) m.Step(dt, fine); Check(m.Now == null, $"{d.Id} doesn't come back after {why}");
+            }
+            var one = new EmoteState { Free = true, Right = true }; var h = new EmoteMind(); h.Ask(d); h.Step(dt, one); Check(h.Now != null == !d.BothHands, d.Id + " with something in the right hand");
+            var over = new EmoteMind(); over.Ask(d); for (float t = 0f; t < 30f; t += dt) { over.Step(dt, fine); if (over.Now != null) Check(d.At(over.Time) >= 0f && d.At(over.Time) <= d.Length, d.Id + " stays inside its clip"); }
+            Check(over.Now != null == d.Loops, d.Id + (d.Loops ? " goes on and on" : " ends by itself"));
+        }
+        Check(EmoteTable.FromAct(0) == null && EmoteTable.FromAct(31) == null && EmoteTable.FromAct(63) == null && EmoteTable.FromAct(255) == null, "other acts are no emotes");
+
+        EmoteDef first = EmoteTable.All[0], next = EmoteTable.All[1];
+        // Chosen on the move: waits a moment for them to stop, never stops them, and is soon forgotten.
+        var walk = new EmoteState { Free = true, Walking = true }; var w = new EmoteMind(); w.Ask(first); for (int i = 0; i < 20; i++) { w.Step(dt, walk); Check(w.Now == null, "not while walking"); } w.Step(dt, fine); Check(w.Now == first, "begins once they stop");
+        w = new EmoteMind(); w.Ask(first); for (int i = 0; i < 60; i++) w.Step(dt, walk); w.Step(dt, fine); Check(w.Now == null, "forgotten after a second's walk");
+        w = new EmoteMind(); w.Ask(first); w.Step(dt, new EmoteState { Free = true, Acting = true }); w.Step(dt, fine); Check(w.Now == null, "a jump instead calls it off");
+        // One after another, and the same again.
+        w = new EmoteMind(); w.Ask(first); w.Step(dt, fine); bool turn = w.Turn; w.Step(0.2f, fine); w.Ask(first); w.Step(dt, fine); Check(w.Turn == turn && w.Time > 0.2f, "the same one goes on"); w.Ask(next); w.Step(dt, fine); Check(w.Now == next && w.Turn != turn, "another takes over"); w.End(); w.Ask(next); w.Step(dt, fine); Check(w.Turn == turn, "the same one again looks new on the wire");
+
+        // Heard exactly once for each meeting of the palms, at any frame rate, round after round.
+        foreach (float step in new[] { 1f / 144f, 1f / 60f, 1f / 30f, 0.05f })
+            foreach (var d in EmoteTable.All)
+            {
+                var m = new EmoteMind(); m.Ask(d); m.Step(step, fine); int n = 0; float worst = 0f, t = 0f, end = d.Loops ? d.Length * 3f + step * 1.5f : d.Length;
+                while (m.Now != null && t < end) { m.Step(step, fine); t += step; if (!m.Clapped) continue; n++; float at = d.At(t) * 30f, off = 1e9f; foreach (int f in d.Claps) off = Mathf.Min(off, at - f < 0f ? 1e9f : at - f); worst = Mathf.Max(worst, off / 30f); }
+                Check(n == d.Claps.Length * (d.Loops ? 3 : 1), $"{d.Id} at {1f / step:0} fps: {n} claps"); Check(worst <= step + 0.001f, $"{d.Id} at {1f / step:0} fps: on the frame, {worst * 1000f:0} ms");
+            }
+        foreach (var d in EmoteTable.All) Check(!d.ClapsBetween(0f, 5f) && !d.ClapsBetween(2f, 1f), d.Id + ": no clap for a jump in time");
+    }
+
+    /// The button and the choosing, with a stick and with a mouse, for any number of things.
+    static void Wheel()
+    {
+        const float dt = 1f / 60f; EmotePress.Out Hold(EmotePress b, float s) { for (float t = 0f; t < s; t += dt) if (b.Tick(true, dt) != EmotePress.Out.None) return EmotePress.Out.Tap; return b.Tick(false, dt); }
+        var p = new EmotePress(); Check(Hold(p, 0.08f) == EmotePress.Out.Tap, "a tap is a tap"); Check(Hold(p, 0.5f) == EmotePress.Out.LetGo && !p.Open, "a hold chooses when let go"); Check(p.Tick(false, dt) == EmotePress.Out.None, "once");
+        for (int i = 0; i < 30; i++) p.Tick(true, dt); Check(p.Open, "held, the wheel is open"); p.Cancel(); Check(!p.Open, "called off"); for (int i = 0; i < 30; i++) p.Tick(true, dt); Check(!p.Open, "stays shut until let go"); Check(p.Tick(false, dt) == EmotePress.Out.None, "and chooses nothing"); Check(Hold(p, 0.08f) == EmotePress.Out.Tap, "then works again"); p.Cancel(); Check(Hold(p, 0.08f) == EmotePress.Out.Tap, "called off with nothing held changes nothing");
+
+        for (int n = 1; n <= 10; n++)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                var w = new WheelPick(); var to = WheelPick.Place(i, n);
+                w.Tick(n, Vector2.zero, to); Check(w.Chosen == i, $"stick to {i} of {n}, got {w.Chosen}"); w.Tick(n, Vector2.zero, to * 0.2f); w.Tick(n, Vector2.zero, Vector2.zero); Check(w.Chosen == i, $"{i} of {n} stands when the stick is let go");
+                foreach (float off in new[] { -0.38f, 0.38f }) { float a = (i + off) * 2f * Mathf.PI / n; var x = new WheelPick(); x.Tick(n, Vector2.zero, new Vector2(Mathf.Sin(a), Mathf.Cos(a))); Check(x.Chosen == i, $"a thumb {off:0.00} of the way off {i} of {n} still gets it"); }
+                var m = new WheelPick(); for (int k = 0; k < 12; k++) m.Tick(n, to * 12f, Vector2.zero); Check(m.Chosen == i, $"mouse to {i} of {n}, got {m.Chosen}"); m.Tick(n, to * -105f, Vector2.zero); Check(m.Chosen == -1, "mouse back to the middle: nothing");
+            }
+            var none = new WheelPick(); none.Tick(n, new Vector2(20f, 0f), Vector2.zero); Check(none.Chosen == -1, "a nudge of the mouse chooses nothing"); none.Tick(n, Vector2.zero, new Vector2(0.3f, 0f)); Check(none.Chosen == -1, "nor does a drifting stick");
+        }
+        // Up, right, down, left for four.
+        Check((WheelPick.Place(0, 4) - Vector2.up).magnitude < 1e-3f && (WheelPick.Place(1, 4) - Vector2.right).magnitude < 1e-3f && (WheelPick.Place(2, 4) - Vector2.down).magnitude < 1e-3f && (WheelPick.Place(3, 4) - Vector2.left).magnitude < 1e-3f, "four sit up, right, down and left");
+        // On the line between two, a trembling thumb doesn't flicker.
+        var edge = new WheelPick(); int changes = 0, was = -2; for (int i = 0; i < 200; i++) { float a = Mathf.PI / 4f + (i % 2 == 0 ? 0.03f : -0.03f); edge.Tick(4, Vector2.zero, new Vector2(Mathf.Sin(a), Mathf.Cos(a))); if (edge.Chosen != was) { changes++; was = edge.Chosen; } } Check(changes == 1, $"no flicker on the line, {changes}");
+        edge.Tick(0, Vector2.zero, Vector2.up); Check(edge.Chosen == -1, "an empty wheel offers nothing");
+    }
+
     static int Main()
     {
-        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat();
+        Carry(); Arc(); Assist(); Footing(); Devices(); Floating(); Coat(); Emoting(); Wheel();
         Console.WriteLine($"{_run - _failed} of {_run} checks passed");
         return _failed == 0 ? 0 : 1;
     }

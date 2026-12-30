@@ -66,7 +66,10 @@ static partial class Program
             // Letting go before it has properly begun, and at once after.
             foreach (double soon in new[] { 0.0, 0.05, 0.15, 0.3 }) { Fresh(); low.Do("grab 1"); w.For(soon); low.Do("grab 0"); w.For(slow); Over($"letting go after {soon} s"); }
             // Into the sea, and onto the raft.
-            Fresh(); if (Lift("falling in")) { Both("floor -200"); Over("falling in"); moving = true; Both($"floor {N(Flat)}"); }
+            Fresh(); if (Lift("falling in")) { Both("floor -200");
+                // Some voyages have the island's own shallows here: then they stand in them, and nothing ends.
+                w.For(0.3); w.For(3, () => low["swims"] == "True" || low["grounded"] == "True"); if (low["swims"] == "True") Over("falling in"); else { w.For(1 + slow); Check(low["lift"] != "-" && high["up"] == "True", $"{at}: standing in the shallows ends nothing, {low["lift"]}"); low.Do("grab 0"); Over("the shallows"); }
+                 moving = true; Both($"floor {N(Flat)}"); }
             Fresh(); if (Lift("boarding the raft")) { var r = low.Nums("raft"); Both("floor -200"); low.Do($"put {N(r[0])} {N(r[1] + 0.02f)} {N(r[2])}"); Check(w.For(1 + slow * 2, () => low["lift"] == "-" && high["lift"] == "-" && high["up"] == "False"), at + ": getting on the raft ends it"); Check(low["onraft"] == "True", at + ": and they are on it"); low.Do("grab 1"); w.For(1); Check(low["lift"] == "-", at + ": nobody is lifted from the raft"); }
             // Both at once.
             Fresh(); w.A.Do("grab 1"); w.B.Do("grab 1"); w.For(1 + slow * 2); Check(w.A["lift"] == w.B["lift"] && w.A["lift"].StartsWith("Shoulders") && (w.A["up"] == "True") != (w.B["up"] == "True"), $"{at}: both reaching out at once, one goes up: {w.A["lift"]} / {w.B["lift"]}, {w.A["up"]} {w.B["up"]}"); w.A.Do("grab 0"); w.B.Do("grab 0"); Over("both letting go");

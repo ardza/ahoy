@@ -196,6 +196,14 @@ def bell_toll(r):
     put(y, thump(1, r, .8, 58, .09), 0, .5); y += bubbles(sec, 9, 180, 700, r, [3, 4, 3, 2, 1, .5, 0.1]) * .05 * np.exp(-t / 2); return tidy(verb1(y, .34, sec=3.2, bright=1600, pre=.03, seed=18)[:len(y)] * np.interp(t, [0, 7, 9], [1, 1, 0]), -15, .9, 24)
 
 
+def clap(r):
+    """One pair of cupped hands, close and dry: a crack, the hollow between the palms, and hardly any deck."""
+    y = np.zeros(int(.3 * SR)); f = r.uniform(950, 1250)
+    for k, at in enumerate((0, r.uniform(.0015, .004))): put(y, bp(noise(.05, r), 900, 5200, 1) * np.exp(-T(.05) / .006), .003 + at, 1.1 - .4 * k)      # fingers land a hair after the palm
+    put(y, bp(noise(.09, r), f * .7, f * 1.45, 2) * np.exp(-T(.09) / .016), .004, 2.4); put(y, thump(.35, r, .15, r.uniform(210, 260), .014), .003)
+    return tidy(verb1(y, .05, **DECK)[:int(.3 * SR)] * np.interp(T(.3), [0, .2, .3], [1, 1, 0]), -21)
+
+
 # ---------- interface: small things on the captain's table
 def knock(r, f, sec=.12): return struck(np.r_[np.hanning(24), np.zeros(int(sec * SR))], (f, f * 2.3, f * 3.7, f * 5.2), (.012, .007, .004, .003), (1, .6, .35, .2)) * .9 + np.r_[bp(noise(.01, r), 1500, 7000) * np.exp(-T(.01) / .002) * .25, np.zeros(int(sec * SR) + 24 - int(.01 * SR))]
 def ui_move(r): return tidy(verb1(knock(r, r.uniform(780, 860)), .10, sec=.35, bright=4000, pre=.002, seed=19)[:int(.16 * SR)], -30)
@@ -214,7 +222,7 @@ def pump(r):
 
 
 ONE = dict(step_wood=(step_wood, 8), step_wet=(step_wet, 6), land=(land, 4), jump=(jump, 4), grab=(grab, 5), drop=(drop, 4), throw=(throw, 4), splash_small=(splash_small, 5), splash_big=(splash_big, 4), land_raft=(land_raft, 5), wood_creak=(wood_creak, 7), wood_crack=(wood_crack, 5),
-           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
+           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
 
 
 # ---------- loops

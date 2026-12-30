@@ -52,7 +52,7 @@ namespace Ahoy
                     LegMotion.Aim((to - s.At).normalized, s.Heading, out float push, out float turn); sea.Row(true, true, _side, push, turn); _row = true; Rowed += dt; return default;
                 }
             }
-            sea.Row(_raft, false, 0, 0f, 0f);
+            sea.Row(_raft, false, 0, 0f, 0f); if (Fetching(ref p, dt, out var fetch)) return fetch;
             var home = raft.TransformPoint(new Vector3(0f, 0f, Duo.Me == 0 ? 0.5f : -0.5f));
             if (_leg == 0 || _leg == 2) { if ((home - p).magnitude < 2.5f) { ClimbAboard(); p = transform.position; return default; } return To(p, home, 4f); }
             // Ashore: to the spring and the fruit, then home, and the first one there shoves off when the other is aboard.

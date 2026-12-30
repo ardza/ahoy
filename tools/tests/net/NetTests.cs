@@ -19,7 +19,7 @@ static partial class NetTests
     static int Main(string[] args)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); int size = args.Length > 0 ? int.Parse(args[0]) : 2;
-        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
+        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
         for (int k = 0; k < 8; k++) { int n = k; parts.Add(("fuzz " + k, () => Fuzz(n, 250000 * size))); parts.Add(("hostile " + k, () => Hostile(n, 25 * size))); }
         for (int w = 0; w < Weather.All.Length; w++) for (int k = 0; k < 4; k++) { int a = w, b = k; parts.Add(("play", () => Play(a, b, 25 * size))); parts.Add(("cuts", () => Cuts(a, b, 25 * size))); }
         Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 2 }, p => { try { p.Item2(); } catch (Exception e) { Check(false, p.Item1 + " threw " + e); } });
@@ -56,6 +56,24 @@ static partial class NetTests
         for (int i = 0; i < 360; i += 7) Near(Pack.Between(Pack.Heading(new Quaternion(0f, Mathf.Sin(i * Mathf.Deg2Rad / 2), 0f, Mathf.Cos(i * Mathf.Deg2Rad / 2))), i), 0, 0.01, "which way it faces");
         var small = new Writer(4); small.Begin(Msg.Shot); small.UInt(1); small.UInt(2); Check(!small.Ok && small.Length <= 4, "running out of room is noticed, not thrown");
         r.Begin(new byte[2], 2); r.UInt(); Check(!r.Ok, "reading past the end is noticed"); r.Begin(new byte[2], 99); Check(!r.Ok, "a length that lies is noticed"); r.Begin(null, 5); Check(!r.Ok, "nothing at all is noticed");
+    }
+    /// What -netinfo shows: it must be right, or whoever is testing is misled.
+    static void Meter()
+    {
+        foreach (double lost in new[] { 0, 0.02, 0.1, 0.3 })
+        {
+            var m = new LineMeter(); var rng = new System.Random(5); byte n = 250; double worst = 0, sum = 0; int looks = 0;
+            // Thirty a second for two minutes, some lost, some neighbours changing places, the number going round many times.
+            for (int i = 0; i < 3600; i += 2)
+            {
+                double now = i / 30.0; byte a = n++, b = n++; bool x = rng.NextDouble() >= lost, y = rng.NextDouble() >= lost;
+                if (rng.Next(4) == 0) { if (y) m.Heard(b, now); if (x) m.Heard(a, now); } else { if (x) m.Heard(a, now); if (y) m.Heard(b, now); }
+                if (now > 10) { worst = Math.Max(worst, Math.Abs(m.Loss - lost)); sum += m.Loss; looks++; }
+            }
+            // Five to ten seconds are 150 to 300 messages, so one look can be some way off by luck; on the whole it must be right.
+            Check(worst < 0.008 + 5 * Math.Sqrt(lost * (1 - lost) / 150), $"loss of {lost * 100:0}% is shown as such, {worst * 100:0.0} off at worst"); Near(sum / looks, lost, 0.004 + lost * 0.15, "loss on the whole");
+        }
+        var t = new LineMeter(); for (int i = 0; i < 100; i++) t.Pong(0.08 + (i % 2) * 0.02); Near(t.Trip, 0.09, 0.003, "usual round trip"); Near(t.Wobble, 0.01, 0.003, "and how it varies"); t.Reset(); Check(t.Trip == 0 && t.Loss == 0, "a new line starts afresh");
     }
     static float F(System.Random r, float m) => ((float)r.NextDouble() * 2f - 1f) * m;
 
@@ -372,7 +390,7 @@ static partial class NetTests
             r.Begin(buf, n); var type = (Msg)r.Byte();
             switch (type)
             {
-                case Msg.Captain: if (CaptainState.Read(r, Player.Things, out _, out _, out _, out var c)) { taken++; if (!Pack.Sane(c.Pos) || !Pack.Sane(c.Vel) || c.Act > CaptainState.MostActs || c.Right > Player.Things) Check(false, "a mad captain got in"); } break;
+                case Msg.Captain: if (CaptainState.Read(r, Player.Things, out _, out _, out _, out _, out var c)) { taken++; if (!Pack.Sane(c.Pos) || !Pack.Sane(c.Vel) || c.Act > CaptainState.MostActs || c.Right > Player.Things) Check(false, "a mad captain got in"); } break;
                 case Msg.Op: if (Op.Read(r, out _, out var o)) { taken++; if (o.Kind > OpKind.Finish || !Pack.Sane(o.Pos)) Check(false, "a mad op got in"); } break;
                 case Msg.State: r.Bool(); r.UInt(); int no = r.Byte(32); for (int k = 0; k < no; k++) r.UInt(); r.UInt(); r.Int(); w.Read(r, false); if (r.Done) { taken++; if (w.Stage > Stage.Sea || w.Fates[0] > Fate.Lost) Check(false, "a mad world got in"); foreach (var t in w.Things) if (t.Place > Place.Sunk || !Pack.Sane(t.Pos)) { Check(false, "a mad thing got in"); break; } } break;
                 case Msg.Pulse: if (Pulse.Read(r, out _)) taken++; break;

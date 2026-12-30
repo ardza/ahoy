@@ -113,19 +113,20 @@ namespace Ahoy.UI
         static readonly string[,] Map =
         {
             { "Move", "WASD", "L", "LS" }, { "Look", "Mouse", "R", "RS" }, { "Jump, climb out", "Space", "\u00D7", "A" }, { "Run", "Shift", "L3", "L3" }, { "Grab, use, paddle", "E", "\u25A1", "X" }, { "Drop", "Q", "\u25CB", "B" },
-            { "Aim", "Right click", "L2", "LT" }, { "Throw", "Left click", "R2", "RT" }, { "Hold on", "Ctrl", "L1", "LB" }, { "Whistle", "F", "R1", "RB" }, { "Pause", "Esc", "Options", "Menu" },
+            { "Aim", "Right click", "L2", "LT" }, { "Throw", "Left click", "R2", "RT" }, { "Hold on", "Ctrl", "L1", "LB" }, { "Whistle", "F", "R1", "RB" }, { "Emotes (hold)", "T", "Up", "Up" }, { "Pause", "Esc", "Options", "Menu" },
         };
         RectTransform _buttons;
 
         void BuildButtons()
         {
-            var top = new Vector2(0.5f, 1f); var left = new Vector2(0f, 0.5f); var mid = new Vector2(0.5f, 0.5f); int n = Map.GetLength(0); float w = Layout.PanelWidth - Layout.RowInset * 2f;
+            var top = new Vector2(0.5f, 1f); var left = new Vector2(0f, 0.5f); var mid = new Vector2(0.5f, 0.5f); int rows = Map.GetLength(0), n = rows - (Emotes.Enabled ? 0 : 1); float w = Layout.PanelWidth - Layout.RowInset * 2f;
             _buttons = Kit.Box("Buttons", _panel, top, top, new Vector2(0f, -Layout.RowsTop + 8f), new Vector2(w, (n + 1) * Layout.ButtonsRow));
             string[] heads = { "", "Keyboard", "PlayStation", "Xbox" }; float[] x = { Layout.RowLabelX, w * 0.52f, w * 0.725f, w * 0.90f };
             for (int c = 1; c < 4; c++) Kit.Words(heads[c], _buttons, Kit.Body, 22f, Kit.Faded, TextAnchor.MiddleCenter, new Vector2(0f, 1f), mid, new Vector2(x[c], -Layout.ButtonsRow * 0.5f), false);
-            for (int i = 0; i < n; i++)
+            for (int i = 0, at = 0; i < rows; i++)
             {
-                float y = -(i + 1.5f) * Layout.ButtonsRow;
+                if (!Emotes.Enabled && Map[i, 1] == "T") continue;
+                float y = -(at++ + 1.5f) * Layout.ButtonsRow;
                 Kit.Words(Map[i, 0], _buttons, Kit.Body, Layout.RowText, Kit.Cream, TextAnchor.MiddleLeft, new Vector2(0f, 1f), left, new Vector2(x[0], y), false);
                 for (int c = 1; c < 4; c++)
                 {

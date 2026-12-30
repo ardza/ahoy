@@ -8,6 +8,8 @@ namespace UnityEngine
     {
         /// A square block three metres across, its top at y.
         public static float Floor = -200f;
+        /// Nothing to bump into sideways, for whoever asks.
+        public static bool Open;
         public static Vector3 Block = new Vector3(0f, -200f, 0f);
         /// Something solid overhead, above the same square as the block: how high its underside is.
         public static float Roof = 1000f; public static bool Under(float x, float z) => Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f;
@@ -39,6 +41,8 @@ namespace UnityEngine
 
     public static partial class Physics
     {
+        /// What can be used out there says so without a collider.
+        public static int OverlapSphereNonAlloc(Vector3 p, float r, Collider[] h, int m, QueryTriggerInteraction q) => 0;
         public static int RaycastNonAlloc(Vector3 a, Vector3 d, RaycastHit[] h, float l, int m, QueryTriggerInteraction q)
         {
             for (float t = 0.02f; t <= l; t += 0.02f)
@@ -52,7 +56,7 @@ namespace UnityEngine
         }
         public static int SphereCastNonAlloc(Vector3 a, float r, Vector3 d, RaycastHit[] h, float l, int m, QueryTriggerInteraction q)
         {
-            if (d.y > -0.99f) throw new Exception("only downwards"); float rest = Ground.Rest(a, r, out var touch, out var c), t = a.y - rest; if (t > l || t <= 0f) return 0;
+            if (d.y > -0.99f) { if (Ground.Open) return 0; throw new Exception("only downwards"); } float rest = Ground.Rest(a, r, out var touch, out var c), t = a.y - rest; if (t > l || t <= 0f) return 0;
             h[0] = new RaycastHit { distance = t, point = touch, normal = (new Vector3(a.x, rest, a.z) - touch).normalized, collider = c }; return 1;
         }
         public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float r, Collider[] h, int m, QueryTriggerInteraction q) { if (b.y + r > Ground.Roof && a.y < Ground.Roof && Ground.Under(a.x, a.z)) { h[0] = Ground.Land; return 1; } if (Ground.Rest(a, r, out _, out var c) <= a.y + 0.01f) return 0; h[0] = c; return 1; }

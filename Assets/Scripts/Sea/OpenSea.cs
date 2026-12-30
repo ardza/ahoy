@@ -24,7 +24,7 @@ namespace Ahoy.AtSea
         const bool AtStart = true;
         /// More to do ashore, each part once it is finished: for one captain, and for two once the friend's PC shows it too.
         public static LegMore Alone = AloneAtStart, ForTwo = ForTwoAtStart;
-        const LegMore AloneAtStart = LegMore.WashedUp, ForTwoAtStart = LegMore.None;
+        const LegMore AloneAtStart = LegMore.WashedUp, ForTwoAtStart = LegMore.WashedUp;
         public static OpenSea Current { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

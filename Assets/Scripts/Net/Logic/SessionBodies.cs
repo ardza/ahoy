@@ -25,7 +25,9 @@ namespace Ahoy.Net
         readonly CaptainTrack _friend = new CaptainTrack();
         readonly Playout _playout = new Playout();
         RaftFrame _raft = RaftFrame.None;
-        CaptainState _me; bool _showing; byte _myCut;
+        CaptainState _me; bool _showing; byte _myCut, _myNumber;
+        /// How good the line is, for whoever is testing.
+        public readonly LineMeter Line = new LineMeter();
 
         /// Something the friend did, at the moment it shows on this screen.
         public event Action<OneShot> Heard;
@@ -109,7 +111,7 @@ namespace Ahoy.Net
             if (!_showing || _shown.Stage == Stage.Lobby) return;
             var pos = _me.Pos; var vel = _me.Vel;
             if (_me.OnRaft) { pos = _raft.In(pos); vel = Pack.Undo(_raft.Rot) * vel; }
-            _me.Write(_w, _shown.Run, Stamp, _myCut, pos, vel, _me.OnRaft ? Pack.Heading(_raft.Rot) : 0f);
+            _me.Write(_w, _shown.Run, Stamp, _myCut, pos, vel, _me.OnRaft ? Pack.Heading(_raft.Rot) : 0f, _myNumber++);
             SendLatest();
         }
 
@@ -137,7 +139,8 @@ namespace Ahoy.Net
 
         bool ReadCaptain()
         {
-            if (!CaptainState.Read(_r, _shown.Things.Length, out byte run, out uint time, out byte cut, out var s)) return false;
+            if (!CaptainState.Read(_r, _shown.Things.Length, out byte run, out uint time, out byte cut, out byte number, out var s)) return false;
+            Line.Heard(number, _now);
             if (run != _shown.Run) return true;
             double t = time / 1000.0;
             _playout.Observe(t, _now);

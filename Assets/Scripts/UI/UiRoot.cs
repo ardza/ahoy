@@ -19,7 +19,7 @@ namespace Ahoy.UI
         public RectTransform Safe { get; private set; }
 
         StageCamera _stage;
-        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend;
+        TitleScreen _title; Hud _hud; PromptView _prompt; NeedSigns _needs; RaftMarker _marker; Hints _hints; Subtitles _subs; HaulScreen _haul; PauseMenu _pause; Curtain _curtain; FriendSigns _friend; EmoteWheel _emotes;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -54,6 +54,7 @@ namespace Ahoy.UI
             _hints = new Hints(this);
             _friend = new FriendSigns(this, _prompt);
             _needs = new NeedSigns(this);
+            _emotes = new EmoteWheel(this);
             _title = new TitleScreen(this);
             _curtain = new Curtain(this);
             _haul = new HaulScreen(this, _stage);
@@ -115,6 +116,7 @@ namespace Ahoy.UI
             _hints.Tick(game);
             _friend.Tick(dt);
             _needs.Tick(game);
+            _emotes.Tick(dt);
             _haul.Tick(game, !menuTook && !_pause.IsOpen);
             _curtain.Tick(game); // after the haul screen: going again cuts camera this frame, and the dip has to cover it
             _subs.Tick(game);

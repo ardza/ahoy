@@ -32,7 +32,7 @@ static class Program
     static int Main(string[] a)
     {
         int seeds = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0;
-        Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Captain.Plan = "early"; Captain.Seed = from; Engine.Load(); OpenSea.Enabled = true; OpenSea.Alone = LegMore.WashedUp;
+        Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Captain.Plan = "early"; Captain.Seed = from; Engine.Load(); OpenSea.Enabled = true; OpenSea.Alone = LegMore.WashedUp | LegMore.Cairns;
         PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1);
         var bot = new GameObject("captain").AddComponent<Captain>(); Ground.Land = new GameObject("land").AddComponent<MeshCollider>();
         var body = new GameObject("walker"); T = body.transform; ShipProbe.Self = T; var cc = body.AddComponent<CharacterController>(); M = new CaptainMotor(cc); Hands = new CaptainHands(cc); var limbs = new GameObject("body").transform; limbs.SetParent(T, false); Hands.Attach(new CaptainStandIn(limbs)); Run.Restarting += () => Hands.Forget();
@@ -112,7 +112,7 @@ static class Program
             Check(Until(90f, () => { walked += Dt; while (n < road.Count - 1 && Flat(road[n] - T.position).magnitude < 0.3f) n++;  return Toward(road[n]); }, () => Flat(T.position - to).magnitude < 0.7f, out took), $"{at}: walking to {sp.Kind}, stopped {Flat(T.position - to).magnitude:0.0} m short at height {T.position.y:0.0}, next {(road[n] - T.position)}, on raft {M.OnRaft}, {M.OnBoard}, swimming {M.Swimming}, grounded {M.Grounded}, v {M.Velocity}, ground ahead {string.Join(" ", Enumerable.Range(0, 12).Select(q => (Ground.At(T.position.x + Toward(road[n]).x * q * 0.1f, T.position.z + Toward(road[n]).z * q * 0.1f, out _) - T.position.y).ToString("0.00")))}"); Note("s from one place ashore to the next", took);
         }
         Check(!M.Swimming && MathF.Abs(Ground.Rest(T.position, 0.33f, out _, out _) - 0.33f - T.position.y) < 0.25f, at + ": feet on the ground"); Note("jolt ashore", Jerk);
-        Things(at, rng);
+        if (seed % 2 == 0) { Dig(at, rng); Things(at, rng); } else { Things(at, rng); Dig(at, rng); }
         // Back aboard from the beach, up each side, just by walking at her.
         for (int k = 0; k < 4; k++)
         {
@@ -138,10 +138,29 @@ static class Program
             return Toward(road[n]); }, () => Flat(T.position - to).magnitude < close, out took);
     }
 
+    /// The cairns: a wrong one first, left half dug and gone back to, then the right one, and what is in its chest carried to the raft.
+    static void Dig(string at, System.Random rng)
+    {
+        float t = 0f, took; for (; t < 10f && !Sea.Plan.Cairns.Ready; t += Dt) Frame(Vector3.zero); for (float w = 0f; w < 1.5f; w += Dt) Frame(Vector3.zero);
+        var c = Sea.Plan.Cairns; if (!Check(c.Ready, at + ": the cairns are worked out")) return; var digs = Sea.GetComponentsInChildren<LegThing>(true).Where(x => x.Goes).ToList(); Check(digs.Count == 12, $"{at}: {digs.Count} places to dig"); int chest = Sea.Leg.Voyage.InChest, live = ItemSpawner.Live.Count, food = Sea.State.Meals;
+        Check(chest >= 0 && !ItemSpawner.Live.Any(i => i != null && i.Number == chest && i.gameObject.activeInHierarchy), $"{at}: what's in the chest, {chest}, isn't lying about already");
+        int other = (c.Right + 1 + rng.Next(11)) % 12; foreach (var (n, whole) in new[] { (other, false), (other, true), (c.Right, true) })
+        {
+            var p = Sea.Island.transform.TransformPoint(c.Cairns[n].At); if (!Check(Go(p, 1.1f, 90f, out took), $"{at}: cairn {n} walked to")) return; var dig = digs[n]; Check(Flat(dig.PromptPoint - p).magnitude < 0.05f, $"{at}: the prompt is at the cairn"); int was = Sea.State.Cairns[n]; float dug = 0f;
+            while (dug < (whole ? 6f : 1.5f) && Sea.State.Cairns[n] < LegState.Dug) { dig.Work(); Frame(Vector3.zero); dug += Dt; }
+            if (!whole) { for (float w = 0f; w < 1f; w += Dt) Frame(Vector3.zero); Check(Sea.State.Cairns[n] is > 25 and < 45, $"{at}: half dug stays half dug, {Sea.State.Cairns[n]}"); continue; }
+            Check(Sea.State.Cairns[n] == LegState.Dug && dug < (was > 0 ? 3.4f : 4.8f), $"{at}: dug in {dug:0.0} s"); if (n != c.Right) Check(!ItemSpawner.Live.Any(i => i != null && i.Number == chest && i.gameObject.activeInHierarchy) && Sea.State.Meals == food, at + ": only sand under the wrong one"); Note("s of digging", dug);
+        }
+        for (float w = 0f; w < 0.5f; w += Dt) Frame(Vector3.zero); var found = ItemSpawner.Live.FirstOrDefault(i => i != null && i.Number == chest && i.gameObject.activeInHierarchy); if (!Check(found != null, at + ": the chest has something in it")) return;
+        Check(Sea.State.Meals == food + 3, at + ": and food"); Check(Flat(found.transform.position - Sea.Island.transform.TransformPoint(c.Cairns[c.Right].At)).magnitude < 0.5f, $"{at}: it lies in the chest"); Check(Sea.Leg.Shore.Washed.All(a => a.Number != chest), at + ": and nowhere else");
+        if (!Check(Hands.Take(found), at + ": taken out")) return; Go(Beside(), 0.8f, 120f, out took); Until(8f, () => Toward(Boat.position), () => M.OnRaft, out took); Hands.Drop(found, Vector3.zero, M.OnRaft); for (float w = 0; w < 0.6f; w += Dt) Frame(Vector3.zero); Check(found.Aboard && Sea.Leg.Voyage.Has(found.Def.Id), $"{at}: {found.Def.Id} from the chest stowed");
+        M.Warp(Boat.TransformPoint(new Vector3(0.2f, 0.03f, 0.35f)), 0f); _fresh = true; Frame(Vector3.zero);
+    }
+
     /// What washed up from the ship: fetched with the captain's own hands, and stowed on the raft.
     static void Things(string at, System.Random rng)
     {
-        var lying = ItemSpawner.Live.Where(i => i != null && i.gameObject.activeInHierarchy && i.Number >= 0 && !i.Aboard).ToList(); Check(lying.Count == Sea.Leg.Washed.Count && lying.Count >= 3, $"{at}: {lying.Count} things lie about"); float t = 0f; int k = 0;
+        var lying = ItemSpawner.Live.Where(i => i != null && i.gameObject.activeInHierarchy && i.Number >= 0 && !i.Aboard && Sea.Leg.Shore.Washed.Any(a => a.Number == i.Number)).ToList(); Check(lying.Count == Sea.Leg.Shore.Washed.Count && lying.Count >= 3, $"{at}: {lying.Count} things lie about"); float t = 0f; int k = 0;
         foreach (var i in lying) Check(!i.Held && i.Body.IsSleeping() | i.Body.linearVelocity.magnitude < 0.2f, $"{at}: {i.Def.Id} lies still, {i.Body.linearVelocity.magnitude:0.0}");
         foreach (var i in lying.OrderBy(x => rng.Next()))
         {

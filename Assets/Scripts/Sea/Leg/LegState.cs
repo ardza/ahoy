@@ -123,8 +123,8 @@ namespace Ahoy.AtSea
         /// Seconds from one stroke to the next, and the share of it spent pulling.
         public const float StrokeSeconds = 1.15f, Pulling = 0.62f;
         const float Hands = 0.50f, WithOar = 0.64f;                // m/s2 at the height of an even pull, spread over the stroke
-        const float Rough = 0.235f, Smooth = 0.07f, SideDrag = 1.7f; // what the water takes
-        const float Swing = 30f, Veer = 5f, SwingDrag = 1.15f;     // degrees
+        const float Rough = 0.235f, Smooth = 0.07f, SideDrag = 5f; // what the water takes
+        const float Swing = 50f, Veer = 6f, SwingDrag = 1.5f;     // degrees
         const float Finest = 1f / 60f;
 
         public static void Step(ref LegState s, in LegAsk one, in LegAsk two, float dt)
@@ -171,16 +171,22 @@ namespace Ahoy.AtSea
         }
 
         /// <summary>
-        /// Turns the way a captain pushes the stick, seen in the world, into forward, back and turn: she goes where they push.
-        /// Straight back backs her, without swinging round first.
+        /// Turns the way a captain wants to go, seen in the world, into forward, back and turn. She gathers way from the first stroke, while
+        /// she is still swinging round. Straight back backs her, unless round says to turn and face it.
+        /// turning: how fast she swings now, so that it is eased off in time. side: the edge knelt at, which has an easy way round.
         /// </summary>
-        public static void Aim(Vector2 way, float heading, out float push, out float turn)
+        public static void Aim(Vector2 way, float heading, out float push, out float turn, float turning = 0f, bool round = false, int side = 0)
         {
             float size = Mathf.Min(1f, way.magnitude); push = turn = 0f;
             if (size < 0.1f) return;
             float off = Chart2.Turn(heading, Chart2.Heading(way)), far = Mathf.Abs(off);
-            if (far <= 125f) { push = size * Mathf.Clamp01(Mathf.InverseLerp(100f, 35f, far)); turn = size * Mathf.Clamp(off / 32f, -1f, 1f); }
-            else { push = -size * Mathf.InverseLerp(125f, 150f, far); turn = size * Mathf.Clamp(-Mathf.Sign(off) * (180f - far) / 40f, -1f, 1f); }
+            if (round || far <= 125f)
+            {
+                // Right behind, either way round will do: the one she is swinging already, or the easy one. Never first one and then the other.
+                if (far > 140f) { float now = Mathf.Abs(turning) > 4f ? Mathf.Sign(turning) : far > 165f && side != 0 ? -side : Mathf.Sign(off); if (now != Mathf.Sign(off)) off = now * (360f - far); }
+                push = size * Mathf.Lerp(1f, 0.8f, Mathf.InverseLerp(30f, 100f, far)); turn = size * Mathf.Clamp((off - turning * 0.4f) / 26f, -1f, 1f);
+            }
+            else { push = -size * Mathf.InverseLerp(125f, 150f, far); turn = size * Mathf.Clamp((-Mathf.Sign(off) * (180f - far) - turning * 0.4f) / 34f, -1f, 1f); }
         }
     }
 
@@ -195,7 +201,7 @@ namespace Ahoy.AtSea
         /// Which of the island's spots can be used in this leg, as places in Shape.Spots.
         public readonly int[] Spots;
         readonly Vector2[] home = new Vector2[LegState.MostPieces]; readonly float[] sway = new float[LegState.MostPieces];
-        public const int PieceCount = 7;
+        public const int PieceCount = 3;
 
         public LegPlan(uint seed)
         {
@@ -205,15 +211,17 @@ namespace Ahoy.AtSea
             Spots = spots.ToArray();
             var r = new Rng(Hash.Mix(seed, 0x1E6u)); Vector2 on = Chart2.Dir(Chart.FirstHeading), across = new Vector2(on.y, -on.x);
             float s = r.Sign, gap = Chart.LegDistance - Island.Radius;
-            // Four close by, then one every so often along the way, first to one side and then to the other.
-            Lay(0, r.Range(8f, 10f), s * r.Range(2.5f, 4f)); Lay(1, r.Range(14f, 17f), -s * r.Range(3f, 5.5f));
-            Lay(2, r.Range(21f, 24f), s * r.Range(1f, 4f)); Lay(3, r.Range(29f, 34f), -s * r.Range(2f, 6f));
-            Lay(4, gap * r.Range(0.36f, 0.42f), s * r.Range(3f, 9f)); Lay(5, gap * r.Range(0.56f, 0.63f), -s * r.Range(3f, 9f)); Lay(6, gap * r.Range(0.78f, 0.84f), s * r.Range(2f, 8f));
+            // Few, and each by itself: one in sight from the start, two along the way, and none of them in it.
+            Lay(0, r.Range(14f, 17f), s * r.Range(5f, 7f)); Lay(1, gap * r.Range(0.35f, 0.4f), -s * r.Range(6f, 9f)); Lay(2, gap * r.Range(0.66f, 0.71f), s * r.Range(6f, 9f));
             void Lay(int i, float ahead, float aside) { home[i] = on * ahead + across * aside; sway[i] = r.Range(0f, 6.28f); }
         }
 
+        LegCairns cairns;
+        /// "One up, one down". Not worked out until somebody asks it to Work or Finish.
+        public LegCairns Cairns => cairns ??= new LegCairns(this);
+
         /// What is at each place, for a voyage that left these behind.
-        public byte KindOf(int i, int leftBehind) => i == 0 ? Cask : i == 1 || i == 5 ? Crate : i == 3 && leftBehind >= 0 ? (byte)(FirstItem + leftBehind) : Plank;
+        public byte KindOf(int i, int leftBehind) => i == 0 ? Cask : i == 2 ? Crate : leftBehind >= 0 ? (byte)(FirstItem + leftBehind) : Plank;
 
         /// Riding the swell in one spot. They don't drift off: the raft is what moves.
         public Vector2 PieceAt(int i, float time) { float t = time * 0.35f + sway[i]; return home[i] + new Vector2(Mathf.Sin(t) * 0.35f, Mathf.Sin(t * 1.31f) * 0.3f); }
@@ -258,7 +266,6 @@ namespace Ahoy.AtSea
         public bool Leads => Voyage != null;
         /// Whoever leads, when there is more to do ashore: where one can walk, and what lies about from the ship. Otherwise null.
         public LegShore Shore { get; private set; }
-        public List<Ashore> Washed { get; private set; }
         public ref LegState State => ref state;
         LegState state = LegState.New();
 
@@ -267,8 +274,7 @@ namespace Ahoy.AtSea
         {
             var g = new Leg { Plan = new LegPlan(seed) };
             g.Voyage = Voyage.ForLeg(g.Plan, haul, left, crew, more);
-            if (more != LegMore.None) g.Shore = new LegShore(g.Plan);
-            if ((more & LegMore.WashedUp) != 0) g.Washed = g.Shore.Lay(g.Voyage.StillLeft);
+            if (more != LegMore.None) g.Shore = new LegShore(g.Plan, (more & LegMore.WashedUp) != 0 ? g.Voyage.StillLeft : null);
             g.Voyage.Tell(ref g.state);
             return g;
         }

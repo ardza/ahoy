@@ -89,7 +89,8 @@ namespace Ahoy.Net
                 return;
             }
             _rowDue += dt;
-            bool idle = !_row.Paddling && !_rowSaid.Paddling && _row.Aboard == _rowSaid.Aboard && _row.Hold == _rowSaid.Hold;
+            // Something held is said as often as paddling: it lapses there when it isn't heard.
+            bool idle = !_row.Paddling && !_rowSaid.Paddling && _row.Aboard == _rowSaid.Aboard && _row.Hold == LegHold.None && _rowSaid.Hold == LegHold.None;
             if (_rowDue < (idle ? IdleRowEvery : RowEvery)) return;
             _rowDue = 0f; _rowSaid = _row;
             _w.Begin(Msg.Row); _w.Byte(_shown.Run); _w.UInt(Stamp); LegWire.Write(_w, _row); SendLatest();

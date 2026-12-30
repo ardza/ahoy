@@ -481,9 +481,80 @@ ICONS = dict(water=water, hardtack=hardtack, limes=limes, hammer=hammer, lantern
              spyglass=spyglass, pot=pot, saw=saw, harpoon=harpoon, cutlass=cutlass, docbag=docbag, concertina=concertina, candlestick=candlestick, hats=hats, spoon=spoon, blanket=blanket, rum=rum, tar=tar, barrel=empty_barrel)
 
 
+# ---------- the emotes: the captain's own hands, boots and hat
+COAT = '#e6a226'; CUFF = '#f7eedb'; NAVY = '#2c4f86'
+
+
+def fist(s, p, fingers, thumb=None, w=11.5, palm=((33, 52), (40, 45), (60, 45), (68, 53), (66, 70), (58, 78), (42, 78), (34, 70)), skin=SKIN):
+    """A hand: fingers as (x0, y0, x1, y1), a thumb the same, p puts it where it goes."""
+    for x0, y0, x1, y1 in fingers: s.add(stroke=p(np.array([(x0, y0), (x1, y1)], float)), width=w, color=skin, bevel=w * .5, gloss=.2, tex=.02)
+    s.add(p(smooth(list(palm))), skin, bevel=9, gloss=.15, tex=.02)
+    if thumb: s.add(stroke=p(smooth(thumb, closed=False)), width=w + 1, color=skin, bevel=w * .5, gloss=.2, tex=.02, cast=.4)
+
+
+def sleeve(s, p, y=76, w=30):
+    s.add(p(rrect(50 - w / 2, y + 6, w, 14, 4)), COAT, bevel=7, gloss=.1, tex=.06); s.add(p(rrect(50 - w / 2 - 3, y, w + 6, 10, 4)), CUFF, bevel=3.4, gloss=.1, tex=.05)
+
+
+def dashes(s, lines, w=4.2, color='#ffbf3f'): s.add(stroke=[np.asarray(q, float) for q in lines], width=w, color=color, bevel=w * .45, tex=0, gloss=.2)
+
+
+OPEN = ((39, 52, 33, 27), (47.5, 48, 45, 18), (56, 48, 57.5, 19), (64, 53, 69, 29))
+
+
+def emote_wave():
+    s = Sheet(160); p = lambda q: turn(q, 14, 50, 62) + (0, -3); sleeve(s, p); fist(s, p, OPEN, [(38, 72), (26, 64), (19, 53)])
+    dashes(s, [smooth([(9, 20), (5, 30), (6, 41)], closed=False), smooth([(90, 22), (95, 32), (95, 43)], closed=False), smooth([(82, 14), (84, 17), (86, 20)], closed=False)]); return s
+
+
+def face(s):
+    s.add(smooth([(17, 40), (13, 66), (18, 88, 1), (34, 92), (66, 92), (82, 88, 1), (87, 66), (83, 40)]), '#5a2c1c', bevel=7, gloss=.3)
+    s.add(smooth([(24, 36), (20, 58), (28, 80), (50, 93), (72, 80), (80, 58), (76, 36)]), '#eda371', bevel=20, gloss=.12, tex=.03)
+
+
+def hat(s, p=lambda q: q, dy=0):
+    s.add(p(smooth([(8, 36 + dy, 1), (16, 16 + dy), (34, 13 + dy), (50, 3 + dy), (66, 13 + dy), (84, 16 + dy), (92, 36 + dy, 1), (70, 31 + dy), (50, 29 + dy), (30, 31 + dy)])), NAVY, bevel=8, gloss=.2, tex=.06)
+    s.add(stroke=p(smooth([(10, 34 + dy), (30, 29 + dy), (50, 27 + dy), (70, 29 + dy), (90, 34 + dy)], closed=False)), width=4, color='#d39a3a', bevel=2, gloss=.5)
+
+
+def boot(s, p):
+    s.add(p(smooth([(38, 20, 1), (62, 20, 1), (61, 52), (66, 60), (84, 66), (88, 76, 1), (40, 76, 1), (37, 50)])), '#7a4527', bevel=8, gloss=.4, tex=.08)
+    s.add(p(rrect(36, 75, 53, 6.5, 2)), '#3b2116', bevel=2.4, gloss=.3); s.add(p(rrect(37, 80, 15, 7, 1.5)), '#3b2116', bevel=2.4, gloss=.3)
+    s.add(p(rrect(34, 14, 32, 12, 4)), '#97592f', bevel=4, gloss=.35); s.add(p(rrect(56, 55, 11, 10, 2)), BRASS, bevel=2.4, hole=p(rrect(59, 58, 5, 4, 1)), metal=True)
+
+
+def emote_jig():
+    s = Sheet(160); K = lambda q, k, dx, dy: (np.asarray(q, float)[:, :2] - 50) * k + (dx, dy)
+    boot(s, lambda q: K(turn(q, 20, 50, 50), .74, 28, 60)); boot(s, lambda q: K(turn(q, -26, 50, 50), .74, 64, 39))
+    dashes(s, [[(56, 80), (52, 90)], [(70, 80), (71, 91)], [(83, 76), (90, 85)], [(8, 26), (12, 34)], [(20, 18), (22, 27)]]); return s
+
+
+def note(s, x, y, k, c):
+    s.add(stroke=np.array([(x + 5 * k, y), (x + 5 * k, y - 26 * k)]), width=4 * k, color=c, bevel=2 * k, tex=0); s.add(turn(ell(x, y, 7 * k, 5.4 * k), -20, x, y), c, bevel=4 * k, gloss=.4, tex=0)
+    s.add(smooth([(x + 3.4 * k, y - 28 * k, 1), (x + 14 * k, y - 21 * k), (x + 15 * k, y - 11 * k, 1), (x + 11 * k, y - 16 * k), (x + 3.4 * k, y - 18 * k, 1)]), c, bevel=2.6 * k, tex=0)
+
+
+def emote_smooth():
+    s = Sheet(160); face(s)
+    s.add([smooth([(23, 48, 1), (47, 48, 1), (46, 60), (36, 65), (25, 60)]), smooth([(53, 48, 1), (77, 48, 1), (75, 60), (64, 65), (54, 60)])], '#1c1626', bevel=4, gloss=1, tex=0); s.add(stroke=np.array([(20, 48.6), (80, 48.6)]), width=4, color='#1c1626', bevel=2, tex=0)
+    s.add(stroke=[np.array([(29, 58), (36, 51)]), np.array([(59, 58), (66, 51)])], width=2.4, color='#8fc2f5', bevel=1, cast=0, edge=0, tex=0)
+    dashes(s, [smooth([(38, 76), (50, 79), (62, 72)], closed=False)], 4.4, '#7c1f22'); hat(s, dy=5); note(s, 10, 88, .8, '#5fd3cf'); note(s, 84, 92, .62, '#ffbf3f'); return s
+
+
+def emote_clap():
+    s = Sheet(160)
+    q1 = lambda q: turn((np.asarray(q, float)[:, :2] - (50, 62)) * (.8, .8) + (39, 58), 34, 39, 58); q2 = lambda q: turn((np.asarray(q, float)[:, :2] - (50, 62)) * (-.8, .8) + (61, 62), -22, 61, 62)
+    s.add(q2(rrect(36, 80, 28, 19, 4)), COAT, bevel=6, gloss=.1, tex=.06); s.add(q2(rrect(33, 75, 34, 10, 4)), CUFF, bevel=3, gloss=.1); fist(s, q2, [(41, 52, 39, 24), (49, 50, 49, 19), (57, 51, 59, 22), (64, 54, 68, 31)], None, 9.4)
+    s.add(q1(rrect(36, 80, 28, 17, 4)), COAT, bevel=6, gloss=.1, tex=.06); s.add(q1(rrect(33, 75, 34, 10, 4)), CUFF, bevel=3, gloss=.1); fist(s, q1, [(41, 52, 40, 24), (49, 50, 49, 19), (57, 51, 58, 22), (64, 54, 66, 30)], [(60, 72), (71, 66), (74, 55)], 9.4)
+    dashes(s, [[(34, 12), (30, 4)], [(50, 9), (50, 1)], [(17, 20), (10, 15)]]); return s
+
+
+EMOTES = dict(wave=emote_wave, jig=emote_jig, clap=emote_clap, smooth=emote_smooth)
+
+
 if __name__ == '__main__':
     import sys
-    ALL = {**ICONS, **CREW}; names = sys.argv[2:] or list(ALL); ims = []
+    ALL = {**ICONS, **CREW, **EMOTES}; names = sys.argv[2:] or list(ALL); ims = []
     for n in names: ims.append(ALL[n]().outline(2.0).image()); print(n)
     W = 6; o = Image.new('RGB', (W * 256, 256 * ((len(ims) + W - 1) // W)), (70, 104, 118))
     for i, im in enumerate(ims): o.paste(im, (i % W * 256, i // W * 256), im)

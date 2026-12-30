@@ -49,7 +49,12 @@ static class LegTests
             {
                 var haul = k % 2 == 0 ? new[] { "oar", "water", "keg", "bell", "sailcloth", "barrel", "hardtack" } : new[] { "spoon" };
                 var g = Leg.Lead(seed, haul, new[] { "rope", "portrait", "bell", "saw", "pillow" }, new[] { "pip" }); float t = 0; float reach = LegPlan.ArmReach + 1f;
-                Is(g.State.Pieces[3].Kind >= LegPlan.FirstItem, "nothing left behind is met"); var id = Ahoy.ItemCatalog.All[g.State.Pieces[3].Kind - LegPlan.FirstItem]; Is(id.Id != "bell" && !id.Sinks, "the wrong thing floats by");
+                Is(g.State.Pieces[1].Kind >= LegPlan.FirstItem, "nothing left behind is met"); var id = Ahoy.ItemCatalog.All[g.State.Pieces[1].Kind - LegPlan.FirstItem]; Is(id.Id != "bell" && !id.Sinks, "the wrong thing floats by");
+                {
+                    // Not a sea full of things: one near the start, and nothing in the way of whoever just goes for the island.
+                    int near = 0; var on = Chart2.Dir(g.Plan.Chart.FirstHeading); for (int i = 0; i < g.State.PieceCount; i++) { var q = g.Plan.PieceAt(i, 0f); if (q.magnitude < 50f) near++; Is(MathF.Abs(q.x * on.y - q.y * on.x) > 4f, "a piece right in the way"); for (int j = 0; j < i; j++) Is(Chart2.Dist(q, g.Plan.PieceAt(j, 0f)) > 35f, "two pieces together"); }
+                    Is(g.State.PieceCount == 3 && near == 1, "too many things in the water");
+                }
                 for (int i = 0; i < g.State.PieceCount; i++)
                 {
                     int n = i; float u = Go(g, () => g.Plan.PieceAt(n, g.State.Time), reach, 300, 1, beat); Is(u >= 0, "piece not reached"); t += MathF.Max(0, u);
@@ -57,7 +62,7 @@ static class LegTests
                     Is(g.Do(ask, 0), "piece can't be had"); Is(!g.Do(ask, 1), "both got the same piece"); Is(g.State.Pieces[i].Bit == LegBit.Aboard && g.State.Pieces[i].By == 0, "piece not aboard");
                 }
                 float w = Go(g, () => g.Plan.Island.At, 0, 600, 1, beat, () => g.State.Aground); Is(w >= 0, "island not reached laden"); all.Add(t + w);
-                Is(g.State.Drinks >= 4 && g.State.Meals >= 4 && g.State.Planks >= 3, "stores don't add up"); Is(t + w < 330, "gathering everything takes too long");
+                Is(g.State.Drinks >= 4 && g.State.Meals >= 2, "stores don't add up"); Is(t + w < 330, "gathering everything takes too long");
                 Is(g.State.Water < 0.75f && g.State.Food > 0.3f, "needs at the wrong pace");
                 Is(g.Do(new LegAsk { Deed = LegDeed.Drink }, 0) && g.Do(new LegAsk { Deed = LegDeed.Eat }, 0), "can't eat and drink");
                 // Nobody aboard for a long while: she stays.
@@ -65,7 +70,7 @@ static class LegTests
                 for (int i = 0; i < g.State.SpotCount; i++) { int left = g.State.Spots[i]; Is(left > 0, "a spot that can't be used"); for (int j = 0; j < Math.Min(left, 4); j++) Is(g.Do(new LegAsk { Deed = LegDeed.Spot, Which = (byte)i }, j & 1), "spot can't be used"); if (left != 255) Is(!g.Do(new LegAsk { Deed = LegDeed.Spot, Which = (byte)i }, 0), "spot never runs out"); }
                 Is(g.State.Water > 0.99f && g.State.Food > 0.9f && g.State.Wood > 0, "the island does no good");
                 // A guest shown the state has the same picture.
-                var f = Leg.Follow(g.State); f.Show(g.State); bool same = Chart2.Dist(f.Plan.Island.At, g.Plan.Island.At) == 0 && f.Plan.Spots.Length == g.Plan.Spots.Length; for (int i = 0; i < 7; i++) same &= Chart2.Dist(f.Plan.PieceAt(i, 77), g.Plan.PieceAt(i, 77)) == 0; Is(same && !f.Leads, "the guest sees another world");
+                var f = Leg.Follow(g.State); f.Show(g.State); bool same = Chart2.Dist(f.Plan.Island.At, g.Plan.Island.At) == 0 && f.Plan.Spots.Length == g.Plan.Spots.Length; for (int i = 0; i < g.State.PieceCount; i++) same &= f.State.Pieces[i].Kind == g.State.Pieces[i].Kind && Chart2.Dist(f.Plan.PieceAt(i, 77), g.Plan.PieceAt(i, 77)) == 0; Is(same && !f.Leads, "the guest sees another world");
             }
             // From every side: run aground, and off again, both by pushing off and by paddling.
             for (int a = 0; a < 360; a += k < from + 40 ? 30 : 90)

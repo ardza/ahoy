@@ -52,6 +52,9 @@ Main menu: Play, Online, Settings, Quit. Online: Host, or Join.
 - Lifting each other: the host says who has whom, either may end it at once without asking. Where the lifted one is never crosses the line:
   each PC puts them on the shoulders it shows, so neither sees them trail behind. A line quiet for a second ends it. Their own PC checks headroom and
   footing, and pulling up only goes where there is room. In `Player/Lifting.cs`, `Player/CaptainLift.cs` and `Net/Logic/SessionLift.cs`; switched by `Lifting.Enabled`.
+- Washed-up things have the same numbers as on the ship, driftwood the eight after them. The host lays them out; the guest makes whatever the host speaks of
+  and isn't there yet, and never lays out anything itself. Nothing is lost for good out there. Taking, throwing and stowing go by the ship's rules.
+- Digging is held, like paddling: said thirty times a second, gone after half a second without a word. Two at one cairn are twice as fast.
 - A change to any message raises `Protocol.Version`. Different versions refuse each other with a plain message.
 
 ## Shape of the code
@@ -63,6 +66,8 @@ Main menu: Play, Online, Settings, Quit. Online: Host, or Join.
 
 - `Net/Duo.cs` is all the rest of the game sees: alone, every question to it answers as if nobody else were there. `Net/DuoRig.cs` makes the
   things on this PC match what both have agreed on, afresh every frame. `Player/FriendCaptain.cs` is the other captain to look at.
+- The friend is shown as they were half a round trip ago plus a buffer: 100 ms on an even line, up to 250 ms on an uneven one. In development builds,
+  or with `-netinfo` on the command line, the corner shows round trip, buffer and loss, and the log gets the same every ten seconds.
 - `tools/tests/duo` plays whole runs for two with the game's real code, twice in one program, on a stand-in for the engine:
   `BaseOut=/tmp/ahoy-duo dotnet run -c Release -- 12`. No real physics, captain's movement, screens, sound or picture in it.
 

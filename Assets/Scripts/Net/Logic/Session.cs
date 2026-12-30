@@ -132,7 +132,7 @@ namespace Ahoy.Net
             if (joined && !Talking)
             {
                 _peer = _link.Peer; _bad = 0; _silence = 0f;
-                _roundBest = _roundBefore = double.PositiveInfinity;
+                _roundBest = _roundBefore = double.PositiveInfinity; Line.Reset();
                 ForgetFriend();
                 _acked = 0; _refusedCount = 0; // someone new counts what they do from one
                 Go(SessionPhase.Greeting);
@@ -246,7 +246,7 @@ namespace Ahoy.Net
                     double took = _now - t / 1000.0;
                     if (took < 0.0 || took > 10.0) return true;
                     if (_now >= _roundTurnover) { _roundBefore = _roundBest; _roundBest = double.PositiveInfinity; _roundTurnover = _now + 4.0; }
-                    _roundBest = Math.Min(_roundBest, took); return true;
+                    _roundBest = Math.Min(_roundBest, took); Line.Pong(took); return true;
                 }
                 case Msg.Captain: return ReadCaptain();
                 case Msg.Bodies: return ReadBodies();

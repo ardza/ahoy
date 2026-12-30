@@ -11,10 +11,10 @@ namespace Ahoy
     public static class CaptainModel { public static ICaptainBody TryLoad(Transform p, bool friend = false) => null; }
     public sealed class CaptainStandIn : ICaptainBody
     {
-        public CaptainStandIn(Transform p, bool friend = false) { Root = Make(p, Vector3.zero); HandL = Make(Root, new Vector3(-0.4f, 0.8f, 0.3f)); HandR = Make(Root, new Vector3(0.4f, 0.8f, 0.3f)); Carry = Make(Root, new Vector3(0, 1f, 0.4f)); Head = Make(Root, new Vector3(0, 1.5f, 0)); }
+        public CaptainStandIn(Transform p, bool friend = false) { _friend = friend; Root = Make(p, Vector3.zero); HandL = Make(Root, new Vector3(-0.4f, 0.8f, 0.3f)); HandR = Make(Root, new Vector3(0.4f, 0.8f, 0.3f)); Carry = Make(Root, new Vector3(0, 1f, 0.4f)); Head = Make(Root, new Vector3(0, 1.5f, 0)); }
         static Transform Make(Transform p, Vector3 at) { var t = new GameObject("joint").transform; t.SetParent(p, false); t.localPosition = at; return t; }
         public Transform Root { get; } public Transform HandL { get; } public Transform HandR { get; } public Transform Carry { get; } public Transform Head { get; }
-        public void Tick(in CaptainPose p, float dt) { } public void Throw(float r) { } public void Grab() { } public void Snap() { } public void Dispose() { }
+        readonly bool _friend; public static CaptainPose Friend; public void Tick(in CaptainPose p, float dt) { if (_friend) Friend = p; } public void Throw(float r) { } public void Grab() { } public void Snap() { } public void Dispose() { }
     }
 
     /// A captain who knows no walls and plays by rote, with the game's real hands.
@@ -24,7 +24,7 @@ namespace Ahoy
         public static Captain Instance; internal int Warps; public CaptainHands Hands; public static string Plan = "early"; public static int Seed;
         readonly System.Random _rng = new System.Random(Seed); Vector3 _v; bool _control = true, _swim, _raft; float _stumble, _wait, _busy; ItemObject _goal; Lashing _knot; int _mate; public int Lost, Took, Threw;
         public Transform Transform => transform; public Vector3 Velocity => _v; public IReadOnlyList<ItemDef> Held => Hands.Held; public IInteractable Focus => null; public bool Aiming => false; public bool ThrowReady => false; public bool InWater => _swim;
-        void Awake() { Instance = this; Links.Player = this; var cc = gameObject.AddComponent<CharacterController>(); Hands = new CaptainHands(cc); var p = new GameObject("body").transform; p.SetParent(transform, false); Hands.Attach(new CaptainStandIn(p)); Run.Restarting += () => { Hands.Forget(); _goal = null; _mate = 0; Warps++; ForgetLift(); _motor?.Warp(Duo.StartSpot, 180f); Teleport(Duo.StartSpot, 180f); }; }
+        void Awake() { Instance = this; Links.Player = this; var cc = gameObject.AddComponent<CharacterController>(); Hands = new CaptainHands(cc); var p = new GameObject("body").transform; p.SetParent(transform, false); Hands.Attach(new CaptainStandIn(p)); Run.Restarting += () => { Hands.Forget(); _goal = _want = null; _plan = 0; _mate = 0; Warps++; ForgetLift(); _motor?.Warp(Duo.StartSpot, 180f); Teleport(Duo.StartSpot, 180f); }; }
         public void Stumble(Vector3 i, float s) { _v += i; _stumble = Mathf.Max(_stumble, s); Hands.DropHands(_v, _raft, 1f); }
         public void ControlEnabled(bool on) => _control = on; public void Teleport(Vector3 p, float yaw) { transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0)); _v = default; Warps++; } public void DropAll() => Hands.DropAll(_v, _raft, 1f);
         internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Speed = _v.magnitude; TellPaddle(ref s); TellWalk(ref s); Hands.Tell(ref s); }

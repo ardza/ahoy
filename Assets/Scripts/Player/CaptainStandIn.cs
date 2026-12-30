@@ -164,6 +164,13 @@ namespace Ahoy
                     float hop = Mathf.Abs(Mathf.Sin(_time * 6f));
                     armL = new Vector3(-10f, 0f, -150f - hop * 15f); armR = new Vector3(-10f, 0f, 150f + hop * 15f); foreL = foreR = -10f; bob = hop * 0.12f; head = new Vector3(-12f, 0f, 0f); break;
             }
+            if (p.Act == BodyAct.Emote)
+            {
+                // Only enough to tell them apart while the model is missing.
+                float beat = Mathf.Sin(p.ActTime * 10f), up = Mathf.Clamp01(p.ActTime * 4f); 
+                if (p.Emote.BothHands) { armL = new Vector3(-60f, 0f, -20f - 12f * beat); armR = new Vector3(-60f, 0f, 20f + 12f * beat); foreL = foreR = -60f; if (p.Emote.Dance) bob = Mathf.Abs(beat) * 0.06f; }
+                else armL = new Vector3(-160f * up, 0f, -12f - 14f * beat);
+            }
             bool free = p.Act == BodyAct.Move || p.Act == BodyAct.Fall || p.Act == BodyAct.Slide || p.Act == BodyAct.Climb;
             if (free && p.Lifting) { armL = new Vector3(-118f, 0f, -10f); armR = new Vector3(-118f, 0f, 10f); foreL = foreR = -62f; }
             else if (free && p.TwoHanded) { armL = new Vector3(-52f, 0f, -14f); armR = new Vector3(-52f, 0f, 14f); foreL = foreR = -42f; chest.x -= 12f; }

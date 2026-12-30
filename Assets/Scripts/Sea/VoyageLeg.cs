@@ -30,6 +30,7 @@ namespace Ahoy.AtSea
 
             foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
             v.sea.More = more;
+            if ((more & LegMore.Cairns) != 0) foreach (var i in Treasure) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (v.StillLeft.Remove(n)) { v.InChest = n; break; } }
 
             v.sea.Seed = plan.Seed; v.sea.Heading = v.Nav.Heading = plan.Chart.FirstHeading;
             v.sea.PieceCount = LegPlan.PieceCount; v.sea.SpotCount = (byte)plan.Spots.Length;
@@ -50,6 +51,20 @@ namespace Ahoy.AtSea
         /// Numbers of what went down with the ship and hasn't turned up afloat. Not the Bell.
         internal readonly List<int> StillLeft = new List<int>();
 
+        /// The thing in the chest, or -1. Of what was left behind, the first of these: worth the digging, and small enough to go in.
+        public int InChest { get; private set; } = -1;
+        static readonly string[] Treasure = { "hammer", "docbag", "spyglass", "lantern", "tar", "rum", "limes", "candlestick", "pot", "concertina", "hardtack", "spoon" };
+        public const float DigSeconds = 4.5f; const int ChestFood = 3;
+        readonly float[] dug = new float[LegState.CairnCount];
+
+        /// Whoever holds Grab at a cairn digs there, and two dig faster. What is dug stays dug.
+        void Dig(in LegAsk a, float dt)
+        {
+            int n = a.At; if (a.Hold != LegHold.Dig || (sea.More & LegMore.Cairns) == 0 || n >= LegState.CairnCount || sea.Cairns[n] >= LegState.Dug) return;
+            dug[n] = Mathf.Min(1f, dug[n] + dt / DigSeconds); sea.Cairns[n] = dug[n] >= 1f ? LegState.Dug : (byte)Mathf.Min(LegState.Dug - 1, Mathf.FloorToInt(dug[n] * LegState.Dug));
+            if (sea.Cairns[n] >= LegState.Dug && n == leg.Cairns.Finish().Right) Stores.Food += ChestFood;
+        }
+
         /// Ashore: a real thing has gone onto the raft, or come off it again.
         public void Stow(string id) { if (!Has(id)) Stores.Add(new Loot(id)); }
         public void Unstow(string id) => Stores.Drop(id);
@@ -63,7 +78,7 @@ namespace Ahoy.AtSea
 
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
-            Time += dt;
+            Time += dt; Dig(one, dt); Dig(two, dt);
             Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt / LegFood);
 
             // The breeze sets towards the island and dies away under it. With nobody aboard she lies where she is.

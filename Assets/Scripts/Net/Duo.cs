@@ -28,6 +28,8 @@ namespace Ahoy.Net
         public static World World => S.World;
         /// The number of the run, the same on both PCs: the host's.
         public static int Attempt => Guest ? S.World.Attempt : Run.Attempt & 0xffff;
+        /// Seconds on a clock both PCs share, to within a few hundredths. Alone, this PC's own.
+        public static double SharedTime => On ? S.SharedTime : Time.timeAsDouble;
         /// How many captains the run about to begin is for. A host whose friend has left is alone again.
         public static int Captains => On && (Guest || S.FriendHere) ? 2 : 1;
         /// The guest's Run.Elapsed.

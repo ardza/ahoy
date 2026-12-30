@@ -10,6 +10,7 @@ namespace Ahoy.AtSea
     /// What part of the island can be walked to from where they land, and where the things from the ship lie on it. No objects, only numbers.
     /// Whoever leads makes one; what lies where then goes to the other PC as places, like any loose thing.
     /// </summary>
+    /// It is worked out a little at a time, by Work.
     public sealed class LegShore
     {
         const int Half = 38, Wide = Half * 2 + 1;
@@ -18,10 +19,23 @@ namespace Ahoy.AtSea
         readonly LegPlan plan; readonly float[] high = new float[Wide * Wide]; readonly bool[] on = new bool[Wide * Wide];
         readonly List<Vector2> beach = new List<Vector2>();
 
-        public LegShore(LegPlan p)
+        readonly IEnumerator<bool> steps;
+        /// Everything is known.
+        public bool Ready { get; private set; }
+        /// What lies where, once Ready.
+        public List<Ashore> Washed { get; private set; } = new List<Ashore>();
+
+        /// left: numbers of what this run left behind and isn't spoken for. None: nothing is laid out.
+        public LegShore(LegPlan p, List<int> left) { plan = p; steps = Steps(left); }
+
+        /// Goes on with it until this much of the clock is used up. Always does something.
+        public void Work(System.Diagnostics.Stopwatch clock, double ms) { while (!Ready) { if (!steps.MoveNext()) Ready = true; if (clock.Elapsed.TotalMilliseconds >= ms) return; } }
+        public LegShore Finish() { while (steps.MoveNext()) { } Ready = true; return this; }
+
+        IEnumerator<bool> Steps(List<int> left)
         {
-            plan = p; var s = p.Shape;
-            for (int z = -Half; z <= Half; z++) for (int x = -Half; x <= Half; x++) high[At(x, z)] = s.Height(x, z);
+            var s = plan.Shape;
+            for (int z = -Half; z <= Half; z++) { for (int x = -Half; x <= Half; x++) high[At(x, z)] = s.Height(x, z); yield return false; }
             foreach (var o in s.Props)
             {
                 float r = Thick(o); if (r <= 0f) continue; r += Body;
@@ -30,8 +44,10 @@ namespace Ahoy.AtSea
             }
             var open = new Queue<int>();
             for (int z = Mathf.RoundToInt(s.Landing.y); z < s.Landing.y + 8f && open.Count == 0; z++) { int x = Mathf.RoundToInt(s.Landing.x); if (high[At(x, z)] > 0.1f) { on[At(x, z)] = true; open.Enqueue(At(x, z)); } }
+            int done = 0;
             while (open.Count > 0)
             {
+                if (++done % 48 == 0) yield return false;
                 int c = open.Dequeue(), cx = c % Wide - Half, cz = c / Wide - Half;
                 for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++)
                     {
@@ -42,8 +58,24 @@ namespace Ahoy.AtSea
                         on[At(x, z)] = true; open.Enqueue(At(x, z));
                     }
             }
-            for (int z = -Half + 1; z < Half; z++) for (int x = -Half + 1; x < Half; x++) if (on[At(x, z)] && high[At(x, z)] > 0.7f && high[At(x, z)] < 1.6f && s.Slope(x, z) < 13f && Room(x, z, 0.6f)) beach.Add(new Vector2(x, z));
+            for (int z = -Half + 1; z < Half; z++) { yield return false; for (int x = -Half + 1; x < Half; x++) if (on[At(x, z)] && high[At(x, z)] > 0.7f && high[At(x, z)] < 1.6f && s.Slope(x, z) < 13f && Room(x, z, 0.6f)) beach.Add(new Vector2(x, z)); }
+
+            if (left == null) yield break;
+            var dice = new Rng(Hash.Mix(plan.Seed, 0xA5803u)); var from = Pick(left, ref dice);
+            for (int i = 0; i < from.Count; i++)
+            {
+                var where = Order[i]; Vector2 at = default; bool found = false;
+                for (int go = 0; go < 2 && !found; go++, where = Where.Beach)
+                {
+                    float best = float.MinValue; int fit = 0;
+                    for (int tries = 0; tries < Tries && fit < Enough(where); tries += 4) { yield return false; Look(where, 4, ref dice, ref best, ref fit, ref at); }
+                    found = fit > 0; if (found) break;
+                }
+                Washed.Add(new Ashore { Number = from[i], At = new Vector3(at.x, s.Height(at.x, at.y), at.y), Yaw = dice.Range(0f, 360f), Hidden = where == Where.Tucked });
+            }
         }
+        const int Tries = 2600;
+        static int Enough(Where w) => w == Where.Tucked ? 60 : 14;
 
         static int At(int x, int z) => (z + Half) * Wide + x + Half;
         /// How far from its middle a prop stops somebody walking. Bushes are walked through.
@@ -65,18 +97,6 @@ namespace Ahoy.AtSea
         enum Where { Near, Beach, Hill, Tucked }
         static readonly Where[] Order = { Where.Near, Where.Hill, Where.Beach, Where.Tucked, Where.Hill, Where.Beach, Where.Beach };
         public const int Fewest = 5, Most = 7;
-
-        /// left: numbers of what this run left behind and isn't spoken for.
-        public List<Ashore> Lay(List<int> left)
-        {
-            var r = new Rng(Hash.Mix(plan.Seed, 0xA5803u)); var out_ = new List<Ashore>(); var from = Pick(left, ref r);
-            for (int i = 0; i < from.Count; i++)
-            {
-                var where = Order[i]; if (!Find(where, out_, ref r, out var at)) Find(Where.Beach, out_, ref r, out at);
-                out_.Add(new Ashore { Number = from[i], At = new Vector3(at.x, plan.Shape.Height(at.x, at.y), at.y), Yaw = r.Range(0f, 360f), Hidden = where == Where.Tucked });
-            }
-            return out_;
-        }
 
         /// Something of everything: no more than one that takes all of somebody's strength, and little ones only where they'll be seen.
         List<int> Pick(List<int> left, ref Rng r)
@@ -103,23 +123,21 @@ namespace Ahoy.AtSea
 
         static float Fits(ItemSize s, Where w) => w == Where.Near ? (s == ItemSize.Big ? 3f : s == ItemSize.Small ? 2f : 1f) : w == Where.Tucked ? (s == ItemSize.Small ? 3f : s == ItemSize.Big ? 1f : 0f) : w == Where.Hill ? (s == ItemSize.Small ? 3f : s == ItemSize.Big ? 2f : 0f) : (s == ItemSize.Heavy ? 4f : s == ItemSize.Pocket ? 3f : 2f);
 
-        bool Find(Where where, List<Ashore> others, ref Rng r, out Vector2 at)
+        void Look(Where where, int tries, ref Rng r, ref float best, ref int fit, ref Vector2 at)
         {
             var s = plan.Shape; var land = s.Landing; Vector2 view = land; foreach (var p in s.Spots) if (p.Kind == SpotKind.View) view = new Vector2(p.At.x, p.At.z);
-            at = default; float best = float.MinValue; int fit = 0;
-            for (int i = 0; i < 2600 && fit < (where == Where.Tucked ? 60 : 14); i++)
+            for (int i = 0; i < tries && fit < Enough(where); i++)
             {
                 int x = Mathf.FloorToInt(r.Range(-Half + 1f, Half)), z = Mathf.FloorToInt(r.Range(-Half + 1f, Half)); if (!on[At(x, z)]) continue;
                 float h = high[At(x, z)], off = Chart2.Dist(new Vector2(x, z), land); var here = new Vector2(x, z);
                 if (h < 0.7f || h > 1.7f && (where == Where.Beach || where == Where.Near) || h < 3.4f && where == Where.Hill || where == Where.Near && (off < 7f || off > 15f) || where == Where.Beach && off < 18f || where == Where.Tucked && off < 20f) continue;
                 if (s.Slope(x, z) > (where == Where.Beach || where == Where.Near ? 11f : 14f) || !Room(x, z, 1.1f)) continue;
-                float gap = 99f; foreach (var o in others) gap = Mathf.Min(gap, Chart2.Dist(here, new Vector2(o.At.x, o.At.z))); if (gap < 8f) continue;
+                float gap = 99f; foreach (var o in Washed) gap = Mathf.Min(gap, Chart2.Dist(here, new Vector2(o.At.x, o.At.z))); if (gap < 8f) continue;
                 fit++; float good = Mathf.Min(gap, 22f);
                 // Out of sight of the landing and of the hilltop, off the path, with something growing over it.
                 if (where == Where.Tucked) good = (Sees(land, here) ? 0f : 40f) + (Sees(view, here) ? 0f : 25f) + (s.OnPath(x, z, out _) > 0.05f ? -20f : 0f) + (Growing(x, z) ? 12f : 0f) + gap * 0.3f;
                 if (good > best) { best = good; at = here; }
             }
-            return fit > 0;
         }
 
         /// Clear of what stands there, of the spots, and of the places kept for the puzzles.

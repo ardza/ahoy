@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Ahoy.AtSea;
 
 namespace Ahoy.Net
 {
@@ -124,11 +125,47 @@ namespace Ahoy.Net
             for (int k = 0; k < live.Count; k++)
             {
                 var it = live[k];
-                if (it == null || it.Number < 0 || it.Number >= n) continue;
-                _items[it.Number] = it; _solid[it.Number] = it.GetComponentsInChildren<Collider>(true);
-                _look[it.Number] = it.transform.childCount > 0 ? it.transform.GetChild(0) : null;
-                if (_look[it.Number] != null) _lookAt[it.Number] = _look[it.Number].localPosition;
+                if (it != null && it.Number >= 0 && it.Number < n) Know(it);
             }
+        }
+
+        void Know(ItemObject it)
+        {
+            int i = it.Number;
+            _items[i] = it; _solid[i] = it.GetComponentsInChildren<Collider>(true);
+            _look[i] = it.transform.childCount > 0 ? it.transform.GetChild(0) : null;
+            if (_look[i] != null) _lookAt[i] = _look[i].localPosition;
+            _remote[i] = _bumped[i] = _shifted[i] = false; _air[i] = 0f;
+        }
+
+        /// Out at sea things come and go: the ship's own are put away with her, and what is washed up is made anew. The guest makes
+        /// whatever the host speaks of and isn't here yet, wherever it may be, and the host moves it.
+        void Ashore(float dt)
+        {
+            var sea = LegSea.Current;
+            if (sea == null || Run.State != RunState.Sea) return;
+            for (int i = 0; i < _items.Length; i++) if (_items[i] != null && !_items[i].gameObject.activeInHierarchy) _items[i] = null;
+            var live = ItemSpawner.Live;
+            for (int k = 0; k < live.Count; k++)
+            {
+                var it = live[k];
+                if (it != null && it.Number >= 0 && it.Number < _items.Length && !ReferenceEquals(_items[it.Number], it) && it.gameObject.activeInHierarchy) Know(it);
+            }
+            if (!S.IsHost) for (int i = 0; i < _items.Length; i++) if (_items[i] == null) Fetch(i, sea.transform);
+            Things(dt);
+        }
+
+        void Fetch(int i, Transform under)
+        {
+            var t = S.World.Things[i]; var pos = t.Pos; var rot = t.Rot;
+            if (t.Place == Place.Sunk || t.Place == Place.Lashed) return;
+            // In somebody's hands or on the raft its own place isn't told.
+            if (t.Place == Place.Held && Friend != null && Friend.Shown) { pos = Friend.transform.position + Vector3.up; rot = Friend.transform.rotation; }
+            else if (t.Place == Place.Held || t.Place == Place.Aboard) { pos = Raft.Current.transform.position; rot = Raft.Current.transform.rotation; }
+            var it = ItemSpawner.Bring(i, pos, rot, under);
+            if (it == null) return;
+            Know(it);
+            if (!it.Aboard) Freeze(i); // never left to fall by itself: the ground may not be there yet
         }
 
         internal ItemObject Item(int i) => i >= 0 && i < _items.Length ? _items[i] : null;
@@ -187,7 +224,7 @@ namespace Ahoy.Net
                 if (S.World.Underway) S.SetStage(Run.Elapsed < 0f ? Stage.Prelude : Run.Elapsed < RunClock.Length ? Stage.Scramble : Stage.Leap);
             }
             TellCaptain();
-            if (S.World.Stage == Stage.Sea) { _lostFor = 0f; return; } // the ship and all that was on it is behind them
+            if (S.World.Stage == Stage.Sea) { _lostFor = 0f; Ashore(dt); return; } // the ship and all that was on it is behind them
             TellFate();
             // One captain of the two is enough for the raft to have a captain, and it sits as deep on both PCs.
             if (S.World.AnyoneMade && Raft.Current != null) Raft.Current.Board("wren", null);
@@ -227,6 +264,8 @@ namespace Ahoy.Net
         {
             var it = _items[i]; var t = S.World.Things[i]; bool mine = t.Who == S.Me; var hands = CaptainHands.Own;
             Shift(i);
+            // Not aboard after all, or taken off again.
+            if (it.Aboard && S.World.Stage == Stage.Sea && t.Place != Place.Aboard && t.Place != Place.Sunk) { Raft.Current.GiveUp(it); it.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; Freeze(i); }
             if (it.Aboard || t.Place == Place.Lashed) return;
             if (t.Place == Place.Held && mine)
             {
@@ -331,7 +370,7 @@ namespace Ahoy.Net
         {
             if (!Has(it, out int i)) return false;
             var t = S.World.Things[i];
-            return S.World.Fates[S.Me] == Fate.Playing && S.World.Underway && (t.Place == Place.Loose || t.Place == Place.Flying && t.Who == S.Me);
+            return S.World.Fates[S.Me] == Fate.Playing && S.World.InPlay && (t.Place == Place.Loose || t.Place == Place.Flying && t.Who == S.Me);
         }
 
         internal bool Claim(ItemObject it)
@@ -361,6 +400,7 @@ namespace Ahoy.Net
 
         internal bool Sinks(ItemObject it)
         {
+            if (S.World.Stage == Stage.Sea) return false; // nothing is lost for good out there
             if (!S.World.Underway || !Has(it, out int i)) return true;
             var t = S.World.Things[i];
             return t.Place == Place.Flying ? t.Who == S.Me && S.Sink(i) : S.IsHost && t.Place == Place.Loose && S.LoseToSea(i);

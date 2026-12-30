@@ -65,7 +65,7 @@ namespace Ahoy
             _body = CaptainModel.TryLoad(_pivot, true);
             if (_body == null) _body = new CaptainStandIn(_pivot, true);
             _carry = new CarryPose(transform, _body);
-            _paddle = new PaddlePose(_pivot);
+            _paddle = new PaddlePose(_pivot, _body);
             _body.Snap();
             _pivot.gameObject.SetActive(false);
         }
@@ -93,13 +93,16 @@ namespace Ahoy
             float turned = riding ? Pack.Between(Pack.Heading(rig.RaftThen.Rot), Pack.Heading(raft.rotation)) : 0f;
             transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
-            var act = (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Pull);
+            var emote = Emotes.Enabled ? EmoteTable.FromAct(_s.Act) : null;
+            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Pull);
             OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
-            if (act == BodyAct.Paddle) _s.ActTime = rig.S.FriendStroke;
+            // Off the raft the same kneeling is digging, at the pace their own PC shows it.
+            if (act == BodyAct.Paddle) _s.ActTime = _s.OnRaft ? rig.S.FriendStroke : Mathf.Repeat(_s.ActTime / Captain.DigStroke, 1f);
             Sounds(act);
+            Emoting(emote, dt);
             _act = act;
-            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride };
+            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride, Emote = emote };
             var lift = Duo.Lift; if (lift.Kind == LiftKind.Shoulders && lift.By != Duo.Me) _pose.Lifting = _pose.TwoHanded = true;
             _body.Tick(_pose, dt);
         }
@@ -135,6 +138,18 @@ namespace Ahoy
         /// Their hand goes out, or up if they sit on somebody's shoulders: for something they did that puts nothing in it yet.
         public void Reach() { if (Shown) _body.Grab(); }
 
+        EmoteDef _emote; byte _emoteAct; float _emoteTime;
+
+        /// How far into its clip to show the emote, and any clap in it that has just come round.
+        void Emoting(EmoteDef emote, float dt)
+        {
+            bool same = emote != null && _emote == emote && _emoteAct == _s.Act;
+            _emote = emote; _emoteAct = _s.Act;
+            if (emote == null) return;
+            if (emote.ClapsBetween(same ? _emoteTime : _s.ActTime - dt, _s.ActTime)) Emotes.Clap(transform);
+            _emoteTime = _s.ActTime; _s.ActTime = Emotes.ClipTime(emote, _emoteTime);
+        }
+
         void Sounds(BodyAct act)
         {
             var p = transform.position;
@@ -162,7 +177,7 @@ namespace Ahoy
                 _pivot.localPosition = Vector3.zero;
                 _pivot.rotation = _lean * transform.rotation;
                 var sea = AtSea.LegSea.Current;
-                _paddle.Tick(_pose, sea != null && sea.State.Oar, dt);
+                _paddle.Tick(_pose, sea != null && sea.State.Oar && _s.OnRaft, dt);
             }
             Carry(dt);
         }

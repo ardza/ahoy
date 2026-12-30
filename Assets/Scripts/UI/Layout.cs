@@ -73,6 +73,15 @@ namespace Ahoy.UI
         public const float NameKey = 62f;
         public const float NameKeyStep = 66f;
 
+        // The wheel of emotes
+        public const float EmoteRadius = 236f;
+        public const float EmotePlate = 136f;
+        public const float EmotePicture = 104f;
+        public const float EmoteRise = 24f;
+        public const float EmoteArrow = 30f;
+        public const float EmoteNameHeight = 56f;
+        public const float EmoteNameText = 32f;
+
         // Raft pointer
         public const float MarkerBadge = 78f;
         public const float MarkerArrow = 34f;

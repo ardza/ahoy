@@ -49,6 +49,7 @@ namespace Ahoy.Audio
                 case "thunder": return Of(0.85f, 0.05f, 90f, 0.6f, 30);
                 case "wave_hit": return Of(0.9f, 0.05f, 15f, 0.12f, 30);
                 case "whistle": return Of(0.7f, 0.04f, 9f, 0.25f, 60);
+                case "clap": return Of(0.75f, 0.05f, 7f, 0.05f, 100);
                 case "ui_move": return Of(0.7f, 0.04f, 1f, 0.03f, 10);
                 case "tick": return Of(0.8f, 0.01f, 1f, 0.2f, 10);
                 default: return Of(0.85f, 0.03f, 8f, 0.04f, 100);

@@ -105,6 +105,8 @@ namespace Ahoy
                 brace = false, whistle = false, pause = false, confirm = false, back = false;
             bool keyPress = false; float travel = 0f;
             DebugViewDown = false;
+            Controls.EmoteHeld = kb != null && kb.tKey.isPressed || _pad != null && _pad.dpad.up.isPressed;
+            Controls.PointMouse = Vector2.zero; Controls.PointStick = _pad != null ? _pad.rightStick.ReadValue() : Vector2.zero;
             if (kb != null)
             {
                 move.x = Axis(kb.dKey, kb.rightArrowKey) - Axis(kb.aKey, kb.leftArrowKey);
@@ -130,7 +132,8 @@ namespace Ahoy
                 thr = mouse.leftButton.wasPressedThisFrame; thrHeld = mouse.leftButton.isPressed;
                 keyPress |= mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame;
                 if (_skipMouse > 0) _skipMouse--;
-                else if (Cursor.lockState == CursorLockMode.Locked) look += delta * (MouseDegrees * ControlSettings.MouseSensitivity);
+                else if (Cursor.lockState == CursorLockMode.Locked) Controls.PointMouse = delta;
+                if (Controls.PointMouse != Vector2.zero) look += delta * (MouseDegrees * ControlSettings.MouseSensitivity);
             }
 
             // Gamepad
@@ -236,7 +239,7 @@ namespace Ahoy
         /// Everything that steers the captain.
         static void LetGo()
         {
-            Controls.Move = Controls.Look = Vector2.zero;
+            Controls.Move = Controls.Look = Controls.PointMouse = Controls.PointStick = Vector2.zero; Controls.EmoteHeld = false;
             Controls.JumpDown = Controls.SprintHeld = Controls.GrabDown = Controls.GrabHeld = Controls.DropDown = Controls.AimHeld = false;
             Controls.ThrowDown = Controls.BraceHeld = Controls.WhistleDown = false;
             JumpHeld = ThrowHeld = DebugViewDown = false;
@@ -281,6 +284,7 @@ namespace Ahoy
                     case Act.Throw: return "Left click";
                     case Act.Brace: return "Ctrl";
                     case Act.Whistle: return "F";
+                    case Act.Emote: return "T";
                     case Act.Pause: return "Esc";
                     case Act.Confirm: return "Enter";
                     default: return "Esc";
@@ -298,6 +302,7 @@ namespace Ahoy
                 case Act.Throw: return ps ? "R2" : "RT";
                 case Act.Brace: return ps ? "L1" : "LB";
                 case Act.Whistle: return ps ? "R1" : "RB";
+                case Act.Emote: return "Up";
                 default: return ps ? "Options" : "Menu";
             }
         }

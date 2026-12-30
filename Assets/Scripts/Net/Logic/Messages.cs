@@ -9,7 +9,7 @@ namespace Ahoy.Net
     public static class Protocol
     {
         /// Raise this whenever any message changes shape or meaning.
-        public const ushort Version = 3;
+        public const ushort Version = 4;
         public const uint Mark = 0x594F4841; // "AHOY"
         /// No message is longer. Small enough to cross any network in one piece, with room for the relay's own wrapping.
         public const int MaxMessage = 1100;
@@ -61,17 +61,17 @@ namespace Ahoy.Net
 
         public const byte MostActs = 63;
 
-        /// place: Pos as it goes on the wire. turned: which way the raft they ride on faces. Cut goes up when they were moved rather than walked.
-        public void Write(Writer w, byte run, uint time, byte cut, Vector3 place, Vector3 speed, float turned = 0f)
+        /// place: Pos as it goes on the wire. turned: which way the raft they ride on faces. Cut goes up when they were moved rather than walked, number with every message.
+        public void Write(Writer w, byte run, uint time, byte cut, Vector3 place, Vector3 speed, float turned = 0f, byte number = 0)
         {
             w.Begin(Msg.Captain); w.Byte(run); w.UInt(time); w.Byte(cut);
             w.Byte((byte)((OnRaft ? 1 : 0) | (InWater ? 2 : 0) | (Aiming ? 4 : 0) | (TwoHanded ? 8 : 0) | (Hidden ? 16 : 0)));
             w.Far(place); w.Vel(speed); w.Turn(Yaw - turned); w.Turn(LookYaw - turned); w.Part(LookPitch / 180f + 0.5f);
             w.Byte(Act > MostActs ? (byte)0 : Act); w.Part(ActLength / 5f); w.Part(Speed / 20f); w.Part(Pack.Wrap(Stride, 1f));
-            w.Byte(Right); w.Byte(Left); w.Byte(Pocket1); w.Byte(Pocket2); w.Byte(Pocket3);
+            w.Byte(Right); w.Byte(Left); w.Byte(Pocket1); w.Byte(Pocket2); w.Byte(Pocket3); w.Byte(number);
         }
 
-        public static bool Read(Reader r, int things, out byte run, out uint time, out byte cut, out CaptainState s)
+        public static bool Read(Reader r, int things, out byte run, out uint time, out byte cut, out byte number, out CaptainState s)
         {
             s = default;
             run = r.Byte(); time = r.UInt(); cut = r.Byte();
@@ -79,7 +79,7 @@ namespace Ahoy.Net
             s.OnRaft = (f & 1) != 0; s.InWater = (f & 2) != 0; s.Aiming = (f & 4) != 0; s.TwoHanded = (f & 8) != 0; s.Hidden = (f & 16) != 0;
             s.Pos = r.Far(); s.Vel = r.Vel(); s.Yaw = r.Turn(); s.LookYaw = r.Turn(); s.LookPitch = (r.Part() - 0.5f) * 180f;
             s.Act = r.Byte(MostActs); s.ActLength = r.Part() * 5f; s.Speed = r.Part() * 20f; s.Stride = r.Part();
-            s.Right = r.Byte(things); s.Left = r.Byte(things); s.Pocket1 = r.Byte(things); s.Pocket2 = r.Byte(things); s.Pocket3 = r.Byte(things);
+            s.Right = r.Byte(things); s.Left = r.Byte(things); s.Pocket1 = r.Byte(things); s.Pocket2 = r.Byte(things); s.Pocket3 = r.Byte(things); number = r.Byte();
             return r.Done;
         }
     }

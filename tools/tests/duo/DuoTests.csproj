@@ -15,7 +15,7 @@
     <Compile Include="../../../Assets/Scripts/Core/*.cs" />
     <Compile Include="../../../Assets/Scripts/Items/**/*.cs" />
     <Compile Include="../../../Assets/Scripts/Ship/**/*.cs" Exclude="../../../Assets/Scripts/Ship/CrewBody.cs" />
-    <Compile Include="../../../Assets/Scripts/Net/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Net/*.cs" Exclude="../../../Assets/Scripts/Net/NetInfo.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/**/*.cs" Exclude="../../../Assets/Scripts/Sea/IslandView.cs" />
     <Compile Include="../../../Assets/Scripts/Net/Logic/*.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Logic/*.cs" />
@@ -23,6 +23,7 @@
     <Compile Include="../../../Assets/Scripts/Player/CaptainPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CaptainMotor.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CaptainLift.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Emotes.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Lifting.cs" />
     <Compile Include="../shore/Ground.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CarryPose.cs" />

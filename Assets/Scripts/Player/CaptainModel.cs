@@ -12,7 +12,7 @@ namespace Ahoy
     /// Every clip's time is set by hand, so looping doesn't depend on import settings and walk, run, sprint and
     /// carry-run stay in step with each other.
     /// </summary>
-    public sealed class CaptainModel : ICaptainBody
+    public sealed class CaptainModel : ICaptainBody, IPaddler
     {
         const string Path = "Models/Characters/captain";
         const int Full = 0, Upper = 1, Action = 2;
@@ -33,14 +33,14 @@ namespace Ahoy
         PlayableGraph _graph;
         AnimationLayerMixerPlayable _layers;
         AnimationMixerPlayable[] _mixers;
-        readonly Track[] _full = new Track[11], _upper = new Track[5], _action = new Track[3];
+        readonly Track[] _full = new Track[FirstEmote + EmoteTable.All.Length], _upper = new Track[5], _action = new Track[3];
         float _upperWeight, _actionWeight, _actionLeft, _idleTime;
         int _actionNow;
         bool _animated;
         AvatarMask _mask;
 
         // Order of the full-body tracks.
-        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8, Ride = 9, Pull = 10;
+        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8, Ride = 9, Pull = 10, PaddleL = 11, PaddleR = 12, HandsL = 13, HandsR = 14, KneelL = 15, KneelR = 16, Kneel = 17, FirstEmote = 18;
         const int CarryIdle = 0, CarryRun = 1, Aim = 2, LiftIdle = 3, LiftRun = 4;
         const int ThrowT = 0, GrabT = 1, ReachUp = 2;
 
@@ -59,6 +59,7 @@ namespace Ahoy
             if (friend) FriendCoat.PutOn(go);
             body.FindBones();
             body.BuildGraph(Resources.LoadAll<AnimationClip>(Path));
+            if (!friend) foreach (var d in EmoteTable.All) Emotes.Missing[d.Number] = body.EmoteTrack(d) < 0;
             return body;
         }
 
@@ -106,7 +107,7 @@ namespace Ahoy
             _layers = AnimationLayerMixerPlayable.Create(_graph, 3);
             _mixers = new[]
             {
-                Fill(_full, found, Full, "idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer", "ride", "pull"),
+                Fill(_full, found, Full, WithEmotes("idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer", "ride", "pull", "paddle_l", "paddle_r", "paddle_hands_l", "paddle_hands_r", "kneel_l", "kneel_r", "kneel")),
                 Fill(_upper, found, Upper, "carry_idle", "carry_run", "aim", "lift_idle", "lift_run"),
                 Fill(_action, found, Action, "throw", "grab", "reach_up"),
             };
@@ -138,6 +139,14 @@ namespace Ahoy
             }
             _graph.Connect(mixer, 0, _layers, layer);
             return mixer;
+        }
+
+        /// The emotes come last, in the order of their table.
+        static string[] WithEmotes(params string[] names)
+        {
+            var all = new List<string>(names);
+            foreach (var d in EmoteTable.All) all.Add("emote_" + d.Id);
+            return all.ToArray();
         }
 
         /// Everything from the chest up. Paths are written out relative to the Animator, which is how clips name bones.
@@ -207,7 +216,7 @@ namespace Ahoy
             _idleTime += dt;
 
             // Full body: one act at a time, except that standing, running and sprinting are one smooth range.
-            int act = Track0(p.Act);
+            int act = p.Act == BodyAct.Emote ? EmoteTrack(p.Emote) : (p.Act == BodyAct.Paddle ? PaddleTrack(p.ActLength >= 0.5f) : Track0(p.Act));
             float idle = 0f, run = 0f, sprint = 0f;
             if (act < 0)
             {
@@ -217,7 +226,7 @@ namespace Ahoy
                 if (_full[Sprint].Clip == null) { run += sprint; sprint = 0f; }
                 if (_full[Idle].Clip == null) { run += idle; idle = 0f; }
             }
-            float rate = p.Act == BodyAct.Stumble ? 22f : 11f, sum = 0f;
+            float rate = p.Act == BodyAct.Stumble ? 22f : act >= FirstEmote ? p.Emote.Blend : 11f, sum = 0f;
             for (int i = 0; i < _full.Length; i++)
             {
                 float want = act >= 0 ? (i == act ? 1f : 0f) : i == Idle ? idle : i == RunT ? run : i == Sprint ? sprint : 0f;
@@ -231,11 +240,14 @@ namespace Ahoy
             if (_full[Stumble].Clip != null) _full[Stumble].Time = Fit(_full[Stumble], p.ActTime, p.ActLength);
             _full[Swim].Time += dt * Mathf.Lerp(0.7f, 1.5f, p.Speed / 4.5f);
             _full[Fall].Time += dt; _full[Slide].Time += dt; _full[Brace].Time += dt; _full[Cheer].Time += dt; _full[Ride].Time += dt; if (p.Act == BodyAct.Pull) _full[Pull].Time = p.ActTime;
+            for (int i = PaddleL; i <= HandsR; i++) _full[i].Time = Phase(_full[i], p.ActTime);
+            for (int i = KneelL; i <= Kneel; i++) _full[i].Time = _idleTime;
+            if (act >= FirstEmote) _full[act].Time = p.ActTime;
             Sit(p.Act == BodyAct.Ride, dt);
-            for (int i = 0; i < _full.Length; i++) Apply(_mixers[Full], i, _full[i], sum, i != Stumble);
+            for (int i = 0; i < _full.Length; i++) Apply(_mixers[Full], i, _full[i], sum, i != Stumble && i < FirstEmote);
 
             // Arms: carrying something big, or lining up a throw one-handed.
-            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer || p.Act == BodyAct.Pull;
+            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer || p.Act == BodyAct.Pull || p.Act == BodyAct.Paddle || p.Act == BodyAct.Emote;
             bool aim = p.Aiming && !p.TwoHanded && _upper[Aim].Clip != null, carry = p.TwoHanded && _upper[CarryIdle].Clip != null;
             float moving = Mathf.InverseLerp(0.3f, 1.8f, p.Speed);
             // Holding a friend up there has its own two clips; without them, carrying something big is near enough.
@@ -265,9 +277,23 @@ namespace Ahoy
                 t.Time += dt;
                 Apply(_mixers[Action], i, t, 1f, false);
             }
-            bool acting = _actionLeft > 0.12f && p.Act != BodyAct.Stumble;
+            bool acting = _actionLeft > 0.12f && p.Act != BodyAct.Stumble && p.Act != BodyAct.Emote;
             _actionWeight = DeckFooting.Damp(_actionWeight, acting ? 1f : 0f, acting ? 30f : 12f, dt);
             _layers.SetInputWeight(Action, _actionWeight);
+        }
+
+        int EmoteTrack(EmoteDef d) { int i = FirstEmote + Array.IndexOf(EmoteTable.All, d); return i >= FirstEmote && _full[i] != null && _full[i].Clip != null ? i : -1; }
+
+        /// Set by PaddlePose: whether there is an oar in the hands, and whether a stroke is being pulled or they only kneel there.
+        public bool WithOar { private get; set; } public bool Stroking { private get; set; }
+        /// The model has its own way of paddling like this.
+        public bool Paddles(bool oar) => _animated && _full[oar ? PaddleL : HandsL].Clip != null && _full[oar ? PaddleR : HandsR].Clip != null;
+
+        /// Its left: the bow is on the captain's left, at the starboard edge.
+        int PaddleTrack(bool starboard)
+        {
+            int stroke = (WithOar ? PaddleL : HandsL) + (starboard ? 0 : 1), wait = WithOar ? KneelL + (starboard ? 0 : 1) : Kneel;
+            return !Stroking && _full[wait].Clip != null ? wait : _full[stroke].Clip != null ? stroke : -1;
         }
 
         int Track0(BodyAct act)

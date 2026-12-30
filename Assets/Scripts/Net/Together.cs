@@ -51,10 +51,10 @@ namespace Ahoy.Net
             Leave();
             Last = Fault.None;
             // Things are numbered by their place in the catalogue, so both copies must have the same one.
-            var names = new string[ItemCatalog.All.Count + Mates.Length];
-            for (int i = 0; i < ItemCatalog.All.Count; i++) names[i] = ItemCatalog.All[i].Id;
-            Mates.CopyTo(names, ItemCatalog.All.Count);
-            var s = Session = new Session(link, Protocol.Rules(names), ItemCatalog.All.Count, Mates.Length) { MyName = _myName };
+            int things = ItemCatalog.All.Count + ItemCatalog.Driftwood; var names = new string[things + Mates.Length];
+            for (int i = 0; i < things; i++) names[i] = ItemCatalog.Numbered(i).Id;
+            Mates.CopyTo(names, things);
+            var s = Session = new Session(link, Protocol.Rules(names), things, Mates.Length) { MyName = _myName };
             _friendName = "";
             s.Ended += why => { if (Session == s) Finish(why); };
             // The other PC mustn't stop hearing from this one because its player looked at another window.

@@ -44,6 +44,7 @@ namespace Ahoy
         public IReadOnlyList<ItemDef> Held => _held;
         public ItemObject Active => _load.Active;
         public bool TwoHanded => _load.TwoHanded != null;
+        internal bool Holds(CarrySlot slot) { for (int i = 0; i < _load.Count; i++) if (_load.SlotAt(i) == slot) return true; return false; }
         public ItemObject TwoHandedItem => _load.TwoHanded;
         public bool WouldSwap(ItemSize s) => _load.WouldSwap(s);
 

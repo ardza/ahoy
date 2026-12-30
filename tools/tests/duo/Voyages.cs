@@ -17,7 +17,7 @@ static partial class Program
             bool ashore = For(420, () => p["part"] == "1"); Check(ashore, $"{at}: gets to the island, {p["isle"]} m off after {p["legtime"]} s"); if (talk) Console.WriteLine($"{at}: ashore after {p["legtime"]} s, {p["leg"]}, {p["did_"]}"); Check(For(90, () => p["part"] == "2"), at + ": and off again"); float was = p.Num("isle"); For(15); Check(p.Num("isle") > was + 4f, $"{at}: away from the shore, {was} to {p["isle"]}");
             Check(p["leg"].Count(c => c == '+') > 1, at + ": pulled things in: " + p["leg"]); Clean(p, at);
             if (go == 1) { p.Do("restart"); For(0.1); Tidy(p, ship, at + " restarted"); Check(p["state"] == "Prelude", at + ": straight to the ship again"); } else { p.Do("title"); For(0.1); Tidy(p, ship, at + " at the menu"); Check(p["state"] == "Title", at + ": the menu"); For(1); p.Do("solo"); }
-            For(90); Check(p["state"] == "Haul" && p["survived"] == "True", at + ": and the ship plays as before, " + p["state"] + " " + p["ending"] + " " + p["onraft"] + " left " + p["score"] + " crew " + p["crew"]); Clean(p, at + " after");
+            For(90); Check(p["state"] == "Haul" && p["survived"] == "True", at + ": and the ship plays as before, " + p["state"]); Clean(p, at + " after");
         }
     }
 
@@ -69,6 +69,6 @@ static partial class Program
         float P(List<float> l, int k) { l.Sort(); return l.Count == 0 ? 99 : l[Math.Min(l.Count - 1, l.Count * k / 100)]; }
         if (talk) Console.WriteLine($"{at}: ashore after {took} s; raft {P(raft, 50):0.00} m apart, {P(raft, 99):0.00} at worst; friend shown {P(apart, 50):0.00} m off, {P(apart, 95):0.00} nearly always, facing {P(turned, 95):0} degrees off; {w.A["leg"]}; host {w.A["did_"]}, guest {w.B["did_"]}");
         Check(waves < 0.25f, $"{at}: waves {waves:0.00} s apart"); Check(never == null, at + ": neither drops out of the voyage: " + never); Check(P(raft, 99) < 0.8f + (float)slow * 0.3f, $"{at}: rafts {P(raft, 99):0.00} m apart"); Check(P(apart, 80) < 1.2f + (float)slow * 0.5f, $"{at}: the friend is shown {P(apart, 80):0.00} m from where they are"); Check(P(turned, 80) < 40, $"{at}: facing {P(turned, 80):0} degrees wrong"); Check(mixed < looks * 0.15 + 5, $"{at}: on the raft for one and not the other {mixed} times in {looks * 2}");
-        Check(w.A["leg"].Contains("+0") && w.A["leg"].Contains("+1") && w.A["leg"].Count(c => c == '+') >= 4, at + ": things pulled in: " + w.A["leg"]); Same(w, "seed", at);
+        Check(w.A["leg"].Contains("+0") && w.A["leg"].Contains("+1") && w.A["leg"].Count(c => c == '+') >= 3, at + ": things pulled in: " + w.A["leg"]); Same(w, "seed", at);
     }
 }

@@ -342,11 +342,18 @@ namespace Ahoy
         /// when both captains put something aboard in the same moment.
         internal void Sort(Net.Thing[] all)
         {
-            bool sorted = true;
-            for (int i = 1; i < _stowed.Count && sorted; i++) sorted = Order(all, _stowed[i - 1]) <= Order(all, _stowed[i]);
-            if (sorted) return;
-            _stowed.Sort((a, b) => Order(all, a).CompareTo(Order(all, b)));
-            Repack();
+            // What was drawn in over the side has no number and keeps its place; the rest change places among themselves.
+            bool moved = false;
+            for (int i = 1; i < _stowed.Count; i++)
+            {
+                int o = Order(all, _stowed[i]); if (o < 0) continue;
+                for (int at = i, k = i - 1; k >= 0; k--)
+                {
+                    int p = Order(all, _stowed[k]); if (p < 0) continue; if (p <= o) break;
+                    var s = _stowed[k]; _stowed[k] = _stowed[at]; _stowed[at] = s; at = k; moved = true;
+                }
+            }
+            if (moved) Repack();
         }
 
         void Repack()
@@ -367,7 +374,7 @@ namespace Ahoy
             Lean();
         }
 
-        static int Order(Net.Thing[] all, Stowed s) => s.Item != null && s.Item.Number >= 0 && s.Item.Number < all.Length ? all[s.Item.Number].Order : 0;
+        static int Order(Net.Thing[] all, Stowed s) => s.Item != null && s.Item.Number >= 0 && s.Item.Number < all.Length ? all[s.Item.Number].Order : -1;
 
         /// The raft tips a touch towards its cargo.
         void Lean()

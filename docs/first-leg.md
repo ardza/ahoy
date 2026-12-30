@@ -6,7 +6,7 @@ A short playable stretch past the ship, for one captain or two. The owner asked 
 
 1. The haul screen gets one more choice, **Set sail**. Host only when playing together; the friend is taken along.
 2. You are standing on the raft in open water, with what you saved, whoever you saved, and your friend. Morning, light wind. The ship is gone.
-3. Things from the ship bob nearby: a cask, a crate, planks and one thing you left behind. Paddle to them and pull them in.
+3. Things from the ship bob nearby: a cask, a crate and one thing you left behind. Paddle to them and pull them in.
 4. A small green island is in plain sight. Paddle there, run onto the beach, step off and walk about in the ordinary third-person way.
 5. Ashore: drink at the spring, pick fruit, gather driftwood. Carry on for as long as you like, then push off again.
 6. It ends when you choose to stop (pause menu, back to the title). Nobody can die in this leg.

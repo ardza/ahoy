@@ -35,7 +35,8 @@ namespace Ahoy.AtSea
         public static LegSea Follow(in LegState first) => Open(Leg.Follow(first));
 
         /// While the haul is being counted: everything that will be seen out there.
-        public static void Prepare() => Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar");
+        public static void Prepare() { PrepareMore(OpenSea.Alone | OpenSea.ForTwo); Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar"); }
+        static void PrepareMore(LegMore m) { if ((m & LegMore.Cairns) != 0) Art.Ahead("isle_cairn", "isle_cairn_dug", "isle_markstone", "isle_grass", "isle_chest", "isle_chest_open"); }
 
         static LegSea Open(Leg leg)
         {
@@ -77,6 +78,7 @@ namespace Ahoy.AtSea
         {
             age += dt;
             var ask = mine; if (asked.Count > 0) { var a = asked.Dequeue(); ask.Deed = a.Deed; ask.Which = a.Which; }
+            mine.Hold = LegHold.None; // said again every frame it goes on
             Net.Duo.Ask(ask);
             if (Leg.Leads)
             {
@@ -90,8 +92,9 @@ namespace Ahoy.AtSea
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
-            if (Leg.Leads && Leg.Washed != null) LayOut();
+            if (Leg.Leads && Leg.Shore != null) LayOut();
             if (Leg.Leads) CountCargo();
+            if (meadow != null) Meadow();
             Splashes();
             clock.Restart(); Island.Watch(0f); Island.Work(clock, age < 0.35f ? HiddenMs : BuildMs);
         }
@@ -127,7 +130,8 @@ namespace Ahoy.AtSea
             bool dips = last < 0.08f != phase < 0.08f && phase < 0.5f && effort > 0.25f; last = phase;
             if (!dips || State.Aground) return;
             IPlayer p = who == Net.Duo.Me ? Links.Player : Net.Duo.Friend; if (p == null || p.Transform == null) return;
-            var at = p.Transform.position + p.Transform.forward * 0.95f; at.y = SeaAt(at);
+            // Where the blade, or the hand, goes in: out from the edge and towards the bow.
+            var at = p.Transform.position + p.Transform.forward * (State.Oar ? 1.4f : 0.55f) + (Raft.Current != null ? Raft.Current.transform.forward * (State.Oar ? 0.9f : 0.3f) : Vector3.zero); at.y = SeaAt(at);
             Sfx.PlayAt("splash_small", at, 0.4f * effort);
             if (who == Net.Duo.Me) Controls.Rumble(0.10f * effort, 0.05f, 0.18f);
         }
@@ -136,11 +140,12 @@ namespace Ahoy.AtSea
 
         static bool Aboard(string id) { var c = Links.Raft?.Cargo; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i].Id == id) return true; return false; }
 
-        static bool OnRaft => Captain.Instance != null && Captain.Instance.OnRaft;
+        internal static bool OnRaft => Captain.Instance != null && Captain.Instance.OnRaft;
         Transform water, food; float look;
 
         void LayPrompts()
         {
+            if ((State.More & LegMore.Cairns) != 0) meadow = new LegMeadow(this);
             for (int i = 0; i < Plan.Spots.Length; i++)
             {
                 int n = i; var spot = Plan.Shape.Spots[Plan.Spots[i]]; if (spot.Kind == SpotKind.Wood) continue; // the driftwood is carried, once there's a fire to carry it to
@@ -184,15 +189,32 @@ namespace Ahoy.AtSea
             return new Vector3(-off.x, 0f, -off.y) * (Mathf.Min(7f, (d - 440f) * 0.2f) / d);
         }
 
+        // ------------------------------------------------------------ one up, one down
+
+        LegMeadow meadow; bool given;
+
+        void Meadow()
+        {
+            clock.Restart(); meadow.Tick(clock, age < 0.35f ? HiddenMs * 0.5 : 1.0, Time.deltaTime);
+            // The host's PC, or a lone captain's, puts the thing in the chest once it is open.
+            if (given || !meadow.Open || !Leg.Leads) return;
+            given = true; int n = Leg.Voyage.InChest; if (n < 0) return;
+            meadow.InChest(ItemCatalog.Numbered(n), out var pos, out var rot); if (ItemSpawner.Bring(n, pos, rot, transform) != null) Net.Duo.WashUp(n, pos, rot);
+        }
+
+        /// This captain digs at this cairn, this frame.
+        internal void Dig(int n) { mine.Hold = LegHold.Dig; mine.At = (byte)n; }
+
         // ------------------------------------------------------------ what is washed up
 
-        bool laid; readonly bool[] stowed = new bool[ItemCatalog.All.Count];
+        int laid; readonly bool[] stowed = new bool[ItemCatalog.All.Count];
 
         /// The things from the ship, as soon as there is ground to lie on.
         void LayOut()
         {
-            if (laid || !Island.Solid) return;
-            laid = true; foreach (var a in Leg.Washed) Lay(a.Number, a.At, a.Yaw);
+            if (!Leg.Shore.Ready) { clock.Restart(); Leg.Shore.Work(clock, age < 0.35f ? HiddenMs : 1.0); return; } // most of it while the picture is still dark
+            // One a frame, so that no frame is long.
+            if (Island.Solid && laid < Leg.Shore.Washed.Count) { var a = Leg.Shore.Washed[laid++]; Lay(a.Number, a.At, a.Yaw); }
         }
 
         void Lay(int number, Vector3 local, float yaw)
@@ -222,7 +244,7 @@ namespace Ahoy.AtSea
         /// Nothing is lost out here: it's lying on the sand, at the nearest place to walk to. The host's PC, or a lone captain's, says where.
         internal void LayAshore(ItemObject i)
         {
-            if (!Leg.Leads || Leg.Shore == null || i.Held || i.Aboard) return;
+            if (!Leg.Leads || Leg.Shore == null || !Leg.Shore.Ready || i.Held || i.Aboard) return;
             var from = i.transform.position; if (float.IsNaN(from.x + from.y + from.z)) from = Plan.World(State.At);
             var l = Island.transform.InverseTransformPoint(from); var r = Island.transform.InverseTransformPoint(Plan.World(State.At));
             var b = Leg.Shore.BeachBy(new Vector2(l.x, l.z), new Vector2(r.x, r.z)); var at = new Vector3(b.x, Plan.Shape.Height(b.x, b.y), b.y);
@@ -291,8 +313,13 @@ namespace Ahoy.AtSea
         public float Reach { get; internal set; }
         public string Prompt => Words;
         public Vector3 PromptPoint => At();
-        public float HoldSeconds => 0f;
+        System.Action work; System.Func<float> done;
+        /// Something that goes on for as long as Grab is held, and says itself how far along it is. It ends when it can no longer be used.
+        internal void Hold(System.Action work, System.Func<float> done) { this.work = work; this.done = done; }
+        public bool Goes => work != null;
+        internal float Work() { work(); return done(); }
+        public float HoldSeconds => Goes ? 1f : 0f;
         public bool CanUse(IPlayer p) => Can(p);
-        public void Use(IPlayer p) => Did(p);
+        public void Use(IPlayer p) => Did?.Invoke(p);
     }
 }

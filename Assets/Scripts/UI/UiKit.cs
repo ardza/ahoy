@@ -235,6 +235,7 @@ namespace Ahoy.UI
                 case "L": case "LS": return "pad_ls";
                 case "R": case "RS": return "pad_rs";
                 case "Mouse": return "mouse";
+                case "Up": return "pad_up";
                 case "Options": case "Menu": return "pad_options";
                 case "Left click": return "mouse_l";
                 case "Right click": return "mouse_r";

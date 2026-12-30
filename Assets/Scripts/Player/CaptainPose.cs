@@ -3,12 +3,13 @@ using UnityEngine;
 namespace Ahoy
 {
     /// Whole-body things the captain can be doing, most of them one clip each.
-    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle, /* up on the friend's shoulders, the seat where the feet would be */ Ride, /* on one knee at an edge, drawing the friend up */ Pull }
+    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle, /* up on the friend's shoulders, the seat where the feet would be */ Ride, /* on one knee at an edge, drawing the friend up */ Pull, /* one of the emotes: Emote says which, ActTime how far into its clip */ Emote }
 
     /// <summary>What the captain's body should show this frame. Filled by Captain, read by whichever body is in use.</summary>
     public struct CaptainPose
     {
         public BodyAct Act;
+        public EmoteDef Emote;
         /// Speed over the deck, m/s.
         public float Speed;
         /// Seconds since Act began.
