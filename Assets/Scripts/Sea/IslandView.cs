@@ -159,7 +159,9 @@ namespace Ahoy.AtSea
         static Mesh ToMesh(MeshData d, List<Object> keep)
         {
             var m = new Mesh { name = "Island", indexFormat = d.V.Length > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 }; keep.Add(m);
-            m.SetVertices(d.V); m.SetNormals(d.N); m.SetColors(d.C); m.SetUVs(0, d.Uv); m.SetUVs(2, d.Mask); m.SetTriangles(d.T, 0); m.RecalculateBounds();
+            m.SetVertices(d.V); m.SetNormals(d.N); m.SetColors(d.C); m.SetUVs(0, d.Uv); m.SetUVs(2, d.Mask); m.SetTriangles(d.T, 0);
+            // Always, also when it is all nought: a graphics card given nothing here takes some other numbers, and the beach goes dark as a cave.
+            m.SetUVs(3, d.Deep ?? new Vector2[d.V.Length]); m.RecalculateBounds();
             return m;
         }
 
