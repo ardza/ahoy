@@ -58,3 +58,21 @@ Trigger names are `<trigger>`; speaker folder `oda` or `doc`. Lines show as subt
 | `doc_go` | Doc | "Yes. Yes, all right. I'm going." |
 | `rescued` | Oda | "Who tied this?" |
 | `rescued` | Doc | "Is anybody hurt? Let me see." |
+
+## What they bring after the ship
+
+Asked for by the owner. Each is good at something ashore and on the raft, and has one item that makes them better. Nobody is required: without them it is slower or takes another way.
+
+- **Oda**, ashore: moves heavy things with you (agreed, being built). On the raft, proposed: mends twice as fast.
+- **Doc**: healing (agreed in outline). With his bag he may bring someone back; that waits until there are ways to get hurt.
+- **Pip**, proposed: climbs palms and rocks, sees islands and weather sooner.
+
+**Recipes they already know.** Two each. While they are with you, theirs are in the recipe book. Made once, a recipe is yours for good, with or without them. Which ones, proposed:
+
+| Who | Knows |
+|---|---|
+| Oda | Float under the raft (barrel, rope); tarred patch (tar, sailcloth) |
+| Doc | Stew (pot, fish, limes); rain catcher (sailcloth, barrel) |
+| Pip | Mast light (chandelier, rope); blanket sail (blanket, oar) |
+
+The shark lure, the glowing trap and the fire harpoon belong to nobody: they are for players to find out.
