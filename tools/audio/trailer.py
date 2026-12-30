@@ -34,6 +34,15 @@ class Film:
         d = json.load(open(path)); s.cuts = d['cuts']; s.length = float(d.get('length', s.cuts[-1]['end'])); s.n = int(np.ceil(s.length * SR)) + SR
         s.bus = {k: np.zeros((2, s.n)) for k in ('air', 'effects', 'tick', 'music')}; s.t = np.arange(s.n) / SR
 
+    def split(s, shot, name, then):
+        """A shot that changes place in the middle becomes two, from the moment `name`."""
+        out = []
+        for c in s.cuts:
+            q = c.get('events', {}).get(name) if c['shot'] == shot else None
+            if q is None: out.append(c); continue
+            m = lambda v: [x - q for x in v] if isinstance(v, list) else v - q; out += [dict(shot=shot, start=c['start'], end=c['start'] + q), dict(shot=then, start=c['start'] + q, end=c['end'], events={k: m(v) for k, v in c['events'].items()})]
+        s.cuts = out
+
     def of(s, shot): return [c for c in s.cuts if c['shot'] == shot]
 
     def ev(s, c, name, *guess):
@@ -156,7 +165,7 @@ def ticks(f, first, marks, end):
 
 
 def build(path, seed=48):
-    f = Film(path); r = rng(seed); t = f.t; add = f.add; first = lambda s: (f.of(s) or [None])[0]; start = lambda s, d: first(s)['start'] if first(s) else d
+    f = Film(path); f.split('s05', 'door', 's05 deck'); r = rng(seed); t = f.t; add = f.add; first = lambda s: (f.of(s) or [None])[0]; start = lambda s, d: first(s)['start'] if first(s) else d
     leapc = first('s12'); leap = f.ev(leapc, 'leap', 0.0)[0]; morning = start('s13', leapc['end']); storm = start('s02', 7); strike = f.ev(first('s06'), 'strike', .4)[0]; crash = f.ev(first('s11'), 'crash', .12)[0]
     lean = f.ev(first('s10'), 'lean', .05, 1.0); black = (f.ev(first('s15'), 'black') if first('s15') else []) or [start('s16', f.length)]; black = black[0]
     # --- air: one storm, heard from outside and from the cabin, switched on the cut
@@ -169,7 +178,7 @@ def build(path, seed=48):
         i, j = int(c['start'] * SR), int(min(c['end'], leap) * SR)
         if c['start'] >= leap: continue
         if c['shot'] in IN: g_in[i:j] = .55 if c['shot'] == 's01' else 1.0
-        else: g_out[i:j] = 1
+        else: g_out[i:j] = 1 if c['shot'] != 's05 deck' else np.interp(np.arange(j - i) / SR, [0, .08, .4], [.25, .6, 1])      # it rushes in through the door
     s1 = first('s01'); g_in *= np.interp(t, [0, 2.5, s1['end'], s1['end'] + .01], [.0, .6, 1, 1]); ramp = np.ones(180) / 180
     duck = np.interp(t, [strike - .45, strike - .06, strike, strike + .7], [1, .32, .32, .8]) * np.interp(t, [start('s07', 0) - .01, start('s07', 0), start('s09', 0) - .01, start('s09', 0)], [1, .6, .6, 1]) * np.interp(t, [crash - .35, crash - .05, crash, crash + .5], [1, .45, .7, 1])      # the storm holds its breath before the two blows
     dk = f.ev(first('s10'), 'dark') if first('s10') else []; e10 = first('s10')['end'] if dk else 0
@@ -179,10 +188,10 @@ def build(path, seed=48):
     for c in f.cuts:
         s, a, b, X = c['shot'], c['start'], c['end'], c['end'] - c['start']; inside = s in IN; tail = b if nxt.get(id(c)) in IN else min(b + 1, leap)      # nothing from the deck rings on into the cabin
         if a >= leap and s not in ('s13', 's14', 's15', 's16'): continue
-        if prev is not None and a < leap and not inside and prev in IN and s != 's02': add('effects', rec(f'wave_hit_{r.integers(1, 5)}', .8), a, -17 if s == 's04' else -19.5, r.uniform(-.3, .3), cut=tail); add('effects', lp(noise(.8, r), 90) * np.exp(-T(.8) / .15), a, -19, cut=tail)      # the door is not there any more
+        if prev is not None and a < leap and not inside and prev in IN and s != 's02': add('effects', rec(f'wave_hit_{r.integers(1, 5)}', .8), a, -15.5 if s == 's05 deck' else -17 if s == 's04' else -19.5, r.uniform(-.3, .3), cut=tail); add('effects', lp(noise(.8, r), 90) * np.exp(-T(.8) / .15), a, -19, cut=tail)      # the door is not there any more
         if inside and a >= storm:      # the same sea on the other side of the planks
             add('effects', lp(rec(f'wave_hit_{r.integers(1, 5)}', .5), 210, 3), a, -26, .0, cut=b); add('effects', lp(rec(f'wood_creak_{r.integers(1, 8)}', .6), 1500), a + .15, -28, r.uniform(-.5, .5), .25, CABIN, cut=b)
-        if s in ('s04', 's06', 's10', 's11'):      # the strike's own thunder is with the strike
+        if s in ('s04', 's05 deck', 's06', 's10', 's11'):      # the strike's own thunder is with the strike
             for q, at in enumerate(f.ev(c, 'flash')): add('effects', roll(1 + (q + a > 20) + q % 3), at + .4, -20, (-.5, .5, 0)[q % 3], .1, cut=tail)
         if s == 's01':
             add('effects', lp(ship_bell(r), 1500), a + .3, -31, -.35, .5, dict(sec=2.4, bright=900, pre=.03, seed=34))
@@ -202,31 +211,41 @@ def build(path, seed=48):
             steps = f.ev(c, 'steps') or list(np.arange(a + .06, b, .27))
             for k, at in enumerate(steps): add('effects', rec(f'step_wet_{k % 6 + 1}', .95), at, -20, (-.15, .1)[k % 2], .08, cut=tail); add('effects', rec(f'step_wood_{k % 8 + 1}', .85), at + .11, -24, -.45, .1, cut=tail)
         elif s == 's05':
-            g = f.ev(c, 'grab', .6)[0]; add('effects', fx.cloth(.5, r, 400, 2600, 6), g - .5, -33, -.1, .1, CABIN, cut=b); y = np.zeros(int(.5 * SR)); fr = 1900; put(y, modes(.45, (fr, fr * 2.74, fr * 4.9), (.05, .03, .015), (1, .5, .25), r), .0, .5); put(y, bp(noise(.14, r), 1500, 5200, 1) * np.hanning(int(.14 * SR)), .0, .8); add('effects', y, g, -33, .05, .1, CABIN, cut=b)      # a spoon off a table, no more than that
+            for g in f.ev(c, 'grab'):
+              add('effects', fx.cloth(.5, r, 400, 2600, 6), g - .5, -33, -.1, .1, CABIN, cut=b)
+              y = np.zeros(int(.5 * SR)); fr = 1900; put(y, modes(.45, (fr, fr * 2.74, fr * 4.9), (.05, .03, .015), (1, .5, .25), r), .0, .5); put(y, bp(noise(.14, r), 1500, 5200, 1) * np.hanning(int(.14 * SR)), .0, .8); add('effects', y, g, -33, .05, .1, CABIN, cut=b)      # a spoon off a table, no more than that
             for at in f.ev(c, 'lift'): add('effects', fx.cloth(.45, r, 350, 2200, 5), at - .1, -35, .1, .1, CABIN, cut=b)
+        elif s == 's05 deck':
+            add('effects', rec('door_jam_1', .9), a, -11, .1, .15, fx.DECK, cut=tail, top=TOP); add('effects', rec('door_jam_2', .7), a + .22, -19, -.3, .2, fx.DECK, cut=tail)      # open, and back off the wall
+            for k, at in enumerate(f.ev(c, 'steps')): add('effects', rec(f'step_wood_{k % 8 + 1}', .85), at, -18.5 - .5 * k, (-.1, .1)[k % 2], .08, cut=tail); add('effects', rec(f'step_wet_{k % 6 + 1}', .9), at, -19, (-.1, .1)[k % 2], .08, cut=tail)
+            for at in f.ev(c, 'look'): add('effects', breath(r, .5), at + .05, -27, 0, .05, cut=tail)
         elif s == 's06':
             add('effects', bolt(r), strike, -7, 0, .35, SKY, cut=leap, top=TOP); th = rec('thunder_4', .72); th = th * np.interp(np.arange(th.shape[1]) / SR, [0, .5, 1.3, 2.4, 5], [1, .8, .22, .10, 0]); add('effects', th, strike + .38, -10, 0, .2, SKY, cut=leap); add('effects', rec('wood_crack_2', .6), strike + .07, -14, .1, .3, cut=leap)
         elif s == 's07':
             k = f.ev(c, 'crack', .02, .92); add('effects', run_crack(r, max(.3, k[-1] - k[0]), np.array(f.ev(c, 'jerks')) - k[0]), k[0], -13, .05, .12, fx.DECK, cut=min(b + .5, leap), top=TOP); add('effects', fx.creak(X, r, 9, 40, 48, 520, .4), a, -19, 0, .2, cut=leap)
         elif s == 's08':
-            for k, at in enumerate(f.ev(c, 'ropes', .10, .42, .62, .92)): add('effects', rope_shot(r), at, -8.5 + .5 * k, (-.55, .5, -.25, .35)[k % 4], .30, cut=leap, top=.7)
+            for k, at in enumerate(f.ev(c, 'ropes', .10, .42, .62, .92)): add('effects', rope_shot(r), at, -8.5 + .5 * k, (.55, -.5, .25, -.35)[k % 4], .30, cut=leap, top=.7)
         elif s == 's09':
             add('effects', rec('mast_groan_1', .5)[:, :int((X + 1.2) * SR)], a, -18.5, -.1, .3, cut=leap); add('effects', breath(r, .55), f.ev(c, 'look', .25)[0] + .1, -29, .1, .05); sh = f.ev(c, 'shadow', .45)[0]; n = b - sh + .3; add('effects', np.stack([lp(noise(n, r), 110) * (T(n) / n) ** 2 for _ in (0, 1)]), sh, -20, cut=leap)      # something very big comes between them and the sky
         elif s == 's10':
-            L = max(1.0, lean[-1] - lean[0]); y = np.zeros(int((L + .6) * SR)); put(y, fx.creak(L, r, 7, 62, 42, 520, .35), 0, 1.6); put(y, fx.creak(L * .8, r, 14, 120, 90, 1300, .3), L * .2, .8)
+            L = max(1.0, (lean[-1] if f.ev(c, 'dark') else max(lean[-1], crash)) - lean[0]); y = np.zeros(int((L + .6) * SR)); put(y, fx.creak(L, r, 7, 62, 42, 520, .35), 0, 1.6); put(y, fx.creak(L * .8, r, 14, 120, 90, 1300, .3), L * .2, .8)
             for q in np.sort(r.uniform(.05, 1, int(9 * L)) ** .55) * L: put(y, fx.splinter(r, .2, r.uniform(160, 600)), q, .2 + .9 * (q / L) ** 2)
-            add('effects', y * np.interp(np.arange(len(y)) / SR, [0, L * .9], [.35, 1]), lean[0], -13.5, 0, .3, cut=leap, top=TOP * .7); add('effects', tear(r, L * .55), f.ev(c, 'tear', .4)[0], -17.5, .45, .2, cut=leap)
-            w = max(.6, crash - lean[0]); q = T(w) / w; add('effects', np.stack([sweep(noise(w, r), 70 + 620 * q ** 3, .7) * q ** 4 for _ in (0, 1)]), crash - w, -15)      # the air it pushes in front of it
+            add('effects', y * np.interp(np.arange(len(y)) / SR, [0, L * .9], [.35, 1]), lean[0], -13.5, .25, .3, cut=leap, top=TOP * .7); add('effects', tear(r, L * .55), f.ev(c, 'tear', .4)[0], -17.5, .45, .2, cut=leap)
+            w = max(.6, crash - lean[0]); q = T(w) / w; add('effects', np.stack([sweep(noise(w, r), 70 + 620 * q ** 3, .7) * q ** 4 for _ in (0, 1)]), crash - w, -15, .3)      # the air it pushes in front of it
             for k, z in enumerate((.28, .66)): add('effects', rope_shot(r), lean[0] + L * z, -15.5, (.6, -.6)[k], .35, cut=leap, top=TOP * .7)
             dk = f.ev(c, 'dark'); rn = f.ev(c, 'run')
             for q, at in enumerate(np.arange(rn[0] + .12, b, .30) if rn else []): add('effects', rec(f'step_wet_{(q + 2) % 6 + 1}', .85), at, -19, -.1, .08, cut=leap)
             if dk: add('effects', fx.cloth(1.1, r, 70, 1500, 12), dk[0] - .7, -14.5, 0, .1, cut=b)      # the sail, right over us
         elif s == 's11':
             add('effects', rec('mast_fall_1', .82), crash, -6.5, 0, .22, cut=leap, top=TOP); add('effects', rec('mast_fall_1', .5), crash + .02, -10.5, 0, .2, cut=leap); add('effects', lp(noise(1.8, r), 62) * np.exp(-T(1.8) / .4) * np.clip(T(1.8) / .01, 0, 1), crash, -17, cut=leap)
+            for at in f.ev(c, 'splash'):      # its top in the sea, over the side: the slap, the column, and the column coming down again
+                add('effects', rec('splash_big_2', .55), at, -10, .5, .2, cut=leap, top=TOP); add('effects', rec('wave_hit_3', .7), at, -11.5, .35, .15, cut=leap); w = 1.5; n = T(w) / w
+                add('effects', np.stack([(bp(noise(w, r), 700, 6500, 1) + .8 * lp(noise(w, r), 300)) * np.clip(1 + 5 * lp(noise(w, r), 16), .2, 3) * np.interp(n, [0, .3, .62, .85, 1], [0, .25, 1, .6, 0]) for _ in (0, 1)]), at + .1, -14, .45, .1, cut=leap)
             for k, at in enumerate(sorted(r.uniform(crash + .3, max(crash + .5, leap - .1), 5))): add('effects', rec(f'wood_crack_{k + 1}', .75), at, -16 - k * .4, r.uniform(-.8, .8), .2, cut=leap)
             for k, at in enumerate(f.ev(c, 'steps') or np.arange(a + .1, leap - .05, .25)): add('effects', rec(f'step_wet_{k % 6 + 1}', .85), at, -16.5, .1, .06, cut=leap)
         elif s == 's15':
-            fin = f.ev(c, 'fin', .3)[0]; x = rec('fin', .7, True); m = int(max(.5, black - fin + .6) * SR); x = np.tile(x, (1, 3))[:, :m]; e = np.interp(np.arange(m) / SR, [0, 1.3, m / SR], [0, 1, 1]); add('effects', x * e, fin - .6, -29, .4, cut=black)
+            fin = f.ev(c, 'fin', .3)[0]; stare = (f.ev(c, 'stare') or [0])[0]; near = 0 if not stare else (f.ev(c, 'turn') or [stare - .8])[-1] - fin + .1; stare = max(0, stare - fin + .1); x = rec('fin', .7, True); m = int(max(.5, black - fin + .6) * SR); x = np.tile(x, (1, 3))[:, :m]; e = np.interp(np.arange(m) / SR, *(([0, 1.0, near, stare], [0, 1, .5, .10]) if stare else ([0, 1.3, m / SR], [0, 1, 1]))); add('effects', x * e, fin - .6 if fin - .6 > a else a, -29, .4, cut=black)
+            for at in f.ev(c, 'creak'): add('effects', lp(rec('wood_creak_3', .6), 1600), at, -28, -.2, .15, dict(sec=.9, bright=1500, pre=.01, seed=36), cut=min(black, at + 1.3))
         elif s == 's16':
             lg = f.ev(c, 'logo', .18)[0]; add('effects', ship_bell(r, min(6.0, max(2.0, f.length - lg))), lg, -21, 0, .4, dict(sec=3.4, bright=1500, pre=.03, seed=35))
         prev = s
@@ -237,7 +256,8 @@ def build(path, seed=48):
     if morning - leap > 2.2: add('effects', fade(breath(r, blen), .01, .02), bat, -31, 0); quiet = [(leap, bat), (bat + blen, morning)]
     # --- morning
     m = black - morning; w = level(lapping(r, m), -30); fin = f.ev(first('s15'), 'fin', .3)[0] - morning if first('s15') else m
-    q = np.arange(w.shape[1]) / SR; w = w * np.interp(q, [0, .02, fin - .6, fin + .3], [0, 1, 1, .35]); f.bus['air'] += put(np.zeros((2, f.n)), fade(w, .01, .004), morning)
+    q = np.arange(w.shape[1]) / SR; c = first('s15') or {'start': 0, 'end': 0}; still = [x - morning for x in f.ev(c, 'stare')]; turn = [x - morning for x in f.ev(c, 'turn')]
+    w = w * (np.interp(q, [0, .02, fin, turn[0], turn[-1], still[0]], [0, 1, 1, .75, .28, .05]) if still and turn else np.interp(q, [0, .02, fin - .6, fin + .3], [0, 1, 1, .35])); f.bus['air'] += put(np.zeros((2, f.n)), fade(w, .01, .004), morning)
     k, at = 0, morning + .9
     while at < morning + min(m, fin) - .2:       # one loose plank against the raft
         for d, g in ((0, 0), (.31, -7)): add('effects', lp(struck(np.r_[np.hanning(90), np.zeros(9000)], *plank(rng(77), 210, 1300, 8, .035)), 1800), at + d, -28.5 + g + r.uniform(-1, 1), -.3, .12, dict(sec=.9, bright=1500, pre=.01, seed=36), cut=black)
@@ -256,7 +276,7 @@ def build(path, seed=48):
     floor = fl * (1 + .25 * np.sin(2 * np.pi * t * .21)); f.bus['music'] += level(floor, -25) * np.interp(t, [0, 3.5, storm, strike, leap - .001, leap], [0, .12, .45, .9, 1.1, 0]); rise = lp(endless(f.n, storm, leap, r), 2400, 1)
     f.bus['music'] += level(rise, -17) * np.interp(t, [storm, strike, lean[0], crash, leap - .001, leap], [0, .22, .55, 1.25, 1.6, 0])
     if first('s15'):
-        x = morning + fin; L = max(1.5, black - x + .9); g = env(L, [(0, 0), (.9, 1), (L - .8, .9), (L, 0)]); n = np.zeros(int(L * SR))
+        x = morning + fin; L = max(1.5, black - x + .9); g = env(L, [(0, 0), (.9, 1), (L - .8, .9), (L, 0)] if not still else [(0, 0), (1.1, 1), (turn[-1] - fin, .85), (still[0] - fin, .30), (L - .7, .30), (L, 0)]); n = np.zeros(int(L * SR))
         for h, a in ((41.2, 1), (41.5, .7), (82.4, .8), (123.6, .42), (164.8, .24), (247.2, .08)): n += a * np.sin(2 * np.pi * h * T(L) + r.uniform(0, 6))
         add('music', n * g, x, -25)
     return f, quiet, leap

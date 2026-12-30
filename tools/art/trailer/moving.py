@@ -6,7 +6,7 @@ from pieces import *
 from mathutils import Euler
 FPS = 24
 # frames per shot; the clock runs through all of them, so the sea does not start again at every cut
-LEN = {'01': 120, '02': 96, '03': 36, '04': 60, '05': 48, '06': 72, '07': 48, '08': 42, '09': 60, '10': 120, '11': 60, '12': 96, '13': 84, '14': 90, '15': 60, '16': 120}
+LEN = {'01': 120, '02': 96, '03': 36, '05': 48, '04': 60, '06': 72, '07': 48, '08': 42, '09': 60, '10': 120, '11': 60, '12': 96, '13': 84, '14': 90, '15': 108, '16': 120}
 START = dict(zip(LEN, np.cumsum([0] + list(LEN.values()))[:-1].tolist()))
 def ease(x, a=0., b=1.): u = smooth(x, a, b); return float(u) if np.ndim(u) == 0 else u
 def out(x, a, b, p=3.): u = min(max((x - a) / (b - a), 0), 1); return 1 - (1 - u) ** p
