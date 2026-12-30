@@ -52,12 +52,16 @@ namespace Ahoy
                 if (transform.parent != raft) transform.SetParent(raft, true);
                 transform.localPosition = RaftRules.CrewSeat(s.Seat);
                 transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // watching the ship go
+                if (_feels > 0f && Body.Has(_mood)) { _feels -= dt; transform.localScale = Vector3.one; Body.Tick(_mood, 1f, dt); return; }
                 if (Dancing.On) { transform.localScale = Vector3.one; Dance(transform.localPosition, dt); return; }
             }
             else transform.SetPositionAndRotation(s.At, Quaternion.Euler(0f, s.Yaw, 0f));
             transform.localScale = s.Phase == CrewPhase.Gone ? Vector3.zero : Vector3.one;
             if (s.Phase != CrewPhase.Gone) Act(s, dt);
         }
+
+        CrewAct _mood; float _feels;
+        internal void Feels(CrewAct act, float seconds) { _mood = act; _feels = seconds; }
 
         /// Set each frame while they dance. See CrewDance.
         internal DanceStep Dancing;

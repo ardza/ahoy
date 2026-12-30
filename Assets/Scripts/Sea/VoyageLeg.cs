@@ -29,7 +29,7 @@ namespace Ahoy.AtSea
             if (out_.Count > 0) v.leftBehind = ItemCatalog.All.FindIndex(d => d.Id == out_[(int)(Hash.Mix(plan.Seed, 0x1EFu) % (uint)out_.Count)]);
 
             foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
-            v.sea.More = more;
+            v.sea.More = more; if (v.sea.Wears) { v.Timbers = new RaftMind(plan.Seed); v.sea.Raft = v.Timbers.State; }
             if ((more & LegMore.Cairns) != 0) foreach (var i in Treasure) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (v.StillLeft.Remove(n)) { v.InChest = n; break; } }
             // They saved all of those: then something else that can be carried off, so that nobody digs for nothing.
             if ((more & LegMore.Cairns) != 0 && v.InChest < 0) foreach (int n in v.StillLeft) if (ItemCatalog.All[n].Size == ItemSize.Small || ItemCatalog.All[n].Size == ItemSize.Pocket) { v.InChest = n; v.StillLeft.Remove(n); break; }
@@ -128,11 +128,37 @@ namespace Ahoy.AtSea
         internal LegMate[] CrewAshore => sea.Crew; internal LegCrab[] CrabsNow => sea.Crabs;
         /// And the shark, for whoever minds it.
         internal ref SharkState SharkNow => ref sea.Shark; internal ref RaftWear WearNow => ref sea.Wear;
+        /// How the raft holds. Null unless there is making: then she wears, and can be mended.
+        internal RaftMind Timbers { get; private set; }
+        /// The shark goes by what it finds there: a new board is as good as a sound log.
+        internal RaftWear WearSeen { get { var w = sea.Wear; if (Timbers != null) for (int i = 0; i < RaftWear.Places; i++) if (Timbers.State.Board(i) != Patched.No) w[i] = WearStage.None; return w; } }
+        /// And this is what it has left of it.
+        internal void Gnawed(in RaftWear w)
+        {
+            if (Timbers == null) { sea.Wear = w; return; } Timbers.Wear = sea.Wear;
+            for (int i = 0; i < RaftWear.Places; i++)
+            {
+                bool boarded = Timbers.State.Board(i) != Patched.No; var was = boarded ? WearStage.None : sea.Wear[i]; if (w[i] <= was || boarded && w[i] < WearStage.Cracked) continue;
+                if (w[i] > sea.Wear[i]) Timbers.Wear[i] = w[i]; if (w[i] >= WearStage.Cracked) Timbers.Bitten(i);
+            }
+            sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
+        }
+        /// Mended, there. freed: the pillow was in it.
+        internal bool MendRaft(MendWith with, HurtKind kind, int at, bool better, out bool freed)
+        {
+            freed = false; if (Timbers == null) return false; Timbers.Wear = sea.Wear; if (!Timbers.Mend(with, kind, at, better, out freed)) return false; sea.Raft = Timbers.State; return true;
+        }
+        /// A plank from the stores. False: there is none.
+        internal bool TakePlank() { if (Stores.Boards < 1) return false; Stores.Boards--; return true; }
+        /// Broken up, she is thrown on the beach with whoever is on her.
+        internal void WashUp() { Nearly(); sea.Velocity = Nav.Velocity = sea.Velocity * 0.4f; Timbers?.Spare(); }
+        /// What stands on her, and what has been made: LegMaking writes it here.
+        internal ref RaftRigs RigsNow => ref sea.Rigs; internal ref uint MadeNow => ref sea.Made;
         internal void Meat(int meals) => Stores.Food += meals;
 
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
-            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt);
+            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt); if (sea.Rigs.Has(RigKind.Catcher)) Catch(dt);
             for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
             Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt * Hunger / LegFood);
 
@@ -140,6 +166,7 @@ namespace Ahoy.AtSea
             float off = Chart2.Dist(sea.At, leg.Island.At), out_ = leg.Island.Off(sea.At), inshore = Chart2.Smooth01((out_ - 6f) / 60f);
             var breeze = Chart2.Dir(Chart.FirstHeading) * (0.12f * inshore);
             float astray = out_ - Fence; if (astray > 0f) breeze += (leg.Island.At - sea.At) * (astray * 0.03f / off); // far out it brings her round again
+            if (sea.Rigs.Has(RigKind.Sail)) breeze += RaftRigs.Pull(sea.Heading, Chart.FirstHeading) * inshore;
             if (!one.Aboard && !two.Aboard) { breeze = Vector2.zero; sea.Velocity *= Mathf.Exp(-1.2f * dt); }
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
@@ -160,8 +187,16 @@ namespace Ahoy.AtSea
                     if (Touch(sea.At, sea.Heading) > Mathf.Max(before, bottom + SandGives) + 1e-5f) { sea.Heading = was.Heading; sea.Turning = 0f; }
                 }
             }
+            if (Timbers != null)
+            {
+                Timbers.Wear = sea.Wear; if (sea.Aground && !was.Aground && was.Velocity.sqrMagnitude > 0.4f) { int rock = leg.RockBy(sea.At, sea.Heading); if (rock >= 0) Timbers.Rock(rock, was.Velocity.magnitude); }
+                Timbers.Step(dt, !sea.Aground, one.Aboard || two.Aboard, Ride); sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
+            }
             Nav.At = sea.At; Nav.Velocity = sea.Velocity; Nav.Heading = sea.Heading; Nav.Turning = sea.Turning;
         }
+
+        /// Rain in the cloth runs down into the barrel, until there is as much aboard as she can take.
+        void Catch(float dt) => Stores.Drinks = Mathf.Max(Stores.Drinks, Mathf.Min(LegDrinks, Stores.Drinks + dt * Showers.At(sea.Seed, Time) / RaftRigs.DrinkEvery));
 
         /// Sets her down somewhere else, at rest.
         /// Only for trying things out: a few metres off the beach already, and on the way in.

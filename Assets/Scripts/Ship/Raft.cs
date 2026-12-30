@@ -37,6 +37,8 @@ namespace Ahoy
         internal void Knock(Vector2 towards, float hard = 1f) { _bobV += 0.9f * hard; _slopeV -= towards * (1.1f * hard); }
         /// Something heavy hangs on that side of her: she dips there as long as this is set. How steeply, x to starboard, y to the bow.
         internal Vector2 Hangs;
+        /// Worn or full of water: which way she lists for good, as Hangs, and how high she lies of what she would. Set out at sea only.
+        internal Vector2 Lists; internal Func<float, float> Lies;
         /// Resting on the bottom.
         public bool Beached { get; private set; }
         Vector3 _sail; float _sailYaw, _sailGround, _settled;
@@ -49,9 +51,9 @@ namespace Ahoy
             float At(Vector3 p) => ShipMotion.WaveHeight(p.x, p.z, t);
             float mid = At(_sail), e = At(_sail + side * hx), w = At(_sail - side * hx), n = At(_sail + bow * hz), s = At(_sail - bow * hz);
             _settled = snap ? _settled : Mathf.MoveTowards(_settled, Beached ? 1f : 0f, dt * 1.6f);
-            float still = Mathf.SmoothStep(0f, 1f, _settled), heft = RaftRules.Heft(Load), board = RaftRules.Freeboard(Load, _crew.Count);
+            float still = Mathf.SmoothStep(0f, 1f, _settled), heft = RaftRules.Heft(Load), board = RaftRules.Freeboard(Load, _crew.Count); if (Lies != null) board = Lies(board);
             float rise = (mid * 2f + e + w + n + s) / 6f * (1f - 0.85f * still);
-            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + (_heavy - Hangs) * (1f - still);
+            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + (_heavy - Hangs - Lists) * (1f - still);
             if (snap) { _rise = rise; _slope = slope; _dip = board; }
             else
             {
@@ -133,7 +135,7 @@ namespace Ahoy
             _dip = RaftRules.Freeboard(0, 0); _dipV = 0f;
             _slope = _slopeV = _heavy = Vector2.zero;
             _hook = HookEvery;
-            ComeCloser = CastOff = Beached = false;
+            ComeCloser = CastOff = Beached = false; Lists = default; Lies = null;
             Drift = Vector3.zero;
             Deck.Cut();
             Ride(0f, true);

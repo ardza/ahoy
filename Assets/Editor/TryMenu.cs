@@ -6,7 +6,7 @@ namespace Ahoy.EditorTools
     static class TryMenu
     {
         const string AtSea = "Ahoy/Try/Start at sea", Ashore = "Ahoy/Try/Start at the island";
-        const string Fishing = "Ahoy/Try/Fishing", Shark = "Ahoy/Try/Shark", Cave = "Ahoy/Try/Cave on the island", Fire = "Ahoy/Try/Fire and cooking", Crabs = "Ahoy/Try/Crabs and the fire";
+        const string Fishing = "Ahoy/Try/Fishing", Shark = "Ahoy/Try/Shark", Cave = "Ahoy/Try/Cave on the island", Fire = "Ahoy/Try/Fire and cooking", Crabs = "Ahoy/Try/Crabs and the fire", Making = "Ahoy/Try/Making things by hand";
         static bool Has(Trial t) => (SessionState.GetInt(Trying.Ticks, 0) & (int)t) != 0;
         static void Flip(Trial t) => SessionState.SetInt(Trying.Ticks, SessionState.GetInt(Trying.Ticks, 0) ^ (int)t);
         static bool Show(string item, Trial t) { Menu.SetChecked(item, Has(t)); return !EditorApplication.isPlayingOrWillChangePlaymode; }
@@ -25,5 +25,7 @@ namespace Ahoy.EditorTools
         [MenuItem(Fire, true)] static bool ShowFire() => Show(Fire, Trial.Fire);
         [MenuItem(Crabs, priority = 45)] static void FlipCrabs() => Flip(Trial.Crabs);
         [MenuItem(Crabs, true)] static bool ShowCrabs() => Show(Crabs, Trial.Crabs);
+        [MenuItem(Making, priority = 46)] static void FlipMaking() => Flip(Trial.Making);
+        [MenuItem(Making, true)] static bool ShowMaking() => Show(Making, Trial.Making);
     }
 }

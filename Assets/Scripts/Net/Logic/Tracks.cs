@@ -129,7 +129,7 @@ namespace Ahoy.Net
         readonly Kept[] _all = new Kept[12];
         int _count;
         byte _act; double _actSince;
-        CaptainState _now;
+        CaptainState _now; Vector3 _tow;
         static readonly Quaternion Level = new Quaternion(0f, 0f, 0f, 1f);
 
         public bool Any => _count > 0;
@@ -148,7 +148,8 @@ namespace Ahoy.Net
             _all[i] = new Kept { Time = time, S = s };
         }
 
-        public void Step(double time, float dt, in RaftFrame raft)
+        /// behind: how long ago that moment was, by the sender's clock.
+        public void Step(double time, float dt, in RaftFrame raft, float behind = 0f)
         {
             if (_count == 0) return;
             _body.Step(time, dt, raft);
@@ -163,13 +164,24 @@ namespace Ahoy.Net
                 s.Yaw = Pack.Wrap(s.Yaw + Pack.Between(s.Yaw, b.S.Yaw + from) * t, 360f); s.LookYaw = Pack.Wrap(s.LookYaw + Pack.Between(s.LookYaw, b.S.LookYaw + from) * t, 360f);
                 s.LookPitch = Mathf.Lerp(s.LookPitch, b.S.LookPitch, t); s.Speed = Mathf.Lerp(s.Speed, b.S.Speed, t); s.Vel = Vector3.LerpUnclamped(s.Vel, b.S.Vel, t);
                 s.Stride = Pack.Wrap(s.Stride + Pack.Between(s.Stride * 360f, b.S.Stride * 360f) / 360f * t, 1f);
-                if (s.Fish.On && b.S.Fish.Rod == s.Fish.Rod) { s.Fish.Off = Vector3.LerpUnclamped(s.Fish.Off, b.S.Fish.Off, t); s.Fish.Tension = Mathf.Lerp(s.Fish.Tension, b.S.Fish.Tension, t); s.Fish.Danger = Mathf.Lerp(s.Fish.Danger, b.S.Fish.Danger, t); }
+                if (s.Fish.On && b.S.Fish.Rod == s.Fish.Rod) { s.Fish.Float = FishSight.Mix(s.Fish.Float, b.S.Fish.Float, t); s.Fish.Tension = Mathf.Lerp(s.Fish.Tension, b.S.Fish.Tension, t); s.Fish.Danger = Mathf.Lerp(s.Fish.Danger, b.S.Fish.Danger, t); }
             }
+            Tow(ref s.Fish, i, dt, behind);
             if (s.Act != _act || _actSince == 0) { _act = s.Act; _actSince = time; }
             s.ActTime = Mathf.Max(0f, (float)(time - _actSince));
             if (s.OnRaft) { s.Vel = raft.Rot * s.Vel; s.Yaw = Pack.Wrap(s.Yaw + faces, 360f); s.LookYaw = Pack.Wrap(s.LookYaw + faces, 360f); }
             s.Pos = _body.Pos;
             _now = s;
         }
+
+        /// The raft is shown where she is now, so a float that is towed behind her is brought up to now as well. One that lies still stays where it is.
+        void Tow(ref FishSight f, int i, float dt, float behind)
+        {
+            int j = i; while (j > 0 && _all[i].Time - _all[j].Time < 0.09) j--; ref var a = ref _all[j]; ref var b = ref _all[i]; float span = (float)(b.Time - a.Time);
+            bool lies = f.On && f.Afloat && f.Phase != Fighting && a.S.Fish.Afloat && b.S.Fish.Afloat && a.S.Fish.Phase != Fighting && span > 0.03f;
+            var speed = lies ? (FishSight.Mix(a.S.Fish.Float, b.S.Fish.Float, 1f) - a.S.Fish.Float) / span : Vector3.zero; speed.y = 0f;
+            _tow = f.On && f.Afloat ? _tow + (Vector3.ClampMagnitude(speed, 9f) - _tow) * (1f - Mathf.Exp(-dt / 0.08f)) : Vector3.zero; f.Float += _tow * Mathf.Min(behind, 0.5f);
+        }
+        const byte Fighting = (byte)AtSea.FishPhase.Fight;
     }
 }

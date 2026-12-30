@@ -40,7 +40,7 @@ namespace Ahoy.AtSea
 
         /// While the haul is being counted: everything that will be seen out there.
         public static void Prepare() { PrepareMore(OpenSea.Alone | OpenSea.ForTwo); Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_boulder_b", "isle_boulder_c", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_fruit", "isle_fruit_bitten", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar"); }
-        static void PrepareMore(LegMore m) { if ((m & LegMore.Fire) != 0) FireShow.Ahead(); if ((m & LegMore.Crabs) != 0) CrabBody.Ahead(); if ((m & LegMore.Shark) != 0) SharkBody.Ahead(); if (IslandShape.Bigger) Art.Ahead("isle_jungle_tree", "isle_jungle_tree_b", "isle_jungle_tree_c", "isle_old_tree", "isle_bigleaf", "isle_tallgrass", "isle_tallgrass_b", "isle_tallgrass_c", "isle_trunk", "isle_oldhut", "isle_palm_low", "isle_stones"); if (IslandShape.Caves) Art.Ahead("isle_vines"); if ((m & LegMore.Fire) != 0) Art.Ahead("isle_fire_ring", "isle_fire_wood_1", "isle_fire_wood_2", "isle_fire_wood_3", "isle_fire_embers", "isle_stew", "isle_oyster_rock", "isle_mussel_rock", "item_oysters", "item_mussels", "item_crab"); if ((m & LegMore.Cairns) != 0) Art.Ahead("isle_cairn", "isle_cairn_dug", "isle_markstone", "isle_grass", "isle_chest", "isle_chest_open"); }
+        static void PrepareMore(LegMore m) { if ((m & LegMore.Fire) != 0) FireShow.Ahead(); if ((m & LegMore.Crabs) != 0) CrabBody.Ahead(); if ((m & LegMore.Shark) != 0) SharkBody.Ahead(); if (IslandShape.Bigger) Art.Ahead("isle_jungle_tree", "isle_jungle_tree_b", "isle_jungle_tree_c", "isle_old_tree", "isle_bigleaf", "isle_tallgrass", "isle_tallgrass_b", "isle_tallgrass_c", "isle_trunk", "isle_oldhut", "isle_palm_low", "isle_stones"); if (IslandShape.Caves) Art.Ahead("isle_vines"); if ((m & LegMore.Fire) != 0) Art.Ahead("isle_fire_ring", "isle_fire_wood_1", "isle_fire_wood_2", "isle_fire_wood_3", "isle_fire_embers", "isle_stew", "isle_oyster_rock", "isle_mussel_rock", "item_oysters", "item_mussels", "item_crab"); if ((m & LegMore.Cairns) != 0) Art.Ahead("isle_cairn", "isle_cairn_dug", "isle_markstone", "isle_grass", "isle_chest", "isle_chest_open"); if ((m & LegMore.Making) != 0) Art.Ahead("item_branch", "item_rope", "item_barrel", "item_sailcloth"); }
 
         static LegSea Open(Leg leg)
         {
@@ -55,6 +55,7 @@ namespace Ahoy.AtSea
             if ((leg.State.More & LegMore.Crabs) != 0) s.crabs = new CrabRig(s);
             if (Fishing.Enabled) s.Angling = new LegAngling(s);
             if ((leg.State.More & LegMore.Fire) != 0) s.Fire = new LegFire(s);
+            if ((leg.State.More & LegMore.Making) != 0) s.Making = new LegMaking(s);
             s.LayPrompts();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
@@ -66,7 +67,7 @@ namespace Ahoy.AtSea
         {
             if (Current == this) Current = null;
             if (Swing.Cuts == Cut) Swing.Cuts = null;
-            crew?.End(); shark?.End(); crabs?.End(); marks.End(); Fire?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
+            crew?.End(); shark?.End(); crabs?.End(); marks.End(); harm?.End(); Fire?.End(); Making?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
             Look.StormOverride = Look.RainOverride = null; Look.SunOverride = null; Look.Cut();
             foreach (var f in floaters) f?.Drop();
             foreach (var o in made) if (o != null) Destroy(o);
@@ -96,15 +97,15 @@ namespace Ahoy.AtSea
                 // Pushing off waits until the crew are aboard.
                 if (!Kept(ask, 0)) { if (Leg.Do(ask, 0)) Emptied(ask); }
                 while (Net.Duo.FriendDeed(out var f)) if (!Kept(f, 1) && (f.Deed != LegDeed.UseHeld || Net.Duo.FriendHolds(f.Which)) && Leg.Do(f, 1)) Emptied(f);
-                Clear(dt); Angling?.Tick(); Fire?.Think(dt);
+                Clear(dt); Angling?.Tick(); Fire?.Think(dt); Making?.Think(dt);
                 var row = Net.Duo.FriendRow; crew?.Think(ask, row, dt); crabs?.Think(ask, row, dt);
                 var pace = Leg.Voyage.DigPace; pace[0] = Shovel() ? ShovelDigs : 1f; pace[1] = Net.Duo.FriendHolds(ShovelNumber) ? ShovelDigs : 1f;
                 Leg.Step(dt, ask, row); shark?.Think(ask, row, dt);
                 Net.Duo.ShowLeg(State);
             }
             else if (Net.Duo.Leg(ref word)) Leg.Show(word);
-            Put(false);
-            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); Fire?.Tick(dt); Mend(dt);
+            Put(broke); broke = false;
+            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); if (State.Wears) Holds(dt); Fire?.Tick(dt); Making?.Tick(dt); Mend(dt);
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
@@ -118,11 +119,11 @@ namespace Ahoy.AtSea
         }
 
         /// Some asks are for whoever is about ashore, or for the shark.
-        bool Kept(in LegAsk a, int who) => Fire != null && Fire.Keeps(a, who) || Angling != null && Angling.Keeps(a, who) || crabs != null && crabs.Keeps(a, who) || crew != null && crew.Keeps(a, who) || shark != null && shark.Keeps(a, who);
+        bool Kept(in LegAsk a, int who) => Making != null && Making.Keeps(a, who) || Fire != null && Fire.Keeps(a, who) || Angling != null && Angling.Keeps(a, who) || crabs != null && crabs.Keeps(a, who) || crew != null && crew.Keeps(a, who) || shark != null && shark.Keeps(a, who);
 
         // ------------------------------------------------------------ being hurt
 
-        internal LegAngling Angling { get; private set; } internal LegFire Fire { get; private set; }
+        internal LegAngling Angling { get; private set; } internal LegFire Fire { get; private set; } public LegMaking Making { get; private set; }
         SharkRig shark; readonly RaftMarks marks = new RaftMarks(); float wakes, lastFood = 1f;
         /// How this PC's captain is.
         public readonly LegHurt Hurt = new LegHurt();
@@ -149,6 +150,37 @@ namespace Ahoy.AtSea
             if (before && wakes <= half && Raft.Current != null) p.Teleport(Raft.Current.transform.TransformPoint(new Vector3(0f, 0.05f, Net.Duo.Me == 0 ? 0.35f : -0.45f)), p.Transform.eulerAngles.y);
             if (wakes <= 0f) p.ControlEnabled(true);
         }
+
+        // ------------------------------------------------------------ how the raft holds
+
+        System.Func<float, float> lies; RaftHarm harm; int wrecks; bool broke; float washed;
+        void Holds(float dt)
+        {
+            (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); int now = State.Raft.Wrecks; if (now == 0) return; bool fresh = wrecks != 0 && now != wrecks; wrecks = now; if (fresh) BreaksUp();
+            if (!Leg.Leads) return; var t = Leg.Voyage.Timbers; if (t.PillowOut) { t.PillowOut = false; PillowBack(); }
+            // Before anyone comes round, she lies on the beach.
+            if (washed > 0f && (washed -= dt) <= 0f) { Leg.Voyage.WashUp(); Leg.Voyage.Tell(ref State); broke = true; Strew(); }
+        }
+
+        /// The sea has had her. It goes dark for both captains, and they come round on the beach with what is left of her.
+        void BreaksUp()
+        {
+            var p = Links.Player; var at = Raft.Current != null ? Raft.Current.transform.position : Vector3.zero; Sfx.PlayAt("wood_crack", at, 1f); Sfx.PlayAt("splash_big", at, 1f); for (int i = 0; i < 4; i++) { var o = Random.insideUnitCircle * 1.4f; Fx.Splash(at + new Vector3(o.x, 0f, o.y), 1.6f); Fx.Debris(at + new Vector3(o.x, 0.2f, o.y), 1f); }
+            if (Leg.Leads) washed = LegHurt.DarkSeconds * 0.35f; if (p == null || !OnRaft && Dry(p.Transform.position)) return; // whoever is ashore only hears of it
+            if (wakes > 0f) { wakes = LegHurt.DarkSeconds; return; }
+            Links.Shake(1f, at); Controls.Rumble(1f, 1f, 0.7f); p.DropAll(); p.ControlEnabled(false); wakes = LegHurt.DarkSeconds;
+        }
+
+        /// Half of what lay on her lies along the beach. Whoever leads.
+        void Strew()
+        {
+            var live = ItemSpawner.Live; var off = new List<ItemObject>(); int k = 0; for (int i = 0; i < live.Count; i++) if (live[i] != null && live[i].Aboard && live[i].Number >= 0 && (k++ & 1) == 0) off.Add(live[i]);
+            foreach (var it in off) { var raft = Raft.Current; var at = it.transform.position; raft.GiveUp(it); Raft.LetLoose(it, at, it.transform.rotation); Net.Duo.WashUp(it.Number, at, it.transform.rotation); LayAshore(it); }
+        }
+
+        /// The pillow is free again, and lies with the cargo, wet. Whoever leads.
+        internal void PillowBack() { if (Making != null && Raft.Current != null && LegMaking.Find(PillowNumber) == null) Making.Aboard(PillowNumber); }
+        static readonly int PillowNumber = ItemCatalog.All.FindIndex(d => d.Id == "pillow");
 
         /// This captain hauls at the dead shark, this frame.
         internal void HaulShark() => mine.Hold = LegHold.Haul;
@@ -177,6 +209,7 @@ namespace Ahoy.AtSea
             float off = Plan.Island.Off(State.At);
             ShipMotion.OpenSea(Mathf.Lerp(Sheltered, Swell, Chart2.Smooth01((off - 1f) / 90f)));
             var raft = Raft.Current; if (raft == null) return;
+            if (State.Wears) { raft.Lists = State.Raft.Lists(State.Wear); raft.Lies = lies ??= b => State.Raft.Lies(b, State.Wear); }
             raft.Sail(Plan.World(State.At), State.Heading, State.Aground, Plan.Under(State.At, State.Heading), cut);
         }
 
@@ -185,6 +218,7 @@ namespace Ahoy.AtSea
         {
             var flat = Chart2.Dir(Plan.Chart.FirstHeading + 112f); float up = Mathf.Lerp(0.36f, 0.75f, Mathf.Clamp01(State.Time / 900f));
             Look.SunOverride = new Vector3(flat.x, up, flat.y).normalized;
+            if (Making != null) { float rain = Showers.At(State.Seed, State.Time); Look.RainOverride = rain * 0.6f; Look.StormOverride = rain * 0.2f; }
         }
 
         /// Height of the water here, waves and all.
@@ -307,6 +341,7 @@ namespace Ahoy.AtSea
             if (Island.Solid && laid < Leg.Shore.Washed.Count) { var a = Leg.Shore.Washed[laid++]; Lay(a.Number, a.At, a.Yaw); }
             else if (Island.Solid && Angling != null && !Angling.Laid) Angling.Lay();
             else if (Island.Solid && Fire != null && Fire.LayOut()) { }
+            else if (Island.Solid && Making != null && Making.LayOut()) { }
             else if (Island.Solid && Plan.Shape.Kind == IslandKind.Wild) { if (!(hut ??= new LegHut(this)).Tick() && !(cave ??= new LegCave(this)).Tick()) (nooks ??= new LegNooks(this)).Tick(); }
         }
 
@@ -327,6 +362,21 @@ namespace Ahoy.AtSea
                 stowed[i.Number] = i.Aboard; if (i.Aboard) Leg.Voyage.Stow(i.Def.Id); else if (!Another(i)) Leg.Voyage.Unstow(i.Def.Id);
             }
         }
+
+        /// Used up, wherever it is: out of whoever's hands, off the raft or off the ground, and out of the world. Whoever leads.
+        internal void Gone(ItemObject it)
+        {
+            if (it.Aboard)
+            {
+                Raft.Current.GiveUp(it); Net.Duo.Snatch(it.Number); it.Aboard = false;
+                if (it.Number >= 0 && it.Number < stowed.Length && stowed[it.Number]) { stowed[it.Number] = false; if (!Another(it)) Leg.Voyage.Unstow(it.Def.Id); }
+            }
+            else { CaptainHands.Own?.Slip(it); Net.Duo.Burn(it.Number); if (it.Number >= 0 && it.Number < stowed.Length && stowed[it.Number]) { stowed[it.Number] = false; if (!Another(it)) Leg.Voyage.Unstow(it.Def.Id); } }
+            it.Held = false; ItemSpawner.Sink(it);
+        }
+
+        /// As good as new at this place. Whoever leads.
+        internal void MendRaft(int place) { Leg.Voyage.WearNow[place] = WearStage.None; State.Wear[place] = WearStage.None; shark?.Mended(place); }
 
         /// A second one of the kind is still aboard, as with a blanket from the old hut.
         static bool Another(ItemObject i) { foreach (var o in ItemSpawner.Live) if (o != null && o != i && o.Aboard && o.Number >= 0 && o.Def.Id == i.Def.Id) return true; return false; }

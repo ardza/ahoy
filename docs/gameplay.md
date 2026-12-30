@@ -147,7 +147,7 @@ There are **40 items plus the Bell**: 32 useful, 8 junk. Each junk piece hides o
 | Hatch boards | Deck, B | Replace lost raft boards | Bridges, barricades, hull |
 | Sailcloth ★ | Hold, B | Rig as sail or shade | Pitch a tent |
 | Empty barrel | Hold, B | Straddle it to reach flotsam | Float goods across the lagoon |
-| Tar bucket | Hold, S | Brush over cracks before they spread | Make torches; seal the hull |
+| Tar bucket | Hold, S | Stops leaks and cracks; five to a bucket (docs/raft.md) | Make torches; seal the hull |
 | **Fishing and defence** | | | |
 | Oar ★ | Deck, B | Paddle; shove off sharks | Lever boulders; flip crabs |
 | Harpoon | Deck, B | Spear and reel big fish | Pin crabs; hold off a boar |
@@ -162,7 +162,7 @@ There are **40 items plus the Bell**: 32 useful, 8 junk. Each junk piece hides o
 | Concertina | Deck, S | Pump a tune; crew work to the beat | Settle frightened crew at night |
 | Oilskin coat | Deck, S | Wear it; hold it open to shelter someone | Shield the fire from rain |
 | **Story objects** | | | |
-| Pip's pillow ★ | Mast, S | Plug a leak; return it and Pip talks | Share the night watch in comfort |
+| Pip's pillow ★ | Mast, S | Plugs a leak for about three and a half minutes, and Pip minds; return it and Pip talks | Share the night watch in comfort |
 | *Saint Orla* cap | Stern, P | Scoop water; hold it near Doc | Strain muddy water |
 | **Drowned Bell** ★ | Hold, H | Ring for seconds of flat calm; the next storm is worse | See section 6 |
 | **Junk** | | | |
@@ -189,7 +189,7 @@ No recipes. Hold one thing against another; if they fit, the hands show it.
 | Lantern + net | Glowing trap that fills while you work |
 | Harpoon + rum + flame | Fire harpoon, one glorious throw |
 | Chandelier + rope | Mast light covering the whole raft |
-| Tar + sailcloth | Waterproof patch over two cracked boards |
+| Tar + sailcloth | Waterproof patch that holds, over the two worst places within reach |
 | Blanket + oar | Emergency sail |
 | Pot + fish + limes | Stew that restores everyone at once |
 

@@ -194,7 +194,7 @@ namespace Ahoy.Net
             _playout.Advance(_now, dt);
             if (_playout.Ready)
             {
-                _friend.Step(_playout.Time, dt, _raft);
+                _friend.Step(_playout.Time, dt, _raft, (float)(RoundTrip * 0.5) + ShownBehind);
                 for (int i = 0; i < MostBodies; i++) if (_tracks[i].Any) _tracks[i].Step(_playout.Time, dt, _raft);
             }
             for (int i = 0; i < _shotCount && FriendHere;) if (!_playout.Ready || _shots[i].Time <= _playout.Time || _now - _playout.Time > 60) Fire(i); else i++;

@@ -68,7 +68,7 @@ namespace Ahoy
             _pivot.SetParent(transform, false);
             _body = CaptainModel.TryLoad(_pivot);
             if (_body == null) _body = new CaptainStandIn(_pivot);
-            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _strikePose = new StrikePose(_pivot, _body);
+            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _strikePose = new StrikePose(_pivot, _body); _makePose = new MakePose(_pivot, _body);
             _hands.Attach(_body); // before the first animation, while the bones are at rest
             _renderers = _body.Root.GetComponentsInChildren<Renderer>(true);
 
@@ -207,6 +207,7 @@ namespace Ahoy
             _faceTime -= dt;
             var face = Aiming || _faceTime > 0f || Rig.FirstPerson && steer ? ahead : Vector3.zero;
             if (_loading && _faceTime > 0f && Links.Raft?.Transform != null) face = Flat(Links.Raft.Transform.position - transform.position).normalized;
+            if (Making) face = Flat(_fitAt - transform.position);
             if (_holding != null) face = Flat(_holding.PromptPoint - transform.position);
             if (_eats != BodyAct.Move) { face = Flat(_eatAt - transform.position); if (face.sqrMagnitude < 0.04f) face = Vector3.zero; if (_eatTime < EatPose.Taken) wish = face.sqrMagnitude > 0.3f ? face.normalized * 1.6f : Vector3.zero; } // a step nearer if it's far for an arm
             if (Paddling) face = outward;
@@ -253,7 +254,7 @@ namespace Ahoy
             if (dt > 0f) Lean(dt);
             if (dt > 0f) _paddle.Tick(_showing, AtSea.LegSea.Current != null && AtSea.LegSea.Current.State.Oar && !Digging, dt);
             if (dt > 0f) _eatPose.Of = _eatThing != null ? _eatThing.Def.Id : null; _eatPose.OtherFree = !_hands.Holds(EatsLeft ? CarrySlot.RightHand : CarrySlot.LeftHand); _eatPose.Tick(_showing, EatsFrom, EatsLeft, dt);
-            if (dt > 0f) _strikePose.Tick(_showing, StrikesLeft, dt);
+            if (dt > 0f) { _strikePose.Tick(_showing, StrikesLeft, dt); _makePose.Tick(_showing, _fitAt, Eager, dt); }
             _hands.Follow(dt);
             if (_strikes != null && _hands.Has(_strikes)) _strikePose.Hold(_strikes.transform);
             if (_eatThing != null) _eatPose.Tip(_eatThing.transform);
@@ -438,7 +439,7 @@ namespace Ahoy
             if (act != _act) { _act = act; _actTime = 0f; } else _actTime += dt;
             _showing = new CaptainPose
             {
-                Act = act, Speed = pace, ActTime = act == BodyAct.Paddle ? Digging ? Mathf.Repeat(_actTime / DigStroke, 1f) : AtSea.LegSea.Current.Stroke : act == BodyAct.Stumble ? _motor.StumbleTime : act == BodyAct.Strike ? _blow.Time : _actTime, ActLength = act == BodyAct.Paddle ? (_side > 0 ? 1f : 0f) : act == BodyAct.Eat || act == BodyAct.Drink ? _eatKind : act == BodyAct.Strike ? (float)_swing : _motor.StumbleLength,
+                Act = act, Speed = pace, ActTime = act == BodyAct.Paddle ? Digging ? Mathf.Repeat(_actTime / DigStroke, 1f) : AtSea.LegSea.Current.Stroke : act == BodyAct.Stumble ? _motor.StumbleTime : act == BodyAct.Strike ? _blow.Time : _actTime, ActLength = act == BodyAct.Paddle ? (_side > 0 ? 1f : 0f) : act == BodyAct.Eat || act == BodyAct.Drink ? _eatKind : act == BodyAct.Make ? (_fitAt.y - transform.position.y < 0.75f ? 1f : 0f) : act == BodyAct.Strike ? (float)_swing : _motor.StumbleLength,
                 TwoHanded = _hands.TwoHanded || Carrying, Lifting = Carrying, Aiming = Aiming || _throwIn >= 0f, Stride = _stride, Limps = Limps,
             };
             if (act == BodyAct.Emote) { _showing.Emote = Emote.Now; _showing.ActTime = Emotes.ClipTime(Emote.Now, Emote.Time); }
@@ -479,6 +480,7 @@ namespace Ahoy
             if (!_motor.Grounded && _motor.AirTime > 0.1f) return BodyAct.Fall;
             if (_motor.AtRail || _motor.Ducking && speed < 1.2f) return BodyAct.Brace;
             if (_use.Looking) return BodyAct.Spy;
+            if (Making) return BodyAct.Make;
             if (Striking) return BodyAct.Strike;
             if (_eats != BodyAct.Move) return _eats;
             return Emote.Now != null ? BodyAct.Emote : BodyAct.Move;

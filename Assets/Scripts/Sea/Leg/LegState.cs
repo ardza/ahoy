@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
     }
 
     /// Which of the later parts of the island are switched on. The guest goes by the host's.
-    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64 }
+    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64, Making = 128 }
 
     public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
 
@@ -116,6 +116,13 @@ namespace Ahoy.AtSea
         /// Where it has bitten the raft. Stays with her, from one leg to the next.
         public RaftWear Wear;
 
+        /// What stands on the raft that was made by hand. / Everything made since she set sail, a bit for each of Crafts.All: what the book learns from.
+        public RaftRigs Rigs; public uint Made;
+
+        /// How the raft is holding. Means nothing unless More has Making: what wears can be mended. Goes on the wire by itself (RaftWire), not with the rest.
+        public RaftState Raft;
+        public bool Wears => (More & LegMore.Making) != 0;
+
         public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 
         public void CopyFrom(in LegState s)
@@ -129,7 +136,8 @@ namespace Ahoy.AtSea
     /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
     public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole,
-        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack }
+        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack,
+        /* hold these together: the place in Crafts.All */ Make, /* what is rigged up on the raft is two things again: a RigKind */ TakeDown }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
     public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }
@@ -167,19 +175,20 @@ namespace Ahoy.AtSea
 
         public static void Step(ref LegState s, in LegAsk one, in LegAsk two, float dt)
         {
-            while (dt > 1e-6f) { float h = Mathf.Min(dt, Finest); Fine(ref s, one, two, h); dt -= h; }
+            float pull = s.Wears ? s.Raft.Pull(s.Wear) : 1f, full = s.Wears ? s.Raft.Heavy : 1f;
+            while (dt > 1e-6f) { float h = Mathf.Min(dt, Finest); Fine(ref s, one, two, h, pull, full); dt -= h; }
         }
 
         /// The push of a stroke at this point in it. Averages 1 over a whole stroke.
         public static float Pull(float phase) { if (phase >= Pulling) return 0f; float w = Mathf.Sin(Mathf.PI * phase / Pulling); return w * w * (2f / Pulling); }
 
-        static void Fine(ref LegState s, in LegAsk a, in LegAsk b, float dt)
+        static void Fine(ref LegState s, in LegAsk a, in LegAsk b, float dt, float worn, float full)
         {
             s.Time += dt;
-            float heavy = 0.9f + 0.1f * Mathf.Min(s.Ride, 3f), push = 0f, push2 = 0f, turn = 0f, veer = 0f;
+            float heavy = (0.9f + 0.1f * Mathf.Min(s.Ride, 3f)) * full, push = 0f, push2 = 0f, turn = 0f, veer = 0f;
             Stroke(ref s.Stroke0, ref s.Effort0, a, s.Oar, dt, ref push, ref turn, ref veer);
             Stroke(ref s.Stroke1, ref s.Effort1, b, s.Oar, dt, ref push2, ref turn, ref veer);
-            push += push2;
+            push = (push + push2) * worn; turn *= worn;
             if (s.Aground) { s.Velocity = Vector2.zero; s.Turning = 0f; return; }
 
             Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x), through = s.Velocity - s.Drift;
@@ -291,7 +300,7 @@ namespace Ahoy.AtSea
                     high = Mathf.Max(high, Shape.Height(l.x, l.y));
                 }
             // A rock in the shallows stops her as a bank of sand would: she never comes to lie over one.
-            if (rocks == null) { var l = new List<Vector4>(); foreach (var p in Shape.Props) { float t = LegShore.Thick(p); if (t > 0f && p.At.y < 1f) l.Add(new Vector4(p.At.x, p.At.y, p.At.z, t)); } rocks = l.ToArray(); }
+            Rocks();
             var mid = Island.ToLocal(at); var fore = Island.ToLocal(at + bow) - mid; var over = Island.ToLocal(at + side) - mid;
             for (int i = 0; i < rocks.Length; i++)
             {
@@ -302,6 +311,20 @@ namespace Ahoy.AtSea
             return high;
         }
         Vector4[] rocks; const float RockBank = 0.7f;
+        void Rocks() { if (rocks != null) return; var l = new List<Vector4>(); foreach (var p in Shape.Props) { float t = LegShore.Thick(p); if (t > 0f && p.At.y < 1f) l.Add(new Vector4(p.At.x, p.At.y, p.At.z, t)); } rocks = l.ToArray(); }
+
+        /// The place on her edge (as in RaftWear) that a rock lies against, or -1: then what stopped her is sand.
+        public int RockBy(Vector2 at, float heading)
+        {
+            if (Island.Off(at) > 0f) return -1; Rocks(); Vector2 bow = Chart2.Dir(heading), side = new Vector2(bow.y, -bow.x); var mid = Island.ToLocal(at); var fore = Island.ToLocal(at + bow) - mid; var over = Island.ToLocal(at + side) - mid;
+            float best = RockBank * 0.72f; Vector2 hit = default; bool any = false;
+            foreach (var r in rocks)
+            {
+                float dx = r.x - mid.x, dz = r.z - mid.y; if (dx * dx + dz * dz > 25f) continue; var p = new Vector2(dx * over.x + dz * over.y, dx * fore.x + dz * fore.y);
+                var on = new Vector2(Mathf.Clamp(p.x, -ShipLayout.RaftSize.x * 0.5f, ShipLayout.RaftSize.x * 0.5f), Mathf.Clamp(p.y, -ShipLayout.RaftSize.y * 0.5f, ShipLayout.RaftSize.y * 0.5f)); float off = (p - on).magnitude - r.w; if (off < best) { best = off; hit = on; any = true; }
+            }
+            if (!any) return -1; int place = 0; float near = float.MaxValue; for (int i = 0; i < RaftWear.Places; i++) { float d = (RaftState.LogAt(i) - hit).sqrMagnitude; if (d < near) { near = d; place = i; } } return place;
+        }
 
         /// In the island's own space to the chart.
         public Vector2 ToChart(Vector3 local) => Island.ToChart(new Vector2(local.x, local.z));
