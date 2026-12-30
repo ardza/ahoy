@@ -11,7 +11,8 @@ namespace Ahoy.AtSea
     /// </summary>
     public sealed class GroundLook
     {
-        const int Map = 512, RowsAtOnce = 24;
+        /// How many places across are kept of the ground, and how many rows of them a frame works out. As close together on a broader island.
+        readonly int Map = 512, RowsAtOnce = 24;
         static readonly int Tex = Shader.PropertyToID("_IsleTex"), Per = Shader.PropertyToID("_IslePer"), ShoreTex = Shader.PropertyToID("_AhoyShoreTex"), Shore = Shader.PropertyToID("_AhoyShore"), Turn = Shader.PropertyToID("_AhoyShoreTurn");
         static GroundLook nearest; static float nearestAt; static Material stream;
 
@@ -31,6 +32,7 @@ namespace Ahoy.AtSea
             this.root = root; this.heights = heights; this.side = side; this.cell = cell; wide = (side - 1) * cell;
             Paint = LookAssets.Make(LookAssets.Ground, "Ground") ?? new Material(Art.Paint(new Color(0.75f, 0.68f, 0.55f))); made.Add(Paint);
             if (heights == null) return;
+            if (wide > 160f) { Map = 704; RowsAtOnce = 18; }
             this.shape = shape; props = shape.Props; pixels = new ushort[Map * Map * 2]; shade = new float[Map * Map];
             litter = new IslandLitter(heights, side, cell, (uint)(shape.Props.Count * 7919 + side));
         }
@@ -92,7 +94,7 @@ namespace Ahoy.AtSea
                 case "isle_bush": case "isle_fruit_bush": return new Vector2(1.05f, 0.85f);
                 case "isle_jungle_tree": case "isle_jungle_tree_b": case "isle_jungle_tree_c": return new Vector2(1.10f, 0.85f);
                 case "isle_old_tree": return new Vector2(3.00f, 0.80f);
-                case "isle_bigleaf": return new Vector2(0.90f, 0.75f);
+                case "isle_bigleaf": case "isle_broadleaf": return new Vector2(0.90f, 0.75f);
                 case "isle_stones": return new Vector2(0.80f, 0.80f);
                 case "isle_fern": return new Vector2(0.70f, 0.60f);
                 case "isle_driftwood": return new Vector2(0.80f, 0.70f);

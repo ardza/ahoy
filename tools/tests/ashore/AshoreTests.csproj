@@ -12,6 +12,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Crabs.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCrabs.cs" />
     <Compile Include="../sea/UnityShim.cs" />
     <Compile Include="../../../Assets/Scripts/Core/Items.cs" />
     <Compile Include="../../../Assets/Scripts/Core/ShipLayout.cs" />
@@ -20,6 +22,7 @@
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShore.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCairns.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftWear.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegFishing.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Ashore/ShoreGround.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Ashore/ShoreWalker.cs" />

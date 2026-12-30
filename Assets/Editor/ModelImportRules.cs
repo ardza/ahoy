@@ -17,12 +17,15 @@ namespace Ahoy.EditorTools
         const string Models = "Assets/Resources/Models/", LookNoise = "Assets/Shaders/Resources/Look/", SurfacePath = "Assets/Shaders/Resources/Ahoy/Surface.shader";
         static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit", "work" };
+        static readonly HashSet<string> SharkLoops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)      // its own list: the captain's slide loops, the shark's doesn't
+        { "cruise", "cruise_hurt", "rush", "turn_l", "turn_r", "hang", "dead_still" };
 
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
         public override int GetPostprocessOrder() => 100;   // after URP's own material setup
 
         bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);
         bool Character => assetPath.StartsWith(Models + "Characters/", StringComparison.OrdinalIgnoreCase);
+        bool Shark => assetPath.Equals(Models + "Characters/shark.fbx", StringComparison.OrdinalIgnoreCase);
 
         void OnPreprocessModel()
         {
@@ -64,7 +67,7 @@ namespace Ahoy.EditorTools
                 string name = c.name.Substring(c.name.LastIndexOf('|') + 1).Trim();   // "Armature|run" -> "run"
                 if (!seen.Add(name)) continue;
                 c.name = name;
-                c.loopTime = Loops.Contains(name);
+                c.loopTime = (Shark ? SharkLoops : Loops).Contains(name);
                 c.loopPose = false;            // clips are authored to loop; blending the ends would soften them
                 c.lockRootRotation = c.lockRootHeightY = c.lockRootPositionXZ = true;
                 c.keepOriginalOrientation = c.keepOriginalPositionY = c.keepOriginalPositionXZ = true;
@@ -93,6 +96,8 @@ namespace Ahoy.EditorTools
             if (albedo != null) material.SetTexture("_BaseMap", albedo);
             if (normal != null) material.SetTexture("_BumpMap", normal);
             if (mask != null) material.SetTexture("_MaskMap", mask);
+            var marks = Shark ? Beside(folder, file, slot, "_marks") : null;
+            if (marks != null) { material.SetTexture("_MarksTex", marks); material.EnableKeyword("_MARKS"); }     // its scars: the one material that has that part of the shader
             material.SetFloat("_MaskOn", mask != null ? 1f : 0f);
             // Glow comes from the mask's blue channel: full size, no extra texture. <model>_glow.png holds the same
             // light at a quarter of the size, so it is not used; using both would double the glow.
@@ -132,7 +137,7 @@ namespace Ahoy.EditorTools
 
         /// Plants, by the start of their name, whose leaves are flat cards cut out by the alpha of their albedo. One without alpha reads as 1: nothing is cut.
         const float LeafEdge = 0.45f;
-        static readonly string[] Cards = { "isle_jungle_tree", "isle_old_tree", "isle_vines", "isle_tallgrass", "isle_grass", "isle_bigleaf" };
+        static readonly string[] Cards = { "isle_jungle_tree", "isle_old_tree", "isle_vines", "isle_tallgrass", "isle_grass", "isle_bigleaf", "isle_curtain", "isle_broadleaf", "isle_palm_far", "isle_palm_bent_far" };
         static bool LeafCards(string file) => Array.Exists(Cards, c => file.StartsWith(c, StringComparison.OrdinalIgnoreCase));
 
         /// How far the island's plants move in the wind.
@@ -143,6 +148,8 @@ namespace Ahoy.EditorTools
             if (file.StartsWith("isle_grass") || file.StartsWith("isle_tallgrass") || file.StartsWith("isle_reed")) return 1f;
             if (file == "isle_bush" || file == "isle_fruit_bush" || file.StartsWith("isle_fern") || file.StartsWith("isle_vine") || file.StartsWith("isle_flower") || file.StartsWith("isle_bigleaf")) return 0.5f;
             if (file.StartsWith("isle_jungle_tree")) return 0.2f;
+            if (file.StartsWith("isle_curtain")) return 0.3f;
+            if (file.StartsWith("isle_broadleaf")) return 0.4f;
             if (file.StartsWith("isle_old_tree")) return 0.1f;
             return 0f;
         }
@@ -212,7 +219,9 @@ namespace Ahoy.EditorTools
             {
                 t.textureType = TextureImporterType.Default;
                 t.alphaIsTransparency = false;
-                t.sRGBTexture = !name.EndsWith("_mask", StringComparison.OrdinalIgnoreCase);
+                bool marks = name.EndsWith("_marks", StringComparison.OrdinalIgnoreCase);       // numbers, not colours: nothing may shift them
+                t.sRGBTexture = !marks && !name.EndsWith("_mask", StringComparison.OrdinalIgnoreCase);
+                if (marks) t.textureCompression = TextureImporterCompression.Uncompressed;
                 if (LeafCards(name) && name.EndsWith("_albedo", StringComparison.OrdinalIgnoreCase))
                 {
                     t.alphaSource = TextureImporterAlphaSource.FromInput;

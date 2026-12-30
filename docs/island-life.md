@@ -42,3 +42,18 @@ Where the map had the upper shelter spot. Somebody lived here once: a small hut 
 - **Something inside, not the same every game:** two or three modest things, never food: a bottle of rum now and then, an old rope, rusty hooks and line, a worn tool, a candle end, a scrap of sailcloth, a tin cup. They lie under a fallen beam, in a sea chest, on a shelf, below a loose floorboard (the shovel or two hands).
 - **Who lived here is shown, never told:** marks scratched in a post, a second cup, a bed for one. No notes to read.
 - **It can be mended** into the first shelter, with fewer materials than a new one. The jungle spot stays for those who'd sooner build their own.
+
+## A map you draw yourself
+
+Asked for by the owner once the first island was to be doubled. For the version after the doubled island; needs the fire.
+
+- **Made of two things:** something to draw on and something to draw with. On: a piece cut from the sailcloth (the cloth stays usable), or a sheet of bark from the giant trees, so it can always be made. With: charcoal from a fire that has burned out.
+- **How:** charcoal in hand, use it on the cloth or bark. No menu. It goes into the recipe book after the first time, like everything else.
+- **It starts empty** and draws itself as its carrier walks: coast, ways, creek, hills. What nobody has seen stays blank.
+- **High ground pays:** from the hilltop everything in sight is drawn, with the spyglass further still.
+- **Places** get a small mark once found: spring, hut, camp, wreck, raft. Finds that are still lying about do not, or it would be a shopping list.
+- **Looking at it:** held open in both hands, in the world, not over the screen. The game goes on, and a friend beside you can see it too. A small mark shows where you stand.
+- **For two:** one sheet, one drawing. Whoever carries it does the drawing; it can be handed over or left aboard.
+- **It is kept** between visits. Every island gets its own sheet.
+
+Swimming does it no harm (the owner's choice, for now).

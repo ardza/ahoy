@@ -100,7 +100,7 @@ namespace Ahoy.AtSea
         void Stand(IslandProp p, Transform under)
         {
             if (p.Name == "isle_oldhut") { OldHut.Stand(p, under); return; }
-            if ((p.Name == "isle_vines" || p.Name == "isle_stones") && !Art.Has(p.Name)) return; // a box hanging there would be worse than nothing
+            if ((p.Name == "isle_vines" || p.Name == "isle_stones" || p.Name == "isle_wreck_ribs") && !Art.Has(p.Name)) return; // a box hanging there would be worse than nothing
             Look(p.Name, out var size, out var tint, out float solid);
             var go = Art.Spawn(p.Name, under, size, tint, new Vector3(0f, size.y * 0.5f, 0f));
             go.transform.localPosition = p.At; go.transform.localRotation = Quaternion.Euler(0f, p.Yaw, 0f); go.transform.localScale = Vector3.one * p.Scale;
@@ -109,6 +109,8 @@ namespace Ahoy.AtSea
                 if (!paints.TryGetValue(p.Name, out var paint)) { paint = go.GetComponentInChildren<Renderer>().sharedMaterial; paints[p.Name] = paint; made.Add(paint); }
                 else { var r = go.GetComponentInChildren<Renderer>(); Destroy(r.sharedMaterial); r.sharedMaterial = paint; }
             }
+            if (p.Name == "isle_spring" && Art.Has(p.Name)) SpringWater.Create(Shape, p, go.transform);
+            if (p.Name == "isle_wreck_ribs") for (int i = 0; i < IslandShape.WreckParts.Length; i += 2) { var b = go.AddComponent<BoxCollider>(); b.center = IslandShape.WreckParts[i]; b.size = IslandShape.WreckParts[i + 1] * 2f; }
             if (p.Name == "isle_trunk") { var b = go.AddComponent<BoxCollider>(); b.center = new Vector3(0f, 0.4f, 0f); b.size = new Vector3(8f, 0.72f, 0.72f); }
             if (solid > 0f) { var c = go.AddComponent<CapsuleCollider>(); c.radius = solid; c.height = Mathf.Max(size.y, 2f * solid); c.center = new Vector3(0f, size.y * 0.5f, 0f); }
         }
@@ -123,6 +125,7 @@ namespace Ahoy.AtSea
                 case "isle_palm_low": size = new Vector3(0.45f, 4f, 0.45f); solid = 0.3f; break;
                 case "isle_old_tree": size = new Vector3(2f, 12f, 2f); solid = 1.05f; break;
                 case "isle_trunk": size = new Vector3(8f, 0.8f, 0.8f); break;
+                case "prop_crate": size = new Vector3(0.8f, 0.8f, 0.8f); solid = 0.5f; break;
                 case "isle_stones": size = new Vector3(1.2f, 0.4f, 1f); tint = IslandShape.RockHigh; break;
                 case "isle_boulder": size = new Vector3(1.5f, 1.1f, 1.3f); tint = IslandShape.RockHigh; solid = 0.7f; break;
                 case "isle_bush": case "isle_fern": size = new Vector3(1.2f, 0.8f, 1.2f); tint = IslandShape.GrassLow; break;

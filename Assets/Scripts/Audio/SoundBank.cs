@@ -29,7 +29,7 @@ namespace Ahoy.Audio
         {
             switch (id)
             {
-                case "step_wood": case "step_wet": return Of(0.55f, 0.07f, 5f, 0.06f, 170);
+                case "step_wood": case "step_wet": case "step_rock": return Of(0.55f, 0.07f, 5f, 0.06f, 170);
                 case "land": return Of(0.75f, 0.06f, 6f, 0.05f, 120);
                 case "jump": return Of(0.6f, 0.06f, 5f, 0.05f, 150);
                 case "grab": case "drop": return Of(0.8f, 0.06f, 5f, 0.04f, 130);
@@ -58,6 +58,19 @@ namespace Ahoy.Audio
                 case "shark_wood": case "shark_blade": return Of(1f, 0.05f, 10f, 0.1f, 15);
                 case "shark_tail": return Of(1f, 0.05f, 13f, 0.3f, 20);
                 case "shark_roll": return Of(1f, 0f, 14f, 1f, 20);
+                case "float_land": return Of(0.8f, 0.06f, 5f, 0.1f, 130);
+                case "float_dip": return Of(0.8f, 0.09f, 5f, 0.1f, 140);
+                case "float_under": return Of(1f, 0.04f, 11f, 0.2f, 40);
+                case "fish_out": return Of(0.9f, 0.05f, 6f, 0.2f, 90);
+                case "fish_flap": return Of(0.75f, 0.08f, 4f, 0.1f, 130);
+                case "line_snap": return Of(0.9f, 0.04f, 6f, 0.2f, 60);
+                case "drip_pool": case "drip_rock": return Of(0.9f, 0.07f, 3f, 0.05f, 180);
+                case "fire_strike": return Of(0.8f, 0.06f, 3f, 0.1f, 140);
+                case "fire_catch": return Of(0.9f, 0.04f, 4f, 0.2f, 110);
+                case "fire_burn": return Of(0.8f, 0.06f, 3f, 0f, 170);
+                case "sizzle": return Of(0.8f, 0.05f, 2.5f, 0f, 175);
+                case "vine_cut": return Of(0.85f, 0.07f, 3f, 0.05f, 125);
+                case "vine_fall": return Of(0.9f, 0.05f, 3.5f, 0.2f, 110);
                 case "fan_open": case "fan_take": return Of(0.7f, 0.04f, 1f, 0.05f, 10);
                 case "ui_move": return Of(0.7f, 0.04f, 1f, 0.03f, 10);
                 case "tick": return Of(0.8f, 0.01f, 1f, 0.2f, 10);

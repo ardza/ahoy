@@ -82,7 +82,7 @@ namespace Ahoy.AtSea
         public bool Cooked(int slot) => (Catch >> slot * 4 & 8) != 0;
         internal void SetFish(int slot, int helpings, bool cooked) => Catch = Catch & ~(15u << slot * 4) | (uint)(Mathf.Clamp(helpings, 0, 7) | (cooked ? 8 : 0)) << slot * 4;
         /// The same for a thing with this number, a fish or not.
-        public int Left(int number, string id) { int f = ItemCatalog.FishSlot(number); return f >= 0 ? Helpings(f) : Left(id); }
+        public int Left(int number, string id) { int f = ItemCatalog.FishSlot(number); if (f < 0 && (More & LegMore.Fire) != 0 && Fire.Left(number) is int k && k >= 0) return k; return f >= 0 ? Helpings(f) : Left(id); }
 
         // ---- what is about. Only the first PieceCount and SpotCount mean anything.
         public byte PieceCount, SpotCount;
@@ -101,11 +101,15 @@ namespace Ahoy.AtSea
         public float Hatch;
         /// Pieces of driftwood in the ring of stones, and whether it burns.
         public byte FireWood; public bool FireLit;
+        /// And everything else about it. Means nothing unless More has Fire.
+        public FireState Fire;
         public LegCrab[] Crabs;
         /// Pip, Oda and Doc ashore. Whoever sits in their seat, or isn't here, is Seated.
         public LegMate[] Crew;
         /// The shark. Its marks are told even while it is away.
         public SharkState Shark;
+        /// Where it has bitten the raft. Stays with her, from one leg to the next.
+        public RaftWear Wear;
 
         public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 
@@ -150,10 +154,7 @@ namespace Ahoy.AtSea
     {
         /// Seconds from one stroke to the next, and the share of it spent pulling.
         public const float StrokeSeconds = 1.15f, Pulling = 0.62f;
-        const float Hands = 0.50f, WithOar = 0.93f;                // m/s2 at the height of an even pull, spread over the stroke
-        /// The water holds her back by the square of the speed, so two would hardly be faster than one. While both pull the same way
-        /// this share of that is let go: with half of it she goes exactly twice as fast, and gathers way as gently as before.
-        const float Together = 0.5f;
+        const float Hands = 0.50f, WithOar = 0.69f;                // m/s2 at the height of an even pull, spread over the stroke: an oar goes a fifth faster than a hand, two rowers 45% faster than one
         const float Rough = 0.235f, Smooth = 0.07f, SideDrag = 5f; // what the water takes
         const float Swing = 50f, Veer = 6f, SwingDrag = 1.5f;     // degrees
         const float Finest = 1f / 60f;
@@ -172,12 +173,12 @@ namespace Ahoy.AtSea
             float heavy = 0.9f + 0.1f * Mathf.Min(s.Ride, 3f), push = 0f, push2 = 0f, turn = 0f, veer = 0f;
             Stroke(ref s.Stroke0, ref s.Effort0, a, s.Oar, dt, ref push, ref turn, ref veer);
             Stroke(ref s.Stroke1, ref s.Effort1, b, s.Oar, dt, ref push2, ref turn, ref veer);
-            push += push2; float rough = a.Push * b.Push > 0f ? Rough * (1f - Together * Mathf.Min(s.Effort0, s.Effort1)) : Rough;
+            push += push2;
             if (s.Aground) { s.Velocity = Vector2.zero; s.Turning = 0f; return; }
 
             Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x), through = s.Velocity - s.Drift;
             float u = Chart2.Dot(through, bow), v = Chart2.Dot(through, side);
-            u += (push - (rough * u * Mathf.Abs(u) + Smooth * u)) * (dt / heavy);
+            u += (push - (Rough * u * Mathf.Abs(u) + Smooth * u)) * (dt / heavy);
             v -= (Rough * v * Mathf.Abs(v) + Smooth * v) * SideDrag * (dt / heavy);
             s.Velocity = s.Drift + bow * u + side * v;
             s.Turning += ((turn * Swing + veer * Veer) / heavy - SwingDrag * s.Turning) * dt;
@@ -242,7 +243,7 @@ namespace Ahoy.AtSea
             for (int i = 0; i < Shape.Spots.Count && spots.Count < LegState.MostSpots; i++) if (UsesOf(Shape.Spots[i].Kind) > 0) spots.Add(i);
             Spots = spots.ToArray();
             var r = new Rng(Hash.Mix(seed, 0x1E6u)); Vector2 on = Chart2.Dir(Chart.FirstHeading), across = new Vector2(on.y, -on.x);
-            float s = r.Sign, gap = Chart.LegDistance - Island.Radius;
+            float s = r.Sign, gap = Chart.LegDistance - (Shape.Kind == IslandKind.Wild ? 64f + IslandShape.WiderBy : Island.Radius);
             // Few, and each by itself: one in sight from the start, two along the way, and none of them in it.
             Lay(0, r.Range(14f, 17f), s * r.Range(5f, 7f)); Lay(1, gap * r.Range(0.35f, 0.4f), -s * r.Range(6f, 9f)); Lay(2, gap * r.Range(0.66f, 0.71f), s * r.Range(6f, 9f));
             void Lay(int i, float ahead, float aside) { home[i] = on * ahead + across * aside; sway[i] = r.Range(0f, 6.28f); }
@@ -261,7 +262,9 @@ namespace Ahoy.AtSea
 
         /// A bit for each fruit on a bush. 255 is a spring, which is never empty.
         public const int FruitOnBush = 5;
-        public static byte UsesOf(SpotKind k) => k == SpotKind.Spring ? (byte)255 : k == SpotKind.Fruit ? (byte)((1 << FruitOnBush) - 1) : k == SpotKind.Wood ? (byte)1 : (byte)0;
+        /// Strokes of the cutlass until growth across the way is down.
+        public const byte CutStrokes = 3;
+        public static byte UsesOf(SpotKind k) => k == SpotKind.Spring ? (byte)255 : k == SpotKind.Fruit ? (byte)((1 << FruitOnBush) - 1) : k == SpotKind.Wood ? (byte)1 : k == SpotKind.Curtain ? CutStrokes : (byte)0;
 
         /// <summary>
         /// The chart lies well away from the ship, which stays put at the middle of the world: nothing out here can be mistaken for being
@@ -274,7 +277,7 @@ namespace Ahoy.AtSea
         /// The highest ground anywhere under the raft; far down where there's no land near.
         public float Under(Vector2 at, float heading)
         {
-            if (Chart2.Dist(at, Island.At) > Island.Radius) return -40f;
+            if (Island.Off(at) > 0f) return -40f;
             Vector2 bow = Chart2.Dir(heading), side = new Vector2(bow.y, -bow.x); float high = -40f;
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
                 {
@@ -313,13 +316,13 @@ namespace Ahoy.AtSea
         public ref LegState State => ref state;
         LegState state = LegState.New();
 
-        /// haul and left: item ids, as for Voyage.
-        public static Leg Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None)
+        /// haul and left: item ids, as for Voyage. wear: what the raft has brought along from the last leg.
+        public static Leg Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None, RaftWear wear = default)
         {
             var g = new Leg { Plan = new LegPlan(seed) };
             g.Voyage = Voyage.ForLeg(g.Plan, haul, left, crew, more);
             if (more != LegMore.None) g.Shore = new LegShore(g.Plan, (more & LegMore.WashedUp) != 0 ? g.Voyage.StillLeft : null);
-            g.Voyage.Tell(ref g.state);
+            g.Voyage.WearNow = wear; g.Voyage.Tell(ref g.state);
             return g;
         }
 

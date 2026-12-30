@@ -91,7 +91,7 @@ namespace Ahoy
                 default: if (speed > 0.25f) Body.Stride(CrewAct.Run, speed, dt); else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
             }
             _splash -= dt * speed; if (_splash > 0f || speed < 0.5f) return;
-            _splash = 1.4f; Sfx.PlayAt(s.At.y < 0.05f ? "step_wet" : "step_wood", s.At, 0.25f);
+            _splash = 1.4f; Sfx.PlayAt(s.At.y < 0.05f ? "step_wet" : ShipProbe.Cave != null && ShipProbe.Cave(s.At) > 0.5f ? "step_rock" : "step_wood", s.At, 0.25f);
         }
 
         /// Back in the seat, with empty hands.

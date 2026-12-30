@@ -4,17 +4,19 @@ import sys, math, os; import bpy, numpy as np, models, make
 from models import *
 from mathutils import Matrix as Mx, Vector
 NAME = 'isle_crab'; OUTN = 'Characters/' + NAME; FPS = 30; FLIP = Mx.Rotation(math.radians(90), 4, 'X'); A = lambda *a: np.array(a, float)
-def shellp(top, low, spot):
+def shellp(top, low, spot, cool=None):
     top, low, spot = lin(top), lin(low), lin(spot)
     def f(n, e):
         p, z, nz = world(n); a = n.noise(p, (6,) * 3, 3); b = n.noise(p, (13, 13, 5), 1, off=(2, 7, 1)); c = n.ramp(n.add(n.add(n.mul(z, 2.2), n.mul(n.m('SUBTRACT', a, .5), .5)), -.1), [(.12, low), (.42, top), (.8, mul(top, 1.25, .02))], True)
+        if cool: c = n.mix(n.mul(n.step(n.noise(p, (4.2,) * 3, 2, off=(5, 3, 8)), .40, .58), .75), c, lin(cool))   # a cast that comes and goes over the shell
         c = n.mix(n.mul(n.mul(n.step(b, .60, .64), n.step(nz, .1, .5)), .85), c, spot); return dict(col=n.mix(n.mul(e.cav, .3), c, mul(low, .4)), rough=n.add(.34, n.mul(a, .18)), h=n.mul(a, .6), dist=.006)
     return f
-def along(stops, rough=.36):
+def along(stops, rough=.36, cav='#4a1812'):
     st = [(p, lin(c)) for p, c in stops]
-    def f(n, e): p, z, nz = world(n); a = n.noise(p, (11,) * 3, 3); return dict(col=n.mix(n.mul(e.cav, .25), n.ramp(n.add(e.f, n.mul(n.m('SUBTRACT', a, .5), .16)), st, True), lin('#4a1812')), rough=n.add(rough, n.mul(a, .16)), h=n.mul(a, .5), dist=.004)
+    def f(n, e): p, z, nz = world(n); a = n.noise(p, (11,) * 3, 3); return dict(col=n.mix(n.mul(e.cav, .25), n.ramp(n.add(e.f, n.mul(n.m('SUBTRACT', a, .5), .16)), st, True), lin(cav)), rough=n.add(rough, n.mul(a, .16)), h=n.mul(a, .5), dist=.004)
     return f
-paint.MATS.update({'crab_shell': [shellp('#d2492a', '#8e2a22', '#f2a45c')], 'crab_belly': [paint.plain('#f0cd98', .5, .12, .3, 6)], 'crab_leg': [along([(0, '#b8382a'), (.45, '#dc5a32'), (.70, '#ef9a5a'), (.86, '#6d2620'), (1, '#4a1b1a')])], 'crab_claw': [along([(0, '#b83428'), (.45, '#dc4e2c'), (1, '#e8643a')])], 'crab_tip': [along([(0, '#dc4e2c'), (.35, '#ee8a52'), (.62, '#f8e2bc'), (1, '#fff3d8')], .28)], 'crab_eye': [paint.plain('#f6e7b4', .16, .05, .1, 4)], 'crab_pupil': [paint.plain('#1d1416', .08, .05, .1, 4)]})
+RAW = '#33241a'
+paint.MATS.update({'crab_shell': [shellp('#80603c', '#46352a', '#c4a066', '#586b52')], 'crab_belly': [paint.plain('#ead9b4', .5, .12, .3, 6)], 'crab_leg': [along([(0, '#5c4a35'), (.45, '#82603a'), (.70, '#b98d58'), (.86, '#4f3b2c'), (1, '#33261f')], cav=RAW)], 'crab_claw': [along([(0, '#7b5535'), (.40, '#ad7d4c'), (1, '#d2a56c')], cav=RAW)], 'crab_tip': [along([(0, '#c4935c'), (.35, '#dcb47e'), (.62, '#f3e2bd'), (1, '#fff4da')], .28, RAW)], 'crab_eye': [paint.plain('#f6e7b4', .16, .05, .1, 4)], 'crab_pupil': [paint.plain('#1d1416', .08, .05, .1, 4)]})
 SIDES = (('L', -1), ('R', 1)); B = []; P0 = {}   # bones: name, parent, head, tail
 def bone(n, p, h, t): B.append((n, p, A(*h), A(*t)))
 SH = {s: A(.225 * q, .205, .120) for s, q in SIDES}; EL = {s: A(.365 * q, .20, .215) for s, q in SIDES}; WR = {s: A(.315 * q, .215, .335) for s, q in SIDES}; CD = {s: unit(A(-.62 * q, .12, .78)) for s, q in SIDES}; CS = {'L': .84, 'R': 1.10}   # one claw is the heavy one

@@ -39,7 +39,7 @@ def pieces():
     out = [attr(b, 0), attr(jaw, 1, 'jaw')]; line = lambda i: attr
     for t, up in S.teeth(): t.modifiers['s'].levels = 1; S.apply2(t); S.apply(t, 'TRIANGULATE'); out.append(attr(slot(t, 2), 4 if up else 1, 'jaw_up' if up else 'jaw'))
     g = S.gum(); S.apply(g, 'TRIANGULATE'); g.data.shade_smooth(); out.append(attr(slot(g, 1), 4, 'jaw_up'))
-    for s in (-1, 1): out.append(attr(slot(thin(S.ball('eye', (s * (S.flank(1.76, .105) - .004), .105, 1.76), (.036, .036, .042)), 160), 3), 0, 'head'))
+    for s in (-1, 1): out.append(attr(slot(thin(S.ball('eye', S.EYE(s), (.060, .060, .066)), 240), 3), 0, 'head'))
     for torn in (0, 1):
         k = 2 + torn; out.append(attr(slot(thin(dorsal(torn), 1300), 0), k, 'fin')); o = S.ball('barb', (-.02, .885, -.215), (.115, .022, .022)); out.append(attr(slot(thin(o, 120), 4), k, 'fin'))
         for q in range(3): c = S.cord('turn', [(-.045 + .026 * q + .11 * math.cos(i / 8 * S.TAU), .87 + .018 * q, -.255 + .085 * math.sin(i / 8 * S.TAU)) for i in range(8)], .014, bpy.data.materials.new('x'), True); c.data.bevel_resolution = 1; c.data.resolution_u = 3; o = curve_mesh(c); S.apply(o, 'TRIANGULATE'); o.data.shade_smooth(); out.append(attr(slot(o, 5), k, 'fin'))
@@ -54,11 +54,18 @@ def weights(P, fixed):
 def coat(name, fn):
     def f(n, e): return fn(n, n.n('ShaderNodeAttribute', attribute_name='rest').outputs['Vector'], n.n('ShaderNodeTexCoord').outputs['Normal'], e)
     m = paint.build(f, name, False); m.name = name; return m
-def hide(n, p, nrm, e): c, r, b = S.hide(n, p, nrm); return dict(col=n.mix(n.mul(e.cav, .75), c, lin('#23191f')), rough=n.add(r, -.12), h=b, dist=.02)
+def eye(n, p, nrm, e):
+    """black, with a dull amber rim and one spot of light"""
+    q = n.n('ShaderNodeSeparateXYZ', {0: p}); c = S.EYE(1); f = np.array([.86, .16, .48]); L = [n.add(n.m('ABSOLUTE', q.outputs[0]), -c[0]), n.add(q.outputs[2], -c[1]), n.add(n.mul(q.outputs[1], -1.), -c[2])]
+    def off(v): v = v / np.linalg.norm(v); d = n.add(n.add(n.mul(L[0], v[0]), n.mul(L[1], v[1])), n.mul(L[2], v[2])); return n.mul(d, 1 / .060)
+    a = off(f); g = off(f + np.array([-.10, .42, .22])); col = n.mix(n.step(a, .80, .74), lin('#07090c'), lin('#8f7440')); col = n.mix(n.step(a, .50, .38), col, lin('#2a2320')); return dict(col=n.mix(n.step(g, .974, .986), col, lin('#f4f6f2')), rough=.10, h=0., dist=.001)
+def hide(n, p, nrm, e):
+    c, r, b = S.hide(n, p, nrm); q = n.n('ShaderNodeSeparateXYZ', {0: p}); z = n.mul(q.outputs[1], -1.); w = n.noise(p, (4.6, 4.6, 4.6), 3, off=(3, 5, 9)); c = n.mix(n.mul(n.mul(n.step(w, .53, .62), n.step(z, .45, 1.0)), n.mul(n.step(q.outputs[2], .10, .24), .55)), c, lin('#1b2a35'))
+    return dict(col=n.mix(n.mul(e.cav, .75), c, lin('#23191f')), rough=n.add(r, -.12), h=b, dist=.02)
 def mouth(n, p, nrm, e):
     """gums at the edge, flesh inside, dark at the back; low ridges across the roof"""
     q = n.n('ShaderNodeSeparateXYZ', {0: p}); x, z = q.outputs[0], n.mul(q.outputs[1], -1.); u = n.mul(x, 1 / S.ARCH[0]); v = n.mul(n.m('MAXIMUM', n.add(z, -S.ARCH[1]), 0.), 1 / S.ARCH[2]); R = n.m('SQRT', n.add(n.mul(u, u), n.mul(v, v))); a = n.noise(p, (9, 9, 9), 3); R = n.add(R, n.mul(n.m('SUBTRACT', a, .5), .10))
-    c = n.ramp(R, [(.30, lin('#a8484a')), (.62, lin('#8e3338')), (.70, lin('#c9706a')), (.86, lin('#d98d80')), (.95, lin('#c99a88'))], True); rib = n.m('SINE', n.mul(n.add(z, n.mul(a, .05)), 74.)); c = n.mix(n.mul(n.mul(n.step(rib, .2, .9), n.step(R, .62, .5)), .28), c, lin('#5c1c24')); c = n.mix(n.step(z, 1.34, 1.06), c, lin('#1d080c')); return dict(col=c, rough=.30, h=n.add(n.mul(a, .3), n.mul(rib, .15)), dist=.006)
+    c = n.ramp(R, [(.30, lin('#a8484a')), (.62, lin('#8e3338')), (.70, lin('#8f3a3c')), (.86, lin('#9a4344')), (.97, lin('#8a4a48'))], True); rib = n.m('SINE', n.mul(n.add(z, n.mul(a, .05)), 74.)); c = n.mix(n.mul(n.mul(n.step(rib, .2, .9), n.step(R, .62, .5)), .28), c, lin('#5c1c24')); c = n.mix(n.step(z, 1.34, 1.06), c, lin('#1d080c')); return dict(col=c, rough=.30, h=n.add(n.mul(a, .3), n.mul(rib, .15)), dist=.006)
 def plain(col, rough, metal=0., var=.18): return lambda n, p, nrm, e: (lambda a: dict(col=n.mix(n.mul(n.m('SUBTRACT', a, .3), var * 2), lin(col), paint.mul(lin(col), .55)), rough=rough, metal=metal, h=n.mul(a, .3), dist=.004))(n.noise(p, (14, 14, 14), 3))
 def marks(n, p, nrm, e):
     """three numbers instead of a colour, see the top"""
@@ -84,7 +91,7 @@ def main(geo):
     if not geo:   # opened up for the painting: jaw down, the torn fin beside the whole one, so that nothing shades what it won't touch
         Q = P.copy(); h = np.array(BL(S.HINGE)); R = np.array(Matrix.Rotation(math.radians(40), 3, 'X')); Q[vp == 1] = (P[vp == 1] - h) @ R.T + h; Q[vp == 3] += (6, 0, 0); Q[vp == 4] += (0, 0, 4.); me.vertices.foreach_set('co', Q.ravel()); me.update()
         def dress(fs): paint.REG.clear(); me.materials.clear(); [me.materials.append(coat(f'm{i}', f)) for i, f in enumerate(fs)]; me.polygons.foreach_set('material_index', mat)
-        os.makedirs(paint.OUT + '/Characters', exist_ok=True); dress((hide, mouth, plain('#efe2c2', .30), plain('#0d1013', .12, 0, .05), plain('#5a3527', .75, .5), plain('#b59a66', .9))); paint.bake(ob, OUTN, SIZE, SIZE, 16)
+        os.makedirs(paint.OUT + '/Characters', exist_ok=True); dress((hide, mouth, plain('#efe2c2', .30), eye, plain('#5a3527', .75, .5), plain('#b59a66', .9))); paint.bake(ob, OUTN, SIZE, SIZE, 16)
         none = lambda n, p, nrm, e: dict(col=(0, 0, 0, 1), rough=.5, h=0., dist=.001); dress((marks,) + (none,) * 5); tmp = OUTN + '_tmp'; paint.bake(ob, tmp, 1024, 1024, 4); os.replace(f'{paint.OUT}/{tmp}_albedo.png', f'{paint.OUT}/{OUTN}_marks.png'); [os.remove(f'{paint.OUT}/{tmp}_{q}.png') for q in ('normal', 'mask')]
         me.vertices.foreach_set('co', P.ravel()); me.update()
     fixed = np.empty(len(P), np.int32); me.attributes['bone'].data.foreach_get('value', fixed); G = np.stack([-P[:, 0], P[:, 2], -P[:, 1]], 1); W = weights(G, fixed)

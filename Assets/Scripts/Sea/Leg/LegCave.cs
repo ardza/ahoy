@@ -7,7 +7,7 @@ namespace Ahoy.AtSea
     sealed class LegCave
     {
         // Worth the walk, best first. What went down with her and came up nowhere else.
-        static readonly string[] Carried = { "harpoon", "cutlass", "sailcloth", "hammer", "spyglass", "docbag", "rope", "saw", "shovel", "tar", "limes", "concertina", "candlestick", "hats", "spoon" };
+        internal static readonly string[] Carried = { "harpoon", "cutlass", "sailcloth", "hammer", "spyglass", "docbag", "rope", "saw", "shovel", "tar", "limes", "concertina", "candlestick", "hats", "spoon" };
         readonly LegSea sea; int laid; List<int> things;
         public LegCave(LegSea s) { sea = s; }
 
@@ -23,7 +23,9 @@ namespace Ahoy.AtSea
             return true;
         }
 
-        HashSet<int> Here()
+        HashSet<int> Here() => Here(sea);
+        /// Numbers of what is somewhere already.
+        internal static HashSet<int> Here(LegSea sea)
         {
             var had = new HashSet<int>(); foreach (var i in ItemSpawner.Live) if (i != null && i.Number >= 0 && (i.Aboard || i.Held || i.transform.IsChildOf(sea.transform))) had.Add(i.Number); // the rest went down with her
             foreach (var a in sea.Leg.Shore.Washed) had.Add(a.Number); had.Add(sea.Leg.Voyage.InChest);

@@ -23,6 +23,8 @@ for n, x, z, s in get('prop'):
     elif n == 'isle_bush': d.ellipse((X - .75 * s, Y - .75 * s, X + .75 * s, Y + .75 * s), fill=(54, 116, 52, 235))
     elif n == 'isle_fern': d.ellipse((X - .6 * s, Y - .6 * s, X + .6 * s, Y + .6 * s), fill=(92, 148, 62, 235))
 for n, x, z, s in get('prop'):
+    if n.startswith('isle_jungle_tree') or n == 'isle_old_tree':
+        X, Y = P(x, z); R = (5.2 if n == 'isle_old_tree' else 2.7) * float(s) * K; q = [(X + R * (1 + .16 * math.sin(a * 2.1 + float(x))) * math.sin(a * .314), Y + R * (1 + .16 * math.sin(a * 2.1 + float(x))) * math.cos(a * .314)) for a in range(20)]; d.polygon(q, fill=(24, 74, 40, 205), outline=(14, 50, 30))
     if n.startswith('isle_palm'):
         X, Y = P(x, z); R = 2.1 * float(s) * K; low = n == 'isle_palm_low'
         for a in range(0, 360, 45): b = math.radians(a + float(x) * 40); d.line((X, Y, X + R * math.sin(b), Y + R * math.cos(b)), fill=(206, 190, 70, 230) if low else (34, 92, 50, 215), width=6)
@@ -34,6 +36,7 @@ fb, fs, ft = font(20, True), font(17), font(15, True)
 for k, x, z, y in get('spot'):
     X, Y = P(x, z)
     if k in ('Camp', 'Slip'): R = 2.6 * K; d.rectangle((X - R, Y - R, X + R, Y + R), outline=(255, 255, 255, 255), width=4); text(X, Y + 26 if k == 'Camp' else Y - 9, 'shelter' if k == 'Camp' else 'raft', ft); continue
+    if k == 'Curtain': d.ellipse((X - 11, Y - 11, X + 11, Y + 11), fill=(190, 235, 60), outline=(20, 40, 10), width=3); d.line((X - 6, Y + 6, X + 6, Y - 6), fill=(20, 40, 10), width=3); continue
     if k in LET: d.ellipse((X - 13, Y - 13, X + 13, Y + 13), fill=COL[k] + (255,), outline=(20, 30, 30), width=2); d.text((X - d.textlength(LET[k], font=ft) / 2, Y - 9), LET[k], font=ft, fill=(20, 26, 26)); continue
     name = {'Store': 'store', 'RopePost': 'rope post', 'View': 'lookout', 'Beacon': 'fire ring', 'Rock': 'big flat rock', 'Landing': 'landing', 'OldHut': 'old hut', 'OldTree': 'old tree'}.get(k)
     if name: d.polygon([(X, Y - 12), (X + 12, Y), (X, Y + 12), (X - 12, Y)], fill=(226, 72, 58), outline=(255, 255, 255)); text(X + (46 if k == 'Rock' else 0), Y + 13, name, fs)

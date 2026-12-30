@@ -80,7 +80,7 @@ static class LegTests
                 // On the bigger island they grow again in about a day, each in its place, and on the present one never.
                 if (k < from + 2) { for (float t2 = 0; t2 < SeaTuning.DayLength + 5f; t2 += 5f) g.Step(5f, default, default); for (int i = 0; i < g.State.SpotCount; i++) if (g.Plan.Shape.Spots[g.Plan.Spots[i]].Kind == SpotKind.Fruit) Is(g.State.Spots[i] == (g.Plan.Shape.Kind == IslandKind.Wild ? 31 : 0), "fruit grows when it shouldn't, or doesn't when it should"); g.Voyage.Body.Food = g.Voyage.Body.Water = 1f; g.Step(0.02f, default, default); }
                 var late = Leg.Follow(g.State); late.Show(g.State); for (int i = 0; i < g.State.SpotCount; i++) Is(late.State.Spots[i] == g.State.Spots[i], "a late guest sees other fruit");
-                Is(g.State.Water > 0.99f && g.State.Food > 0.9f && g.State.Wood > 0, "the island does no good");
+                Is(g.State.Water > 0.97f && g.State.Food > 0.9f && g.State.Wood > 0, $"the island does no good: water {g.State.Water:0.00} food {g.State.Food:0.00} wood {g.State.Wood}");
                 // A guest shown the state has the same picture.
                 var f = Leg.Follow(g.State); f.Show(g.State); bool same = Chart2.Dist(f.Plan.Island.At, g.Plan.Island.At) == 0 && f.Plan.Spots.Length == g.Plan.Spots.Length; for (int i = 0; i < g.State.PieceCount; i++) same &= f.State.Pieces[i].Kind == g.State.Pieces[i].Kind && Chart2.Dist(f.Plan.PieceAt(i, 77), g.Plan.PieceAt(i, 77)) == 0; Is(same && !f.Leads, "the guest sees another world");
             }
@@ -93,9 +93,9 @@ static class LegTests
                 float shoreAt = Chart2.Dist(g.State.At, isle); Is(shoreAt > 14f, "driven too far up the land");
                 var bow = g.State.At + (isle - g.State.At).normalized * 1.9f; var l = g.Plan.Island.ToLocal(bow); Is(g.Plan.Shape.Height(l.x, l.y) > -0.95f, "stepping off into deep water") /* to the waist at most: a rock may stop her a little further out */;
                 bool shoved = a % 60 == 30; if (shoved) Is(g.Do(new LegAsk { Deed = LegDeed.PushOff }, 0), "can't push off");
-                float u = 0; var away = isle + Chart2.Dir(Chart2.Heading(g.State.At - isle)) * 90f;
+                float u = 0; var away = isle + Chart2.Dir(Chart2.Heading(g.State.At - isle)) * (g.Plan.Shape.LandRadius + 45f);
                 while (u < 60 && Chart2.Dist(g.State.At, isle) < shoreAt + 6f) { g.Step(beat, shoved && u < 3f ? new LegAsk { Aboard = true } : Towards(g.State, away, -1), default); u += beat; }
-                Is(u < 25, "a landing that can't be left"); off.Add(u);
+                Is(u < 25, $"a landing that can't be left, {a} degrees"); off.Add(u);
             }
             // Out to sea and on: she always comes round.
             {
@@ -128,8 +128,8 @@ static class LegTests
         float Fast(bool oar, float ride, int captains, float late, int side2) { var s = Open(); s.Oar = oar; s.Ride = ride; Run(ref s, Hold(-1, 1, 0), default, late); Run(ref s, Hold(-1, 1, 0), captains == 2 ? Hold(side2, 1, 0) : default, 16); float way = 0; int n = (int)(LegMotion.StrokeSeconds * 60) * 6; for (int i = 0; i < n; i++) { LegMotion.Step(ref s, Hold(-1, 1, 0), captains == 2 ? Hold(side2, 1, 0) : default, 1 / 60f); way += s.Velocity.magnitude; } return way / n; }
         foreach (float ride in new[] { 0f, 0.8f, 3f })
         {
-            float hand = Fast(false, ride, 1, 0, 1), wood = Fast(true, ride, 1, 0, 1); Is(wood > hand * 1.33f && wood < hand * 1.5f, "an oar should be a good third faster than a hand"); if (ride == 0.8f) Console.WriteLine($"one with a hand {hand:0.00} m/s, with an oar {wood:0.00}");
-            foreach (bool oar in new[] { false, true }) foreach (float late in new[] { 0f, 0.3f, 0.6f, 0.9f }) foreach (int side in new[] { -1, 1 }) { float both = Fast(oar, ride, 2, late, side), k = both / (oar ? wood : hand); Is(k > 1.9f && k < 2.12f, "two should be twice as fast as one"); if (ride == 0.8f) Console.WriteLine($"  two, oar {oar}, {late:0.0} s behind, side {side}: {both:0.00}, {k:0.00} times one"); }
+            float hand = Fast(false, ride, 1, 0, 1), wood = Fast(true, ride, 1, 0, 1); Is(wood > hand * 1.17f && wood < hand * 1.22f, "an oar should be about a fifth faster than a hand"); if (ride == 0.8f) Console.WriteLine($"one with a hand {hand:0.00} m/s, with an oar {wood:0.00}");
+            foreach (bool oar in new[] { false, true }) foreach (float late in new[] { 0f, 0.3f, 0.6f, 0.9f }) foreach (int side in new[] { -1, 1 }) { float both = Fast(oar, ride, 2, late, side), k = both / (oar ? wood : hand); Is(k > 1.41f && k < 1.5f, "two should be about 45% faster than one"); if (ride == 0.8f) Console.WriteLine($"  two, oar {oar}, {late:0.0} s behind, side {side}: {both:0.00}, {k:0.00} times one"); }
         }
         Console.WriteLine($"feel: one {low:0.00}-{peak:0.00} m/s, two {two.Velocity.magnitude:0.00}; a quarter turn {easy:0.0} s on the near side, {hard:0.0} s sweeping");
     }

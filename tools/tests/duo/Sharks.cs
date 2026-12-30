@@ -33,7 +33,7 @@ static partial class Program
             if (w.Now < next) return; double dt = 0.02; next = w.Now + dt; if (w.A["state"] != "Sea" || w.B["state"] != "Sea") return; string a = w.A["shark"], b = w.B["shark"]; var x = Words(a); var y = Words(b);
             if (x[0] == "Rush" && !rushA.ContainsKey(x[1])) rushA[x[1]] = w.Now; if (y[0] == "Rush" && !rushB.ContainsKey(y[1])) rushB[y[1]] = w.Now;
             if (x[0] != lastA) { seenA.Add(x[1] + x[0]); lastA = x[0]; } if (y[0] != lastB) { seenB.Add(y[1] + y[0]); lastB = y[0]; } most = Math.Max(most, int.Parse(x[2]));
-            apart = x[2] != y[2] || x[3] != y[3] ? apart + dt : 0; worst = Math.Max(worst, apart); wet = w.A["swims"] == "True" || w.B["swims"] == "True" ? wet + dt : 0; if (what != "swim") wettest = Math.Max(wettest, wet);
+            apart = x[2] != y[2] || x[3] != y[3] || x[4] != y[4] ? apart + dt : 0; worst = Math.Max(worst, apart); wet = w.A["swims"] == "True" || w.B["swims"] == "True" ? wet + dt : 0; if (what != "swim") wettest = Math.Max(wettest, wet);
             if (Words(w.A["sharkdid"])[3] == "True") limped |= 1; if (Words(w.B["sharkdid"])[3] == "True") limped |= 2;
             string fa = w.A["friendact"], fb = w.B["friendact"]; if (fa == blow && la != fa) sawB++; if (fb == blow && lb != fb) sawA++; la = fa; lb = fb;
             foreach (var p in new[] { w.A, w.B }) { var n = Words(Numbers(p["about"])); if (n.Distinct().Count() != n.Length) twice ??= $"{p.Name} {p["about"]}"; } if (Numbers(w.A["about"]) != all) gone ??= $"was {all}, is {w.A["about"]}";
@@ -49,6 +49,7 @@ static partial class Program
         string swA = did.Split(' ').Last(), swB = same.Split(' ').Last(); int Swung(string x) => int.Parse(x.Split('/')[1]); if (loss < 0.1) Check(sawA >= Swung(swA) && sawB >= Swung(swB), $"{at}: every swing is seen by the friend, {sawA} of {swA}, {sawB} of {swB}"); if (talk) Console.WriteLine($"{at}: swings seen {sawA} of {swA}, {sawB} of {swB}");
         if (ducks) Check(Swung(swA) + Swung(swB) >= 6, $"{at}: too soon the first time, and then once more, {swA} {swB}");
         if (blade) { Check(most >= 2 && h[4] == "1", $"{at}: three wounds and it is dead, {most} wounds, killed {h[4]}"); Check(double.Parse(h[5]) >= 6, $"{at}: and there is meat, {h[5]}"); }
+        if (what == "sleep") Check(Words(w.A["shark"])[4] != "0", $"{at}: nobody beat it off, and it has left its teeth in the raft");
         if (what == "sleep") Check(h[2] == "0" && g[2] == "0" && h[3] == "False" && g[3] == "False", $"{at}: nobody asleep in the middle goes in or is hurt, {did} / {same}");
         if (what == "edge") { Check(int.Parse(h[2]) + int.Parse(g[2]) > 0, $"{at}: somebody at the edge is knocked in, {h[2]} {g[2]}"); Check(h[3] == "False" && g[3] == "False" && limped == 0, $"{at}: but not bitten"); Check(wettest < 8, $"{at}: and is soon out again, {wettest:0.0} s"); }
         if (what == "swim") Check(limped > 0, $"{at}: a swimmer is bitten, {did} / {same}");

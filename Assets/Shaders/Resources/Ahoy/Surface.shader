@@ -27,6 +27,8 @@ Shader "Ahoy/Surface"
         _Cutoff("Alpha cutoff", Range(0,1)) = 0
         [Toggle] _FlipBack("Light back faces", Float) = 1
         _Stone("Stone of the islands laid over it", Range(0,1)) = 0
+        [NoScaleOffset] _MarksTex("Scars (R which, G where it shows, B the line in its middle)", 2D) = "black" {}
+        _SharkMarks("Scars it has (x) and those still fresh (y), a bit each", Vector) = (0,0,0,0)
         _Wind("Moves in the wind (grass 1, bushes 0.5, palms 0.3)", Range(0,1)) = 0
         _FadeNear("Makes way within metres of the camera (0 never)", Float) = 0
         _FadeFrom("Thins out from metres", Float) = 0
@@ -53,10 +55,14 @@ Shader "Ahoy/Surface"
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_instancing
+            #pragma shader_feature_local_fragment _ _MARKS
 
             #include "Assets/Shaders/Include/AhoySurfaceInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Assets/Shaders/Include/AhoyLight.hlsl"
+            #if defined(_MARKS)
+            #include "Assets/Shaders/Include/AhoyMarks.hlsl"
+            #endif
             #include "Assets/Shaders/Include/AhoyLamps.hlsl"
             #include "Assets/Shaders/Include/AhoyStone.hlsl"
 
@@ -136,6 +142,9 @@ Shader "Ahoy/Surface"
                     s.rough = saturate(s.rough - k * 0.25);
                 }
 
+                #if defined(_MARKS)
+                AhoyMarks(i.uv, s);      // only the shark's own material has these
+                #endif
                 float3 toEye = GetCameraPositionWS() - s.pos;
                 float dist = length(toEye);
                 // Loose rocks are the same stone as the hills: broken faces, moss only where the model has it.

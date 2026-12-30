@@ -15,6 +15,8 @@ namespace Ahoy
         public static Transform Self;
         /// How far inside a cave ashore somebody is, 0 .. 1, while there is one to be in.
         public static System.Func<Vector3, float> Cave;
+        /// Bare rock under these feet: well inside a cave.
+        internal static bool OnRock(Vector3 feet) => ShipMotion.AtSea && Cave != null && Cave(feet) > 0.5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset() { Self = null; Cave = null; }

@@ -108,6 +108,7 @@ namespace Ahoy
 
         static void Hear(string id, Vector3 at, float volume)
         {
+            if (id.StartsWith("splash_", System.StringComparison.Ordinal) && SharkWater.Its(at)) return;   // the shark throws its own water
             switch (id)
             {
                 case "splash_small": Fx.Splash(at, 0.35f * volume); break;
@@ -133,7 +134,7 @@ namespace Ahoy
             _weather.TickLightning(dt);
             _globals.Tick(dt, cam, _lamps, _weather);
             _sky.Tick(_globals);
-            SharkWater.Tick(dt);
+            SharkWater.Tick(dt); Crown.Tick(dt);
             _sea.Tick(cam);
             _weather.Tick(dt, cam, _globals);
             _post.Tick(dt, cam, _globals);

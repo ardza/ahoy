@@ -7,27 +7,25 @@ namespace Ahoy.AtSea
     /// </summary>
     sealed class SharkRig
     {
-        /// The nose is this far ahead of the middle of the body, and its back this far above it.
-        const float Nose = 2.275f, Back = 0.62f;
         const float Flung = 4.6f, Afloat = 4f;
         /// How steeply the raft dips under it: a quarter of a metre at that edge.
         const float Dip = 0.14f;
 
         readonly LegSea sea; readonly LegShark mind; readonly SharkBody body; SharkLife kept;
-        float aground, turned; int soon = -1, struck = -1, bitten = -1, scrapes, wounds, told = -1; SharkDid did; SharkPhase was; bool low;
+        float aground, turned; int soon = -1, again = 0, struck = -1, bitten = -1, scrapes, wounds, told = -1; SharkDid did; SharkPhase was; bool low;
         static int Me => Net.Duo.Me;
         ref SharkState State => ref sea.State.Shark;
 
         internal SharkRig(LegSea s)
         {
             sea = s; body = new SharkBody(s.transform);
-            if (s.Leg.Leads) { mind = new LegShark(s.Plan.Seed, SharkMemory.Load()); Keep(); }
+            if (s.Leg.Leads) { mind = new LegShark(s.Plan.Seed, SharkMemory.Load()) { Wear = s.State.Wear }; Keep(); }
             Swing.Threat = Threat; Swing.Struck = Struck;
             s.Thing("Haul it in", () => body.At + Vector3.up * 0.6f, 3.2f, p => State.Phase == SharkPhase.Dead && LegSea.OnRaft, null).Hold(s.HaulShark, () => State.Hauled);
             Remember();
         }
 
-        internal void End() { if (Swing.Threat == Threat) Swing.Threat = null; if (Swing.Struck == Struck) Swing.Struck = null; Audio.Shark.Off(); SharkWater.Clear(); if (Raft.Current != null) Raft.Current.Hangs = default; foreach (var c in cracks) if (c != null) Object.Destroy(c); }
+        internal void End() { if (Swing.Threat == Threat) Swing.Threat = null; if (Swing.Struck == Struck) Swing.Struck = null; Audio.Shark.Off(); SharkWater.Clear(); body.End(); if (Raft.Current != null) Raft.Current.Hangs = default; }
 
         void Remember() { ref var s = ref State; did = s.Did; scrapes = s.Scrapes; wounds = s.Wounds; was = s.Phase; }
 
@@ -49,9 +47,9 @@ namespace Ahoy.AtSea
             mind.Loot.Clear(); if (mind.State.Comes) Lay(raft.transform);
             if (s.Aground) aground += dt; else { if (aground > 5f) mind.PushedOff(); aground = 0f; }
             if (sea.Angling != null && sea.Angling.Splashing()) mind.Lure(dt);
-            mind.Step(s.Time, dt, s.At, s.Heading, s.Aground, Chart2.Dist(s.At, sea.Plan.Island.At) - sea.Plan.Island.Radius);
+            mind.Step(s.Time, dt, s.At, s.Heading, s.Aground, sea.Plan.Island.Off(s.At));
             var d = mind.Did(out int which); if (d == SharkDid.Took) DragOff(which, raft); else if (d == SharkDid.Hauled) sea.Leg.Voyage.Meat(which);
-            sea.Leg.Voyage.SharkNow = s.Shark = mind.State; Keep();
+            sea.Leg.Voyage.SharkNow = s.Shark = mind.State; sea.Leg.Voyage.WearNow = s.Wear = mind.Wear; Keep();
         }
 
         void Keep() { var l = mind.Life; if (l.Equals(kept)) return; kept = l; SharkMemory.Save(l); }
@@ -134,34 +132,32 @@ namespace Ahoy.AtSea
                 bitten = s.Go; sea.Ask(LegDeed.Bitten, SharkRules.Blow(0, s.Go)); sea.Bitten(Chart2.Dir(s.Heading));
             }
             // It hangs on that side and she dips; hit, it falls back into the sea and she swings up again.
-            raft.Hangs = SharkRules.Out(s.Edge) * (Dip * SharkRules.Up(s, sea.State.Time));
+            raft.Hangs = Towards(s) * (Dip * SharkRules.Up(s, sea.State.Time));
             if (s.Low && !low) Sfx.PlayAt("splash_small", body.At, 0.8f); low = s.Low; // it has ducked
             if ((was == SharkPhase.Rush || was == SharkPhase.Hold) && !s.Comes && s.Phase != SharkPhase.None && (struck == s.Go || s.Wounds > wounds || s.Scrapes != scrapes))
             {
-                bool cut = s.Wounds > wounds; var at = body.At; at.y = sea.SeaAt(at); Sfx.PlayAt("splash_big", at, cut ? 1f : 0.6f); raft.Knock(SharkRules.Out(s.Edge) * (cut ? -0.7f : -0.4f));
+                bool cut = s.Wounds > wounds; var at = body.At; at.y = sea.SeaAt(at); Sfx.PlayAt("splash_big", at, cut ? 1f : 0.6f); raft.Knock(Towards(s) * (cut ? -0.7f : -0.4f));
+            }
+            // Hanging there it lets go and bites again, twice: the raft feels it.
+            if (s.Phase != SharkPhase.Hold || s.Low || was != SharkPhase.Hold) again = 0;
+            else if (again < SharkRules.Rebites.Length && Before <= -SharkRules.Rebites[again])
+            {
+                again++; var o = SharkRules.Spot(s.Edge, s.Along); raft.Knock(Towards(s), 0.3f); Sfx.PlayAt("shark_wood", raft.transform.TransformPoint(new Vector3(o.x, 0f, o.y)), 0.8f);
+                if (LegSea.OnRaft) { Links.Shake(0.15f, raft.transform.position); Controls.Rumble(0.25f, 0.15f, 0.12f); }
             }
             did = s.Did; scrapes = s.Scrapes; wounds = s.Wounds; was = s.Phase;
-            body.Show(sea, s, raft.transform, Before, dt); Sound(s, dt); Cracks(raft, s.Cracks);
+            body.Show(sea, s, raft.transform, Before, dt); Sound(s, dt);
             if (s.Phase == SharkPhase.None) SharkWater.Clear(); else SharkWater.Show(s, sea.State.Time, body.At, s.Heading, body.Low);
         }
 
-        // Boards it has cracked: a dark split across them, only to look at. The same ones on both PCs.
-        readonly GameObject[] cracks = new GameObject[3];
-        void Cracks(Raft raft, int many)
-        {
-            for (int i = 0; i < cracks.Length; i++)
-            {
-                if (cracks[i] != null || i >= many) continue;
-                float a = Hash.Unit(Hash.Mix(sea.State.Seed, 0xC4Au + (uint)i)), b = Hash.Unit(Hash.Mix(sea.State.Seed, 0xC5Au + (uint)i));
-                cracks[i] = Art.Spawn("raft_crack", raft.transform, new Vector3(0.9f, 0.012f, 0.05f), new Color(0.16f, 0.1f, 0.07f)); cracks[i].transform.localPosition = new Vector3((a - 0.5f) * 2.2f, 0.012f, (b - 0.5f) * 1.9f); cracks[i].transform.localRotation = Quaternion.Euler(0f, 60f * a - 30f, 0f);
-            }
-        }
+        /// How she heels when it is at that place: towards the edge, and a little towards the corner it is nearer to.
+        static Vector2 Towards(in SharkState s) { var h = ShipLayout.RaftSize * 0.5f; var o = SharkRules.Spot(s.Edge, s.Along); return new Vector2(o.x / h.x, o.y / h.y); }
 
         void Bump(Raft raft, in SharkState s)
         {
-            float left = Before; if (left <= 0f) return; var o = SharkRules.Out(s.Edge); var h = ShipLayout.RaftSize * 0.5f;
-            raft.Knock(o); if (LegSea.OnRaft) { Links.Shake(0.35f, raft.transform.position); Controls.Rumble(0.5f, 0.3f, 0.25f); }
-            Audio.Shark.Bites(new Vector3(o.x * h.x, 0f, o.y * h.y), left);
+            float left = Before; if (left <= 0f) return; var o = SharkRules.Spot(s.Edge, s.Along);
+            raft.Knock(Towards(s)); if (LegSea.OnRaft) { Links.Shake(0.35f, raft.transform.position); Controls.Rumble(0.5f, 0.3f, 0.25f); }
+            Audio.Shark.Bites(new Vector3(o.x, 0f, o.y), left);
         }
 
         void Sound(in SharkState s, float dt)
@@ -172,56 +168,5 @@ namespace Ahoy.AtSea
             Audio.Shark.Tell(p, body.Fin, Mathf.Clamp01(k));
         }
         SharkPhase told_;
-
-        // ------------------------------------------------------------ what is seen of it
-
-        /// A plain shape that is where it should be and does what it should, until the model is there.
-        sealed class SharkBody
-        {
-            static readonly Color Slate = new Color(0.17f, 0.21f, 0.24f), Pale = new Color(0.55f, 0.56f, 0.52f), Raw = new Color(0.42f, 0.2f, 0.2f);
-            readonly Transform root, turn; readonly GameObject whole, torn; readonly GameObject[] marks = new GameObject[8], healed = new GameObject[8]; float depth = 3f, roll, up, high; bool shown;
-            /// Thrown back it takes this long to be under, so that one sees the blow.
-            const float Sinks = 0.8f;
-            internal Vector3 At { get; private set; }
-            /// From the surface down to its back. Below zero: out of the water.
-            internal float Low { get; private set; }
-            internal Vector3 Fin => At + root.rotation * new Vector3(0f, 0.9f, -0.2f);
-
-            internal SharkBody(Transform under)
-            {
-                root = new GameObject("shark").transform; root.SetParent(under, false); turn = new GameObject("turn").transform; turn.SetParent(root, false);
-                Box("body", new Vector3(0f, 0f, 0.3f), new Vector3(1.45f, 1.15f, 3.7f), Slate); Box("tail", new Vector3(0f, 0.2f, -2.1f), new Vector3(0.12f, 1.3f, 0.7f), Slate); Box("belly", new Vector3(0f, -0.5f, 0.3f), new Vector3(1.2f, 0.3f, 3.2f), Pale);
-                whole = Box("fin", new Vector3(0f, 1f, -0.2f), new Vector3(0.12f, 0.95f, 0.8f), Slate); torn = Box("torn fin", new Vector3(0f, 0.85f, -0.05f), new Vector3(0.12f, 0.6f, 0.5f), Slate);
-                // Wounds, then scrapes: raw while that visit lasts, and pale from the next one on.
-                for (int i = 0; i < marks.Length; i++)
-                {
-                    float s = i % 2 == 0 ? 1f : -1f; var at = i == 0 ? new Vector3(0.7f, 0.2f, 0.6f) : i == 1 ? new Vector3(0f, 1.1f, -0.45f) : new Vector3(0.71f * s, 0.05f + 0.12f * (i % 3), 1.4f - 0.45f * i); var size = i == 0 ? new Vector3(0.1f, 0.12f, 1.2f) : i == 1 ? new Vector3(0.1f, 0.12f, 0.3f) : new Vector3(0.08f, 0.06f, 0.35f);
-                    marks[i] = Box("mark", at, size, Raw); healed[i] = Box("scar", at, size, Pale);
-                }
-                root.gameObject.SetActive(false);
-            }
-
-            GameObject Box(string name, Vector3 at, Vector3 size, Color c) => Art.Spawn("shark_" + name.Replace(' ', '_'), turn, size, c, at);
-
-            static float Depth(SharkPhase p, float t) => p == SharkPhase.Fin || p == SharkPhase.Swimmer ? 0.35f : p == SharkPhase.Under ? 2.2f : p == SharkPhase.Bump ? 1.6f : p == SharkPhase.Rush ? 0.5f : p == SharkPhase.Hold ? 0f : p == SharkPhase.Turn ? 1.8f : p == SharkPhase.Dead ? -0.1f : 3f;
-
-            internal void Show(LegSea sea, in SharkState s, Transform raft, float before, float dt)
-            {
-                bool on = s.Phase != SharkPhase.None; if (on != shown) { shown = on; root.gameObject.SetActive(on); depth = s.Phase == SharkPhase.Dead ? 0f : 1.5f; roll = s.Phase == SharkPhase.Dead ? 1f : 0f; up = 0f; }
-                if (!on) return;
-                depth += (Depth(s.Phase, 0f) - depth) * (1f - Mathf.Exp(-(s.Phase == SharkPhase.Rush || s.Phase == SharkPhase.Hold ? 9f : 2.2f) * dt)); roll = Mathf.MoveTowards(roll, s.Phase == SharkPhase.Dead ? 1f : 0f, dt * 0.6f); up = s.Comes && !s.Low ? SharkRules.Up(before) : Mathf.MoveTowards(up, 0f, dt / Sinks);
-                // Up, everything goes by its nose: in over the edge, as high above the deck as it is there, on both PCs. The rest of it hangs down from that into the sea.
-                float steep = SharkRules.Steep * up, way = s.Heading + (s.Comes && !s.Low ? SharkRules.Shake(before) : 0f), level = Mathf.Cos(steep * Mathf.Deg2Rad); var d = Chart2.Dir(way); var at = sea.Plan.World(s.At - d * (Nose * level)); float top = sea.SeaAt(at);
-                if (s.Comes) { var o = SharkRules.Coming(s.Edge, Mathf.Min(before, 0f), s.Low); high = raft.TransformPoint(new Vector3(o.x, 0f, o.y)).y + SharkRules.High - Nose * Mathf.Sin(SharkRules.Steep * Mathf.Deg2Rad) - top; }
-                at.y = top + Mathf.Lerp(-depth - Back, high, up); At = at; Low = top - at.y - Back;
-                root.SetPositionAndRotation(at, Quaternion.Euler(-steep, way, 0f)); turn.localRotation = Quaternion.Euler(0f, 0f, 160f * Mathf.SmoothStep(0f, 1f, roll) + (s.Wounds == 2 && s.Phase != SharkPhase.Dead ? 9f : 0f));
-                Set(whole, s.Wounds < 2); Set(torn, s.Wounds >= 2);
-                for (int i = 0; i < marks.Length; i++) { bool has = i < 2 ? s.Wounds > i : (s.Scrapes >> i - 2 & 1) != 0, fresh = Fresh(s, i); Set(marks[i], has && fresh); Set(healed[i], has && !fresh); }
-            }
-
-            /// The first two bits are the wounds, the other six the scrapes.
-            static bool Fresh(in SharkState s, int i) => (s.Fresh >> i & 1) != 0;
-            static void Set(GameObject g, bool on) { if (g.activeSelf != on) g.SetActive(on); }
-        }
     }
 }

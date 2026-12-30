@@ -529,8 +529,82 @@ def shovel():
     return s
 
 
+def fish(back, belly, tall=1.0, long=1.0, fork=1.0, stripes=None):
+    """On its side, nose to the upper left. tall and long: the shape of the body."""
+    s = Sheet(pad=6); p = lambda q: turn((np.asarray(q, float) - 50) * (long, tall) + 50, 28, 50, 50)
+    s.add(p(smooth([(80, 50, 1), (100, 50 - 21 * fork, 1), (96, 50), (100, 50 + 21 * fork, 1)])), back, bevel=3, gloss=.3)
+    s.add(p(smooth([(36, 33), (48, 20), (66, 27, 1), (70, 38)])), back, bevel=2.6, gloss=.25); s.add(p(smooth([(46, 66), (52, 79, 1), (62, 66)])), back, bevel=2.4, gloss=.25)
+    body = s.add(p(smooth([(4, 51), (18, 38), (42, 31), (66, 38), (85, 48), (85, 52), (66, 62), (42, 69), (18, 63)])), back, bevel=13, gloss=.75, tex=.05)
+    s.add(p(smooth([(4, 53), (24, 55), (52, 55), (84, 51), (66, 61), (42, 68), (18, 62)])), belly, bevel=6, gloss=.5, cast=0, edge=0, clip=body, alpha=.9)
+    if stripes: s.add(stroke=[p([(x, 33), (x + 5, 47)]) for x in range(36, 76, 7)], width=2.2, color=stripes, bevel=.6, cast=0, edge=0, clip=body, tex=0)
+    s.add(stroke=[p(smooth([(25, 38), (30, 50), (25, 62)], closed=False))], width=1.8, color=INK, bevel=.6, cast=0, edge=0, clip=body, alpha=.55, tex=0)
+    s.add(p(smooth([(33, 51), (47, 53, 1), (42, 61), (34, 58)])), back, bevel=2, gloss=.3); e = p([(15, 47)])[0]; s.add(ell(e[0], e[1], 4.2), '#f3ead2', bevel=2, gloss=.6, cast=.2); s.add(ell(e[0], e[1], 2.2), '#17151c', bevel=1, gloss=.9, cast=0)
+    return s
+
+
+def shells(draw):
+    s = Sheet()
+    for q in draw: q(s)
+    return s
+
+
+def oyster(s, cx, cy, a, k, open_=False):
+    p = lambda q: turn((np.asarray(q, float) - 50) * k + (cx, cy), a, cx, cy); edge = [(50, 18), (66, 24), (72, 33), (84, 46), (79, 62), (82, 73), (66, 85), (52, 82), (36, 88), (24, 74), (19, 58), (26, 44), (28, 30), (40, 25)]
+    m = s.add(p(smooth(edge)), '#8b8478', bevel=8, gloss=.15, tex=.16)
+    if open_: i = s.add(p(smooth([(50, 28), (68, 38), (74, 55), (64, 74), (48, 76), (32, 70), (28, 52), (36, 34)])), '#e9e4d8', bevel=4, inset=True, gloss=.8, cast=0); s.add(p(smooth([(48, 42), (63, 48), (62, 64), (48, 69), (37, 60), (38, 47)])), '#b9b39c', bevel=7, gloss=.95, clip=i); return
+    s.add(stroke=[p(smooth([(50 - r, 24 + r * .4), (50 - r * 1.1, 56), (50, 44 + r * 1.35), (50 + r * 1.1, 56), (50 + r, 24 + r * .4)], closed=False)) for r in (9, 17, 25)], width=2, color='#544f49', bevel=.8, cast=0, edge=0, clip=m, tex=0, alpha=.8)
+
+
+def oysters(): return shells([lambda s: oyster(s, 34, 36, -30, .62), lambda s: oyster(s, 69, 40, 28, .62), lambda s: oyster(s, 50, 67, 8, .74, True)])
+
+
+def mussel(s, cx, cy, a, k):
+    p = lambda q: turn((np.asarray(q, float) - 50) * k + (cx, cy), a, cx, cy); m = s.add(p(smooth([(50, 2, 1), (66, 22), (73, 56), (66, 86), (50, 97), (34, 88), (30, 58), (38, 22)])), '#2c3a66', bevel=15, gloss=.9, tex=.05)
+    s.add(stroke=[p(smooth([(50 - r, 20 + r), (50 - r * 1.2, 60), (50, 62 + r * 1.6), (50 + r * 1.2, 60), (50 + r, 20 + r)], closed=False)) for r in (7, 13)], width=1.7, color='#6d7fb5', bevel=.6, cast=0, edge=0, clip=m, tex=0, alpha=.7)
+
+
+def mussels(): return shells([lambda s: mussel(s, 27, 51, -34, .72), lambda s: mussel(s, 73, 51, 34, .72), lambda s: mussel(s, 50, 54, 2, .84)])
+
+
+def crab():
+    s = Sheet(pad=5); c = '#c2603a'
+    for m in (1, -1):
+        f = lambda q: np.stack([50 + m * (np.asarray(q, float)[:, 0] - 50), np.asarray(q, float)[:, 1]], 1)
+        for k, (x, y) in enumerate(((94, 58), (95, 72), (86, 85))): s.add(stroke=f(smooth([(66, 58 + k * 5), ((66 + x) / 2 + 4, y - 14 + k * 3), (x, y)], closed=False)), width=5.6 - k * .5, color='#a94f30', bevel=2.4, gloss=.3)
+        s.add(stroke=f(smooth([(68, 50), (84, 44), (82, 30)], closed=False)), width=8, color='#a94f30', bevel=3.6, gloss=.3)
+        s.add(f(smooth([(74, 32), (72, 18), (80, 7, 1), (80, 18, 1), (86, 6, 1), (94, 18), (90, 31), (82, 36)])), '#d4714a', bevel=6, gloss=.45)
+        s.add(stroke=f([(57, 44), (59, 33)]), width=3, color='#a94f30', bevel=1.4); s.add(ell(50 + m * 9.4, 32, 3.8), '#17151c', bevel=3, gloss=.95)
+    s.add(smooth([(50, 40), (68, 42), (80, 55), (73, 71), (59, 78), (41, 78), (27, 71), (20, 55), (32, 42)]), c, bevel=15, gloss=.5, tex=.08)
+    for x, y in ((40, 53), (60, 53), (50, 60)): s.add(ell(x, y, 2.6, 2), '#e59a6c', bevel=1, cast=0, gloss=.3)
+    return s
+
+
+def branch():
+    s = Sheet(pad=6); p = lambda q: turn(q, 48, 50, 50)
+    s.add(p(smooth([(50, 40), (61, 27), (70, 20), (71, 24), (63, 33), (54, 48)])), '#8a6038', bevel=2.6, grain=70, gloss=.1); s.add(p(smooth([(45.5, -12, 1), (52, -13, 1), (54, 25), (55, 70), (54, 112, 1), (44, 113, 1), (45, 66), (43.6, 24)])), '#8a6038', bevel=4.4, grain=92, gloss=.12)
+    s.add(p(ell(49, 112, 5, 2.4)), '#d8b684', bevel=1, cast=0); s.add(p(ell(49, 58, 2, 3.2)), '#5a3c20', bevel=1, cast=0, inset=True); return s
+
+
+def pole():
+    s = Sheet(pad=6); p = lambda q: turn(q, 46, 50, 50)
+    s.add(p(smooth([(48.6, -18, 1), (51.4, -18, 1), (54, 50), (55, 112, 1), (45, 112, 1), (46, 50)])), '#a97443', bevel=3.6, grain=92, gloss=.2)
+    for y in (2, 40, 78, 83, 88): rope_line(s, p([(44.8, y), (55.2, y + 1)]), 3.4)
+    s.add(stroke=p(smooth([(50, -16), (70, 14), (74, 46), (70, 66)], closed=False)), width=1.5, color='#f0e6cc', bevel=.6, cast=.3, edge=.3); a = p([(70, 66)])[0]
+    s.add(stroke=smooth([a, a + (0, 9), a + (-5, 13), a + (-9, 8), a + (-8, 4)], closed=False), width=2.6, color='#aeb7c0', bevel=1.2, gloss=.9); return s
+
+
+def hooks():
+    s = Sheet()
+    s.add(rrect(18, 17, 42, 9, 3), '#b27a43', bevel=3, gloss=.2); s.add(rrect(18, 63, 42, 9, 3), '#b27a43', bevel=3, gloss=.2); s.add(rrect(22, 24, 34, 42, 3), '#e2cfa2', bevel=10, gloss=.12)
+    s.add(stroke=[[(22, y), (56, y + 3)] for y in range(27, 63, 5)], width=1.2, color='#9d8250', bevel=.4, cast=0, edge=0, tex=0); s.add(stroke=smooth([(56, 46), (68, 40), (76, 24)], closed=False), width=1.8, color='#e2cfa2', bevel=.8)
+    for x, y, k in ((76, 24, 1.15), (62, 58, .95)):
+        s.add(stroke=smooth([(x, y), (x + 1, y + 24 * k), (x - 5 * k, y + 34 * k), (x - 15 * k, y + 31 * k), (x - 17 * k, y + 21 * k)], closed=False), width=4, color='#aeb7c0', bevel=2, gloss=.95); s.add([(x - 20.5 * k, y + 24 * k), (x - 17 * k, y + 13 * k), (x - 12 * k, y + 25 * k)], '#aeb7c0', bevel=1.4, gloss=.9); s.add(ell(x, y, 4), '#aeb7c0', bevel=1.4, hole=ell(x, y, 1.8), gloss=.9)
+    return s
+
+
 ABOARD = dict(shovel=shovel, driftwood=driftwood, plank=plank, crate=crate)
-LATER = dict(shovel=shovel, driftwood=driftwood)
+LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole,
+             fish_silver=lambda: fish('#8fa3b4', '#dfe6ea', .74), fish_snapper=lambda: fish('#c2453a', '#eeb39c', 1.04, .93), fish_tunny=lambda: fish('#2d4668', '#c9d3da', .86, .97, 1.15, '#1a2a44'))
 KINDS = dict(tools='hammer', weapons='cutlass', keepsakes='portrait', food='hardtack', building='driftwood')
 
 

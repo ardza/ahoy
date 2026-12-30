@@ -10,7 +10,7 @@ static partial class NetTests
     static object Some(Type t, System.Random r, string name)
     {
         if (t == typeof(float)) return (float)r.NextDouble(); if (t == typeof(bool)) return true; if (t == typeof(uint)) return (uint)r.Next(1, int.MaxValue); if (t == typeof(sbyte)) return (sbyte)1;
-        if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : r.Next(1, 4)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
+        if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : name == "Along" ? r.Next(1, RaftWear.Along) : r.Next(1, 4)); if (t == typeof(RaftWear)) return RaftWear.From((uint)r.Next(1, int.MaxValue)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
         if (t.IsEnum) return Enum.ToObject(t, Convert.ToInt32(Enum.GetValues(t).GetValue(Enum.GetValues(t).Length - 1)));
         object o = Activator.CreateInstance(t); foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.Instance)) f.SetValue(o, Some(f.FieldType, r, f.Name)); return o;
     }
@@ -27,6 +27,12 @@ static partial class NetTests
     }
 
     /// Every field there is, found by looking, so that one added later can't be forgotten on the wire.
+    static FireState SomeFire(System.Random r)
+    {
+        var f = new FireState { Laid = r.Next(2) == 0, Rich = r.Next(2) == 0, At = new Vector3(F(r, 80), F(r, 80), F(r, 80)), Pot = (byte)r.Next(World.MostThings + 1), StewIn = (byte)r.Next(World.MostThings + 1), Stew = (byte)r.Next(FireRules.MostStew + 1), StewFar = (byte)r.Next(FireState.Done + 1), Shell = (uint)r.Next(), Black = (ushort)r.Next(1 << 12), Grows = (uint)r.Next() };
+        for (int i = 0; i < FireState.Stones; i++) f.Lay(i, r.Next(World.MostThings) - 1, r.Next(FireState.Burnt + 1)); return f;
+    }
+
     static void LegNumbers()
     {
         var r = new System.Random(4); var w = new Writer(Protocol.MaxMessage); var rd = new Reader(); int longest = 0;
@@ -35,7 +41,7 @@ static partial class NetTests
             object o = LegState.New();
             foreach (var f in typeof(LegState).GetFields(BindingFlags.Public | BindingFlags.Instance))
                 if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs : Some(f.FieldType, r, f.Name));
-            var s = (LegState)o; s.PieceCount = LegState.MostPieces; s.SpotCount = LegState.MostSpots; s.Heading = (float)r.NextDouble() * 9000f - 4000f;
+            var s = (LegState)o; s.PieceCount = LegState.MostPieces; s.SpotCount = LegState.MostSpots; s.Fire = (s.More & LegMore.Fire) != 0 ? SomeFire(r) : default; s.Heading = (float)r.NextDouble() * 9000f - 4000f;
             w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); longest = Math.Max(longest, w.Length);
             string no = !w.Ok || !rd.Done ? "unreadable" : Differs(s, back); if (no != null) { Check(false, "all of the leg survives the trip: " + no); break; }
             var copy = LegState.New(); copy.CopyFrom(s); no = Differs(s, copy); if (no != null) { Check(false, "all of the leg is copied: " + no); break; }
@@ -43,6 +49,7 @@ static partial class NetTests
         }
         Check(longest > 100 && longest < 600, $"with plenty of room to spare: {longest} bytes"); var deeds = Enum.GetValues(typeof(LegDeed)); Check((LegDeed)deeds.GetValue(deeds.Length - 1) == LegWire.LastDeed, "the last deed there is can be asked for"); Note($"the whole leg is {longest} bytes");
         foreach (var bad in new Action<Writer>[] { x => x.Real(float.NaN), x => x.Real(float.PositiveInfinity), x => x.Real(1e9f) }) { w.Begin(Msg.Leg); bad(w); rd.Begin(w.Data, w.Length).Byte(); rd.Real(20000f); Check(!rd.Done, "a place that is no place is turned down"); }
+        { var s = LegState.New(); s.Wear.Bits = 1u << 24; w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); Check(!rd.Done, "bitten where the raft has no place"); }
     }
 
     /// One host and one guest at sea, with a pretend voyage: the real paddling, on open water.

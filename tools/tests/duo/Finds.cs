@@ -26,7 +26,7 @@ static partial class Program
         {
             string at = $"{line} go {go}"; Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(1.5 + slow); Both("again"); Both("gather 0"); Both("still 0"); w.A.Do("sail"); Check(w.For(4 + slow * 2, () => w.A["state"] == "Sea" && w.B["state"] == "Sea"), at + ": out at sea"); w.For(1 + slow);
             int logs = seed % 3 == 0 ? 0 : seed % 3 == 1 ? 2 : 8; w.For(Environment.GetEnvironmentVariable("BIGGER") == "1" ? 5 : 0); w.A.Do("driftwood " + logs); w.For(0.5 + slow);
-            string all = Numbers(w.A["about"]); int stowed = Words(w.A["about"]).Count(x => x.EndsWith("A")), lying = Words(w.A["about"]).Length - stowed; Check(lying >= 5 + logs && lying <= 7 + logs + (Environment.GetEnvironmentVariable("BIGGER") == "1" ? 3 : 0) + (Environment.GetEnvironmentVariable("CAVES") == "1" ? 2 : 0), $"{at}: things are washed up, {lying}: {w.A["about"]}");
+            string all = Numbers(w.A["about"]); int stowed = Words(w.A["about"]).Count(x => x.EndsWith("A")), lying = Words(w.A["about"]).Length - stowed; Check(lying >= 5 + logs && lying <= 7 + logs + (Environment.GetEnvironmentVariable("BIGGER") == "1" ? 17 : 0) /* the hut, the hidden places, driftwood for the fire, tackle */ + (Environment.GetEnvironmentVariable("CAVES") == "1" ? 2 : 0) + 5 /* logs for the fire */, $"{at}: things are washed up, {lying}: {w.A["about"]}");
             bool hauled = false; string twice = null, gone = null, low = null, hands = null, lost = null; double next = 0, since = -1, longest = 0, deepest = 0; int looks = 0; var under = new Dictionary<string, double>();
             w.Always = () =>
             {
@@ -104,5 +104,21 @@ static partial class Program
         string a = w.A["about"], b = w.B["about"]; Check(Words(a).Length == before + 1 && a == Swapped(b), $"{at}: one thing in the chest, the same on both\n   host  {a}\n   guest {b}"); Check(a == w.A["agreed"] && b == w.B["agreed"], at + ": as agreed"); var off = new List<float>(); Strewn(w, off); Check(off.Count > 0 && off.Max() < 0.5f, $"{at}: in the same place, {off.DefaultIfEmpty().Max():0.00} m");
         Check(guest < 4.5 + 1 + slow && host < 4.5 + 0.8 && both < 2.25 + 1.2 + slow * 2, $"{at}: how long it takes: guest {guest:0.0}, host {host:0.0}, both {both:0.0} s"); w.B.Do("leave"); w.For(2); w.B.Do("join"); Check(w.For(15 + slow * 2, () => w.B["state"] == "Sea"), at + ": and again"); w.B.Do("still 1"); w.For(4 + slow); Check(Swapped(w.B["about"]) == w.A["about"] && Words(w.A["about"]).Length == before + 1, $"{at}: the chest gives once\n   {w.A["about"]}\n   {w.B["about"]}");
         Clean(w.A, at); Clean(w.B, at); w.A.Do("title"); w.For(1 + slow * 2); Clean(w.A, at + " after"); Clean(w.B, at + " after"); if (talk) Console.WriteLine($"{at}: one cairn takes the guest {guest:0.0} s, the host {host:0.0} s, both {both:0.0} s; with the shovel {guestDigs:0.0} and {hostDigs:0.0} s");
+    }
+
+    /// Growth across the way: whoever cuts, it falls on both, and stays down.
+    static void Growths(int seed)
+    {
+        double delay = 0.01 + 0.03 * (seed % 4), jitter = 0.02 * (seed % 3), loss = 0.02 * (seed % 3); var w = new Pair(seed + 1700, "early", "early", delay, jitter, loss); string at = $"growth {seed} ({delay * 1000:0}+{jitter * 1000:0} ms, {loss * 100:0}% lost)"; double slow = 0.3 + delay * 4 + jitter * 3 + loss * 12;
+        void Both(string s) { w.A.Do(s); w.B.Do(s); } string Of(Pc p, int n) => Words(p["growth"])[n]; void Are(int n, string what, string when) => Check(w.For(1 + slow, () => Of(w.A, n) == what && Of(w.B, n) == what), $"{at}: {when}, {what} on both: {w.A["growth"]} | {w.B["growth"]}");
+        w.For(1); Both("sea"); w.Connect(); if (!Check(w.For(20, () => w.A["phase"] == "Together" && w.B["phase"] == "Together"), at + ": they meet")) return; w.For(1); w.A.Do("begin");
+        Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(1.5 + slow); Both("again"); w.A.Do("sail"); Check(w.For(420, () => w.A["part"] == "1" && w.B["part"] == "1"), at + ": they land"); Both("still 1"); w.For(3 + slow);
+        if (!Check(Words(w.A["growth"]).Length == 6 && w.A["growth"] == w.B["growth"], $"{at}: six growths, {w.A["growth"]} | {w.B["growth"]}")) return; string whole = w.A["growth"]; Check(whole == "3S 3S 3S 3S 3S 3S", at + ": all whole, " + whole);
+        w.A.Do("cut 0 1 away"); Check(w.A["hit"] == "False", at + ": nothing cut facing away"); w.For(0.5 + slow); Are(0, "3S", "untouched");
+        for (int i = 2; i >= 0; i--) { w.B.Do("cut 1"); Check(w.B["hit"] == "True", at + ": the guest cuts"); w.For(0.5); Are(1, i + (i > 0 ? "S" : "O"), "cut by the guest"); } w.B.Do("cut 1"); Check(w.B["hit"] == "False", at + ": nothing left to cut");
+        w.A.Do("cut 2 -1"); w.For(0.5); w.B.Do("cut 2"); w.For(0.5); w.A.Do("cut 2"); w.For(0.5); Are(2, "0O", "cut from both sides"); Both("cut 3"); w.For(0.5); Both("cut 3"); w.For(0.5); Are(3, "0O", "cut at once by both");
+        // While the friend is away it goes on, and they find it as it is.
+        w.A.Do("cut 4"); w.For(0.5 + slow); w.B.Do("leave"); w.For(2); w.A.Do("cut 5"); w.For(0.5); w.A.Do("cut 4"); w.For(0.5); w.A.Do("cut 4"); w.For(1); w.B.Do("join"); Check(w.For(15 + slow * 2, () => w.B["state"] == "Sea"), at + ": back"); w.B.Do("still 1"); w.For(4 + slow);
+        Check(w.A["growth"] == "3S 0O 0O 0O 0O 2S" && w.B["growth"] == w.A["growth"], $"{at}: as it was left, {w.A["growth"]} | {w.B["growth"]}"); Clean(w.A, at); Clean(w.B, at);
     }
 }

@@ -38,6 +38,7 @@ namespace Ahoy.AtSea
             v.sea.PieceCount = LegPlan.PieceCount; v.sea.SpotCount = (byte)plan.Spots.Length;
             for (int i = 0; i < LegPlan.PieceCount; i++) v.sea.Pieces[i].Kind = plan.KindOf(i, v.leftBehind);
             for (int i = 0; i < plan.Spots.Length; i++) v.sea.Spots[i] = LegPlan.UsesOf(plan.Shape.Spots[plan.Spots[i]].Kind);
+            v.BeginFire();
             return v;
         }
 
@@ -92,7 +93,7 @@ namespace Ahoy.AtSea
         /// Whoever asks has it in their hands or a pocket; that has been seen to.
         bool UseHeld(int number, int who)
         {
-            int fish = ItemCatalog.FishSlot(number); if (fish >= 0) return EatFish(fish, who);
+            int fish = ItemCatalog.FishSlot(number); if (fish >= 0) return EatFish(fish, who); bool ate = UseFood(number, who, out bool mine); if (mine) return ate;
             var id = ItemCatalog.Numbered(number)?.Id; if (id == null || !kept.ContainsKey(id)) return false;
             Unstow(id); // taken up this very moment, before anyone counted
             bool food = id == "hardtack" || id == "limes"; if (kept[id] <= 0 || (food ? Body.Food : Body.Water) > 0.98f) return false;
@@ -100,7 +101,7 @@ namespace Ahoy.AtSea
         }
 
         /// Landed: this thing is that fish now, raw and whole.
-        internal void Caught(int number, FishKind kind) => sea.SetFish(ItemCatalog.FishSlot(number), FishRules.Helpings(kind, false), false);
+        internal void Caught(int number, FishKind kind) { sea.SetFish(ItemCatalog.FishSlot(number), FishRules.Helpings(kind, false), false); sea.Fire.SetBlack(number, false); }
         /// Done on the fire. Half of it eaten raw leaves half of it to cook. False: it isn't a raw fish.
         internal bool Cook(int number)
         {
@@ -124,21 +125,21 @@ namespace Ahoy.AtSea
         /// While one of the crew is ashore she lies where she is, whoever paddles and however little she carries.
         internal bool HoldFast;
         /// How the crew are, for Tell. Whoever moves them writes it here.
-        internal LegMate[] CrewAshore => sea.Crew;
+        internal LegMate[] CrewAshore => sea.Crew; internal LegCrab[] CrabsNow => sea.Crabs;
         /// And the shark, for whoever minds it.
-        internal ref SharkState SharkNow => ref sea.Shark;
+        internal ref SharkState SharkNow => ref sea.Shark; internal ref RaftWear WearNow => ref sea.Wear;
         internal void Meat(int meals) => Stores.Food += meals;
 
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
-            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen();
+            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt);
             for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
-            Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt / LegFood);
+            Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt * Hunger / LegFood);
 
             // The breeze sets towards the island and dies away under it. With nobody aboard she lies where she is.
-            float off = Chart2.Dist(sea.At, leg.Island.At), inshore = Chart2.Smooth01((off - leg.Island.Radius - 6f) / 60f);
+            float off = Chart2.Dist(sea.At, leg.Island.At), out_ = leg.Island.Off(sea.At), inshore = Chart2.Smooth01((out_ - 6f) / 60f);
             var breeze = Chart2.Dir(Chart.FirstHeading) * (0.12f * inshore);
-            float astray = off - leg.Island.Radius - Fence; if (astray > 0f) breeze += (leg.Island.At - sea.At) * (astray * 0.03f / off); // far out it brings her round again
+            float astray = out_ - Fence; if (astray > 0f) breeze += (leg.Island.At - sea.At) * (astray * 0.03f / off); // far out it brings her round again
             if (!one.Aboard && !two.Aboard) { breeze = Vector2.zero; sea.Velocity *= Mathf.Exp(-1.2f * dt); }
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
@@ -166,7 +167,7 @@ namespace Ahoy.AtSea
         /// Only for trying things out: a few metres off the beach already, and on the way in.
         public void Nearly()
         {
-            var on = Chart2.Dir(Nav.Heading); float far = leg.Chart.LegDistance - leg.Island.Radius - 6f;
+            var on = Chart2.Dir(Nav.Heading); float far = leg.Chart.LegDistance - leg.Island.Radius - 6f; while (leg.Island.Off(on * far) > 6f) far += 0.25f;
             while (far < leg.Chart.LegDistance && leg.Under(on * far, Nav.Heading) < -0.4f) far += 0.25f;
             PutLeg(on * (far - 1f), Nav.Heading); sea.Velocity = Nav.Velocity = on * 2.4f;
         }
@@ -210,6 +211,7 @@ namespace Ahoy.AtSea
                             // The one asked for. If the friend's hand was there first, the next one that hangs there.
                             if (fruit >= LegPlan.FruitOnBush || (sea.Spots[n] >> fruit & 1) == 0) for (fruit = 0; (sea.Spots[n] >> fruit & 1) == 0;) fruit++;
                             sea.Spots[n] &= (byte)~(1 << fruit); if (leg.Shape.Kind == IslandKind.Wild) picked.Add((n, fruit, Time)); Swallow(who, 0.21f / SeaTuning.MealFills, 0.06f / SeaTuning.DrinkFills); break;
+                        case SpotKind.Curtain: sea.Spots[n]--; break;
                         default: sea.Spots[n]--; Stores.Wood += 2; break;
                     }
                     return true;

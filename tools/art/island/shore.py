@@ -37,16 +37,19 @@ def crag(k, at, size, planes, mat='isle_rock', bev=.022, yaw=0., tilt=(0, 0), fl
 B1 = [(8, 4, .92), (70, -6, .98), (118, 12, .86), (176, -3, .95), (236, 9, .90), (300, -4, .97), (0, -90, 1.), (20, 82, .86), (52, 44, .84), (205, 50, .80), (290, 38, .93)]
 B2 = [(0, 14, .84), (62, 2, .95), (140, -8, .92), (188, 16, .88), (262, -2, .98), (318, 10, .90), (0, -90, 1.), (250, 74, .72), (96, 58, .90), (350, 52, .92)]
 B3 = [(25, -4, .96), (88, 10, .88), (152, 3, .94), (222, -7, .96), (285, 14, .85), (0, -90, 1.), (120, 80, .80), (10, 48, .88), (200, 40, .90)]
-def boulder(k):   # split down the middle, the two halves slid a little apart
-    crag(k, (-.26, .36, .02), (1.10, 1.30, 1.16), B1, yaw=.2, tilt=(4, 7), floor=-.25); crag(k, (.46, .20, -.08), (.86, .98, .98), B2, yaw=1.1, tilt=(-3, -12), floor=-.25); crag(k, (.30, .02, .58), (.46, .40, .38), B3, yaw=.6, tilt=(8, 5), floor=-.25)
-def boulder_b(k):   # a leaning slab with its broken-off foot
-    crag(k, (.05, .42, -.10), (1.36, 1.42, .74), B2, yaw=.35, tilt=(-17, 5), floor=-.25); crag(k, (-.30, .12, .42), (.92, .66, .62), B3, yaw=-.3, tilt=(6, -5), floor=-.25); crag(k, (.62, .04, .34), (.42, .40, .46), B1, yaw=2., tilt=(-6, 9), floor=-.25)
-def boulder_c(k):   # layers, the upper ones broken further back
-    crag(k, (0, .10, 0), (1.66, .70, 1.34), B3, yaw=.1, tilt=(2, 5), floor=-.25); crag(k, (-.16, .48, -.12), (1.24, .56, 1.00), B1, yaw=1.9, tilt=(-3, 6), floor=-.25); crag(k, (.12, .80, -.20), (.72, .42, .62), B2, yaw=.8, tilt=(5, 4)); crag(k, (.76, .02, .52), (.40, .34, .36), B1, yaw=.4, tilt=(-9, 3), floor=-.25)
+def boulder_b(k):
+    """long and low, its back worn like a whale's, a flat one against its flank"""
+    stone(k, (0, .20, 0), (1.86, .88, 1.02), 'isle_rock', [(4, 6, .96), (62, 2, .94), (118, 10, .97), (182, 4, .92), (244, 2, .98), (302, 8, .95), (80, 46, .90), (262, 40, .97), (0, 90, 1.), (0, -90, 1.1)], 6, 8)
+    stone(k, (-.46, .06, .52), (.78, .42, .46), 'isle_rock', [(20, 8, .95), (96, 4, .97), (170, 6, .92), (252, 8, 1.), (320, 4, .95), (140, 60, .96), (0, 90, 1.), (0, -90, 1.)], 3, 7, yaw=.35, tint=1.06)
+def boulder_c(k):
+    """tall and split from top to bottom, the smaller half leaning away"""
+    i0 = len(k.P); stone(k, (0, .56, 0), (.92, 1.62, 1.06), 'isle_rock', [(90, 0, .74), (28, 4, .97), (152, 6, .95), (208, 4, .96), (270, 8, .97), (330, 6, .95), (250, 44, .95), (30, 58, .97), (0, 90, 1.), (0, -90, 1.1)], 5, 9); turn(k, i0, Z, 4, move=(-.24, 0, 0))
+    i0 = len(k.P); stone(k, (0, .36, 0), (.74, 1.18, .94), 'isle_rock', [(270, 0, .72), (30, 6, .95), (90, 8, .97), (150, 4, .94), (212, 4, .96), (332, 4, .97), (80, 46, .93), (0, 90, 1.), (0, -90, 1.1)], 4, 9, tint=.95); turn(k, i0, Z, -13, move=(.40, 0, .05))
+    stone(k, (.22, .08, .60), (.44, .36, .38), 'isle_rock', [(30, 10, .95), (110, 5, .9), (200, 10, .95), (290, 5, 1.), (60, 50, .9), (0, 90, 1.), (0, -90, 1.)], 3, 7, yaw=.9, tint=1.05)
 def stones(k):
     rg = np.random.default_rng(12); P = (B1, B2, B3)
     for i in range(17):
-        ring = 0 if i < 9 else 1 if i < 15 else 2; a = i * GOLD + .4; r = (.46, .23, .05)[ring] * rg.uniform(.85, 1.1); s = rg.uniform(.20, .30) * (1.1 if ring < 2 else 1.); crag(k, (math.sin(a) * r, (.055, .175, .285)[ring], math.cos(a) * r * .88), (s * rg.uniform(1., 1.35), s * rg.uniform(.65, .95), s), P[i % 3], bev=.009, yaw=a * 2.3, tilt=(rg.uniform(-16, 16), rg.uniform(-16, 16)), floor=-.06, tint=rg.uniform(.90, 1.10))
+        ring = 0 if i < 9 else 1 if i < 15 else 2; a = i * GOLD + .4; r = (.46, .23, .05)[ring] * rg.uniform(.85, 1.1); s = rg.uniform(.20, .30) * (1.1 if ring < 2 else 1.); crag(k, (math.sin(a) * r, (.055, .175, .285)[ring], math.cos(a) * r * .88), (s * rg.uniform(1., 1.35), s * rg.uniform(.65, .95), s), P[i % 3], 'loose_rock', bev=.009, yaw=a * 2.3, tilt=(rg.uniform(-16, 16), rg.uniform(-16, 16)), floor=-.06, tint=rg.uniform(.78, 1.14))
 def strand(k, a, b, seed, r0=.022, n=5, wob=.09, leaves=8, tail=True, key=430, mat='vine'):
     rg = np.random.default_rng(seed); t = np.linspace(0, 1, n + 1)[:, None]; L = np.linalg.norm(b - a); ph = rg.uniform(0, 6); p = a + (b - a) * t + np.stack([np.sin(t[:, 0] * 5 + ph) * wob * t[:, 0] ** .5, 0 * t[:, 0], np.cos(t[:, 0] * 4 + ph) * wob * .8 * t[:, 0] ** .5], 1); i0 = len(k.uv); tube(k, p, np.linspace(r0, r0 * .45, n + 1), 4, mat)
     for i in range(leaves):
@@ -74,37 +77,30 @@ def valve(k, at, R, long, wide, up, mat, inner=None, yaw=0., tilt=0., roll=0., d
     for skin in (0, 1):
         for q in (.45, .78, 1.):
             for j in range(n): a = j / n * TAU; m = 1 + (wob[j] * q); x = math.sin(a) * wide * q * m; z = long * .5 - math.cos(a) * long * .5 * q * m; h = deep * R * (1 - q ** 2.2) + .012 * R + (-.020 * R * (j % 2) * (rough > .05) * q); y = h if skin == 0 else h - (.085 * R if q < 1 else .05 * R); P.append(V(x * R, up * y, z * R)); U.append((x * R * 3 + .5 + skin * .8, z * R * 3, min(1, z / long * .7 + .3 * q)))
-    P += [V(0, up * (deep * R + .012 * R), long * R * .5), V(0, up * (deep * R + .012 * R - .085 * R), long * R * .5)]; U += [(.5, long * R * 1.5, .45), (1.3, long * R * 1.5, .45)]; F = []; mt = []
+    P += [V(0, up * (deep * R + .012 * R), long * R * .5), V(0, up * (deep * R + .012 * R - .085 * R), long * R * .5)]; U += [(.5, long * R * 1.5, .7), (1.3, long * R * 1.5, .7)]; F = []; mt = []
     for s in (0, 1):
         for q in range(2):
             for j in range(n): F.append((s*3*n+q*n+j, s*3*n+q*n+(j+1)%n, s*3*n+q*n+n+(j+1)%n, s*3*n+q*n+n+j)[::1 if s else -1]); mt.append(s)
         for j in range(n): F.append((s*3*n+j, s*3*n+(j+1)%n, 6*n+s)[::-1 if s else 1]); mt.append(s)
     for j in range(n): F.append((2*n+j, 2*n+(j+1)%n, 5*n+(j+1)%n, 5*n+j)[::-1]); mt.append(0)
-    i0 = len(k.P); f0 = len(k.uv); k.add(P, F, [[U[i] for i in f] for f in F], [(inner or mat) if q else mat for q in mt], tint=1.)
+    nr = len(F) - n; W = [[U[i] for i in f] for f in F[:nr]] + [[(2.2 + (j + 1 - a) * R * 1.0, b * R * .12 * 3, .95) for a, b in ((0, 1), (1, 1), (1, 0), (0, 0))] for j in range(n)]
+    i0 = len(k.P); f0 = len(k.uv); k.add(P, F, W, [(inner or mat) if q else mat for q in mt], tint=1., isl=[*mt[:nr], *[2] * n])
     if key is not None: share(k, f0, key)
     turn(k, i0, X, -tilt); turn(k, i0, Z, roll); turn(k, i0, Y, yaw, move=at)
 def oysters(k):
     crag(k, (0, .035, 0), (.46, .22, .40), B3, bev=.012, yaw=.4, tilt=(3, 4), floor=-.05)
-    for i, (x, y, z, w, t, r) in enumerate(((.02, .125, .02, 20, 12, 0), (-.10, .12, .06, 300, 18, 8), (.12, .11, -.03, 95, 14, -6), (-.04, .125, -.10, 200, 16, 5), (.10, .10, .10, 55, 6, 10), (-.15, .085, -.05, 250, -4, 0), (.04, .16, -.02, 140, 24, -8), (-.02, .085, .15, 350, -8, 4))):
-        for u in (1, -1): valve(k, V(x, y, z), .115, 1.05, .40, u, 'oyster', yaw=w, tilt=t, roll=r, deep=.22 if u > 0 else .14, n=10, key=451 + (u < 0), rough=.12, seed=3)
+    for i, (x, y, z, w, t, r) in enumerate(((.02, .125, .02, 20, 12, 0), (-.10, .12, .06, 300, 18, 8), (.12, .11, -.03, 95, 14, -6), (-.04, .125, -.10, 200, 16, 5), (.10, .10, .10, 55, 6, 10), (-.15, .085, -.05, 250, -4, 0), (.04, .16, -.02, 140, 24, -8))):
+        for u in (1, -1): valve(k, V(x, y, z), .115, 1.05, .40, u, 'oyster', yaw=w, tilt=t, roll=r, deep=.22 if u > 0 else .14, n=9, key=451 + (u < 0), rough=.12, seed=3)
 def oyster_open(k):
     valve(k, V(0, .028, -.055), .115, 1.05, .40, -1, 'oyster', 'nacre', deep=.20, n=16, rough=.12, seed=3); valve(k, V(0, .034, -.058), .115, 1.05, .40, 1, 'oyster', 'nacre', tilt=112, deep=.16, n=16, rough=.12, seed=3)
     k.ball(V(0, .0245, .008), .030, 'oyster_meat', 14, 7, flat=.36, squash=.78); k.ball(V(.004, .031, -.014), .013, 'nacre', 10, 6, flat=.5)
 def mussels(k):
     crag(k, (0, .02, 0), (.40, .16, .34), B1, bev=.010, yaw=.2, tilt=(2, -3), floor=-.05); rg = np.random.default_rng(8)
-    for i in range(19):
-        q = (i + .5) / 19; r = .215 * math.sqrt(q); a = i * GOLD; at = V(math.sin(a) * r, .092 - .10 * q ** 2, math.cos(a) * r * .88); w = math.degrees(a) + rg.uniform(-25, 25)
-        for u in (1, -1): valve(k, at, .078 * rg.uniform(.85, 1.15), 1.15, .30, u, 'mussel', yaw=w, tilt=62 - 38 * q + rg.uniform(-8, 8), roll=rg.uniform(-70, 70) * .5, deep=.24, n=8, key=461, rough=.02, seed=1)
+    for i in range(16):
+        q = (i + .5) / 16; r = .215 * math.sqrt(q); a = i * GOLD; at = V(math.sin(a) * r, .092 - .10 * q ** 2, math.cos(a) * r * .88); w = math.degrees(a) + rg.uniform(-25, 25)
+        for u in (1, -1): valve(k, at, .086 * rg.uniform(.87, 1.13), 1.15, .30, u, 'mussel', yaw=w, tilt=62 - 38 * q + rg.uniform(-8, 8), roll=rg.uniform(-70, 70) * .5, deep=.24, n=8, key=461, rough=.02, seed=1)
 def mussel(k): [valve(k, V(0, .021, -.045), .078, 1.15, .30, u, 'mussel', deep=.25, n=14, rough=.02, seed=1) for u in (1, -1)]
 def mussel_open(k):
     valve(k, V(0, .021, -.045), .078, 1.15, .30, -1, 'mussel', 'mussel_in', deep=.25, n=14, rough=.02, seed=1); valve(k, V(0, .024, -.046), .078, 1.15, .30, 1, 'mussel', 'mussel_in', tilt=74, deep=.25, n=14, rough=.02, seed=1); k.ball(V(0, .0175, .003), .021, 'mussel_meat', 12, 7, flat=.42, squash=.62)
-def raft_crack(k):
-    """a split across the raft's deck: a dark jagged gap with the wood standing up along it. Lies on the logs, length along x"""
-    xs = np.linspace(-.45, .45, 13); w = [.002, .010, .016, .013, .022, .019, .026, .020, .023, .013, .015, .008, .002]; c = [.0, .012, -.008, .010, -.012, .004, .018, -.006, .010, -.012, .004, -.004, .0]; P = []; F = []
-    for x, a, m in zip(xs, w, c): P += [V(x, .010, m - a), V(x, .010, m + a), V(x, .001, m + a), V(x, .001, m - a)]
-    for i in range(12):
-        for q in range(4): F.append((i*4+q, i*4+(q+1)%4, i*4+4+(q+1)%4, i*4+4+q))
-    F += [(3, 2, 1, 0), (48, 49, 50, 51)]; k.add(P, F, [[(P[i][0] + .5, P[i][2] + P[i][1] * 2, .5) for i in f] for f in F], 'score', tint=1.)
-    for i, (x, s, L, h) in enumerate(((-.30, 1, .16, .030), (-.20, -1, .20, .038), (-.05, 1, .22, .050), (.06, -1, .15, .034), (.17, 1, .19, .044), (.28, -1, .17, .028), (.36, 1, .10, .020))): m = float(np.interp(x, xs, c)); z = m + s * .016; k.poly([V(x - L / 2, .006, z + s * .034), V(x - L * .15, h * .6, z + s * .008), V(x + L * .42, h, z - s * .006), V(x + L * .20, h * .5, z + s * .026), V(x + L * .5, .008, z + s * .040)], unit(V(-.1, 1, -s * .5)), .009, 'fresh', end='fresh', grain=X)
 import hut
-ALL.update({'isle_boulder': (boulder, 512), 'isle_boulder_b': (boulder_b, 512), 'isle_boulder_c': (boulder_c, 512), 'isle_stones': (stones, 512), 'isle_pool': (pool, 1024), 'isle_oysters': (oysters, 512), 'isle_oyster_open': (oyster_open, 512), 'isle_mussels': (mussels, 512), 'isle_mussel': (mussel, 512), 'isle_mussel_open': (mussel_open, 512), 'raft_crack': (raft_crack, 512)})
+ALL.update({'isle_boulder_b': (boulder_b, 512), 'isle_boulder_c': (boulder_c, 512), 'isle_stones': (stones, 512), 'isle_pool': (pool, 1024), 'isle_oysters': (oysters, 512), 'isle_oyster_open': (oyster_open, 512), 'isle_mussels': (mussels, 512), 'isle_mussel': (mussel, 512), 'isle_mussel_open': (mussel_open, 512)})

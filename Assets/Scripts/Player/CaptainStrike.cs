@@ -24,7 +24,8 @@ namespace Ahoy
         {
             if (!may) { _blow.Cancel(); _blow.Tick(dt); return; }
             if (!_blow.Tick(dt)) return;
-            bool hit = false; if (Swing.Struck != null && (_strikes == null || _hands.Has(_strikes))) hit = Swing.Struck(_strikes, transform.position, transform.forward);
+            bool hit = false; if (Swing.Here && Swing.Struck != null && (_strikes == null || _hands.Has(_strikes))) hit = Swing.Struck(_strikes, transform.position, transform.forward);
+            if (!hit && Swing.Cuts != null && _strikes != null && _strikes.Def.Id == "cutlass" && _hands.Has(_strikes)) hit = Swing.Cuts(transform.position, transform.forward);
             _blow.Landed(hit); Controls.Rumble(hit ? 0.7f : 0.12f, hit ? 0.6f : 0.2f, hit ? 0.14f : 0.06f); if (hit) Rig.AddShake(0.12f);
         }
 

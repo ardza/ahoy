@@ -79,7 +79,7 @@ paint.MATS.update({
     'palm_dry': [leafy('#e0b66a', '#8a5526', '#bd8236', '#d8a951', 3., rough=.8)], 'palm_trunk': [trunk('#a9683f', '#4f2a1c', .44)], 'husk': [paint.plain('#7a4a26', .7, .3, .8, 6)], 'nut': [paint.plain('#7d5a2a', .42, .28, .4, 5, spots='#9aa23c')],
     'bush_leaf': [leafy('#b9d060', '#1d6a38', '#3c9a40', '#93c148', 1., 5., .5)], 'bush_leaf2': [leafy('#cddb6b', '#2b7a3a', '#58ab3f', '#b7cc4c', 1., 5., .5)], 'bush_core': [paint.plain('#1f5a33', .85, .3, .8, 5)],
     'fern_leaf': [leafy('#dbe277', '#2f8138', '#63b33e', '#b9d351', 1., 7., .6, .6)], 'fruit_leaf': [leafy('#a9c95e', '#134f34', '#23753d', '#5fa342', 1., 5., .42)], 'fruit': [fruit()], 'flesh': [paint.plain('#ffe2a0', .5, .16, .6, 14, spots='#f3b45c')], 'stem': [_w('#7a4526', knots=False, seed=81)],
-    'isle_rock': [rock('#6b4a48', '#b97f58', True)], 'spring_rock': [rock('#6b4a48', '#b98560', True, True, .6)], 'spring_water': [water()], 'spring_fall': [fall()], 'drift': [drift('#d3a878')], 'drift_end': [paint.endg('#c99762')],
+    'isle_rock': [rock('#6b4a48', '#b97f58', True)], 'loose_rock': [rock('#55433f', '#a37a58', None, False, .5)], 'spring_rock': [rock('#6b4a48', '#b98560', True, True, .6)], 'spring_water': [water()], 'spring_fall': [fall()], 'drift': [drift('#d3a878')], 'drift_end': [paint.endg('#c99762')],
 })
 # ------------------------------------------------------------------ shapes
 def share(k, i0, key):
@@ -217,27 +217,6 @@ def fruit_one(k, bite=False):
     k.add(P, F, UV, mt, tint=1., isl=IS); tube(k, [V(0, -.012, 0), V(.003, .006, .002), V(.010, .022, .004)], [.009, .007, .009], 6, 'stem')
     for a, l in ((.6, .085), (2.9, .070), (4.7, .060)): leaf(k, V(math.sin(a) * .004, .001, math.cos(a) * .004), V(math.sin(a), .10, math.cos(a)), Y, l, l * .62, 'fruit_leaf', 1, cup=.10, droop=.55, thick=.004)
 def fruit_bitten(k): fruit_one(k, True)
-def spring(k):
-    """a cut in the rock, water over a lip into a pool ringed with stones, spilling out in front"""
-    B = [(0, 5, .95), (55, 8, .9), (120, 0, .95), (180, 6, .95), (240, 4, .9), (300, 8, .95), (30, 52, .92), (150, 50, .95), (270, 55, .88), (0, 90, .92), (0, -90, 1.)]
-    for i, (a, r, sx, sy, sz) in enumerate(((38, .82, .44, .40, .36), (74, .86, .42, .34, .40), (112, .84, .50, .46, .38), (248, .85, .48, .42, .40), (287, .87, .40, .32, .42), (322, .82, .46, .42, .36))):
-        t = math.radians(a); stone(k, (math.sin(t) * r, .02 + sy * .12, math.cos(t) * r), (sx * 1.15, sy, sz), 'spring_rock', B, 3, 9, yaw=t + i * .2, tint=.95 + .05 * (i % 3))
-    stone(k, (-.40, .16, -.80), (.78, .84, .58), 'spring_rock', B, 4, 11, yaw=.25); stone(k, (.42, .12, -.80), (.74, .66, .56), 'spring_rock', B, 4, 11, yaw=2.8, tint=.96); stone(k, (.02, .16, -.88), (.46, .50, .46), 'spring_rock', [(q[0], q[1], .9) for q in B], 3, 9, tint=.8)
-    stone(k, (.02, -.03, .90), (.62, .16, .34), 'spring_rock', B, 3, 8, tint=1.02)
-    n = 14; P = [V(0, .075, 0)]; rings = (.38, .74, .94); F = []; 
-    for r in rings: P += [V(math.sin(a) * r, .075 if r < .9 else -.04, math.cos(a) * r * .98) for a in np.arange(n) / n * TAU]
-    U = [(p[0], p[2], min(1., np.hypot(p[0], p[2]) / .80)) for p in P]
-    for i in range(n): j = (i + 1) % n; F.append((0, 1 + i, 1 + j)); [F.append((1 + q * n + i, 1 + q * n + n + i, 1 + q * n + n + j, 1 + q * n + j)) for q in (0, 1)]
-    # a shallow bowl under it closes the shape
-    b = len(P); P.append(V(0, -.05, 0)); U.append((0, 0, 1)); [F.append((b, 1 + 2 * n + (i + 1) % n, 1 + 2 * n + i)) for i in range(n)]
-    k.add(P, F, [[U[i] if m < 3 * n else (U[i][0] * .05, U[i][1] * .05, 1.) for i in f] for m, f in enumerate(F)], 'spring_water', tint=1., isl=[0] * (3 * n) + [1] * n)
-    sec = [V(0, .37, -.80), V(0, .385, -.68), V(0, .33, -.56), V(0, .19, -.49), V(0, .06, -.46)]; W = (.085, .095, .10, .115, .14)   # the fall
-    A = []; [A.extend([p + X * (.02 - w), p + X * .02 + V(0, .03, .035), p + X * (.02 + w), p + X * .02 - V(0, .03, .03)]) for p, w in zip(sec, W)]; F = []; UV = []
-    for i in range(4):
-        for j in range(4): j2 = (j + 1) % 4; F.append((i*4+j, i*4+j2, i*4+4+j2, i*4+4+j)); UV.append([(q * .15, (z / 4) * .4, z / 4) for q, z in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))])
-    F += [(0, 1, 2, 3), (16, 17, 18, 19)]; UV += [[(0, 0, .5), (.02, 0, .5), (.02, .02, .5), (0, .02, .5)]] * 2; k.add(A, F, UV, 'spring_fall', tint=1.)
-    for x, z in ((-1.0, -.42), (.98, -.50), (.98, .42)):   # green where there is fresh water
-        for i in range(5): a = i * TAU / 5 + x * 2 + z; frond(k, V(x, -.02, z), a, 74 + k.r(-6, 6), -30 + k.r(-8, 8), .56 * k.r(.85, 1.1), .10, 'fern_leaf', 5, 5, web=.02, sweep=.12, thick=.010, stalk=.12, fold=(.1, .45), shape=(.55, .7), UL=1., UW=.2)
 def driftwood(k):
     p = curve([V(-.80, .17, -.05), V(-.45, .15, .05), V(0, .14, .02), V(.40, .16, -.06), V(.74, .21, -.02)], 3); r = np.interp(np.linspace(0, 1, len(p)), [0, .10, .3, .75, 1], [.125, .155, .150, .115, .070]); tube(k, p, r, 9, 'drift', 'drift_end', fl=lambda i, a: 1 + .09 * math.sin(2 * a + 1 + i * .15) + .05 * math.sin(5 * a))
     tube(k, curve([V(.22, .17, 0), V(.36, .30, .09), V(.44, .42, .20)], 3), np.linspace(.070, .035, 7), 7, 'drift', 'drift_end'); tube(k, curve([V(-.22, .16, 0), V(-.32, .25, -.12), V(-.36, .27, -.24)], 3), np.linspace(.065, .042, 7), 7, 'drift', 'drift_end')
@@ -268,4 +247,4 @@ def sea_plank(k):
     for x, z, s in ((-.86, -.22, -1), (-.86, -.13, -1), (.70, -.24, 1), (.70, -.16, 1), (.90, .02, 1), (.90, .11, 1), (-.62, .02, -1)): L = k.r(.08, .17); k.poly([V(x - s * .02, .027, z - .045), V(x - s * .02, .027, z + .045), V(x + s * L, .027, z + k.r(-.03, .03))], Y, .034, 'honey')   # torn ends
 paint.MATS['fruit_plain'] = [paint.plain('#f07a1e', .34, .22, .4, 8)]
 # name -> (shape, texture, longest strip before a cut)
-ALL = {'isle_palm': (palm, 1024), 'isle_palm_bent': (palm_bent, 1024), 'isle_boulder': (boulder, 512), 'isle_bush': (bush, 512), 'isle_fern': (fern, 512), 'isle_fruit_bush': (fruit_bush, 512), 'isle_spring': (spring, 1024), 'isle_driftwood': (driftwood, 512), 'sea_cask': (sea_cask, 512), 'sea_crate': (sea_crate, 512), 'sea_plank': (sea_plank, 512), 'isle_fruit': (fruit_one, 512), 'isle_fruit_bitten': (fruit_bitten, 512)}
+ALL = {'isle_palm': (palm, 1024), 'isle_palm_bent': (palm_bent, 1024), 'isle_boulder': (boulder, 512), 'isle_bush': (bush, 512), 'isle_fern': (fern, 512), 'isle_fruit_bush': (fruit_bush, 512), 'isle_driftwood': (driftwood, 512), 'sea_cask': (sea_cask, 512), 'sea_crate': (sea_crate, 512), 'sea_plank': (sea_plank, 512), 'isle_fruit': (fruit_one, 512), 'isle_fruit_bitten': (fruit_bitten, 512)}

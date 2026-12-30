@@ -5,6 +5,7 @@
 float4 _AhoyShark;          // middle of its body in sea space x and z, metres from the surface down to its back, 1 = it is there
 float4 _AhoySharkGo;        // the way it swims (x, z), how its path bends (1 / metres, positive to the right), phase of the tail
 float4 _AhoySharkDo;        // metres of water it pushes up, wake 0..1, dark shape 0..1, white water at its head 0..1
+float4 _AhoyRings[2];       // foam where something heavy broke the surface: x, z, radius, how fresh 0..1. Filled by Crown.cs.
 float4 _AhoySlick;          // the smooth patch: x, z, radius, strength 0..1
 float4 _AhoySlickDark;      // the dark cloud in the middle of it: radius, strength 0..1; z: how much larger the deep shape is drawn far from the raft, so that one can still follow it; w: how far it is up out of the water, 0..1
 
@@ -78,6 +79,20 @@ float AhoyCalm(float2 xz, float wander)
     return _AhoySlick.w * (1.0 - smoothstep(_AhoySlick.z * 0.72, max(_AhoySlick.z, 0.01), far));
 }
 
+// Foam left where something heavy broke the surface: a ring that runs outwards, opens and is gone, with a little froth inside it. How thick, and milky water.
+float2 AhoyLeft(float2 xz, float3 n)
+{
+    float thick = 0.0, soft = 0.0;
+    for (int i = 0; i < 2; i++)
+    {
+        float4 ring = _AhoyRings[i]; float fresh = ring.w, r = length(xz - ring.xy) + (n.b - 0.5) * 1.0 + (n.g - 0.5) * 0.7, band = 0.24 + 0.36 * (1.0 - fresh);
+        float here = max(1.0 - smoothstep(band * 0.25, band, abs(r - ring.z)), 0.42 * fresh * smoothstep(ring.z, ring.z * 0.4, r));
+        thick = max(thick, here * fresh * smoothstep(0.24, 0.66, n.g * 0.7 + n.r * 0.3) * 1.05);
+        soft = max(soft, 0.35 * fresh * (1.0 - smoothstep(ring.z * 0.6, ring.z * 1.3 + 0.01, r)));
+    }
+    return float2(saturate(thick), soft);
+}
+
 // The wake. n: foam noise in place, lace: fine foam lines in place. Returns foam and milky water; adds to the slope of the surface.
 float2 AhoySharkWake(float2 xz, float3 n, float lace, inout float2 slope)
 {
@@ -95,7 +110,7 @@ float2 AhoySharkWake(float2 xz, float3 n, float lace, inout float2 slope)
             soft = h * h * saturate(hump * 3.0) * 0.5;
             float front = q.x + 0.34 * q.y * q.y + (n.g - 0.5) * 0.7;             // a bow wave, bent back on both sides
             float lip = smoothstep(1.55, 1.80, front) * (1.0 - smoothstep(2.05, 2.45, front)) * (1.0 - smoothstep(1.3, 2.2, abs(q.y)));
-            foam = lip * smoothstep(0.20, 0.42, n.b * 0.45 + n.g * 0.25 + _AhoySharkDo.w * 0.5 - max(front - 1.95, 0.0) * 0.6) * saturate(hump * 4.0);
+            foam = smoothstep(0.38, 0.56, lip * (0.34 + 0.72 * lace)) * smoothstep(0.20, 0.42, n.b * 0.45 + n.g * 0.25 + _AhoySharkDo.w * 0.5 - max(front - 1.95, 0.0) * 0.6) * saturate(hump * 4.0);
         }
         // behind it, along the bend it has swum
         float bend = _AhoySharkGo.z; bend = abs(bend) < 0.004 ? 0.004 : bend;

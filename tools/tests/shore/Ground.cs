@@ -10,6 +10,8 @@ namespace UnityEngine
         public static float Floor = -200f;
         /// Nothing to bump into sideways, for whoever asks.
         public static bool Open;
+        /// The body is stopped by how steep a face is, as Unity's is, not by how steep the way across it is: nobody zigzags up a cliff.
+        public static bool Faces;
         public static Vector3 Block = new Vector3(0f, -200f, 0f);
         /// Something solid overhead, above the same square as the block: how high its underside is.
         public static float Roof = 1000f; public static bool Under(float x, float z) => Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f;
@@ -18,7 +20,7 @@ namespace UnityEngine
         public static float At(float x, float z, out Collider what)
         {
             what = Land; float h = -100f; var sea = LegSea.Current;
-            if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 90f * 90f) h = Mathf.Max(sea.Plan.Shape.Height(l.x, l.z), Stands(sea.Plan.Shape, l.x, l.z, 0f)); }
+            if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 122f * 122f) h = Mathf.Max(sea.Plan.Shape.Height(l.x, l.z), Stands(sea.Plan.Shape, l.x, l.z, 0f)); }
             if (h < Floor) h = Floor; if (Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f && h < Block.y) h = Block.y; float b = Top(x, z); if (b > h) { h = b; what = Boards; } return h;
         }
         // What stands on an island, as tall ground: walls and trunks (IslandShape.Corners), trees and rocks as thick as the game makes them, and the hut's floor.
@@ -57,6 +59,17 @@ namespace UnityEngine
                 }
             return best;
         }
+        /// The same, and then felt for closely: how the ground lies under a ball is only right if it is known just where they touch.
+        public static float Touch(Vector3 p, float r, out Vector3 touch, out Collider what)
+        {
+            float best = Rest(p, r, out touch, out what), bx = touch.x, bz = touch.z;
+            for (float by = r * 0.13f; by > r * 0.004f; by *= 0.5f) for (int i = 0; i < 8; i++)
+                {
+                    float x = bx + by * MathF.Sin(i * 0.7854f), z = bz + by * MathF.Cos(i * 0.7854f), d2 = (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z); if (d2 > r * r * 0.99f) continue;
+                    float h = At(x, z, out var c), y = h + MathF.Sqrt(r * r - d2); if (y > best) { best = y; touch = new Vector3(x, h, z); what = c; bx = x; bz = z; }
+                }
+            return best;
+        }
     }
 
     public static partial class Physics
@@ -76,7 +89,7 @@ namespace UnityEngine
         }
         public static int SphereCastNonAlloc(Vector3 a, float r, Vector3 d, RaycastHit[] h, float l, int m, QueryTriggerInteraction q)
         {
-            if (d.y > -0.99f) { if (Ground.Open) return 0; throw new Exception("only downwards"); } float rest = Ground.Rest(a, r, out var touch, out var c), t = a.y - rest; if (t > l || t <= 0f) return 0;
+            if (d.y > -0.99f) { if (Ground.Open) return 0; throw new Exception("only downwards"); } float rest = Ground.Touch(a, r, out var touch, out var c), t = a.y - rest; if (t > l || t <= 0f) return 0;
             h[0] = new RaycastHit { distance = t, point = touch, normal = (new Vector3(a.x, rest, a.z) - touch).normalized, collider = c }; return 1;
         }
         public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float r, Collider[] h, int m, QueryTriggerInteraction q) { if (b.y + r > Ground.Roof && a.y < Ground.Roof && Ground.Under(a.x, a.z)) { h[0] = Ground.Land; return 1; } if (Ground.Rest(a, r, out _, out var c) <= a.y + 0.01f) return 0; h[0] = c; return 1; }
@@ -104,6 +117,11 @@ namespace UnityEngine
         bool Go(ref Vector3 p, Vector3 s) { var q = p + s; float up = Support(q); if (up - q.y > stepOffset) return false;
             // Steeper than it may climb, and for longer than a step is high.
             float far = MathF.Sqrt(s.x * s.x + s.z * s.z); if (far > 1e-5f && up > p.y + 1e-4f) { var on = p + s * (0.3f / far); if (Support(p + s * (0.1f / far)) - Support(p) > 0.1f * MathF.Tan(slopeLimit * MathF.PI / 180f) && Support(on) - Support(p) > MathF.Max(stepOffset, 0.3f * MathF.Tan(slopeLimit * MathF.PI / 180f))) return false; }
+            if (Ground.Faces && up > p.y + 1e-4f)
+            {
+                const float e = 0.08f; float gx = (Support(q + new Vector3(e, 0f, 0f)) - Support(q - new Vector3(e, 0f, 0f))) / (2f * e), gz = (Support(q + new Vector3(0f, 0f, e)) - Support(q - new Vector3(0f, 0f, e))) / (2f * e), g = MathF.Sqrt(gx * gx + gz * gz), most = MathF.Tan(slopeLimit * MathF.PI / 180f);
+                if (g > most && Support(q + new Vector3(gx, 0f, gz) * (0.3f / g)) - p.y > MathF.Max(stepOffset, 0.3f * most)) return false;
+            }
             if (up > q.y) q.y = up; p = q; return true; }
     }
 }

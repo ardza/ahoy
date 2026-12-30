@@ -183,8 +183,8 @@ namespace Ahoy.AtSea
 
     public sealed partial class IslandShape
     {
-        /// The switch: the bigger island may have its cave. Off until everything in it works.
-        public static bool Caves = false;
+        /// The switch: the bigger island may have its cave.
+        public static bool Caves = true;
         /// The cave under the high hill, or null: seven islands in ten have one.
         public CavePlan Under { get; private set; }
 

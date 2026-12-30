@@ -25,6 +25,7 @@ namespace UnityEngine
     {
         public override string name { get => gameObject is null ? base.name : gameObject.name; set { if (gameObject is null) base.name = value; else gameObject.name = value; } }
         /* As in Unity: a thing that was destroyed has no place any more. */ public GameObject gameObject; public Transform transform => Dead ? throw new MissingReferenceException(GetType().Name + " was destroyed") : gameObject.transform; public T GetComponent<T>() => gameObject.GetComponent<T>(); public bool TryGetComponent<T>(out T c) { c = GetComponent<T>(); return c != null; }
+        public void GetComponentsInChildren<T>(bool inactive, List<T> into) => gameObject.GetComponentsInChildren(inactive, into);
         public T[] GetComponents<T>() => gameObject.All.OfType<T>().ToArray(); public T GetComponentInChildren<T>(bool inactive = false) => GetComponentsInChildren<T>(inactive).FirstOrDefault(); public T[] GetComponentsInChildren<T>(bool inactive = false) => gameObject.GetComponentsInChildren<T>(inactive);
         public T GetComponentInParent<T>() { for (var t = transform; t is object; t = t.parent) { var c = t.GetComponent<T>(); if (c != null) return c; } return default; }
     }
@@ -39,6 +40,7 @@ namespace UnityEngine
         public T AddComponent<T>() where T : Component { var c = (T)Activator.CreateInstance(typeof(T), true); c.gameObject = this; c.name = name; All.Add(c); if (c is Rigidbody b) Engine.Bodies.Add(b); if (c is MonoBehaviour m) { m.Kind = Engine.KindOf(typeof(T)); Engine.Scripts.Add(m); Engine.Sorted = false; Engine.Wake(m); } return c; }
         public T GetComponent<T>() { foreach (var c in All) if (!c.Dead && c is T t) return t; return default; }
         public T GetComponentInChildren<T>(bool inactive = false) { var l = GetComponentsInChildren<T>(inactive); return l.Length > 0 ? l[0] : default; }
+        public void GetComponentsInChildren<T>(bool inactive, List<T> into) { into.Clear(); into.AddRange(GetComponentsInChildren<T>(inactive)); }
         public T[] GetComponentsInChildren<T>(bool inactive = false) { var l = new List<T>(); Find(transform, l, inactive, true); return l.ToArray(); }
         static void Find<T>(Transform t, List<T> l, bool all, bool top) { if (!all && !(top ? t.gameObject.activeInHierarchy : t.gameObject._on)) return; foreach (var c in t.gameObject.All) if (!c.Dead && c is T x) l.Add(x); foreach (var k in t.Kids) Find(k, l, all, false); }
         public static GameObject CreatePrimitive(PrimitiveType p) { var g = new GameObject(p.ToString()); g.AddComponent<BoxCollider>(); g.AddComponent<MeshRenderer>(); return g; }
@@ -68,6 +70,7 @@ namespace UnityEngine
     public sealed class CharacterController : Collider { public float height, radius; }
 #endif
     public enum RigidbodyInterpolation { None, Interpolate, Extrapolate } public enum CollisionDetectionMode { Discrete, Continuous, ContinuousDynamic, ContinuousSpeculative } public enum ForceMode { Force, Acceleration, Impulse, VelocityChange }
+    public enum RigidbodyConstraints { None = 0, FreezeAll = 126 }
     public sealed class Rigidbody : Component
     {
         internal Vector3 V, Push; internal bool Touching, Asleep; float _still; bool _kin;
@@ -75,10 +78,10 @@ namespace UnityEngine
         public Vector3 linearVelocity { get => V; set { if (_kin) throw new Exception("speed set on a kinematic body: " + name); if (float.IsNaN(value.x + value.y + value.z)) throw new Exception("bad speed"); V = value; Asleep = false; } } public Vector3 angularVelocity { get => default; set { if (_kin) throw new Exception("spin set on a kinematic body: " + name); } }
         public Vector3 position { get => transform.position; set => transform.position = value; } public Quaternion rotation { get => transform.rotation; set => transform.rotation = value; }
         public float mass = 1, linearDamping, angularDamping, maxDepenetrationVelocity; public Vector3 centerOfMass; public CollisionDetectionMode collisionDetectionMode; public RigidbodyInterpolation interpolation; public bool useGravity = true;
-        public bool IsSleeping() => Asleep; public void WakeUp() => Asleep = false; public void Sleep() => Asleep = true; public void AddForce(Vector3 f, ForceMode m = ForceMode.Force) { if (m == ForceMode.VelocityChange) V += f; else Push += m == ForceMode.Acceleration ? f : f / mass; } public void AddTorque(Vector3 f, ForceMode m = ForceMode.Force) { }
+        public RigidbodyConstraints constraints; public bool IsSleeping() => Asleep; public void WakeUp() => Asleep = false; public void Sleep() => Asleep = true; public void AddForce(Vector3 f, ForceMode m = ForceMode.Force) { if (m == ForceMode.VelocityChange) V += f; else Push += m == ForceMode.Acceleration ? f : f / mass; } public void AddTorque(Vector3 f, ForceMode m = ForceMode.Force) { }
         internal void Step(float dt)
         {
-            if (_kin || Asleep || !gameObject.activeInHierarchy) { Push = default; return; }
+            if (_kin || Asleep || constraints == RigidbodyConstraints.FreezeAll || !gameObject.activeInHierarchy) { Push = default; return; }
             V += (Physics.gravity + Push) * dt; Push = default; V *= 1f - linearDamping * dt; var p = transform.position; float floor = Engine.Floor(p + Vector3.up * 0.3f); p += V * dt;
             bool on = p.y <= floor + 0.002f; if (on) { p.y = floor; if (V.y < 0) V.y = 0; var g = Physics.gravity; float grip = 0.42f * -g.y * dt, s = MathF.Sqrt(V.x * V.x + V.z * V.z), k = s <= grip ? 0 : (s - grip) / s; V.x *= k; V.z *= k; }
             transform.position = p; if (on && !Touching) Engine.Touch(this); Touching = on; _still = on && V.sqrMagnitude < 1e-4f ? _still + dt : 0; Asleep = _still > 0.5f;
@@ -94,7 +97,7 @@ namespace UnityEngine
     }
     public enum TextureFormat { RGBA32, Alpha8, RGB24 } public enum TextureWrapMode { Clamp, Repeat } public enum FilterMode { Point, Bilinear, Trilinear } public sealed class Texture2D : Texture { public Texture2D(int w, int h, TextureFormat f = 0, bool m = false) { } public TextureWrapMode wrapMode; public FilterMode filterMode; public void SetPixel(int x, int y, Color c) { } public void SetPixels(Color[] c) { } public void Apply(bool a = true, bool b = false) { } }
     public class Mesh : Object { public Vector3[] vertices, normals; public Vector2[] uv; public int[] triangles; public Color[] colors; public void SetVertices(List<Vector3> v) { } public void SetTriangles(List<int> t, int s) { } public void RecalculateNormals() { } public void RecalculateBounds() { } } public class Shader : Object { public static Shader Find(string n) => new Shader(); public static int PropertyToID(string n) => n.GetHashCode(); } public class Texture : Object { }
-    public class Material : Object { public Color color; public Texture mainTexture; public Material(Shader s) { } public Material(Material m) { } public bool HasProperty(string n) => false; public void SetColor(string n, Color c) { } } public class Renderer : Behaviour { public Material sharedMaterial, material; public Rendering.ShadowCastingMode shadowCastingMode; public bool receiveShadows; } public sealed class MeshRenderer : Renderer { } public sealed class MeshFilter : Component { public Mesh sharedMesh, mesh; }
+    public class Material : Object { public Color color; public Texture mainTexture; public Material(Shader s) { } public Material(Material m) { } public bool HasProperty(string n) => false; public void SetColor(string n, Color c) { } } public class Renderer : Behaviour { public Material[] sharedMaterials = new Material[0]; public Material sharedMaterial, material; public Rendering.ShadowCastingMode shadowCastingMode; public bool receiveShadows; } public sealed class MeshRenderer : Renderer { } public sealed class MeshFilter : Component { public Mesh sharedMesh, mesh; }
     public sealed class LineRenderer : Renderer { public int positionCount, numCapVertices; public bool useWorldSpace; public float widthMultiplier, startWidth, endWidth; public void SetPosition(int i, Vector3 p) { } } public sealed class Light : Behaviour { public LightType type; public Color color; public float range, intensity, spotAngle, innerSpotAngle, shadowNearPlane, shadowStrength, shadowBias; public LightShadows shadows; } public enum LightType { Point, Spot, Directional } public enum LightShadows { None, Hard, Soft } public sealed class Camera : Behaviour { public float nearClipPlane, farClipPlane, fieldOfView; public CameraClearFlags clearFlags; public bool allowHDR; } public enum CameraClearFlags { Skybox } public sealed class AudioListener : Behaviour { }
     public sealed class ResourceRequest { } public static class Resources { public static ResourceRequest LoadAsync<T>(string p) where T : class => new ResourceRequest(); public static T Load<T>(string p) where T : class => null; public static T[] LoadAll<T>(string p) where T : class => new T[0]; } public static class PlayerPrefs { static readonly System.Collections.Generic.Dictionary<string, string> _words = new System.Collections.Generic.Dictionary<string, string>(); public static string GetString(string k, string or) => _words.TryGetValue(k, out var v) ? v : or; public static void SetString(string k, string v) => _words[k] = v; static readonly Dictionary<string, int> D = new Dictionary<string, int>(); public static int GetInt(string k, int d = 0) => D.TryGetValue(k, out int v) ? v : d; public static void SetInt(string k, int v) => D[k] = v; static readonly Dictionary<string, float> F = new Dictionary<string, float>(); public static float GetFloat(string k, float d = 0f) => F.TryGetValue(k, out float v) ? v : d; public static void SetFloat(string k, float v) => F[k] = v; public static void DeleteKey(string k) { D.Remove(k); F.Remove(k); } public static void Save() { } }
     public static class Application { public static bool runInBackground; public static string persistentDataPath => ""; public static bool isPlaying => true; } public static class Debug { public static void Log(object o) => Engine.Log.Add("" + o); public static void LogWarning(object o) => Log(o); public static void LogError(object o) => Engine.Errors.Add("" + o); }
@@ -132,4 +135,10 @@ namespace UnityEngine
     }
 }
 namespace UnityEngine.Rendering { public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly } }
-namespace Ahoy { public static class Fx { public static void Puff(UnityEngine.Vector3 p, float size, UnityEngine.Color c) { } public static void Splash(UnityEngine.Vector3 p, float size) { } } }
+namespace Ahoy { public static class Fx { public static void Puff(UnityEngine.Vector3 p, float size, UnityEngine.Color c) { } public static void Debris(UnityEngine.Vector3 p, float size) { } public static void Debris(UnityEngine.Vector3 p, float size, UnityEngine.Color c) { } public static void Splash(UnityEngine.Vector3 p, float size) { } } }
+
+namespace Ahoy.Audio
+{
+    /// The line of the pole: how often it was told, and the last of it, for each captain.
+    public static class Rod { public static int[] Told = new int[2]; public static float Line, Tension; public static void Tell(int who, UnityEngine.Vector3 tip, UnityEngine.Vector3 end, float line, float tension) { Told[who]++; Line = line; Tension = tension; } }
+}

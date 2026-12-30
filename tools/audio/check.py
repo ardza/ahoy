@@ -28,7 +28,7 @@ for f in sorted(glob.glob(OUT + '/**/*.wav', recursive=True) + glob.glob(OUT + '
         ck, st = seam(x)
         if ck > 1.6: w.append('click')
         if abs(st) > 6: w.append('step')
-    elif '/Sfx/' in f and start > 60 and not any(k in f for k in ('creak', 'groan', 'rush', 'roll_')): w.append('late')
+    elif '/Sfx/' in f and start > 60 and not any(k in f for k in ('creak', 'groan', 'rush', 'roll_', 'fire_')): w.append('late')
     bad += bool(w); print(f"{name:28s} {x.shape[1] / SR:6.2f}s pk {20 * np.log10(pk):6.1f} dB  {L:6.1f} LUFS  dc {dc:.5f}  start {start:4.0f}ms  bands {b}  centre {c:5.0f}" + (f"  seam click {ck:.2f} step {st:+.1f}dB" if is_loop else '') + ('   <<< ' + ' '.join(w) if w else ''))
 if '--pictures' in sys.argv:
     import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt; d = sys.argv[sys.argv.index('--pictures') + 1]; os.makedirs(d, exist_ok=True)

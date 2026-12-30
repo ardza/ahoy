@@ -36,6 +36,7 @@
     <Compile Include="../../../Assets/Scripts/Player/Swing.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Fishing.cs" />
     <Compile Include="../../../Assets/Scripts/Player/FishShow.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/FishSound.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Trying.cs" />
     <Compile Include="../../../Assets/Scripts/Player/ShipProbe.cs" />
   </ItemGroup>

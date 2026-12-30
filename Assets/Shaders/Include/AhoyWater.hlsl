@@ -121,6 +121,7 @@ AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
         r += slope * _AhoyShark.w;
         o.swell = normalize(o.swell - float3(slope.x, 0.0, slope.y) * _AhoyShark.w);
         foam = max(foam, wake.x); soft = max(soft, wake.y);
+        [branch] if (_AhoyRings[0].w + _AhoyRings[1].w > 0.0) { float2 left = AhoyLeft(xz, n) * _AhoyShark.w; foam = max(foam, AhoyFroth(left.x, skin, 0.03)); soft = max(soft, left.y); }
     }
     o.normal = normalize(float3(-w.x - r.x, 1.0, -w.y - r.y));
 

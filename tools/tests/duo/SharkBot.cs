@@ -32,7 +32,7 @@ namespace Ahoy
             if (SharkPlan == "swim") { if (_raft) { p = raft.TransformPoint(new Vector3(4f, 0f, 0f)); p.y = -1f; Warps++; } if (sea.Hurt.Limping) { SharkPlan = "sleep"; ClimbAboard(); p = transform.position; } return true; }
             if (!_raft) { if ((home - p).magnitude < 2.5f) { ClimbAboard(); p = transform.position; } else go = To(p, home, 4f); return true; }
             if (s.Phase == SharkPhase.Dead) { sea.HaulShark(); return true; }
-            var o = SharkRules.Out(s.Edge); var h = ShipLayout.RaftSize * 0.5f; var at = new Vector3(o.x * (h.x - 0.5f), 0f, o.y * (h.y - 0.5f));
+            var o = SharkRules.Out(s.Edge); var spot = SharkRules.Spot(s.Edge, s.Along) - o * 0.5f; var at = new Vector3(spot.x, 0f, spot.y);
             if (s.Comes && SharkPlan != "sleep") p = raft.TransformPoint(at) - Vector3.up * 0.01f; else if (Vector3.Distance(p, home) > 0.3f) p = home;
             // The game's own clock: pressed now, landed 0.15 s later, Presses when the jaws are SwingAt seconds away; if that was too soon it ducks, and they wait for it the next time.
             if (_blow.Tick(dt) && Swing.Struck != null) { bool hit = Swing.Struck(_arm, p, raft.TransformDirection(new Vector3(o.x, 0f, o.y))); _blow.Landed(hit); if (hit) { Landed++; _hitAt = s.Go; _soon = -1; } }

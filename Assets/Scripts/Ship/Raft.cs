@@ -34,7 +34,7 @@ namespace Ahoy
             if (cut) { CastOff = ComeCloser = false; _bob = _bobV = _riseV = _dipV = 0f; _slopeV = Vector2.zero; _settled = aground ? 1f : 0f; Hangs = default; Deck.Cut(); RideSea(0f, true); }
         }
         /// Something hit her from below: she jumps, and heels over towards that side. x to starboard, y to the bow.
-        internal void Knock(Vector2 towards) { _bobV += 0.9f; _slopeV -= towards * 1.1f; }
+        internal void Knock(Vector2 towards, float hard = 1f) { _bobV += 0.9f * hard; _slopeV -= towards * (1.1f * hard); }
         /// Something heavy hangs on that side of her: she dips there as long as this is set. How steeply, x to starboard, y to the bow.
         internal Vector2 Hangs;
         /// Resting on the bottom.

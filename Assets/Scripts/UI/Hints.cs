@@ -75,7 +75,7 @@ namespace Ahoy.UI
             Add("aim", Act.Aim, "Hold to aim", () => Free && _hands > 0 && !_p.Aiming && !_p.ThrowReady && (!Practice.Active || Practice.Step == PracticeStep.Throw), () => _aimed, 1.2f, 14f, 2);
             Add("drop", Act.Drop, "Drop", () => Playing && _hands > 0 && _p.Focus != null && !_p.Focus.CanUse(_p), () => _dropped, 0.8f, 9f);
             Add("sprint", Act.Sprint, "Run", () => Playing && _onTheMove > 1.6f && !_heavy && !Controls.SprintHeld, () => Playing && Controls.SprintHeld && _onTheMove > 0.4f, 0f, 25f);
-            Add("paddle", Act.Grab, "Hold to paddle", AtEdge, () => _rowed > 2f, 0.8f, 9999f);
+            Add("row", Act.Throw, "Hold to paddle", AtEdge, () => _rowed > 2f, 0.8f, 9999f);
             Add("cargo", Act.Cargo, "What's aboard", () => CanLook && _hands == 0, () => Looking, 6f, 9999f);
             Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && PipWaiting && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
         }
@@ -102,13 +102,8 @@ namespace Ahoy.UI
             return d.sqrMagnitude < 5.5f * 5.5f && !Links.Raft.Contains(_p.Transform.position, 0.2f);
         }
 
-        /// Standing where holding Grab would paddle.
-        bool AtEdge()
-        {
-            if (Run.State != RunState.Sea || Links.Raft == null || _p.InWater || _p.Focus != null) return false;
-            var at = _p.Transform.position;
-            return Links.Raft.Contains(at, 0f) && !Links.Raft.Contains(at, -0.8f) && !(_p is Captain c && c.Paddling);
-        }
+        /// Standing where holding Throw would paddle.
+        bool AtEdge() => Run.State == RunState.Sea && _p is Captain c && c.CanPaddle;
 
         static bool PipSafe
         {

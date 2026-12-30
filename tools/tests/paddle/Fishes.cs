@@ -115,13 +115,25 @@ static partial class Program
             if (Field<float>(p, "_onBone") >= 1f && body.Now != FishClip.ShowBig) { off = Mathf.Max(off, (p.GripRight - body.HandR.position).magnitude); }
             if (body.Now == FishClip.Show && body.At > 0.45f && body.At < 1.5f) { var fish = Field<GameObject[]>(p, "_fish")[(int)Me.Line.Kind]; handed = (fish.transform.position - body.HandL.position).magnitude; Check(fish.activeSelf && handed < 0.3f, $"the fish is {handed:0.00} m from the hand"); }
         }
+        var heard = new System.Collections.Generic.List<string>(); var play = Sfx.PlayAt; Sfx.PlayAt = (id, where, v) => { heard.Add(id); Check(v > 0f && v <= 1f && !float.IsNaN(where.x + where.y + where.z), $"{id} at {where}, {v}"); play(id, where, v); };
         foreach (float drawn in new[] { 1.6f, 0.05f })
         {
-            while (CaptainHands.Own.Count > 0) { Drop(); Rest(10); } order.Clear(); left = -1f; Stand(0f, 1f, 0f); Rest(30); for (float t = 0f; t < drawn; t += Dt) { Press(true); Look(); } Press(false); Look();
+            int told = Ahoy.Audio.Rod.Told[0];
+            while (CaptainHands.Own.Count > 0) { Drop(); Rest(10); } order.Clear(); left = -1f; Stand(0f, 1f, 0f); Rest(30); heard.Clear(); for (float t = 0f; t < drawn; t += Dt) { Press(true); Look(); } Press(false); Look();
             for (int i = 0; i < 9000 && Me.Rod != Captain.RodState.Away; i++) { var l = Me.Line; bool on = Me.Rod == Captain.RodState.Line; Press(on && (l.Phase == FishPhase.Bite && l.Time > 0.2f || l.Phase == FishPhase.Fight && !l.Running), false, on && l.Running ? new Vector2(-l.Side, 0f) : default); Look(); }
-            Rest(30); Check(body.Now == FishClip.None, "the clips are over with the fishing: " + body.Now); string got = string.Join(" ", order), want = (drawn > 1f ? "Draw Hold " : "Draw ") + "Cast Wait Strike Pull Show"; Check(got == want, $"drawn {drawn}: {got}, wanted {want}"); Check(left > 0.19f && left < 0.4f, $"drawn {drawn}: the float leaves the tip after {left:0.00} s");
+            int N(string id) => heard.Count(x => x == id); Check(N("throw") == 1 && N("float_land") == 1 && N("float_under") == 1 && N("fish_out") == 1 && N("fish_flap") == 2 && N("line_snap") == 0 && N("splash_small") == 0 && N("drop") == 0, $"drawn {drawn}, heard: {string.Join(" ", heard)}"); Check(N("float_dip") >= 1 && N("float_dip") <= 8, $"{N("float_dip")} nibbles"); Check(Ahoy.Audio.Rod.Told[0] - told > 60, "the line is told of"); Console.WriteLine("heard: " + string.Join(" ", heard)); heard.Clear(); told = Ahoy.Audio.Rod.Told[0];
+            Rest(30); Check(Ahoy.Audio.Rod.Told[0] == told, "a line that isn't out is told of"); heard.Clear(); Check(body.Now == FishClip.None, "the clips are over with the fishing: " + body.Now); string got = string.Join(" ", order), want = (drawn > 1f ? "Draw Hold " : "Draw ") + "Cast Wait Strike Pull Show"; Check(got == want, $"drawn {drawn}: {got}, wanted {want}"); Check(left > 0.19f && left < 0.4f, $"drawn {drawn}: the float leaves the tip after {left:0.00} s");
         }
         Console.WriteLine($"clips: the float leaves the tip {left:0.00} s after the button, the pole {off:0.000} m off the hand at most"); Check(off < 0.01f, "the pole is off the bone"); CaptainStandIn.Clips = false;
+        // The line parts: never let go of. And a friend's, read off what is shown.
+        while (CaptainHands.Own.Count > 0) { Drop(); Rest(10); } bool snapped = false;
+        for (int go = 0; go < 6 && !snapped; go++)
+        {
+            Stand(0f, 1f, 0f); Rest(30); heard.Clear(); for (float t = 0f; t < 1.6f; t += Dt) Press(true); Press(false);
+            for (int i = 0; i < 9000 && Me.Rod != Captain.RodState.Away; i++) { var l = Me.Line; bool on = Me.Rod == Captain.RodState.Line; Press(on && (l.Phase == FishPhase.Bite && l.Time > 0.2f || l.Phase == FishPhase.Fight)); }
+            snapped = heard.Contains("line_snap"); Check(!snapped || heard.Count(x => x == "line_snap") == 1 && !heard.Contains("fish_out"), "parted: " + string.Join(" ", heard)); while (CaptainHands.Own.Count > 0) { Drop(); Rest(10); }
+        }
+        Check(snapped, "holding on through everything never parts the line"); Sfx.PlayAt = play;
     }
 
     /// Both hands on the pole, whatever it is doing, and nothing flies about.

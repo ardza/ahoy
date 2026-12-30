@@ -12,8 +12,8 @@ def smooth(t, x, y):
     x = np.asarray(x, float); y = np.asarray(y, float); m = np.gradient(y, x, axis=0); i = np.clip(np.searchsorted(x, t, 'right') - 1, 0, len(x) - 2); h = (x[i+1] - x[i])[:, None]; u = ((t - x[i]) / h[:, 0])[:, None]; return (2*u**3-3*u**2+1)*y[i] + (u**3-2*u**2+u)*h*m[i] + (-2*u**3+3*u**2)*y[i+1] + (u**3-u**2)*h*m[i+1]
 # along the body: z, half width, top, bottom
 ST = np.array([(-2.02, .06, .15, -.06), (-1.75, .10, .18, -.10), (-1.4, .19, .27, -.19), (-.9, .37, .43, -.34), (-.3, .57, .57, -.49), (.3, .70, .63, -.57), (.9, .76, .58, -.57), (1.3, .75, .47, -.52), (1.65, .665, .335, -.44), (1.90, .52, .225, -.335), (2.08, .355, .14, -.205), (2.20, .205, .08, -.115), (2.275, .085, .03, -.045)])
-HARD = lambda z: .85 * float(np.interp(z, [.85, 1.45], [0, 1]))   # towards the snout the top meets the sides in an edge
-EDGE = (.80, .60)
+HARD = lambda z: float(np.interp(z, [.85, 1.45], [0, 1]))   # towards the snout the top meets the sides in an edge
+EDGE = (.84, .52)
 def section(z, a, w, t, b):
     """one ring of the body, a = angle from the right side over the back"""
     c, q = np.cos(a), np.sin(a); x = np.sign(c) * abs(c) ** .86 * w; y = np.where(q > 0, abs(q) ** .95 * t, abs(q) ** .80 * b); e = abs(c); lim = math.cos(math.atan2(EDGE[1], EDGE[0])); ex = np.where(e > lim, EDGE[0] + (1 - EDGE[0]) * (e - lim) / (1 - lim), EDGE[0] * e / lim); ey = np.where(e > lim, EDGE[1] * (1 - (e - lim) / (1 - lim)), 1 - (1 - EDGE[1]) * e / lim); h = HARD(z)
@@ -75,10 +75,23 @@ def hollow(up):
 def cord(name, W, r, mat, loop=False):
     c = bpy.data.curves.new(name, 'CURVE'); c.dimensions = '3D'; c.bevel_depth = r; c.bevel_resolution = 3; s = c.splines.new('NURBS'); s.points.add(len(W) - 1); [setattr(s.points[i], 'co', (*BL(w), 1)) for i, w in enumerate(W)]; s.use_cyclic_u = loop; s.use_endpoint_u = not loop; s.order_u = 4; c.materials.append(mat); return link(bpy.data.objects.new(name, c))
 RAG = [(.98, -.80), (1.00, -.36), (1.045, -.25), (1.075, -.31), (1.13, -.185), (1.165, -.155), (1.19, -.225), (1.25, -.165), (1.30, -.265), (1.335, -.245), (1.37, -.33), (1.43, -.325), (1.45, -.41), (1.50, -.80)]
+def ridge(s):
+    """a heavy brow, one hard bar from the temple to the snout, hanging over the eye"""
+    out = []
+    for t in np.linspace(0, 1, 16):
+        z = 1.34 + .58 * t; y = float(np.interp(t, [0, .45, .75, 1], [.250, .208, .148, .080])); m = max(.12, math.sin(math.pi * min(1, .06 + t * .94)) ** .55); a = np.arange(12) / 12 * TAU; out.append(np.stack([s * (flank(z, y) + .020 + .098 * m * np.cos(a)), y + .006 + .056 * m * np.where(np.sin(a) > 0, np.sin(a), np.sin(a) * .75) - .040 * np.cos(a) * m, np.full(12, z)], 1))
+    return loft('brow', out)
+def crest(s):
+    """the brow runs on as a ridge along the edge of the forehead, back to the gills"""
+    out = []
+    for t in np.linspace(0, 1, 18):
+        z = 1.52 - .86 * t; y = .232 + .10 * t; m = max(.10, math.sin(math.pi * min(1., .22 + .78 * t)) ** .6); a = np.arange(10) / 10 * TAU; x = flank(z, y); out.append(np.stack([s * (x - .012 + .052 * m * np.cos(a)), y + .010 + .046 * m * np.sin(a), np.full(10, z)], 1))
+    return loft('crest', out)
+EYE = lambda s: A(s * (flank(1.75, .090) - .026), .090, 1.75)
 def fins():
     parts = [fin('second', [((0, .16, -1.30), .13, .13, .03), ((0, .30, -1.40), .08, .09, .02), ((0, .38, -1.47), .03, .04, .01)], (1, 0, 0)), fin('up', [((0, .02, -1.90), .20, .10, .055), ((0, .34, -2.05), .17, .13, .040), ((0, .68, -2.27), .12, .10, .026), ((0, .93, -2.46), .04, .05, .012)], (1, 0, 0)), fin('dn', [((0, .06, -1.90), .20, .10, .055), ((0, -.20, -1.98), .14, .10, .036), ((0, -.46, -2.12), .04, .06, .012)], (1, 0, 0))]
     for s in (-1, 1): parts += [fin('pec', [((s * .50, -.24, .62), .34, .30, .075), ((s * .86, -.36, .47), .28, .25, .055), ((s * 1.22, -.50, .22), .19, .19, .036), ((s * 1.48, -.61, .00), .06, .09, .014)], (0, 1, 0)), fin('pel', [((s * .24, -.24, -.86), .15, .13, .035), ((s * .40, -.33, -.97), .09, .09, .022), ((s * .50, -.38, -1.06), .03, .04, .010)], (0, 1, 0))]
-    for s in (-1, 1): parts += [ball('brow', (s * (flank(zz, yy) - inn), yy, zz), rr) for zz, yy, inn, rr in ((1.50, .235, .030, (.095, .050, .17)), (1.66, .200, .018, (.095, .046, .15)), (1.80, .160, .020, (.080, .036, .11)))]
+    for s in (-1, 1): parts += [ridge(s), crest(s)]
     return parts
 def teeth():
     """broad, worn, uneven, two rows: the front row stands, the one behind it still lies flat. Two are missing, one is broken off"""
@@ -89,9 +102,11 @@ def teeth():
             for i in range(n):
                 size, turn, slip = rg.uniform(.72, 1.28), rg.uniform(-.16, .16), rg.uniform(-.5, .5)
                 if i in gone: continue
-                q = (i + .5 + slip * .22) / n * 2 - 1; a = q * math.radians(76); k = ((1.045, .85) if up else (.90, .77))[row]; x = ARCH[0] * k * math.sin(a); z = ARCH[1] + ARCH[2] * k * math.cos(a); o = A(math.sin(a) / ARCH[0], 0, math.cos(a) / ARCH[2]); o /= np.linalg.norm(o); g = A(o[2], 0, -o[0]); g = g * math.cos(turn) + o * math.sin(turn); d = -1 if up else 1
-                front = 1 - .35 * abs(q); h = (.150 if up else .100) * size * front * (.72 if row else 1.); w = (.066 if up else .047) * (.85 + .15 * size) * front * (.85 if row else 1.); lean = -.75 if row else (-.05 if up else -.16); broken = up and row == 0 and i == 9; y = lip(z) - d * .035; P = []
-                for t, kw, th in ((0, 1., .019), (.42, .86, .017), (.62, .62, .014), (.70, .50, .012)) if broken else ((0, 1., .019), (.40, .84, .017), (.78, .40, .011), (1., .06, .005)):
+                q = (i + .5 + slip * .22) / n * 2 - 1; a = q * math.radians(76); k = ((1.045, .85) if up else (.90, .77))[row]; x = ARCH[0] * k * math.sin(a); z = ARCH[1] + ARCH[2] * k * math.cos(a); far = max(0., (abs(q) - .66) / .34)
+                if up and far > 0 and (row or i % 2): continue   # hardly any at the corners: they'd tangle when the upper jaw comes out
+                size *= 1 - .5 * far; o = A(math.sin(a) / ARCH[0], 0, math.cos(a) / ARCH[2]); o /= np.linalg.norm(o); g = A(o[2], 0, -o[0]); g = g * math.cos(turn) + o * math.sin(turn); d = -1 if up else 1
+                front = 1 - .35 * abs(q); h = (.150 if up else .100) * size * front * (.72 if row else 1.); w = (.094 if up else .060) * (.85 + .15 * size) * front * (.85 if row else 1.); lean = -.75 if row else (-.05 if up else -.16); broken = up and row == 0 and i == 9; y = lip(z) - d * .035; P = []
+                for t, kw, th in ((0, 1., .019), (.42, .86, .017), (.62, .62, .014), (.70, .50, .012)) if broken else ((0, 1., .019), (.40, .74, .017), (.78, .40, .011), (1., .06, .005)):
                     c = A(x, y, z) + (A(0, d, 0) + o * lean * t) * t * (h + .035) + g * (.12 * w * t * (1 if q > 0 else -1)); P.append(np.array([c + g * w * kw * sx + o * th * sz for sx, sz in ((-1, 0), (0, 1), (1, 0), (0, -1))]))
                 t = loft('tooth', P); m = t.modifiers.new('s', 'SUBSURF'); m.levels = m.render_levels = 1; t.data.shade_smooth(); out.append((t, up))
     return out

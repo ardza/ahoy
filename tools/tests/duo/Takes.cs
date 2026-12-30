@@ -12,6 +12,9 @@ static partial class Program
         return true;
     }
 
+    /// Without what a crab is carrying (T): it is in nobody's hands and still there to be had back.
+    static string NoCrabs(string agreed) => string.Join(" ", Words(agreed).Where(x => !x.EndsWith("T")));
+
     static void Takes(int seed, bool talk)
     {
         double delay = 0.01 + 0.03 * (seed % 4), jitter = 0.02 * (seed % 3), loss = 0.02 * (seed % 3); if (seed % 5 == 4) { delay = 0.12; jitter = 0.1; loss = 0.12; }
@@ -21,18 +24,18 @@ static partial class Program
         Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); string aboard = Numbers(string.Join(" ", Words(w.A["about"]).Where(x => x.EndsWith("A")))); int most = Words(aboard).Length; var first = Words(aboard);
         Both("using 1"); if (most > 0) { Both("take " + first[0]); w.For(1 + slow); Check(w.A["about"].Contains(first[0] + "A") && w.A["holds"] == "" && w.B["holds"] == "", at + ": not before they have sailed"); }
         w.For(1.5 + slow); Both("again"); w.A.Do("sail"); Check(w.For(4 + slow * 2, () => w.A["state"] == "Sea" && w.B["state"] == "Sea"), at + ": at sea"); w.For(2 + slow); if (!Check(most >= 2, $"{at}: something aboard, {most}")) return;
-        bool hauled = false; string twice = null, gone = null; double next = 0; string all = Numbers(w.A["about"]);
-        w.Always = () => { if (w.Now < next) return; next = w.Now + 0.05; foreach (var p in new[] { w.A, w.B }) { if (p["state"] != "Sea") continue; var n = Words(Numbers(p["about"])); if (n.Distinct().Count() != n.Length) twice ??= $"{p.Name} {p["about"]}"; } if (w.A["state"] == "Sea" && !hauled && LeftBehind(w.A["leg"]) is int left && left >= 0 && Words(Numbers(w.A["about"])).Contains(left.ToString()) && !Words(all).Contains(left.ToString())) { hauled = true; all = string.Join(" ", Words(all).Append(left.ToString()).OrderBy(int.Parse)); } if (w.A["state"] == "Sea" && Numbers(w.A["about"]) != all) gone ??= $"was {all}, is {w.A["about"]}"; };
+        bool hauled = false; string twice = null, gone = null; double next = 0; int missing = 0; string all = Numbers(w.A["about"]);
+        w.Always = () => { if (w.Now < next) return; next = w.Now + 0.05; foreach (var p in new[] { w.A, w.B }) { if (p["state"] != "Sea") continue; var n = Words(Numbers(p["about"])); if (n.Distinct().Count() != n.Length) twice ??= $"{p.Name} {p["about"]}"; } if (w.A["state"] == "Sea" && !hauled && LeftBehind(w.A["leg"]) is int left && left >= 0 && Words(Numbers(w.A["about"])).Contains(left.ToString()) && !Words(all).Contains(left.ToString())) { hauled = true; all = string.Join(" ", Words(all).Append(left.ToString()).OrderBy(int.Parse)); } string With() => string.Join(" ", Words(Numbers(w.A["about"])).Concat(Words(w.A["agreed"]).Where(x => x.EndsWith("T")).Select(x => x.TrimEnd('T'))).Distinct().OrderBy(int.Parse)); if (w.A["state"] == "Sea" && With() != all) { if (++missing > 6) gone ??= $"was {all}, is {w.A["about"]}"; } else missing = 0; }; // a crab letting go may take a moment to show
         void Settled(string when)
         {
-            w.For(3 + slow * 3); string a = w.A["about"], b = w.B["about"]; Check(a == Swapped(b), $"{at} {when}: the same things in the same hands\n   host  {a}\n   guest {b}"); Check(a == w.A["agreed"] && b == w.B["agreed"], $"{at} {when}: as agreed\n   {a} / {w.A["agreed"]}\n   {b} / {w.B["agreed"]}");
+            w.For(3 + slow * 3); string a = w.A["about"], b = w.B["about"]; Check(a == Swapped(b), $"{at} {when}: the same things in the same hands\n   host  {a}\n   guest {b}"); Check(a == NoCrabs(w.A["agreed"]) && b == NoCrabs(w.B["agreed"]), $"{at} {when}: as agreed\n   {a} / {w.A["agreed"]}\n   {b} / {w.B["agreed"]}");
             if (!Near(w.A["packed"], w.B["packed"])) { double from = w.Now; w.For(3, () => Near(w.A["packed"], w.B["packed"])); if (talk) Console.WriteLine($"{at} {when}: alike after {w.Now - from:0.0} s more"); } // something was still finding its place
             Check(w.A["cargo"] == w.B["cargo"] && Near(w.A["packed"], w.B["packed"]), $"{at} {when}: packed alike\n   {w.A["packed"]}\n   {w.B["packed"]}\n   {w.A["order"]}\n   {w.B["order"]}"); Clean(w.A, at + " " + when); Clean(w.B, at + " " + when);
         }
         int raced = 0, guests = 0, took = 0;
         foreach (string where in new[] { "at sea", "ashore" })
         {
-            if (where == "ashore") { Both("empty 0"); Check(w.For(420, () => w.A["part"] == "1" && w.B["part"] == "1"), at + ": they land"); Both("still 1"); w.For(3); all = Numbers(w.A["about"]); }
+            if (where == "ashore") { Both("empty 0"); if (w.A["part"] == "2" || w.B["part"] == "2") Both("again"); /* they landed and left again meanwhile */ Check(w.For(420, () => w.A["part"] == "1" && w.B["part"] == "1"), $"{at}: they land, {w.A["whereabouts"]}"); Both("still 1"); w.For(3); all = Numbers(w.A["about"]); }
             for (int k = 0; k < 8; k++)
             {
                 Both("stow"); w.For(1.5 + slow); var there = Words(w.A["agreed"]).Where(x => x.EndsWith("A")).Select(x => x.TrimEnd('A')).ToArray(); if (there.Length == 0) break; string n = there[rng.Next(there.Length)]; bool host = rng.Next(3) == 0; raced++;
@@ -40,6 +43,16 @@ static partial class Program
                 bool x = Words(w.A["about"]).Contains(n + "M"), y = Words(w.B["about"]).Contains(n + "M"); Check(x != y, $"{at} {where}: number {n} is one captain's, {x} {y}\n   {w.A["about"]}\n   {w.B["about"]}"); if (y) guests++;
             }
             Settled(where + ", after racing");
+            // Both paddling with something in hand, over and over, also a mere moment: each has their own again. Never the other's, never nobody's.
+            Both("stow"); w.For(1.5 + slow); var lie = Words(w.A["agreed"]).Where(x => x.EndsWith("A")).Select(x => x.TrimEnd('A')).ToArray();
+            if (lie.Length >= 2)
+            {
+                w.A.Do("take " + lie[0]); w.B.Do("take " + lie[^1]); w.For(1 + slow); bool Own(Pc p, string n) => Words(p["about"]).Contains(n + "M"); Check(Own(w.A, lie[0]) && Own(w.B, lie[^1]), $"{at} {where}: one each");
+                for (int k = 0; k < 12; k++) { Both("kneel"); w.For(k % 3 == 0 ? 0.03 : k % 3 == 1 ? 0.3 : 1 + slow); Both("getup"); w.For(k % 2 == 0 ? 0.05 : 0.5); }
+                w.For(1 + slow); Check(Own(w.A, lie[0]) && Own(w.B, lie[^1]), $"{at} {where}: after paddling each has their own, {w.A["about"]} / {w.B["about"]}"); Settled(where + ", after paddling");
+                // The friend takes it off the cargo meanwhile: then it is theirs, once.
+                w.A.Do("kneel"); w.For(1 + slow); w.B.Do("stow"); w.For(1 + slow); bool theirs = false; for (int k = 0; k < 3 && !theirs; k++) { w.B.Do("take " + lie[0]); w.For(1 + slow); theirs = Own(w.B, lie[0]) && Words(w.A["agreed"]).Contains(lie[0] + "F"); } /* on a bad line a grab may have to be tried again */ w.A.Do("getup"); w.For(1 + slow); Check(!Own(w.A, lie[0]) && Own(w.B, lie[0]), $"{at} {where}: taken meanwhile, it is the friend's, {w.A["about"]}"); Settled(where + ", taken meanwhile");
+            }
             for (int k = 0; k < 40; k++) { var p = rng.Next(2) == 0 ? w.A : w.B; int what = rng.Next(5); if (what < 3) { p.Do("take " + first[rng.Next(first.Length)]); took++; } else if (what == 3) p.Do("stow"); else p.Do("empty " + (where == "at sea" ? 0 : rng.Next(2))); w.For(rng.NextDouble() * 0.5); }
             Settled(where + ", after a while");
             // Going with full arms: what they had stays.

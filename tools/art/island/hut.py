@@ -15,14 +15,14 @@ def weathered(c, dark, scrap=None, seed=0., rust=True, wet=.42):
     def f(n, e):
         p, h, nz = sites.world(n); q = n.n('ShaderNodeSeparateXYZ', {0: p}); wx, wz = n.mul(q.outputs[0], -1.), n.mul(q.outputs[1], -1.); o = lambda k: (seed * 3.1 + k, seed * 7.7 + k * 2, seed * 1.3 + k * 5)
         w = n.mul(n.m('SUBTRACT', n.noise(e.P, (.9, .9, 3), 1, off=o(1)), .5), .16); s_ = n.n('ShaderNodeSeparateXYZ', {0: e.P}); Q = n.n('ShaderNodeCombineXYZ', {0: s_.outputs[0], 1: s_.outputs[1], 2: n.add(s_.outputs[2], w)}).outputs[0]
-        a = n.noise(Q, (.55, .55, 12), 2, .5, o(2)); b = n.noise(Q, (.75, .75, 30), 1, .5, o(3)); big = n.noise(p, (1.3, 1.3, 1.3), 3, off=o(4)); mid = n.noise(p, (4.5, 4.5, 4.5), 3, off=o(6))
+        a = n.noise(Q, (.55, .55, 12), 2, .5, o(2)); b = n.noise(Q, (.75, .75, 30), 1, .5, o(3)); big = n.noise(p, (1.3, 1.3, 1.3), 3, off=o(4)); mid = n.noise(p, (3.2, 3.2, 3.2), 4, off=o(6))
         col = n.ramp(a, [(.32, paint.mul(c, .62, .06)), (.48, paint.mul(c, .94)), (.66, paint.mul(c, 1.22))], True); col = n.mix(n.mul(n.step(big, .56, .40), .40), col, dark)
         split = n.step(b, .375, .335); hair = n.step(b, .47, .40)
         if scrap: k = n.mul(n.step(n.add(n.mul(mid, .6), n.mul(a, .45)), .565, .59), n.step(b, .36, .40)); rim = n.mul(n.step(n.add(n.mul(mid, .6), n.mul(a, .45)), .545, .565), n.m('SUBTRACT', 1., k)); col = n.mix(n.mul(rim, .35), col, paint.mul(c, 1.35)); col = n.mix(n.mul(k, .88), col, n.mix(n.step(mid, .4, .65), paint.mul(lin(scrap), .80), lin(scrap)))
         col = n.mix(n.mul(hair, .38), col, dark); col = n.mix(n.mul(split, .92), col, crack)
         rot = n.step(n.add(h, n.mul(n.m('SUBTRACT', mid, .5), .9)), wet, .06); col = n.mix(n.mul(rot, n.mul(n.step(nz, .8, .3), .80)), col, lin('#33241a'))
-        if rust: side = n.step(n.m('ABSOLUTE', nz), .5, .2); near = lambda v, at, r: n.step(n.m('ABSOLUTE', n.add(n.m('ABSOLUTE', v), -at)), r, r * .35); run = n.step(n.noise(p, (22, 22, 2.6), 2, off=o(8)), .46, .60); st = n.m('MAXIMUM', n.m('MAXIMUM', near(wx, 1.87, .045), near(wx, .82, .045)), near(wz, 1.57, .045)); col = n.mix(n.mul(n.mul(st, run), n.mul(side, .72)), col, lin('#8a4a26'))
-        shade = n.add(n.mul(n.step(wz, .6, -1.6), .13), n.mul(n.step(wx, .8, -1.9), .06)); m = n.add(n.add(n.mul(big, .55), n.mul(mid, .45)), n.add(shade, n.add(n.mul(n.step(nz, .3, .9), .075), n.mul(n.step(h, 1.0, .15), .06)))); moss = n.step(m, .635, .695); col = n.mix(n.mul(moss, .90), col, n.mix(n.step(n.noise(p, (16, 16, 16), 2), .38, .62), lin('#46602a'), lin('#8a9c42')))
+        if rust: side = n.step(n.m('ABSOLUTE', nz), .5, .2); near = lambda v, at, r: n.step(n.m('ABSOLUTE', n.add(n.m('ABSOLUTE', v), -at)), r, r * .35); run = n.step(n.noise(p, (22, 22, 2.6), 2, off=o(8)), .46, .60); st = n.m('MAXIMUM', n.m('MAXIMUM', near(wx, 1.87, .045), near(wx, .82, .045)), near(wz, 1.57, .045)); col = n.mix(n.mul(n.mul(st, run), n.mul(side, .52)), col, lin('#8a4a26'))
+        shade = n.add(n.mul(n.step(wz, .6, -1.6), .13), n.mul(n.step(wx, .8, -1.9), .06)); m = n.add(n.add(n.mul(big, .55), n.mul(mid, .45)), n.add(shade, n.add(n.mul(n.step(nz, .3, .9), .075), n.mul(n.step(h, 1.0, .15), .06)))); moss = n.step(m, .655, .755); col = n.mix(n.mul(moss, .86), col, n.mix(n.step(n.noise(p, (16, 16, 16), 2), .38, .62), lin('#46602a'), lin('#8a9c42')))
         col = n.mix(n.mul(e.cav, .55), col, paint.mul(dark, .45)); col = n.mix(n.mul(e.edge, n.mul(n.m('SUBTRACT', 1., moss), .30)), col, paint.mul(c, 1.35)); hgt = n.add(n.mul(a, .35), n.add(n.mul(split, -1.3), n.add(n.mul(hair, -.35), n.mul(moss, .55)))); return dict(col=col, rough=.86, h=hgt, dist=.014)
     return f
 def rotten(low, mid, high):
@@ -32,11 +32,11 @@ def rotten(low, mid, high):
     return f
 paint.MATS.update({
     'thatch_old': [rotten('#35251b', '#6e5033', '#a07c4c')], 'thatch_new': [thatch('#5f5a26', '#b39a45', '#dfc873')], 'pole': [weathered('#8f7f6c', '#54453a', seed=8.7, rust=False)],
-    'grey_teal': [weathered('#a09382', '#5c4d41', '#3f8f8b', 1.8)], 'grey_red': [weathered('#9d8f7f', '#584a3f', '#a34a38', 2.9)], 'worn': [weathered('#a59684', '#5f4f42', seed=3.0)], 'worn2': [weathered('#857565', '#4a3b31', seed=4.1)], 'sound': [paint.wood('#a56d42', knots=True, seed=90)], 'sound_teal': [paint.wood('#4f8c86', knots=False, seed=88)], 'drift_sand': [paint.plain('#d8bd8c', .95, .14, .5, 9)], 'dry_leaf': [paint.plain('#8a5a30', .85, .3, .4, 7)], 'nail_rust': [paint.plain('#6b3a22', .85, .25, .4, 20)], 'fresh': [paint.wood('#cf9552', knots=True, seed=92)],
+    'grey_teal': [weathered('#a09382', '#5c4d41', '#3f8f8b', 1.8)], 'grey_red': [weathered('#9d8f7f', '#584a3f', '#a34a38', 2.9)], 'worn': [weathered('#a59684', '#5f4f42', seed=3.0)], 'worn2': [weathered('#857565', '#4a3b31', seed=4.1)], 'sound': [paint.wood('#a56d42', knots=True, seed=90)], 'sound_teal': [paint.wood('#4f8c86', knots=False, seed=88)], 'drift_sand': [paint.plain('#d8bd8c', .95, .14, .5, 9)], 'dry_leaf': [paint.plain('#8a5a30', .85, .3, .4, 7)], 'old_end': [paint.endg('#7d6b59')], 'nail_rust': [paint.plain('#6b3a22', .85, .25, .4, 20)], 'fresh': [paint.wood('#cf9552', knots=True, seed=92)],
     'cloth_old': [paint.plain('#d9c39a', .85, .16, .5, 5)], 'blanket': [paint.plain('#8c3f38', .9, .18, .5, 6)], 'cup_tin': [paint.plain('#a9adad', .42, .16, .4, 6)], 'earth': [paint.plain('#3b271d', .95, .25, .6, 7)], 'score': [paint.plain('#3a2016', .9, .1, .3, 9)]})
 RIDGE, EAVE, OUT = 2.84, 1.99, 2.36   # heights of the thatch's underside at x 0 and at the outer edge, and how far out that is
 under = lambda x: RIDGE + (EAVE - RIDGE) * abs(x) / OUT
-def poles(k, path, r0, r1, mat='pole', n=7, end='end'): p = curve([np.asarray(q, float) for q in path], 1); tube(k, p, np.linspace(r0, r1, len(p)), n, mat, end)
+def poles(k, path, r0, r1, mat='pole', n=7, end=None): end = end or ('end' if mat == 'fresh' else 'old_end'); p = curve([np.asarray(q, float) for q in path], 1); tube(k, p, np.linspace(r0, r1, len(p)), n, mat, end)
 def nail(k, p, nrm, r=.014, h=.3, mat='nail_rust'):
     nrm = unit(np.asarray(nrm, float)); a = unit(np.cross(nrm, Y if abs(nrm[1]) < .9 else X)); b = np.cross(nrm, a); p = np.asarray(p, float); P = [p - nrm * .004 + a * x * r + b * y * r for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [p + nrm * r * .45]; k.add(P, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (3, 2, 1, 0)], [[(P[i] @ a, P[i] @ b, .5) for i in f] for f in ((0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (3, 2, 1, 0))], mat, tint=1.)
 def stroke(k, P, nr):
@@ -75,6 +75,7 @@ def boards(k, org, al, y0, rows, span, mats, t=.05, h=.235, skip=(), out=1., jag
 OLD = ('worn', 'worn2', 'worn', 'grey_teal', 'worn2', 'worn', 'grey_red'); W = OLD
 def corner(k, x, z, top, lean=0.): poles(k, [V(x, -.35, z), V(x + lean * .4, 1.0, z - lean * .2), V(x + lean, top, z)], .085, .068)
 def oldhut(k):
+    pl, bx = k.plank, k.box; old = lambda f, i: lambda *a, **q: f(*a, **q) if len(a) > i else f(*a, **{'end': 'old_end', **q}); k.plank = old(pl, 5); k.box = old(bx, 6)
     # floor: one plank is loose and has a model of its own; it lies over x .35 to 1.45 in the row at z .425
     for x in (-1.80, -.05, 1.75): k.plank(V(x, .045, -1.70), V(x, .045, 1.70), .13, .11, 'worn2', seg=2, bev=.014)
     rows = 12; w = 3.4 / rows
@@ -109,7 +110,7 @@ def oldhut(k):
     k.plank(V(1.02, .035, 2.10), V(2.05, .050, 2.32), .19, .040, 'worn', up=Y, seg=1, bev=.010); k.plank(V(-2.42, .030, -.30), V(-2.30, .055, .72), .18, .040, 'grey_red', up=Y, seg=1, bev=.010)
     # what the wind carried in: sand in the corners, dry leaves on it
     rg = np.random.default_rng(3)
-    for x, z, rx, rz in ((-1.66, 1.36, .46, .36), (1.62, -1.36, .52, .44), (.45, -1.48, .34, .20)):
+    for x, z, rx, rz in ((-1.64, 1.38, .32, .27), (1.58, -1.38, .36, .30), (.45, -1.48, .34, .20)):
         m = 12; P = [V(x, .245, z)] + [V(x + math.sin(q) * rx * f * (1 + .12 * math.sin(3 * q + x)), .150 + hh, z + math.cos(q) * rz * f * (1 + .12 * math.sin(3 * q + x))) for f, hh in ((.5, .062), (1., .0)) for q in np.arange(m) / m * TAU] + [V(x, .135, z)]; F = [(0, 1 + j, 1 + (j + 1) % m) for j in range(m)] + [(1 + j, 1 + m + j, 1 + m + (j + 1) % m, 1 + (j + 1) % m) for j in range(m)] + [(2 * m + 1, 1 + m + (j + 1) % m, 1 + m + j) for j in range(m)]; k.add(P, F, [[(P[i][0] - x + .6, P[i][2] - z, .5) for i in f] for f in F], 'drift_sand', tint=1., isl=[0] * (2 * m) + [1] * m)
         for i in range(6): q = rg.uniform(0, TAU); d = rg.uniform(.2, 1.15); c = V(x + math.sin(q) * rx * d, .158 + .085 * max(0, 1 - d), z + math.cos(q) * rz * d); t = V(math.sin(q * 5), rg.uniform(-.1, .35), math.cos(q * 5)); u = unit(np.cross(Y, t)); L, w = rg.uniform(.07, .12), rg.uniform(.022, .036); k.poly([c - t * L * .5, c + u * w, c + t * L * .5, c - u * w], unit(np.cross(t, u)), .006, 'dry_leaf')
     # a creeper that has found the shaded corner
@@ -146,12 +147,12 @@ def oldhut_door(k):
     for y in (.32, 1.55): k.plank(V(.04, y, -.042), V(1.06, y, -.042), .13, .040, 'sound', up=-Z, seg=1, bev=.010); [nail(k, (q, y + (.02 if j % 2 else -.02), .0225), Z, .014, mat='iron') for j, q in enumerate((.15, .42, .70, .95))]; k.torus(V(.0, y, -.03), .055, .014, 'rope', Y, 10, 5); k.torus(V(.0, y + .03, -.03), .055, .014, 'rope', Y, 10, 5)
     k.plank(V(.10, .40, -.042), V(1.0, 1.47, -.042), .11, .036, 'sound', up=-Z, seg=1, bev=.010); k.rope([V(.97, 1.08, .0), V(.97, 1.07, .05), V(.975, 1.00, .075), V(.97, .93, .05), V(.97, .92, .0)], .014, 'rope', 7)
 def oldhut_shelf(k):
-    k.plank(V(-.5, -.018, .125), V(.5, -.018, .125), .25, .036, 'worn', seg=2, bev=.010, warp=.003)
+    k.plank(V(-.5, -.018, .125), V(.5, -.018, .125), .25, .036, 'worn', end='old_end', seg=2, bev=.010, warp=.003)
     for x in (-.34, .34): k.poly([V(x, -.036, .004), V(x, -.036, .215), V(x, -.075, .20), V(x, -.20, .035), V(x, -.20, .004)], X, .040, 'worn2', grain=Z, bev=.006)
     for x, z, y0, tip in ((-.385, .115, .0, 0), (-.255, .150, .0, 1)):   # two cups; the second one has a dent and hardly any wear
         i0 = len(k.P); k.lathe([(0, 0), (.036, 0), (.038, .004), (.041, .074), (.0435, .078), (.041, .080), (.0375, .074), (.035, .008), (0, .007)], (x, y0, z), 'cup_tin', n=14); k.sweep([V(x + .038, y0 + .062, z), V(x + .066, y0 + .060, z), V(x + .070, y0 + .036, z), V(x + .037, y0 + .020, z)], rect(.013, .005, .001), 'cup_tin', up=Z, end='cup_tin'); turn(k, i0, Y, 40 if tip else 150, at=(x, 0, z))
 def oldhut_board(k):
-    k.plank(V(-.545, .0275, 0), V(.545, .0275, 0), .268, .055, 'worn', seg=2, bev=.011, warp=.003, taper=.01); [k.lathe([(.012, 0), (.012, .003), (.006, .0045)], (x, .0545, z), 'score', n=7) for x in (-.47, .47) for z in (-.06, .06)]   # holes where the nails were
+    k.plank(V(-.545, .0275, 0), V(.545, .0275, 0), .268, .055, 'worn', end='old_end', seg=2, bev=.011, warp=.003, taper=.01); [k.lathe([(.012, 0), (.012, .003), (.006, .0045)], (x, .0545, z), 'score', n=7) for x in (-.47, .47) for z in (-.06, .06)]   # holes where the nails were
 def oldhut_hollow(k):
     a, b, d = .45, .12, .085; o = .025   # a trough of dug earth, seen from inside
     P = [V(x, y, z) for x, y, z in ((-a, 0, -b), (a, 0, -b), (a, 0, b), (-a, 0, b), (-a + .05, -d, -b + .025), (a - .04, -d + .012, -b + .02), (a - .05, -d, b - .025), (-a + .06, -d + .008, b - .02))]; q = [p + V(np.sign(p[0]) * o, 0 if p[1] > -.01 else -o, np.sign(p[2]) * o) for p in P]; P += q

@@ -42,6 +42,16 @@ static class WildTests
         }
         bool[] Reach(int from) { var on = new bool[H.Length]; if (from < 0) return on; var q = new Queue<int>(); on[from] = true; q.Enqueue(from); while (q.Count > 0) { int c = q.Dequeue(); for (int k = 0; k < 9; k++) if (k != 4 && Step(c, k % 3 - 1, k / 3 - 1, out int t) && !on[t]) { on[t] = true; q.Enqueue(t); } } return on; }
 
+        /// Where somebody can fall or slide to from ground one walks on, and never walk out of again: down is always possible, up only as far as one steps.
+        public List<int> Traps()
+        {
+            bool Goes(int c, int k, out int t) { int cx = c % Wide - Half, cz = c / Wide - Half, x = cx + k % 3 - 1, z = cz + k / 3 - 1; t = -1; if (Mathf.Abs(x) > Half || Mathf.Abs(z) > Half) return false; t = At(x, z); if (float.IsNaN(H[t]) || float.IsNaN(H[c])) return false; float d = (k & 1) == 0 ? 1.414f : 1f, mid = S.Height((cx + x) * 0.5f, (cz + z) * 0.5f); return H[t] - H[c] <= 1.15f * d && mid - H[c] <= 0.6f * d && H[t] - mid <= 0.6f * d; } // 49 degrees: the captain walks up 56
+            var fell = (bool[])On.Clone(); var q = new Queue<int>(); var into = new List<int>[H.Length]; for (int c = 0; c < H.Length; c++) if (On[c]) q.Enqueue(c);
+            while (q.Count > 0) { int c = q.Dequeue(); for (int k = 0; k < 9; k++) if (k != 4 && Goes(c, k, out int t)) { (into[t] ??= new()).Add(c); if (!fell[t]) { fell[t] = true; q.Enqueue(t); } } }
+            var out_ = new bool[H.Length]; for (int c = 0; c < H.Length; c++) if (On[c] || H[c] < 0f) { out_[c] = true; q.Enqueue(c); } while (q.Count > 0) { int c = q.Dequeue(); if (into[c] != null) foreach (int b in into[c]) if (!out_[b]) { out_[b] = true; q.Enqueue(b); } }
+            var l = new List<int>(); for (int c = 0; c < H.Length; c++) if (fell[c] && !out_[c]) l.Add(c); return l;
+        }
+
         int[][] links;
         /// Which cells lead where. Worked out once, for the walkers.
         void Link() { if (links != null) return; links = new int[H.Length][]; for (int c = 0; c < H.Length; c++) { if (!On[c]) continue; var l = new List<int>(); for (int k = 0; k < 9; k++) if (k != 4 && Step(c, k % 3 - 1, k / 3 - 1, out int t)) l.Add(t); links[c] = l.ToArray(); } }
@@ -60,16 +70,18 @@ static class WildTests
     public static bool Check(int seeds)
     {
         checks = wrong = 0; bad.Clear(); var quarter = new List<float>(); var layout = new List<double>(); var loot = new List<int>(); int rums = 0; float narrow = 99, tilt = 99, longest = 0; wettest = 0;
+        // ONLY=72,146: just these. PART=1/3: every third, from the second.
+        var only = Environment.GetEnvironmentVariable("ONLY")?.Split(',').Select(uint.Parse).ToHashSet(); var part = (Environment.GetEnvironmentVariable("PART") ?? "0/1").Split('/').Select(uint.Parse).ToArray();
         for (uint k = 0; k < seeds; k++)
         {
-            string at = "island " + k; var sw = System.Diagnostics.Stopwatch.StartNew(); var s = new IslandShape(IslandKind.Wild, 5000 + k * 131); if (k > 5) layout.Add(sw.Elapsed.TotalMilliseconds);
+            if (only != null ? !only.Contains(k) : k % part[1] != part[0]) continue; string at = "island " + k; var sw = System.Diagnostics.Stopwatch.StartNew(); var s = new IslandShape(IslandKind.Wild, 5000 + k * 131); if (k > 5) layout.Add(sw.Elapsed.TotalMilliseconds);
             var land = new Land(s);
             foreach (var p in s.Spots)
             {
-                bool wet = p.Kind == SpotKind.Landing || p.Kind == SpotKind.Pools || p.Kind == SpotKind.Oysters || p.Kind == SpotKind.Crabbing || p.Kind == SpotKind.Trunk; int n = -1; float near = 99; var c = new Vector2(p.At.x, p.At.z);
+                bool wet = p.Kind == SpotKind.Landing || p.Kind == SpotKind.Pools || p.Kind == SpotKind.Oysters || p.Kind == SpotKind.Crabbing || p.Kind == SpotKind.Trunk || p.Kind == SpotKind.Curtain; int n = -1; float near = 99; var c = new Vector2(p.At.x, p.At.z);
                 for (int i = 0; i < land.On.Length; i++) if (land.On[i]) { float d = Chart2.Dist(land.Of(i), c); if (d < near) { near = d; n = i; } }
-                Is(near < (p.Kind == SpotKind.Coconut ? 1.9f : p.Kind == SpotKind.Store || p.Kind == SpotKind.OldTree ? 2.2f : p.Kind == SpotKind.Trunk || p.Kind == SpotKind.Oysters || p.Kind == SpotKind.Pools ? 2.2f : 1.5f), p.Kind + " can be walked to", at + $", {near:0.0} m short");
-                if (!wet && p.Kind != SpotKind.Store) Is(s.Slope(p.At.x, p.At.z) < (p.Kind == SpotKind.Beacon || p.Kind == SpotKind.View ? 20 : 17), p.Kind + " stands level", at + $", {s.Slope(p.At.x, p.At.z):0} degrees");
+                Is(near < (p.Kind == SpotKind.Coconut ? 1.9f : p.Kind == SpotKind.Curtain ? 2.9f : p.Kind == SpotKind.Store || p.Kind == SpotKind.OldTree ? 2.2f : p.Kind == SpotKind.Trunk || p.Kind == SpotKind.Oysters || p.Kind == SpotKind.Pools ? 2.2f : 1.5f), p.Kind + " can be walked to", at + $", {near:0.0} m short");
+                if (!wet && p.Kind != SpotKind.Store) Is(s.Slope(p.At.x, p.At.z) < (p.Kind == SpotKind.Beacon || p.Kind == SpotKind.View ? 20 : 17), p.Kind + " stands level", at + $", {s.Slope(p.At.x, p.At.z):0} degrees at {p.At.x:0},{p.At.z:0}");
             }
             foreach (var p in s.Paths) for (int i = 0; i < p.P.Length; i += 3) { bool ok = land.Near(new Vector2(p.P[i].x, p.P[i].z)) >= 0; Is(ok || s.Height(p.P[i].x, p.P[i].z) < 0.3f, "every path is open", at + $" at {p.P[i].x:0},{p.P[i].z:0}"); }
             // Level ground kept for building, and for the big rock.
@@ -95,6 +107,8 @@ static class WildTests
             Is(HiddenTop(s, s.Landing + new Vector2(0, -14), new Vector2(hut.x, hut.z), 2.9f), "the hut can't be seen from the landing", at);
             var dice = new System.Random((int)k); var had = Ahoy.ItemCatalog.All.Select(d => d.Id).OrderBy(_ => dice.Next()).Take(dice.Next(0, 20)).ToList(); var found = HutFinds.Pick(s, 900 + k, had); loot.Add(found.Count); foreach (var f in found) { var id = Ahoy.ItemCatalog.Numbered(f.Number).Id; if (id == "rum") rums++; Is(id != "rum" || !had.Contains("rum"), "never a second jug of rum", at); Is(id is not ("hardtack" or "limes" or "saltpork" or "water"), "no food in the hut", at); }
             Is(found.Count >= 1 && found.Select(f => f.Number).Distinct().Count() == found.Count && found.Select(f => f.At).Distinct().Count() == found.Count, "something lies in the hut, each in its own place", at); Is(HutFinds.Pick(s, 900 + k, had).Select(f => f.Number).SequenceEqual(found.Select(f => f.Number)), "the same again from the same seed", at);
+            Cuts(s, land, at);
+            var held = land.Traps(); Is(held.Count == 0, "a place one falls into and can't walk out of", at + $": {held.Count} m2, " + string.Join(" ", held.Take(6).Select(c => $"{land.Of(c).x:0},{land.Of(c).y:0}")));
             // Water at the landing beach, and all the way up.
             float drink = 99; for (int i = 0; i < land.On.Length; i++) if (land.On[i]) { var q = land.Of(i); if (Chart2.Dist(q, s.Landing) > 34) continue; var wa = s.WaterBy(q.x, q.y); if (Chart2.Dist(q, new Vector2(wa.x, wa.z)) < 1.5f) drink = MathF.Min(drink, Chart2.Dist(q, s.Landing)); } Is(drink < 34, "fresh water near the landing", at + $" {drink:0}"); wettest = drink < 99 ? MathF.Max(wettest, drink) : wettest;
             // The stream always runs down, and is nowhere deeper than a knee.
@@ -104,7 +118,29 @@ static class WildTests
             Is(s.Props.Count(p => p.Name == "isle_fruit_bush") == s.Spots.Count(p => p.Kind == SpotKind.Fruit), "one bush to each fruit spot", at);
         }
         foreach (var b in bad.OrderByDescending(b => b.Value)) Console.WriteLine($"  {b.Value,5} x {b.Key}");
+        Console.WriteLine($"growth: at least {shortest:0} m round where it is {(IslandShape.Overgrown ? "shut" : "open")}, saves {worthLeast:0} m at least; furthest from the raft on foot: {homeMost:0} m, {homeMost / Run:0} s ({homeFrom})");
         Console.WriteLine($"wild: {seeds} islands, {checks} checks, {wrong} wrong; shore one can land on {quarter.Average() * 100:0}% (least on a side {quarter.Min() * 100:0}%), hill to far meadow at least {tilt:0} degrees down, fresh water at most {wettest:0} m from the landing, in the hut {loot.Average():0.0} things ({loot.Count(n => n == 1)} times only one, rum {rums} times), laid out in {layout.OrderBy(x => x).ElementAt(layout.Count / 2):0.0} ms"); return wrong == 0;
+    }
+
+    static float shortest = 99, worthLeast = 999, blockedMost, homeMost; static string homeFrom = "";
+
+    /// Growth across a gap shuts it, wall to wall; once it is cut the way through is short; and without a blade there is a longer way round to either side and to every hidden place.
+    static void Cuts(IslandShape s, Land shut, string at)
+    {
+        int home = shut.Near(new Vector2(s.Landing.x, s.Landing.y + 3)); var far = shut.Walks(home, out _);
+        for (int i = 0; i < far.Length; i++) if (far[i] < 1e6f && far[i] > homeMost) { homeMost = far[i]; homeFrom = $"{at} {shut.Of(i)}"; }
+        foreach (var h in s.Hidden()) { int c = shut.Near(new Vector2(h.x, h.z)); Is(c >= 0 && far[c] < 1e6f, "a hidden place can be reached without a blade", at + $" {h.x:0},{h.z:0}"); }
+        if (Environment.GetEnvironmentVariable("GROUND") is string gs) { var v = gs.Split(',').Select(float.Parse).ToArray(); float mir = s.Spots.First(p => p.Kind == SpotKind.Spring).At.x < 0 ? 1 : -1; Console.WriteLine(at); for (float z = v[1] + 10; z >= v[1] - 10; z -= 1) { string line = $"{z,5:0} "; for (float x = v[0] - 12; x <= v[0] + 12; x += 1) { int c = shut.Near(new Vector2(x * mir, z)); bool on = c >= 0 && Chart2.Dist(shut.Of(c), new Vector2(x * mir, z)) < 0.8f && far[c] < 1e6f; line += $"{s.Height(x * mir, z),5:0.0}" + (float.IsNaN(shut.H[shut.At(Mathf.RoundToInt(x * mir), Mathf.RoundToInt(z))]) ? "X" : on ? "." : "#"); } Console.WriteLine(line); } }
+        if (!IslandShape.Overgrown) return; IslandShape.Overgrown = false; var open = new IslandShape(IslandKind.Wild, s.Seed); IslandShape.Overgrown = true; var free = new Land(open);
+        for (int i = 0; i < s.Spots.Count; i++)
+        {
+            if (s.Spots[i].Kind != SpotKind.Curtain) continue; var c = s.Spots[i].At; var way = Chart2.Dir(s.Through(i)); var across = new Vector2(way.y, -way.x); string where = at + $" growth {c.x:0},{c.z:0}";
+            Vector2 a = new Vector2(c.x, c.z) - way * 2.5f, b = new Vector2(c.x, c.z) + way * 2.5f; int ca = shut.Near(a), cb = shut.Near(b); Is(ca >= 0 && cb >= 0, "both sides of the growth are open ground", where); if (ca < 0 || cb < 0) continue;
+            float round = shut.Walks(ca, out _)[cb]; int fa = free.Near(shut.Of(ca)), fb = free.Near(shut.Of(cb)); float through = fa < 0 || fb < 0 ? 1e6f : free.Walks(fa, out _)[fb]; Is(through < 12f, "once cut one walks straight through", where + $" {through:0} m"); Is(round > 14f, "the growth shuts the gap", where + $", round it in {round:0} m"); Is(round < 1e6f, "there is a way round the growth", where);
+            shortest = MathF.Min(shortest, round); worthLeast = MathF.Min(worthLeast, round - through);
+            // The wall it hangs in: beside it one stands on nothing one could walk up.
+            foreach (int side in new[] { -1, 1 }) { var e = new Vector2(c.x, c.z) + across * (side * (IslandShape.GrowthHalf.x + 0.45f)); float up = s.Height(e.x, e.y) - c.y; blockedMost = MathF.Max(blockedMost, 1.2f - up); Is(up > 0.6f, "rock on either side of the growth", where + $" side {side}: {up:0.0} m"); }
+        }
     }
 
     static bool HiddenTop(IslandShape s, Vector2 a, Vector2 b, float top)
@@ -135,14 +171,16 @@ static class WildTests
                 case SpotKind.Beacon: Add("ring of stones", p.At, 3, 14); break; case SpotKind.Rock: Add("big rock", p.At + new Vector3(-2.6f * MathF.Sign(p.At.x), 0, 0), 8, 25); break; case SpotKind.Coconut: Add("coconuts", p.At, 5, 20); break;
                 case SpotKind.OldHut: Add("old hut", p.At + new Vector3(0, 0, 0.4f), 12, 20); break; case SpotKind.OldTree: Add("old tree", p.At, 0, 26); break; case SpotKind.Oysters: Add("oysters", p.At, 0, 12); break;
                 // Not to be used yet, only noticed in passing: they need their models.
-                case SpotKind.Trunk: Add("fallen trunk", p.At, 0, 13); break; case SpotKind.Pools: Add("tide pools", p.At, 0, 16); break; case SpotKind.Stone: Add("stones", p.At, 0, 9); break; case SpotKind.Crabbing: Add("crab", p.At, 0, 8); break; case SpotKind.Camp: Add("clearing", p.At, 0, 10); break;
+                case SpotKind.Trunk: Add("fallen trunk", p.At, 0, 13); break; case SpotKind.Pools: Add("tide pools", p.At, 0, 16); break; case SpotKind.Stone: Add("stones", p.At, 0, 9); break; case SpotKind.Crabbing: Add("crab", p.At, 0, 8); break; case SpotKind.Camp: Add("clearing", p.At, 0, 10); break; case SpotKind.Curtain: Add("growth to cut", p.At, 0, 14); break;
             }
-        var m = s.MeadowAt; Add("cairns", new Vector3(m.x, 0, m.y), 12, 22); foreach (var a in s.Areas) if (a.Name == "Point" || a.Name == "Cove") Add(a.Name.ToLower(), new Vector3(a.At.x, 0, a.At.y), 6, 14);
+        foreach (var o in s.Props) if (o.Name == "isle_wreck_ribs") Add("wreck", o.At, 6, 28); else if (o.Name == "prop_crate") Add("old camp", o.At, 5, 12); else if (o.Name == "isle_old_tree" && !s.Spots.Any(p => p.Kind == SpotKind.OldTree && Chart2.Dist(new Vector2(p.At.x, p.At.z), new Vector2(o.At.x, o.At.z)) < 2)) Add("giant tree", o.At, 0, 22);
+        foreach (var h in s.Hidden().Skip(1).Take(2)) Add("hidden find", h, 5, 8);
+        var m = s.MeadowAt; Add("cairns", new Vector3(m.x, 0, m.y), 12, 22); foreach (var a in s.Areas) if (a.Name == "Point" || a.Name == "Cove" || a.Name == "Knoll" || a.Name == "West beach") Add(a.Name.ToLower(), new Vector3(a.At.x, 0, a.At.y), 6, 14);
         var st = s.Stream.P[s.Stream.P.Length * 4 / 10]; Add("stream", st, 0, 10);
         // The mouth of it, shining on the sand.
         var mouth = new Vector2(s.Landing.x, s.Landing.y + 3); var fresh = s.WaterBy(mouth.x, mouth.y); Add("fresh water", fresh, 5, 30);
-        // Six things from the ship: near the landing, on the beach, on the hill, and one tucked away.
-        var r = new Rng(seed * 77 + 5); var land = new Land(s); string[] kind = { "near", "hill", "beach", "tucked", "hill", "beach" };
+        // Eight things from the ship: near the landing, on the beach, on the hill, and two tucked away.
+        var r = new Rng(seed * 77 + 5); var land = new Land(s); string[] kind = { "near", "hill", "beach", "tucked", "hill", "beach", "beach", "tucked" };
         foreach (var w in kind) for (int go = 0; go < 4000; go++)
             {
                 int i = r.Range(0, land.On.Length); if (!land.On[i]) continue; var p = land.Of(i); float h = land.H[i], off = Chart2.Dist(p, s.Landing); if (h < 0.7f || s.Slope(p.x, p.y) > 13 || w == "near" && (off < 7 || off > 16) || w == "beach" && (h > 1.7f || off < 26) || w == "hill" && h < 5f || w == "tucked" && (off < 40 || s.Growth(p.x, p.y) < 0.5f)) continue;
@@ -219,7 +257,8 @@ static class WildTests
     }
 
     // Triangles of the models, read from the files. Those still to be made: what was asked for.
-    static readonly Dictionary<string, int> Tri = new() { ["isle_palm"] = 1370, ["isle_palm_bent"] = 1398, ["isle_jungle_tree"] = 2000, ["isle_jungle_tree_b"] = 2000, ["isle_jungle_tree_c"] = 2000, ["isle_boulder"] = 450, ["isle_bush"] = 414, ["isle_fern"] = 288, ["isle_bigleaf"] = 250, ["isle_tallgrass"] = 48, ["isle_tallgrass_b"] = 48, ["isle_tallgrass_c"] = 48 };
+    static readonly Dictionary<string, int> Tri = new() { ["isle_palm"] = 1370, ["isle_palm_bent"] = 1398, ["isle_jungle_tree"] = 1902, ["isle_jungle_tree_b"] = 1542, ["isle_jungle_tree_c"] = 1904, ["isle_broadleaf"] = 316, ["isle_boulder"] = 450, ["isle_bush"] = 414, ["isle_fern"] = 288, ["isle_bigleaf"] = 192, ["isle_tallgrass"] = 36, ["isle_tallgrass_b"] = 36, ["isle_tallgrass_c"] = 36 };
+    const int Low = 300;                          // what the lighter trees were ordered at
 
     /// What a picture costs, from every stretch of path and from the hilltop, all round: as counted, not measured on a graphics card.
     public static void Greens(int seeds)
@@ -232,19 +271,59 @@ static class WildTests
                     {
                         var f = new Vector3(MathF.Sin(a * Mathf.Deg2Rad), -0.12f, MathF.Cos(a * Mathf.Deg2Rad)); f /= f.magnitude; var right = new Vector3(f.z, 0, -f.x); right /= right.magnitude; var up = new Vector3(f.y * right.z - f.z * right.y, f.z * right.x - f.x * right.z, f.x * right.y - f.y * right.x);
                         var q = path.P[i]; var eye = new Vector3(q.x, s.Height(q.x, q.z) + 2.2f, q.z) - f * 3.5f; GreensPlan.Sides(eye, f, up, right, tall, tall * 16 / 9f, sides); int c = 0, h = 0, t = 0, b = 0, bt = 0; var w = System.Diagnostics.Stopwatch.StartNew();
-                        foreach (var p in g.Patches) { int v = GreensPlan.Shows(p, eye, sides); if (v == 0) continue; c++; if (v == 2) h++; t += Tri[GreensPlan.Kinds[p.Kind].Model] * p.Count; } worst = Math.Max(worst, w.Elapsed.TotalMilliseconds);
+                        foreach (var p in g.Patches) { int v = GreensPlan.Shows(p, eye, sides); if (v == 0) continue; c++; if (v == 2) h++; t += (GreensPlan.Kinds[p.Kind].Low != null && GreensPlan.Off(p, eye) > GreensPlan.LowAt ? Low : Tri[GreensPlan.Kinds[p.Kind].Model]) * p.Count; } worst = Math.Max(worst, w.Elapsed.TotalMilliseconds);
                         foreach (var o in g.All) { float x = o.At.x - eye.x, y = o.At.y + 1 - eye.y, z = o.At.z - eye.z; bool seen = true; foreach (var d in sides) seen &= d.x * o.At.x + d.y * (o.At.y + 1) + d.z * o.At.z + d.w > -2f; if (seen) { b++; bt += Tri[o.Name]; } }
                         calls.Add(c); shade.Add(h); tris.Add(t); before.Add(b); beforeTris.Add(bt);
                     }
         }
         int Q(List<int> l, float q) { var o = l.OrderBy(x => x).ToList(); return o[(int)((o.Count - 1) * q)]; }
+        Two(seeds, true); Two(seeds, false);
         Console.WriteLine($"greens: {plants.Average():0} plants, tufts and boulders, {bad} plans with some missing; {calls.Count} pictures. Calls: middle {Q(calls, 0.5f)}, most {Q(calls, 1)}; into the shadows, for each ring of them: {Q(shade, 0.5f)}, most {Q(shade, 1)}; triangles: middle {Q(tris, 0.5f)}, most {Q(tris, 1)}. One object each without patches or distance: middle {Q(before, 0.5f)}, most {Q(before, 1)} objects, {Q(beforeTris, 0.5f)} / {Q(beforeTris, 1)} triangles.");
     }
+
+    /// The same from the shore and from where it grows thickest, and how far one sees there.
+    static void Two(int seeds, bool lows)
+    {
+        float tall = MathF.Tan(30 * Mathf.Deg2Rad) * 1.06f; var sides = new Vector4[4]; var line = "";
+        foreach (string from in new[] { "shore", "thickest" })
+        {
+            var calls = new List<int>(); var tris = new List<int>(); var sees = new List<float>();
+            for (uint k = 0; k < seeds; k++)
+            {
+                var s = new IslandShape(IslandKind.Wild, 5000 + k * 131); var g = new GreensPlan(s); var spots = new List<Vector2>();
+                if (from == "shore") for (int a = 0; a < 360; a += 15) { var d = Chart2.Dir(a); float r = 110; while (r > 5 && s.Height(d.x * r, d.y * r) < 0.7f) r -= 0.5f; spots.Add(d * r); }
+                else { var big = g.All.Where(p => p.Name.StartsWith("isle_jungle_tree") || p.Name == "isle_broadleaf" || p.Name.StartsWith("isle_palm")).ToList(); spots = s.Paths.SelectMany(p => p.P).Select(q => new Vector2(q.x, q.z)).OrderByDescending(q => big.Count(o => Chart2.Dist(new Vector2(o.At.x, o.At.z), q) < 10)).Take(12).ToList(); }
+                foreach (var q in spots)
+                {
+                    float head = s.Height(q.x, q.y) + 1.6f;
+                    for (int a = 0; a < 360; a += 45)
+                    {
+                        var f = new Vector3(MathF.Sin(a * Mathf.Deg2Rad), -0.12f, MathF.Cos(a * Mathf.Deg2Rad)); f /= f.magnitude; var right = new Vector3(f.z, 0, -f.x); right /= right.magnitude; var up = new Vector3(f.y * right.z - f.z * right.y, f.z * right.x - f.x * right.z, f.x * right.y - f.y * right.x);
+                        var eye = new Vector3(q.x, head + 0.6f, q.y) - f * 3.5f; GreensPlan.Sides(eye, f, up, right, tall, tall * 16 / 9f, sides); int c = 0, t = 0;
+                        foreach (var p in g.Patches) { if (GreensPlan.Shows(p, eye, sides) == 0) continue; c++; t += (GreensPlan.Kinds[p.Kind].Low != null && lows && GreensPlan.Off(p, eye) > GreensPlan.LowAt ? Low : Tri[GreensPlan.Kinds[p.Kind].Model]) * p.Count; } calls.Add(c); tris.Add(t);
+                    }
+                    if (from == "thickest") for (int a = 0; a < 360; a += 10)
+                    {
+                        var d = Chart2.Dir(a); float reach = 60; for (float r = 0.5f; r < 60; r += 0.5f) if (s.Height(q.x + d.x * r, q.y + d.y * r) > head) { reach = r; break; }
+                        foreach (var o in g.All) { float half = o.Name == "isle_broadleaf" ? 0.9f * o.Scale : o.Name.StartsWith("isle_jungle_tree") || o.Name.StartsWith("isle_palm") ? 0.3f * o.Scale : o.Name == "isle_bush" ? 0.7f * o.Scale : 0; if (half == 0) continue; float x = o.At.x - q.x, z = o.At.z - q.y, on = x * d.x + z * d.y; if (on < 0.5f || on > reach || MathF.Abs(x * d.y - z * d.x) > half) continue; float high = o.Name == "isle_broadleaf" ? 2.2f : o.Name == "isle_bush" ? 1.2f : 6; if (o.At.y + high * o.Scale > head) reach = on; }
+                        sees.Add(reach);
+                    }
+                }
+            }
+            int Q(List<int> l, float q) => l.OrderBy(x => x).ToList()[(int)((l.Count - 1) * q)]; line += $"from the {from}: calls {Q(calls, 0.5f)}, most {Q(calls, 1)}; triangles {Q(tris, 0.5f)}, most {Q(tris, 1)}. ";
+            if (sees.Count > 0) { sees.Sort(); line += $"There one sees {sees[sees.Count / 2]:0} m, in a tenth of the directions more than {sees[sees.Count * 9 / 10]:0} m. "; }
+        }
+        Console.WriteLine((lows ? "" : "WITHOUT the light trees ") + line);
+    }
+
+    /// Square metres above the still sea.
+    public static float Dry(IslandShape s) { int n = 0; float r = s.LandRadius + 8; for (float z = -r; z <= r; z += 0.5f) for (float x = -r; x <= r; x += 0.5f) if (s.Height(x, z) > 0f) n++; return n * 0.25f; }
 
     /// Everything tools/sea/wild.py draws, for one island.
     public static void Export(string dir, uint seed)
     {
-        Directory.CreateDirectory(dir); var s = new IslandShape(IslandKind.Wild, seed); const int px = 1300; const float across = 130f; var rgb = new byte[px * px * 3];
+        Directory.CreateDirectory(dir); var s = new IslandShape(IslandKind.Wild, seed); const int px = 1300; const float across = 190f; // 130 until the island was made twice as big
+        var rgb = new byte[px * px * 3];
         for (int y = 0; y < px; y++) for (int x = 0; x < px; x++)
             {
                 float wx = (x + 0.5f) / px * across - across / 2, wz = across / 2 - (y + 0.5f) / px * across; float h = s.Height(wx, wz); var nn = s.Normal(wx, wz, 0.5f); var c = s.Paint(wx, wz, h, nn.y, out _); float lit = h > 0 ? 0.6f + 0.55f * Mathf.Clamp01(nn.x * -0.55f + nn.y * 0.55f + nn.z * 0.55f) : 1;
@@ -255,7 +334,7 @@ static class WildTests
         foreach (var p in s.Props) w.WriteLine($"prop {p.Name} {p.At.x:0.00} {p.At.z:0.00} {p.Scale:0.00}"); foreach (var p in s.Spots) w.WriteLine($"spot {p.Kind} {p.At.x:0.00} {p.At.z:0.00} {p.At.y:0.0}");
         foreach (var p in s.Paths) w.WriteLine("path " + string.Join(" ", p.P.Select(q => $"{q.x:0.0} {q.z:0.0}"))); foreach (var a in s.Areas) w.WriteLine($"area {a.At.x} {a.At.y} {a.R} {a.Name}");
         w.WriteLine($"meadow {s.MeadowAt.x} {s.MeadowAt.y} {IslandShape.MeadowHalf.x} {IslandShape.MeadowHalf.y}");
-        var land = new Land(s); foreach (var a in s.Areas) { int c = land.Near(a.At); if (c < 0) for (int r = 1; r < 6 && c < 0; r++) for (int k = 0; k < 8 && c < 0; k++) c = land.Near(a.At + Chart2.Dir(k * 45) * r); if (c < 0) continue; var far = land.Walks(c, out _); foreach (var b in s.Areas) { int e = land.Near(b.At); if (e >= 0 && string.CompareOrdinal(a.Name, b.Name) < 0) w.WriteLine($"walk {far[e]:0} {far[e] / Run:0.0} {a.Name} | {b.Name}"); } }
+        w.WriteLine($"ground {Dry(s):0}"); var land = new Land(s); foreach (var a in s.Areas) { int c = land.Near(a.At); if (c < 0) for (int r = 1; r < 6 && c < 0; r++) for (int k = 0; k < 8 && c < 0; k++) c = land.Near(a.At + Chart2.Dir(k * 45) * r); if (c < 0) continue; var far = land.Walks(c, out _); foreach (var b in s.Areas) { int e = land.Near(b.At); if (e >= 0 && string.CompareOrdinal(a.Name, b.Name) < 0) w.WriteLine($"walk {far[e]:0} {far[e] / Run:0.0} {a.Name} | {b.Name}"); } }
         var v = First(s, seed, 0.75f, 1200); w.WriteLine("track " + string.Join(" ", v.Track.Select(q => $"{q.x} {q.y}"))); foreach (var l in v.Log.Where(l => !l.what.StartsWith("sees") && !l.what.StartsWith("dull"))) w.WriteLine($"log {l.t:0} {l.at.x:0.0} {l.at.y:0.0} {l.what}"); w.WriteLine($"visit {v.Time:0} {v.Walked:0} {v.Stood:0} {v.Found} {v.Of} {v.LongestDull:0}");
     }
 }

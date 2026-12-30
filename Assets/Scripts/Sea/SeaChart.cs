@@ -15,7 +15,13 @@ namespace Ahoy.AtSea
         public bool Guest, Again; public Vector2 Drift; public float Leaves = -1f; public Loot[] Cargo;
         public bool IsIsland => Kind == FindKind.SmallIsland || Kind == FindKind.LargeIsland;
         /// How far out its edge is.
-        public float Radius => Kind == FindKind.LargeIsland ? 115f : Kind == FindKind.SmallIsland ? (Island == IslandKind.Green ? 64f : Island == IslandKind.Wild ? 64f + IslandShape.WiderBy : 51f) : Kind == FindKind.FogBank ? 75f : Kind == FindKind.Whale ? 9f : 7f;
+        public float Radius => Kind == FindKind.LargeIsland ? 115f : Kind == FindKind.SmallIsland ? (Island == IslandKind.Green ? 64f : Island == IslandKind.Wild ? 120f : 51f) : Kind == FindKind.FogBank ? 75f : Kind == FindKind.Whale ? 9f : 7f;
+        /// How far out to sea this is from its edge, below 0 inside. The bigger island is broader than deep, and its landing side lies near its middle: there the edge is an oval.
+        public float Off(Vector2 p)
+        {
+            if (Kind != FindKind.SmallIsland || Island != IslandKind.Wild) return Chart2.Dist(p, At) - Radius;
+            var l = ToLocal(p); l.y -= 12f; float x = l.x / 118f, z = l.y / 97f, k = Mathf.Sqrt(x * x + z * z); return k < 1e-3f ? -97f : l.magnitude * (1f - 1f / k);
+        }
         /// What it looks like from afar, so neighbours never look alike.
         public int Look => Kind == FindKind.SmallIsland ? 100 + (int)Island : Kind == FindKind.Wreck ? 200 + (int)Ship : (int)Kind;
 
@@ -249,7 +255,7 @@ namespace Ahoy.AtSea
             if (f != null)
             {
                 var d = p - f.At; float dist = d.magnitude; var o = d / Mathf.Max(dist, 1f);
-                float land = f.Kind == FindKind.LargeIsland ? 74f : f.Island == IslandKind.Wild ? 52f : 21f, near = 1f - Chart2.Smooth01((dist - f.Radius + 10f) / 70f);
+                float land = f.Kind == FindKind.LargeIsland ? 74f : f.Island == IslandKind.Wild ? 84f : 21f, near = 1f - Chart2.Smooth01((dist - f.Radius + 10f) / 70f);
                 float into = Chart2.Dot(v, o); if (into < 0f) v -= o * (into * near);
                 v = v * Mathf.Lerp(1f, 0.25f, 1f - Chart2.Smooth01((dist - land) / (f.Radius - land)));
                 v -= o * (0.16f * near * new SeaClock(time).TideFlow);

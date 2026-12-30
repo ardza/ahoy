@@ -79,7 +79,7 @@ namespace Ahoy
             get
             {
                 if (_pose.ActLength != EatPose.Held) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
-                var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || !ItemCatalog.IsFish(d.Id) && d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
+                var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || !ItemCatalog.IsFish(d.Id) && ItemCatalog.ShellSlot(_s.Right - 1) < 0 && d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
             }
         }
         /// What their hand goes to: the fruit that has just gone from the bush by them, or whatever is in front of them.
@@ -184,7 +184,11 @@ namespace Ahoy
             // One after another without a pause between them, too.
             if (act == BodyAct.Strike && (_act != act || _s.ActTime < _blowAt - 0.1f)) Sfx.PlayAt("throw", p + Vector3.up, 0.45f); _blowAt = _s.ActTime;
             float half = Mathf.Floor(_s.Stride * 2f);
-            if (act == BodyAct.Move && _s.Speed > 0.4f && half != Mathf.Floor(_stride * 2f)) Sfx.PlayAt(wet ? "step_wet" : "step_wood", p, Mathf.Lerp(0.2f, 0.5f, _s.Speed / 7f));
+            if (act == BodyAct.Move && _s.Speed > 0.4f && half != Mathf.Floor(_stride * 2f))
+            {
+                bool sand = ShipMotion.AtSea && !_s.OnRaft && !wet, rock = sand && ShipProbe.OnRock(p); float v = Mathf.Lerp(0.2f, 0.5f, _s.Speed / 7f);
+                Sfx.PlayAt(rock ? "step_rock" : wet || sand ? "step_wet" : "step_wood", p, sand && !rock ? v * 0.45f : v);
+            }
             _stride = _s.Stride;
         }
 
@@ -217,12 +221,11 @@ namespace Ahoy
         void Fishes(float dt)
         {
             var f = Shown ? _s.Fish : default; if (!f.On && _fish == null) return; _fish ??= new FishShow(_pivot, _body, _paddle.RestCarry);
-            if (f.Rod != _rod) { _rod = f.Rod; _rodTime = 0f; } else _rodTime += dt; if (f.Phase != _bites) { _bites = f.Phase; _biteTime = 0f; if (f.On) Heard((AtSea.FishPhase)f.Phase, transform.position + f.Off); } else _biteTime += dt;
-            _fish.Tick(new FishShow.State { Rod = (Captain.RodState)f.Rod, Time = _rodTime, Drawn = f.Tension, Float = f.On ? transform.position + f.Off : _floatAt, Afloat = f.Afloat, Phase = (AtSea.FishPhase)f.Phase, Since = _biteTime, Kind = (AtSea.FishKind)f.Kind, Looked = f.Looked, Side = f.Left ? -1 : 1, Running = f.Running, Tension = f.Tension, Danger = f.Danger, Pulls = f.Pulls }, dt);
+            if (f.Rod != _rod) { _rod = f.Rod; _rodTime = 0f; } else _rodTime += dt; if (f.Phase != _bites) { _bites = f.Phase; _biteTime = 0f; } else _biteTime += dt;
+            var s = new FishShow.State { Rod = (Captain.RodState)f.Rod, Time = _rodTime, Drawn = f.Tension, Float = f.On ? transform.position + f.Off : _floatAt, Afloat = f.Afloat, Phase = (AtSea.FishPhase)f.Phase, Since = _biteTime, Kind = (AtSea.FishKind)f.Kind, Looked = f.Looked, Side = f.Left ? -1 : 1, Running = f.Running, Tension = f.Tension, Danger = f.Danger, Pulls = f.Pulls }; _fish.Tick(s, dt); _fishSound.Tick(s, _fish, transform.position, Shown);
             if (f.On) _floatAt = transform.position + f.Off;
         }
-        Vector3 _floatAt;
-        static void Heard(AtSea.FishPhase p, Vector3 at) { if (p == AtSea.FishPhase.Waiting) Sfx.PlayAt("splash_small", at, 0.3f); else if (p == AtSea.FishPhase.Bite || p == AtSea.FishPhase.Landed) { Sfx.PlayAt("splash_small", at, 0.6f); Fx.Splash(at, 0.35f); } }
+        Vector3 _floatAt; readonly FishSound _fishSound = new FishSound(1);
 
         /// Whatever both have agreed is theirs, in the hands their PC says it's in.
         void Carry(float dt)

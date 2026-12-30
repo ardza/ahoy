@@ -271,8 +271,10 @@ namespace Ahoy.Net
             for (int i = 0; i < LegState.CairnCount; i++) w.Byte(s.Cairns[i]);
             for (int i = 0; i < LegState.CrabCount; i++) { var c = s.Crabs[i]; w.Byte((byte)c.Phase); w.Byte(c.Carries); w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); }
             for (int i = 0; i < LegState.CrewCount; i++) { var c = s.Crew[i]; w.Byte((byte)((int)c.Phase | c.With << 4)); if (c.Phase == AshorePhase.Seated) continue; w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); w.Real(c.Speed); }
-            var h = s.Shark; w.Byte((byte)((int)h.Phase | h.Edge << 4 | h.Prey << 6)); w.Byte((byte)(h.Wounds | h.Cracks << 2 | (int)h.Did << 4 | (h.Low ? 128 : 0))); w.Byte(h.Whom); w.Byte(h.Scrapes); w.Byte(h.Fresh); w.Byte(h.Go);
+            var h = s.Shark; w.Byte((byte)((int)h.Phase | h.Edge << 4 | h.Prey << 6)); w.Byte((byte)(h.Wounds | h.Along << 2 | (int)h.Did << 4 | (h.Low ? 128 : 0))); w.Byte(h.Whom); w.Byte(h.Scrapes); w.Byte(h.Fresh); w.Byte(h.Go);
             if (h.Phase != SharkPhase.None) { w.Real(h.At.x); w.Real(h.At.y); w.Turn(h.Heading); w.Real(h.BiteAt); w.Fine(h.Hauled); }
+            w.UInt(s.Wear.Bits);
+            if ((s.More & LegMore.Fire) != 0) FireWire.Write(w, s.Fire);
         }
 
         /// Into one made with New. Keep it only if the reader says all was well.
@@ -297,9 +299,11 @@ namespace Ahoy.Net
                 int b = r.Byte(), what = b & 15, with = b >> 4; if (what > LastAshore || with > 3) { r.Fail(); s.Crew[i] = default; continue; }
                 s.Crew[i] = what == 0 ? default : new LegMate { Phase = (AshorePhase)what, With = (byte)with, At = new Vector2(r.Real(FarOff), r.Real(FarOff)), Heading = r.Turn(), Speed = r.Real(50f) };
             }
-            int p1 = r.Byte(), p2 = r.Byte(); if ((p1 & 15) > LastShark || p1 >> 6 > 2 || (p2 >> 4 & 7) > LastDid) r.Fail();
-            s.Shark = new SharkState { Phase = (SharkPhase)(p1 & 15), Edge = (byte)(p1 >> 4 & 3), Prey = (byte)(p1 >> 6), Wounds = (byte)(p2 & 3), Cracks = (byte)(p2 >> 2 & 3), Did = (SharkDid)(p2 >> 4 & 7), Low = p2 > 127, Whom = r.Byte(), Scrapes = r.Byte((1 << SharkRules.MostScrapes) - 1), Fresh = r.Byte(), Go = r.Byte() };
+            int p1 = r.Byte(), p2 = r.Byte(); if ((p1 & 15) > LastShark || p1 >> 6 > 2 || (p2 >> 4 & 7) > LastDid || (p2 >> 2 & 3) >= RaftWear.Along) r.Fail();
+            s.Shark = new SharkState { Phase = (SharkPhase)(p1 & 15), Edge = (byte)(p1 >> 4 & 3), Prey = (byte)(p1 >> 6), Wounds = (byte)(p2 & 3), Along = (byte)(p2 >> 2 & 3), Did = (SharkDid)(p2 >> 4 & 7), Low = p2 > 127, Whom = r.Byte(), Scrapes = r.Byte((1 << SharkRules.MostScrapes) - 1), Fresh = r.Byte(), Go = r.Byte() };
             if (s.Shark.Phase != SharkPhase.None) { s.Shark.At = new Vector2(r.Real(FarOff), r.Real(FarOff)); s.Shark.Heading = r.Turn(); s.Shark.BiteAt = r.Real(1e7f); s.Shark.Hauled = r.Fine(); }
+            uint worn = r.UInt(); if (!RaftWear.Sound(worn)) r.Fail(); s.Wear = RaftWear.From(worn);
+            s.Fire = (s.More & LegMore.Fire) != 0 ? FireWire.Read(r) : default;
         }
     }
 }

@@ -10,22 +10,24 @@ namespace Ahoy.AtSea
     public sealed class GreensPlan
     {
         /// Model: its name. Instead: what stands there until that one is made. Far: metres at which it is gone; it fades over the last Fade of them.
-        /// Shade: how near it still throws a shadow. Reach: how far it extends from its foot, at scale 1.
+        /// Low: a lighter one of the same outline that stands there beyond LowAt metres, once it is made. Shade: how near it still throws a shadow. Reach: how far it extends from its foot, at scale 1.
         public readonly struct Kind
         {
-            public readonly string Model, Instead; public readonly float Far, Fade, Shade, Patch, Reach;
-            public Kind(string model, string instead, float far, float fade, float shade, float patch, float reach) { Model = model; Instead = instead; Far = far; Fade = fade; Shade = shade; Patch = patch; Reach = reach; }
+            public readonly string Model, Instead, Low; public readonly float Far, Fade, Shade, Patch, Reach;
+            public Kind(string model, string instead, float far, float fade, float shade, float patch, float reach, string low = null) { Low = low; Model = model; Instead = instead; Far = far; Fade = fade; Shade = shade; Patch = patch; Reach = reach; }
         }
         /// Tall things make the outline of the island, so they are never left out for being far away.
         public const float Always = 1e5f;
         public static readonly Kind[] Kinds =
         {
-            new Kind("isle_palm", null, Always, 0f, 42f, 24f, 8f), new Kind("isle_palm_bent", null, Always, 0f, 42f, 24f, 8f), new Kind("isle_jungle_tree", "isle_palm", Always, 0f, 42f, 24f, 9.5f),
-            new Kind("isle_jungle_tree_b", "isle_jungle_tree", Always, 0f, 42f, 24f, 12.5f), new Kind("isle_jungle_tree_c", "isle_jungle_tree", Always, 0f, 42f, 24f, 9.5f),
-            new Kind("isle_boulder", null, 170f, 20f, 36f, 32f, 1.2f), new Kind("isle_bush", null, 62f, 12f, 20f, 16f, 1.3f), new Kind("isle_fern", null, 54f, 12f, 14f, 16f, 1.2f),
-            new Kind("isle_bigleaf", "isle_fern", 62f, 12f, 20f, 16f, 2f), new Kind("isle_tallgrass", "isle_grass", 36f, 10f, 0f, 18f, 1.7f),
-            new Kind("isle_tallgrass_b", "isle_tallgrass", 36f, 10f, 0f, 18f, 1.7f), new Kind("isle_tallgrass_c", "isle_tallgrass", 36f, 10f, 0f, 18f, 1.7f),
+            new Kind("isle_palm", null, Always, 0f, 28f, 24f, 8f, "isle_palm_far"), new Kind("isle_palm_bent", null, Always, 0f, 28f, 24f, 8f, "isle_palm_bent_far"), new Kind("isle_jungle_tree", "isle_palm", Always, 0f, 28f, 24f, 9.5f, "isle_jungle_tree_far"),
+            new Kind("isle_jungle_tree_b", "isle_jungle_tree", Always, 0f, 28f, 24f, 12.5f, "isle_jungle_tree_b_far"), new Kind("isle_jungle_tree_c", "isle_jungle_tree", Always, 0f, 28f, 24f, 9.5f, "isle_jungle_tree_c_far"),
+            new Kind("isle_boulder", null, 170f, 20f, 36f, 56f, 1.2f), new Kind("isle_bush", null, 40f, 12f, 14f, 24f, 1.3f), new Kind("isle_fern", null, 32f, 10f, 10f, 24f, 1.2f),
+            new Kind("isle_bigleaf", "isle_fern", 40f, 12f, 14f, 24f, 2f), new Kind("isle_broadleaf", "isle_bigleaf", 44f, 12f, 18f, 24f, 2.6f), new Kind("isle_tallgrass", "isle_grass", 32f, 10f, 0f, 28f, 1.7f),
+            new Kind("isle_tallgrass_b", "isle_tallgrass", 32f, 10f, 0f, 28f, 1.7f), new Kind("isle_tallgrass_c", "isle_tallgrass", 32f, 10f, 0f, 28f, 1.7f),
         };
+        /// Beyond this, from the nearest of a patch, the lighter ones stand there.
+        public const float LowAt = 22f;
         public static int KindOf(string model) { for (int i = 0; i < Kinds.Length; i++) if (Kinds[i].Model == model) return i; return -1; }
 
         /// Plants of one kind that stand close together. First and Count: where they are in Order.
@@ -81,10 +83,22 @@ namespace Ahoy.AtSea
             void Side(int i, Vector3 n) { n = n / n.magnitude; into[i] = new Vector4(n.x, n.y, n.z, -(n.x * eye.x + n.y * eye.y + n.z * eye.z)); }
         }
 
+        /// How high the water stands where a stream begins: no higher than the ground round about, or it would end in the air there.
+        public static float Head(IslandShape s)
+        {
+            var p = s.Stream.P[0]; var on = s.Stream.P[1]; float a = Mathf.Atan2(p.x - on.x, p.z - on.z), low = p.y + IslandShape.StreamFull;
+            for (int i = -4; i <= 4; i++) { float b = a + i * Mathf.PI / 8f, x = p.x + Mathf.Sin(b) * WaterHalf, z = p.z + Mathf.Cos(b) * WaterHalf; if (!Basin(s, x, z)) low = Mathf.Min(low, s.Height(x, z) - 0.02f); }
+            return Mathf.Max(low, p.y + 0.09f);
+        }
+
+        static bool Basin(IslandShape s, float x, float z) { foreach (var i in s.Spots) if (i.Kind == SpotKind.Spring && (i.At.x - x) * (i.At.x - x) + (i.At.z - z) * (i.At.z - z) < 1.3f) return true; return false; }
+
+        /// Half the width of that ribbon.
+        public const float WaterHalf = 1.5f;
         /// <summary>The water of a stream as a ribbon: x of Uv across it, 0..1; y metres down from the spring. Its edges run in under the banks.</summary>
         public static MeshData Water(IslandShape s)
         {
-            const float half = 1.5f; const int across = 4; if (s.Stream == null) return null; var p = s.Stream.P; int n = p.Length, w = across + 1; float gone = 0f;
+            const float half = WaterHalf; const int across = 4; if (s.Stream == null) return null; var p = s.Stream.P; int n = p.Length, w = across + 1; float gone = 0f, low = p[0].y + IslandShape.StreamFull - Head(s);
             var o = new MeshData { V = new Vector3[n * w], N = new Vector3[n * w], C = new Color[n * w], Mask = new Vector4[n * w], Uv = new Vector2[n * w], T = new int[(n - 1) * across * 6] }; int t = 0;
             for (int i = 0; i < n; i++)
             {
@@ -92,7 +106,7 @@ namespace Ahoy.AtSea
                 for (int k = 0; k < w; k++)
                 {
                     float u = k / (float)across, side = (u * 2f - 1f) * half; int at = i * w + k;
-                    o.V[at] = new Vector3(p[i].x + dz / l * side, p[i].y + IslandShape.StreamFull, p[i].z - dx / l * side); o.N[at] = Vector3.up; o.C[at] = new Color(1f, 1f, 1f, 1f); o.Uv[at] = new Vector2(u, gone);
+                    o.V[at] = new Vector3(p[i].x + dz / l * side, p[i].y + IslandShape.StreamFull - low * (1f - Chart2.Smooth01(gone / 4f)), p[i].z - dx / l * side); o.N[at] = Vector3.up; o.C[at] = new Color(1f, 1f, 1f, 1f); o.Uv[at] = new Vector2(u, gone);
                     if (i + 1 < n && k < across) { o.T[t++] = at; o.T[t++] = at + w; o.T[t++] = at + 1; o.T[t++] = at + 1; o.T[t++] = at + w; o.T[t++] = at + w + 1; }
                 }
             }

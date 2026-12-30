@@ -5,11 +5,11 @@ namespace Ahoy
 {
     /// <summary>
     /// Shaders and noise textures, loaded from Assets/Shaders/Resources so builds always include them.
-    /// Surface materials have no keywords, so nothing can be stripped by mistake.
+    /// Surface materials have no keywords, so nothing can be stripped by mistake. The one exception is the shark's, set on import (_MARKS): its scars.
     /// </summary>
     static class LookAssets
     {
-        public static Shader Surface, Ground, Sea, Sky, SkyBake, Rain, Particle, Print, Stream, Shaft;
+        public static Shader Surface, Ground, Sea, Sky, SkyBake, Rain, Particle, Print, Stream, Shaft, Crown;
         public static Texture2D Water, Foam, Cloud, Puff;
         static readonly Dictionary<Color32, Material> Paints = new Dictionary<Color32, Material>();
 
@@ -18,7 +18,7 @@ namespace Ahoy
 
         public static void Load()
         {
-            Surface = Find("Surface"); Ground = Find("Ground"); Sea = Find("Sea"); Sky = Find("Sky"); SkyBake = Find("SkyBake"); Rain = Find("Rain"); Particle = Find("Particle"); Print = Find("Print"); Stream = Find("Stream"); Shaft = Find("Shaft");
+            Surface = Find("Surface"); Ground = Find("Ground"); Sea = Find("Sea"); Sky = Find("Sky"); SkyBake = Find("SkyBake"); Rain = Find("Rain"); Particle = Find("Particle"); Print = Find("Print"); Stream = Find("Stream"); Shaft = Find("Shaft"); Crown = Find("Crown");
             Water = Noise("water"); Foam = Noise("foam"); Cloud = Noise("cloud"); Puff = Noise("puff");
             Shader.SetGlobalTexture("_AhoyWaterTex", Water);
             Shader.SetGlobalTexture("_AhoyFoamTex", Foam);

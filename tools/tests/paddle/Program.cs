@@ -19,6 +19,9 @@ static partial class Program
         Engine.Frame(Dt); if (Engine.Errors.Count > 0) { Check(false, Engine.Errors[0]); Engine.Errors.Clear(); if (_wrong > 5) throw new Exception("too many"); }
     }
 
+    /// The paddle's button, held or let go: Throw. For one frame.
+    static void Row(bool on, Vector2 stick = default, Vector2 look = default) { Controls.ThrowDown = on && !InputReader.ThrowHeld; InputReader.ThrowHeld = on; Frame(false, stick, look); Controls.ThrowDown = false; }
+
     static readonly string[] Load = { "water", "hardtack", "hammer", "lantern", "sailcloth" };
     static void SetOut(uint seed, bool oar, IEnumerable<string> crew)
     {
@@ -31,17 +34,18 @@ static partial class Program
     }
     static readonly (string Name, Vector3 At)[] Edges = { ("port", new Vector3(-1.5f, 0.03f, 0f)), ("starboard", new Vector3(1.5f, 0.03f, 0f)), ("bow", new Vector3(0f, 0.03f, 1.15f)), ("stern", new Vector3(0f, 0.03f, -1.15f)) };
 
-    /// Stands them there, with the view this far round from the bow, and presses Grab.
+    /// Stands them there, with the view this far round from the bow, and presses Throw.
     static bool Kneel(Vector3 at, float view, string who)
     {
-        for (int i = 0; i < 5; i++) Frame(false, default); Me.Teleport(Boat.TransformPoint(at), Boat.eulerAngles.y); Me.Rig.Yaw = Mathf.Repeat(Boat.eulerAngles.y + view, 360f); for (int i = 0; i < 10; i++) Frame(false, default);
-        Me.Rig.Yaw = Mathf.Repeat(Boat.eulerAngles.y + view, 360f); Frame(true, default); if (Using.Enabled) for (float t = 0f; t < 0.25f && !Me.Paddling; t += Dt) Frame(true, default); /* over cargo it has to be held for a moment */ return Check(Me.Paddling, who + ": Grab at the edge paddles");
+        for (int i = 0; i < 5; i++) Row(false); Me.Teleport(Boat.TransformPoint(at), Boat.eulerAngles.y); Me.Rig.Yaw = Mathf.Repeat(Boat.eulerAngles.y + view, 360f); for (int i = 0; i < 10; i++) Frame(false, default);
+        Me.Rig.Yaw = Mathf.Repeat(Boat.eulerAngles.y + view, 360f); Row(true); return Check(Me.Paddling, who + ": Throw held at the edge paddles");
     }
 
     static int Main(string[] a)
     {
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Ground.Open = true; Engine.Load(); OpenSea.Enabled = true; Ground.Land = new GameObject("land").AddComponent<MeshCollider>();
         var g = new GameObject("captain"); g.transform.SetParent(new GameObject("player").transform, false); g.AddComponent<CharacterController>(); Me = g.AddComponent<Captain>(); for (int i = 0; i < 5; i++) Frame(false, default);
+        if (a.Length > 0 && a[0] == "edge") { FullEdges(); Console.WriteLine($"edge: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
@@ -66,11 +70,11 @@ static partial class Program
                 var sums = new List<float>[5]; for (int i = 0; i < 5; i++) sums[i] = new List<float>(); float most = 0f, over = 0f;
                 foreach (var e in Edges) foreach (bool push in new[] { false, true }) foreach (float dt in new[] { 1 / 60f, 1 / 30f, 1 / 144f })
                         {
-                            Dt = dt; string who = $"{(oar ? "oar" : "hands")}, {e.Name}, view {view:0}, {(push ? "Grab and forward" : "Grab alone")}, {1 / dt:0}/s"; SetOut(3, oar, new string[0]); if (!Kneel(e.At, view, who)) continue;
+                            Dt = dt; string who = $"{(oar ? "oar" : "hands")}, {e.Name}, view {view:0}, {(push ? "button and forward" : "button alone")}, {1 / dt:0}/s"; SetOut(3, oar, new string[0]); if (!Kneel(e.At, view, who)) continue;
                             float asked = Me.Rig.Yaw, turned = 0f, was = Sea.State.Heading, line = -1f, bow = -1f, moves = -1f, swings = view == 0f ? 0f : -1f, course = -1f, past = 0f; int way = 0; bool met = false; float Off() => Chart2.Turn(Sea.State.Heading, asked);
                             for (float t = 0f; t < 30f; t += dt)
                             {
-                                Frame(true, push ? new Vector2(0f, 1f) : default); float off = Off(), by = Sea.State.Heading - was; turned += by; was = Sea.State.Heading; most = MathF.Max(most, MathF.Abs(turned)); if (way == 0 && MathF.Abs(turned) > 15f) way = MathF.Sign(turned);
+                                Row(true, push ? new Vector2(0f, 1f) : default); float off = Off(), by = Sea.State.Heading - was; turned += by; was = Sea.State.Heading; most = MathF.Max(most, MathF.Abs(turned)); if (way == 0 && MathF.Abs(turned) > 15f) way = MathF.Sign(turned);
                                 var v = Sea.State.Velocity; if (moves < 0f && Chart2.Dot(v - Sea.State.Drift, Chart2.Dir(Sea.State.Heading)) > 0.2f) moves = t; if (swings < 0f && MathF.Abs(Sea.State.Turning) > 10f) swings = t;
                                 if (MathF.Abs(off) > 10f) bow = -1f; else if (bow < 0f) bow = t; if (v.magnitude < 0.2f || MathF.Abs(Chart2.Turn(Chart2.Heading(v), asked)) > 20f) course = -1f; else if (course < 0f) course = t;
                                 if (MathF.Abs(off) < 3f) met = true; if (met) past = MathF.Max(past, MathF.Abs(off));
@@ -90,18 +94,18 @@ static partial class Program
         float lag = 0f, jerk = 0f;
         foreach (float dt in new[] { 1 / 60f, 1 / 30f }) foreach (float pace in new[] { 12f, -12f, 18f, -18f, 60f, -60f }) foreach (var e in Edges)
                 {
-                    Dt = dt; SetOut(3, false, new string[0]); string who = $"{e.Name}, the view turning {pace:0} a second, {1 / dt:0}/s"; if (!Kneel(e.At, 0f, who)) continue; for (float t = 0f; t < 6f; t += dt) Frame(true, default);
+                    Dt = dt; SetOut(3, false, new string[0]); string who = $"{e.Name}, the view turning {pace:0} a second, {1 / dt:0}/s"; if (!Kneel(e.At, 0f, who)) continue; for (float t = 0f; t < 6f; t += dt) Row(true, default);
                     float still = MathF.Abs(pace) > 30f ? 1.5f : 20f, wrongWay = 0f, was = Sea.State.Heading, w = Sea.State.Turning, turned = 0f, view = 0f;
                     for (float t = 0f; t < still + 8f; t += dt)
                     {
-                        float look = t < still ? pace * dt : 0f; view += look; Frame(true, default, new Vector2(look, 0f)); float by = Sea.State.Heading - was; was = Sea.State.Heading; turned += by; if (t < still && t > 1.5f && MathF.Sign(by) != MathF.Sign(pace)) wrongWay += MathF.Abs(by);
+                        float look = t < still ? pace * dt : 0f; view += look; Row(true, default, new Vector2(look, 0f)); float by = Sea.State.Heading - was; was = Sea.State.Heading; turned += by; if (t < still && t > 1.5f && MathF.Sign(by) != MathF.Sign(pace)) wrongWay += MathF.Abs(by);
                         jerk = MathF.Max(jerk, MathF.Abs(Sea.State.Turning - w) / dt); w = Sea.State.Turning; if (t < still && MathF.Abs(pace) < 30f && t > 2f) lag = MathF.Max(lag, MathF.Abs(view - turned));
                     }
                     Check(wrongWay < 3f, $"{who}: swung {wrongWay:0} degrees the other way"); Check(MathF.Abs(turned - view) < 8f, $"{who}: {turned:0} turned for {view:0} looked");
                 }
         Console.WriteLine($"steering by the view: {lag:0} degrees behind it at most while it turns 12 or 18 a second; the swing changes by {jerk:0} degrees a second a second at most");
         // Pulled back, she backs, and doesn't come round.
-        foreach (var e in Edges) { Dt = 1 / 60f; SetOut(3, false, new string[0]); Kneel(e.At, 0f, e.Name + ", stick back"); float from = Sea.State.Heading; for (float t = 0f; t < 10f; t += Dt) Frame(true, new Vector2(0f, -1f)); var v = Sea.State.Velocity; Check(Chart2.Dot(v, Chart2.Dir(from)) < -0.4f && MathF.Abs(Sea.State.Heading - from) < 12f, $"{e.Name}: stick back backs her, {Sea.State.Heading - from:0} turned"); }
+        foreach (var e in Edges) { Dt = 1 / 60f; SetOut(3, false, new string[0]); Kneel(e.At, 0f, e.Name + ", stick back"); float from = Sea.State.Heading; for (float t = 0f; t < 10f; t += Dt) Row(true, new Vector2(0f, -1f)); var v = Sea.State.Velocity; Check(Chart2.Dot(v, Chart2.Dir(from)) < -0.4f && MathF.Abs(Sea.State.Heading - from) < 12f, $"{e.Name}: stick back backs her, {Sea.State.Heading - from:0} turned"); }
     }
 
     static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
@@ -178,7 +182,7 @@ static partial class Program
         }
     }
 
-    /// Looks at the island and holds Grab, and nothing else, until she grounds.
+    /// Looks at the island and holds Throw, and nothing else, until she grounds.
     static void Voyage(int seeds)
     {
         foreach (bool oar in new[] { false, true })
@@ -191,7 +195,7 @@ static partial class Program
                 {
                     // Eyes on the island, as a hand on a mouse does it: now and then, not quite straight.
                     var to = Sea.Plan.World(Sea.Plan.Island.At) - Me.transform.position; float want = Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg + 4f * Mathf.Sin(t * 0.7f), off = Mathf.DeltaAngle(Me.Rig.Yaw, want);
-                    Frame(true, default, new Vector2(Mathf.Clamp(off, -120f * Dt, 120f * Dt), 0f)); t += Dt; round += MathF.Abs(Sea.State.Heading - was); was = Sea.State.Heading;
+                    Row(true, default, new Vector2(Mathf.Clamp(off, -120f * Dt, 120f * Dt), 0f)); t += Dt; round += MathF.Abs(Sea.State.Heading - was); was = Sea.State.Heading;
                 }
                 Check(Sea.State.Aground, $"{who}: the island reached, {Chart2.Dist(Sea.State.At, Sea.Plan.Island.At):0} m off after {t:0} s"); took.Add(t); if (Show) Console.WriteLine($"{who}: {t:0} s, turned {round:0} in all");
             }

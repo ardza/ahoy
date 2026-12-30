@@ -54,26 +54,4 @@ namespace Ahoy
         /// Lowered, and not raised again before the next press.
         public void Cancel() { _held = -1f; Looking = false; }
     }
-
-    /// <summary>
-    /// Grab at the raft's edge with cargo within reach: a tap takes the thing, held it is the paddle, as at any other bit of edge.
-    /// </summary>
-    public sealed class CargoPress
-    {
-        public const float HoldSeconds = 0.2f;
-        float _held = -1f;
-        public enum Out { Nothing, Wait, Take, Paddle }
-
-        /// there: cargo is what Grab would take, and there is an edge to kneel at.
-        public Out Tick(bool down, bool held, bool there, float dt)
-        {
-            if (down) _held = there ? 0f : -1f;
-            if (_held < 0f) return Out.Nothing;
-            if (!held) { _held = -1f; return Out.Take; }
-            _held += dt;
-            if (_held < HoldSeconds) return Out.Wait;
-            _held = -1f; return Out.Paddle;
-        }
-        public void Cancel() => _held = -1f;
-    }
 }

@@ -9,11 +9,11 @@ namespace Ahoy
     /// </summary>
     public static class Fx
     {
-        static ParticleSystem _mist, _drops, _dust, _smoke, _embers, _chips, _bubbles;
+        static ParticleSystem _mist, _drops, _flung, _dust, _smoke, _embers, _chips, _bubbles;
         static bool _ready;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { _ready = false; _mist = _drops = _dust = _smoke = _embers = _chips = _bubbles = null; }
+        static void Reset() { _ready = false; _mist = _drops = _flung = _dust = _smoke = _embers = _chips = _bubbles = null; }
 
         /// Something went into the water, or water came over something.
         public static void Splash(Vector3 pos, float size) => Spray(pos, ShipMotion.WorldUp, Mathf.Clamp(size, 0.15f, 3f), 0.55f);
@@ -34,8 +34,9 @@ namespace Ahoy
         static void Spray(Vector3 pos, Vector3 dir, float size, float spread)
         {
             if (!_ready) return;
-            float share = LookSettings.SprayShare, throwSpeed = 3.2f + 3.4f * Mathf.Sqrt(size);
-            int soft = Count(5f + 9f * size, share), beads = Count(9f + 26f * size, share);
+            // A handful of water makes drops and no mist: mist that small looks like powder.
+            float little = Mathf.InverseLerp(0.15f, 0.5f, size), share = LookSettings.SprayShare, throwSpeed = (3.2f + 3.4f * Mathf.Sqrt(size)) * Mathf.Lerp(0.38f, 1f, little);
+            int soft = size <= 0.4f ? 0 : Count((5f + 9f * size) * Mathf.InverseLerp(0.4f, 0.8f, size), share), beads = Count(9f + 26f * size, share);
             for (int i = 0; i < soft; i++)
             {
                 var d = (dir + Random.insideUnitSphere * spread).normalized;
@@ -49,21 +50,22 @@ namespace Ahoy
             }
         }
 
-        /// Something big and heavy breaks out of the sea or falls into it: a crown of heavy drops, thrown up and outwards, with torn
-        /// water at its foot. No cloud of mist hangs about afterwards. push: which way the whole of it leans.
-        internal static void Heave(Vector3 pos, float size, Vector3 push)
+        /// Something big and heavy breaks out of the sea or falls into it: a crown of torn water standing on the surface, its strings
+        /// breaking into drops, and a ring of foam where it stood. go: the way it moves, metres a second. axis: along its body. half, across: half its length and width.
+        internal static void Heave(Vector3 pos, float size, Vector3 go, Vector3 axis, float half, float across)
         {
             if (!_ready) return;
-            float share = LookSettings.SprayShare, wide = Mathf.Sqrt(size); var up = ShipMotion.WorldUp;
-            for (int i = Count(8f + 12f * size, share); i > 0; i--)
+            var at = ShipMotion.ShipToWorld(pos); var g = ShipMotion.ShipToWorld(go); var x = ShipMotion.ShipToWorld(axis); x.y = 0f; x.Normalize(); var side = new Vector3(x.z, 0f, -x.x);
+            float own = Random.Range(0f, 20f), wide = Mathf.Sqrt(size), speed = new Vector2(g.x, g.z).magnitude; g.y = 0f;
+            Crown.Throw(pos, new Vector2(at.x, at.z), size, own, new Vector2(g.x, g.z), new Vector2(x.x, x.z), half, across);
+            for (int i = Count(70f + 60f * size, LookSettings.SprayShare); i > 0; i--)
             {
-                var o = Vector3.ProjectOnPlane(Random.onUnitSphere, up); float high = Random.value;
-                Emit(_mist, pos + o * (0.45f * wide), (o * Random.Range(0.5f, 1.4f) + up * (1f + 3.2f * high) + push) * wide, Random.Range(0.16f, 0.38f) * wide, Random.Range(0.35f, 0.7f), new Color(0.95f, 1f, 1f, Random.Range(0.35f, 0.7f)));
-            }
-            for (int i = Count(40f + 60f * size, share); i > 0; i--)
-            {
-                var o = Vector3.ProjectOnPlane(Random.onUnitSphere, up); float high = Random.value;
-                Emit(_drops, pos + o * (0.5f * wide), (o * Random.Range(0.6f, 2.2f) + up * (1.2f + 5f * high * high) + push * Random.Range(0.6f, 1.4f)) * wide, Mathf.Lerp(0.03f, 0.13f, Random.value * Random.value), Random.Range(0.5f, 1f), new Color(0.95f, 1f, 1f, Random.Range(0.6f, 0.95f)));
+                // By the same sums as the sheet (AhoyCrown.hlsl), so that they come off its rim and its strings.
+                float a = Random.value * Mathf.PI * 2f, finger = Crown.Finger(a, own); if (Random.value > 0.25f + finger) continue;
+                var foot = x * (Mathf.Cos(a) * half) + side * (Mathf.Sin(a) * across); var away = foot.normalized; float lead = speed > 0.01f ? Vector3.Dot(away, g / speed) * Mathf.Clamp01(speed) : 0f;
+                float up = (1.9f + 2.1f * wide) * (0.50f + 0.70f * finger) * (1f + 0.35f * lead) * Mathf.Lerp(0.5f, 1.08f, Mathf.Sqrt(Random.value));
+                var v = away * ((0.55f + 0.85f * finger) * wide * Random.Range(0.7f, 1.3f)) + g * Random.Range(0.8f, 1.15f); v.y = up;
+                Emit(_flung, pos + ShipMotion.WorldToShipPoint(foot * Random.Range(0.9f, 1.1f)), ShipMotion.WorldToShipPoint(v), Mathf.Lerp(0.018f, 0.065f, Random.value * Random.value), 2f * up / Crown.Falls * 1.05f, new Color(0.95f, 1f, 1f, Random.Range(0.6f, 0.95f)));
             }
         }
 
@@ -137,6 +139,9 @@ namespace Ahoy
             if (LookAssets.Particle == null) return;
             _mist = System("Mist", parent, 700, Paint("Mist", 0f, 1.3f, 0.7f), 4, 2.6f, 0.9f);
             _drops = System("Drops", parent, 2200, Paint("Drops", 1f, 1f, 0.08f), 1, 0.7f, 0.1f);
+            _flung = System("Flung", parent, 900, Paint("Flung", 1f, 1f, 0.03f), 1, 0.7f, 0.05f);
+            var streak = _flung.GetComponent<ParticleSystemRenderer>(); streak.renderMode = ParticleSystemRenderMode.Stretch; streak.lengthScale = 1f; streak.velocityScale = 0.022f; var straight = _flung.main; straight.startRotation = 0f; // drawn out the faster it flies
+            Crown.Begin(parent);
             _dust = System("Dust", parent, 260, Paint("Dust", 0f, 0.6f, 0.3f), 4, 2.2f, 3.2f);
             _smoke = System("Smoke", parent, 260, Paint("Smoke", 0f, 0.8f, 0.4f), 4, 2.4f, 2.4f);
             var glow = Paint("Embers", 2f, 0f, 0.05f);
@@ -148,6 +153,9 @@ namespace Ahoy
             _chips = Chips(parent);
             _ready = true;
         }
+
+        /// For flames: the light adds up. Null where nothing is drawn.
+        internal static Material Glow(string name, float bright) { if (LookAssets.Particle == null) return null; var m = Paint(name, 2f, 0f, 0.05f); m.SetColor("_Tint", new Color(bright, bright, bright, 1f)); return m; }
 
         static Material Paint(string name, float mode, float glow, float soft)
         {
@@ -235,7 +243,7 @@ namespace Ahoy
             if (!_ready) return;
             var g = -ShipMotion.WorldUp * ShipMotion.GravityStrength;
             var wind = ShipMotion.WorldToShip * new Vector3(2.6f, 0f, 1.5f) * (0.5f + ShipMotion.Violence);
-            Push(_mist, g * 0.22f + wind * 0.8f); Push(_drops, g * 0.62f + wind * 0.2f); Push(_dust, g * 0.02f + wind * 0.15f);
+            Push(_mist, g * 0.22f + wind * 0.8f); Push(_drops, g * 0.62f + wind * 0.2f); Push(_flung, g + wind * 0.1f); Push(_dust, g * 0.02f + wind * 0.15f);
             Push(_smoke, -g * 0.03f + wind * 0.3f); Push(_embers, -g * 0.06f + wind * 1.2f); Push(_chips, g * 0.8f);
             Push(_bubbles, -g * 0.06f);
         }
@@ -249,9 +257,9 @@ namespace Ahoy
         internal static void Clear()
         {
             if (!_ready) return;
-            _mist.Clear(); _drops.Clear(); _dust.Clear(); _smoke.Clear(); _embers.Clear(); _chips.Clear(); _bubbles.Clear();
+            _mist.Clear(); _drops.Clear(); _flung.Clear(); Crown.Clear(); _dust.Clear(); _smoke.Clear(); _embers.Clear(); _chips.Clear(); _bubbles.Clear();
         }
 
-        internal static void End() => _ready = false;
+        internal static void End() { _ready = false; Crown.End(); }
     }
 }

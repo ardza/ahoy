@@ -29,6 +29,7 @@ half _Stone;
 half _FadeNear;
 float _FadeFrom;
 float _FadeTo;
+float4 _SharkMarks;
 CBUFFER_END
 
 TEXTURE2D(_BaseMap);     SAMPLER(sampler_BaseMap);

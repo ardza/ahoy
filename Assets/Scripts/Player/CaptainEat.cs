@@ -18,7 +18,7 @@ namespace Ahoy
         /// Something that is being carried already: out of the tin or the net with the free hand, if there is one, otherwise the thing itself to the mouth.
         void EatHeld(BodyAct act, ItemObject thing)
         {
-            bool right = _hands.Holds(CarrySlot.RightHand), left = _hands.Holds(CarrySlot.LeftHand), dips = act == BodyAct.Eat && !ItemCatalog.IsFish(thing.Def.Id) && !_hands.TwoHanded && !(right && left);
+            bool right = _hands.Holds(CarrySlot.RightHand), left = _hands.Holds(CarrySlot.LeftHand), dips = act == BodyAct.Eat && !ItemCatalog.IsFish(thing.Def.Id) && ItemCatalog.ShellSlot(thing.Number) < 0 && !_hands.TwoHanded && !(right && left);
             Eat(act, !dips ? EatPose.Held : thing.Def.Id == "limes" ? EatPose.Lime : EatPose.Biscuit, transform.position);
             _eatThing = thing; _eatLeft = right; if (dips) return;
             for (int i = 0; i < _hands.Count; i++) if (ReferenceEquals(_hands.ItemAt(i), thing)) _eatLeft = _hands.SlotAt(i) == CarrySlot.LeftHand;

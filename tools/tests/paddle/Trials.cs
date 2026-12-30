@@ -20,11 +20,11 @@ static partial class Program
     static void Trials()
     {
         IslandShape.Bigger = IslandShape.Caves = false; Boot(); string plain = Switches(); Console.WriteLine("no flag: " + plain);
-        Check(Trying.Now == Trial.None && Trying.Words == "", "without the flag nothing is tried"); Check(!Fishing.Enabled && !Swing.Enabled && !SharkMemory.Always && !IslandShape.Bigger && !IslandShape.Caves && ((OpenSea.Alone | OpenSea.ForTwo) & LegMore.Shark) == 0, "without the flag all is off");
-        for (int k = 0; k < 16; k++)
+        Check(Trying.Now == Trial.None && Trying.Words == "", "without the flag nothing is tried"); Check(Fishing.Enabled && Swing.Enabled && !SharkMemory.Always && (OpenSea.Alone & OpenSea.ForTwo & (LegMore.Shark | LegMore.Fire | LegMore.Crabs)) == (LegMore.Shark | LegMore.Fire | LegMore.Crabs), "without the flag all that is finished is in, and the shark keeps away the first time");
+        for (int k = 0; k < 64; k++)
         {
-            Boot(); var t = (Trial)k; Trying.Turn(t); bool f = (k & 1) != 0, s = (k & 2) != 0, c = (k & 8) != 0, i = c || (k & 4) != 0;
-            string want = plain; if (f) want = want.Replace("fishing False", "fishing True"); if (i) want = want.Replace("bigger False", "bigger True"); if (c) want = want.Replace("caves False", "caves True"); if (s) want = want.Replace("swings False", "swings True").Replace("always False", "always True").Replace($"alone {LegMore.WashedUp | LegMore.Cairns | LegMore.Crew}", $"alone {LegMore.WashedUp | LegMore.Cairns | LegMore.Crew | LegMore.Shark}").Replace($"two {LegMore.WashedUp | LegMore.Cairns | LegMore.Crew}", $"two {LegMore.WashedUp | LegMore.Cairns | LegMore.Crew | LegMore.Shark}");
+            Boot(); var t = (Trial)k; Trying.Turn(t); bool s = (k & 2) != 0, c = (k & 8) != 0, i = c || (k & 4) != 0;
+            string want = plain; if (i) want = want.Replace("bigger False", "bigger True"); if (c) want = want.Replace("caves False", "caves True"); if (s) want = want.Replace("always False", "always True");
             Check(Switches() == want, $"{t}: {Switches()}\n   wanted {want}"); Console.WriteLine($"{t}: \"{Trying.Words}\"");
         }
         Boot(); Check(Switches() == plain, "and the next run is as it always was: " + Switches());

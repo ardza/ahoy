@@ -96,14 +96,15 @@ namespace Ahoy.AtSea
         // ------------------------------------------------------------ laying things out
 
         enum Where { Near, Beach, Hill, Tucked }
-        static readonly Where[] Order = { Where.Near, Where.Hill, Where.Beach, Where.Tucked, Where.Hill, Where.Beach, Where.Beach };
-        public const int Fewest = 5, Most = 7;
+        static readonly Where[] Order = { Where.Near, Where.Hill, Where.Beach, Where.Tucked, Where.Hill, Where.Beach, Where.Beach, Where.Tucked, Where.Beach };
+        /// How many. The bigger island takes two more.
+        public const int Fewest = 5, Most = 9;
 
         /// Something of everything: no more than one that takes all of somebody's strength, and little ones only where they'll be seen.
         List<int> Pick(List<int> left, ref Rng r)
         {
             var pool = new List<int>(left); pool.Sort(); for (int i = pool.Count - 1; i > 0; i--) { int k = Mathf.Min(i, Mathf.FloorToInt(r.Value * (i + 1))); int t = pool[i]; pool[i] = pool[k]; pool[k] = t; }
-            int want = Fewest + Mathf.Min(Most - Fewest, Mathf.FloorToInt(r.Value * (Most - Fewest + 1))), heavy = 0, two = 0, tiny = 0; var got = new List<int>();
+            int more = plan.Shape.Kind == IslandKind.Wild ? 2 : 0, want = Fewest + more + Mathf.Min(2, Mathf.FloorToInt(r.Value * 3f)), heavy = 0, two = 0, tiny = 0; var got = new List<int>();
             foreach (int n in pool)
             {
                 var d = ItemCatalog.All[n]; if (got.Count >= want) break;
@@ -129,7 +130,7 @@ namespace Ahoy.AtSea
             var s = plan.Shape; var land = s.Landing; Vector2 view = land; foreach (var p in s.Spots) if (p.Kind == SpotKind.View) view = new Vector2(p.At.x, p.At.z);
             for (int i = 0; i < tries && fit < Enough(where); i++)
             {
-                int x = Mathf.FloorToInt(r.Range(-Half + 1f, Half)), z = Mathf.FloorToInt(r.Range(-Half + 1f, Half)); if (!on[At(x, z)]) continue;
+                bool by = where == Where.Near; int x = Mathf.FloorToInt(by ? land.x + r.Range(-15f, 16f) : r.Range(-Half + 1f, Half)), z = Mathf.FloorToInt(by ? land.y + r.Range(-15f, 16f) : r.Range(-Half + 1f, Half)); if (Mathf.Abs(x) >= Half || Mathf.Abs(z) >= Half || !on[At(x, z)]) continue;
                 float h = high[At(x, z)], off = Chart2.Dist(new Vector2(x, z), land); var here = new Vector2(x, z);
                 if (h < 0.7f || h > 1.7f && (where == Where.Beach || where == Where.Near) || h < 3.4f && where == Where.Hill || where == Where.Near && (off < 7f || off > 15f) || where == Where.Beach && off < 18f || where == Where.Tucked && off < 20f) continue;
                 if (s.Slope(x, z) > (where == Where.Beach || where == Where.Near ? 11f : 14f) || !Room(x, z, 1.1f)) continue;

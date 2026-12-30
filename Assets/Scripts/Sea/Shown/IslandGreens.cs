@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
         public static int Triangles { get; private set; }
 
         sealed class Part { public Mesh Mesh; public Material Paint; public Matrix4x4 At; public int Sub, Triangles; }
-        IslandShape shape; Task<GreensPlan> work; GreensPlan plan; Part[][] parts; Matrix4x4[][] places; int kind, patch, post; bool ready;
+        IslandShape shape; Task<GreensPlan> work; GreensPlan plan; Part[][] parts, low; Matrix4x4[][] places; int kind, patch, post; bool ready;
         Matrix4x4[] full; readonly Vector4[] sides = new Vector4[4]; readonly List<Object> made = new List<Object>(); Camera eye; GameObject posts;
 
         /// Whether this kind of thing is drawn here rather than stood up as an object of its own.
@@ -38,9 +38,13 @@ namespace Ahoy.AtSea
             {
                 if (!work.IsCompleted) return false;
                 if (work.IsFaulted) { Debug.LogException(work.Exception); ready = true; plan = null; return false; }
-                plan = work.Result; parts = new Part[GreensPlan.Kinds.Length][]; places = new Matrix4x4[plan.Patches.Count][]; posts = new GameObject("Posts"); posts.transform.SetParent(transform, false); return true;
+                plan = work.Result; parts = new Part[GreensPlan.Kinds.Length][]; low = new Part[parts.Length][]; places = new Matrix4x4[plan.Patches.Count][]; posts = new GameObject("Posts"); posts.transform.SetParent(transform, false); return true;
             }
-            if (kind < parts.Length) { parts[kind] = Parts(GreensPlan.Kinds[kind]); kind++; return true; }
+            if (kind < parts.Length * 2)
+            {
+                int n = kind / 2; var k = GreensPlan.Kinds[n]; if (kind++ % 2 == 0) parts[n] = Parts(k, k.Model, k.Instead); else { low[n] = k.Low != null ? Parts(k, k.Low, null) : null; if (low[n] == null || low[n].Length == 0) low[n] = parts[n]; }
+                return true;
+            }
             if (patch < places.Length)
             {
                 var p = plan.Patches[patch]; var l = places[patch] = new Matrix4x4[p.Count]; var here = transform.localToWorldMatrix;
@@ -58,9 +62,9 @@ namespace Ahoy.AtSea
         /// Everything stands: nobody can walk through a tree any more.
         public bool Ready => ready;
 
-        Part[] Parts(GreensPlan.Kind k)
+        Part[] Parts(GreensPlan.Kind k, string name, string instead)
         {
-            var model = Resources.Load<GameObject>("Models/" + k.Model); if (model == null && k.Instead != null) model = Resources.Load<GameObject>("Models/" + k.Instead);
+            var model = Resources.Load<GameObject>("Models/" + name); if (model == null && instead != null) model = Resources.Load<GameObject>("Models/" + instead);
             var l = new List<Part>(); if (model == null) return l.ToArray();
             foreach (var f in model.GetComponentsInChildren<MeshFilter>(true))
             {
@@ -95,7 +99,7 @@ namespace Ahoy.AtSea
             {
                 var p = plan.Patches[i]; int shows = GreensPlan.Shows(p, at, sides); if (shows == 0) continue;
                 var bounds = new Bounds(transform.TransformPoint((p.Low + p.High) * 0.5f), Vector3.one * (p.High - p.Low).magnitude);
-                foreach (var part in parts[p.Kind])
+                foreach (var part in (GreensPlan.Off(p, at) > GreensPlan.LowAt ? low : parts)[p.Kind])
                 {
                     var q = new RenderParams(part.Paint) { worldBounds = bounds, receiveShadows = true, shadowCastingMode = shows == 2 ? ShadowCastingMode.On : ShadowCastingMode.Off, layer = gameObject.layer };
                     var many = places[i];

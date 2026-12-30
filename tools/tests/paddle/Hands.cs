@@ -52,9 +52,9 @@ static partial class Program
                 Rest(20); Drop(); Rest(30); Check(it.Aboard && !it.Held, $"{at}{id}: dropped, it is on the raft again");
             }
 
-            // Holding Grab at the edge over cargo still paddles.
-            int kneels = 0, over = 0; foreach (var e in Edges) foreach (float view in new[] { 0f, 90f, 180f, 270f })
-                { Stand(e.At.x, e.At.z, view); bool cargo = Me.FocusItem != null; if (cargo) over++; for (float t = 0f; t < 0.6f; t += dt) Press(false, true); if (Me.Paddling) kneels++; Check(Me.Paddling || Me.Focus != null && !cargo, $"{at}{e.Name}, view {view:0}: holding Grab paddles{(cargo ? ", over cargo" : "")}"); Check(CaptainHands.Own.Count == 0, at + "and takes nothing"); Press(false); Rest(20); }
+            // At the edge over cargo: Throw paddles and takes nothing.
+            int over = 0; foreach (var e in Edges) foreach (float view in new[] { 0f, 90f, 180f, 270f })
+                { Stand(e.At.x, e.At.z, view); if (Me.FocusItem != null) over++; for (float t = 0f; t < 0.6f; t += dt) Row(true); Check(Me.Paddling, $"{at}{e.Name}, view {view:0}: holding Throw paddles"); Check(CaptainHands.Own.Count == 0, at + "and takes nothing"); Row(false); Rest(20); }
             Check(over > 0, at + "some of them were over cargo");
 
             // Eating: six, four, eight, four, and what is left stays with the thing.

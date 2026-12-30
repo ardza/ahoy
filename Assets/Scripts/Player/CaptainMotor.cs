@@ -32,6 +32,9 @@ namespace Ahoy
         const float RunSpeed = 5.5f, SprintSpeed = 7f, SwimSpeed = 3.6f, SwimSprint = 4.6f, NetSpeed = 2.9f;
         public const float JumpSpeed = 6.7f;
         const float Coyote = 0.12f, JumpBuffer = 0.15f, SnapDown = 0.42f;
+        /// Ashore, ground steeper than this is no place to jump from. It can still be walked on, as far as the body can.
+        const float SteepAngle = 56f;
+        static readonly float SteepY = Mathf.Cos(SteepAngle * Mathf.Deg2Rad);
         const float SwimIn = 1.22f, SwimOut = 1.05f, FloatDepth = 1.2f;
 
         readonly CharacterController _cc;
@@ -43,6 +46,8 @@ namespace Ahoy
         float _coyote, _buffer, _airTime, _noGround, _stumble, _stumbleLength, _wallTimer, _haulCooldown;
         bool _rail; Vector3 _railNormal;
         RaycastHit _ground; bool _hasGround, _touchedSide;
+        // Ground ashore too steep to jump from: whether they are on it, how high they last stood properly, how long they have been in one place, and how long of that they tried to get down from it
+        bool _steep, _leapt, _freed, /* that one jump used, until they stand properly again */ _spent; float _firmY = float.MaxValue, _stuck, _tried; Vector3 _stuckAt;
         // Hauling up onto a ledge or the raft
         Vector3 _haulFrom, _haulTo; float _haulT, _haulLength, _haulOver; bool _haulRaft, _pulled;
         // Riding the raft
@@ -96,7 +101,7 @@ namespace Ahoy
             _mode = Mode.Deck; _cc.enabled = true;
             Place(pos);
             Yaw = yaw; _t.rotation = Quaternion.Euler(0f, yaw, 0f);
-            Velocity = Vector3.zero; _feet = default;
+            Velocity = Vector3.zero; _feet = default; _steep = _leapt = _freed = _spent = false; _firmY = float.MaxValue; _stuck = 0f;
             _offRaft = _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = 0f;
             _rail = Ducking = OnRaft = _raftHeld = false; _ride = null; Grounded = true; StepLag = Bank = 0f; WaterDepth = -1f;
             ClearNews();
@@ -199,7 +204,8 @@ namespace Ahoy
                 if (_airTime < 0.12f) JustLanded = 0f;
             }
             _airTime = Grounded ? 0f : _airTime + dt;
-            _coyote = Grounded ? Coyote : _coyote - dt;
+            Footing(o.Wish, dt);
+            _coyote = Grounded && MayJump || Wedged ? Coyote : _coyote - dt;
 
             TickBrace(o, dt);
 
@@ -235,7 +241,7 @@ namespace Ahoy
                 flat = DeckFooting.Step(ref _feet, flat, footing, dt);
             }
 
-            if (_buffer > 0f && _stumble <= 0f && o.CanJump) { Jump(flat, o); Airborne(o, flat, wish, speed, 0f); return; }
+            if (_buffer > 0f && _stumble <= 0f && o.CanJump && MayJump) { Jump(flat, o); Airborne(o, flat, wish, speed, 0f); return; }
 
             // Follow the surface, and reach down for the next step instead of flying off it.
             var move = new Vector3(flat.x, 0f, flat.y) * dt;
@@ -271,6 +277,7 @@ namespace Ahoy
             }
             flat -= new Vector2(up.x, up.z) * (g * 0.4f * dt);
             float fall = v.y > 0f ? (o.JumpHeld || _stumble > 0f ? 1f : 1.9f) : 1.25f;
+            if (_leapt && _stumble <= 0f) flat = NotUpThere(flat);
             v = new Vector3(flat.x, Mathf.Max(-22f, v.y - g * up.y * fall * dt), flat.y);
             Velocity = v;
             StepLag *= Mathf.Exp(-26f * dt);
@@ -291,7 +298,9 @@ namespace Ahoy
             _buffer = _coyote = 0f; _noGround = 0.12f;
             Grounded = false; OnRaft = false; _raftHeld = false; _feet = default;
             Velocity = new Vector3(flat.x, JumpSpeed * Mathf.Lerp(1f, 0.93f, o.Burden * 2f), flat.y);
-            JustJumped = true; _airTime = 0f;
+            JustJumped = true;
+            if (_t.position.y > _firmY + Rise && (_freed || _airTime > 0.4f)) { _freed = false; _spent = true; } // that was the one jump for being stuck
+            _airTime = 0f; _leapt = ShipMotion.AtSea; _stuck = _tried = 0f;
         }
 
         CollisionFlags Move(Vector3 d)
@@ -327,6 +336,76 @@ namespace Ahoy
             }
             else _wallTimer = 0f;
             Velocity = new Vector3(wanted.x, 0f, wanted.y);
+        }
+
+        // ------------------------------------------------------------------ too steep to jump from
+
+        const float Rise = 0.3f;
+
+        /// A jump needs something to stand on. Off a steep slope there is none, or jump after jump would lead up any cliff;
+        /// but down where they last stood properly, or once they have tried in vain to get down, it is always allowed.
+        bool MayJump => !_steep || _t.position.y < _firmY + Rise || _freed;
+
+        /// Hung up between two steep things, with nothing under their feet and yet not falling: nobody is to be trapped there.
+        bool Wedged => ShipMotion.AtSea && !Grounded && _airTime > 0.4f && (_stuck > 0.4f && _t.position.y < _firmY + Rise || _tried > 0.7f && !_spent);
+
+        void Footing(Vector3 wish, float dt)
+        {
+            if (!ShipMotion.AtSea || OnRaft) { _steep = _leapt = _freed = _spent = false; _firmY = _t.position.y; _stuck = 0f; return; }
+            if ((_t.position - _stuckAt).sqrMagnitude > 0.2f * 0.2f) { _stuckAt = _t.position; _stuck = _tried = 0f; } else _stuck += dt;
+            // Whoever only pushes at the cliff isn't stuck. Away from it, or with nothing to feel, they are.
+            if (wish.sqrMagnitude > 0.05f && (_hasGround ? Vector3.Dot(wish.normalized, Flat(_ground.normal)) > 0.2f : _stuck > 3f)) _tried += dt;
+            if (_firmY == float.MaxValue) _firmY = _t.position.y; // wherever they were put
+            if (!Grounded) return;
+            _steep = _hasGround && TooSteep();
+            if (!_steep) { _firmY = _t.position.y; _leapt = false; _freed = false; _spent = false; }
+            else if (_tried > 0.7f && !_spent) { _freed = _spent = true; }
+        }
+
+        bool TooSteep()
+        {
+            float y = _ground.normal.y;
+            // At the foot of a cliff they lean on it, but the feet are on the level ground.
+            if (y < SteepY) return !(ShipProbe.Ray(_t.position + Vector3.up * 0.3f, Vector3.down, 0.44f, true, out var r) && r.normal.y >= SteepY && !SteepAround(r.normal.y));
+            return SteepAround(y);
+        }
+
+        /// A knob the size of a foot on a cliff is no footing: how the ground lies from one side of the body to the other counts as well.
+        bool SteepAround(float normalY)
+        {
+            if (normalY > 0.98f) return false;
+            var n = new Vector3(Beside(Vector3.left) - Beside(Vector3.right), 0.6f, Beside(Vector3.back) - Beside(Vector3.forward));
+            if (n.y >= SteepY * n.magnitude) return false;
+            if (normalY < 0.9f) return true;
+            // Nearly level where they stand: the foot of a cliff doesn't go on down, nor its edge on up.
+            var d = Flat(n).normalized;
+            return Beside(d) < -0.35f && Beside(-d) > 0.15f;
+        }
+
+        /// How high the ground is at the body's side. No ground felt from up there means it is higher still, or far down.
+        float Beside(Vector3 way)
+        {
+            var from = _t.position + way * 0.3f + Vector3.up * 0.9f;
+            if (ShipProbe.Ray(from, Vector3.down, 1.8f, false, out var h)) return Mathf.Clamp(h.point.y - _t.position.y, -0.9f, 0.9f);
+            return ShipProbe.Blocked(_t.position + Vector3.up * 0.9f, from) ? 0.9f : -0.9f;
+        }
+
+        /// After a jump a slope too steep to stand on is like a wall: pushing at it doesn't carry them up. Unless it is no higher than a step.
+        Vector2 NotUpThere(Vector2 flat)
+        {
+            float speed = flat.magnitude;
+            if (speed < 0.05f) return flat;
+            var dir = new Vector3(flat.x / speed, 0f, flat.y / speed);
+            var p = _t.position;
+            // Straight ahead for what rises like a wall, downwards for what only slopes.
+            if (!(ShipProbe.Ray(p + Vector3.up * 0.35f, dir, 0.45f, false, out var h) && h.normal.y < SteepY) && !(ShipProbe.Ray(p + dir * 0.28f + Vector3.up * 0.9f, Vector3.down, 1.1f, false, out h) && h.normal.y < SteepY)) return flat;
+            if (ShipProbe.Ray(p + dir * 0.62f + Vector3.up * 0.9f, Vector3.down, 1.4f, false, out var top) && top.point.y - p.y < _cc.stepOffset && top.normal.y >= SteepY) return flat;
+            var off = new Vector2(h.normal.x, h.normal.z);
+            float m = off.magnitude;
+            if (m < 1e-3f) return flat;
+            off /= m;
+            float into = Vector2.Dot(flat, off);
+            return into < 0f ? flat - off * into : flat;
         }
 
         void FindGround()
@@ -482,10 +561,26 @@ namespace Ahoy
                 var to = new Vector3(over.x, h.point.y + 0.03f, over.z);
                 // Not worth climbing onto something that is itself well under water.
                 if (ShipProbe.Depth(to) > 0.9f || !ShipProbe.Fits(to, Radius, Height)) continue;
+                // Nor is a steep slope a ledge, or they'd go up a cliff from one to the next.
+                if (ShipMotion.AtSea && !Swimming && !FlatUpThere(to)) continue;
                 StartHaul(to, false, Swimming ? 0.5f : 0.3f);
                 return true;
             }
             return false;
+        }
+
+        /// Room for both feet: level enough in the middle, and most of what is round there can be stood on, too.
+        static bool FlatUpThere(Vector3 to)
+        {
+            int firm = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                float a = i * Mathf.PI * 0.5f;
+                var at = to + (i == 4 ? Vector3.zero : new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * 0.22f);
+                if (ShipProbe.Ray(at + Vector3.up * 0.5f, Vector3.down, 0.9f, false, out var h) && h.normal.y >= SteepY) firm++;
+                if (i == 4 && (h.collider == null || h.normal.y < 0.766f)) return false; // forty degrees
+            }
+            return firm >= 3;
         }
 
         bool TryRaft(in Order o)

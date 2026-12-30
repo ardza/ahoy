@@ -104,7 +104,7 @@ namespace Ahoy
 
         void BackToStart()
         {
-            Aiming = Paddling = _waits = CargoOpen = CargoCancelled = false; _use.Cancel(); StowRod(); _blow.Reset(); _strikes = null; _cargo.Cancel(); _eats = BodyAct.Move; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
+            Aiming = Paddling = _asks = CargoOpen = CargoCancelled = false; _use.Cancel(); StowRod(); _blow.Reset(); _strikes = null; _laid.Clear(); _eats = BodyAct.Move; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
             Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
@@ -189,7 +189,7 @@ namespace Ahoy
 
             bool busy = _motor.Hauling || _motor.Stumbling;
             var active = _hands.Active;
-            Aiming = steer && Controls.AimHeld && !CargoOpen && active != null && !busy && !_motor.Swimming && _throwIn < 0f;
+            Aiming = steer && Controls.AimHeld && !Paddling && !CargoOpen && active != null && !busy && !_motor.Swimming && _throwIn < 0f;
 
             var stick = steer ? Controls.Move : Vector2.zero;
             var wish = Rig.Heading * new Vector3(stick.x, 0f, stick.y);
@@ -271,7 +271,7 @@ namespace Ahoy
 
         void TickGrab(bool press, bool steer, float dt, ref Vector3 wish)
         {
-            _grabBuffer = press && Controls.GrabDown && !_waits ? 0.22f : _grabBuffer - dt;
+            _grabBuffer = press && Controls.GrabDown ? 0.22f : _grabBuffer - dt;
             if (!steer || !Controls.GrabHeld) _holdSpent = false;
             var f = _reach.Focus;
             if (f is Object o && o == null) f = null;
@@ -339,7 +339,7 @@ namespace Ahoy
             // At the raft's side of the ship, keep the button down and everything carried goes across, one after another.
             _nextThrow -= dt;
             bool more = InputReader.ThrowHeld && _aim.Ready && !Aiming && _nextThrow <= 0f;
-            if ((Controls.ThrowDown || more) && !_motor.Swimming)
+            if ((Controls.ThrowDown || more) && !_motor.Swimming && (Aiming || !Rows))
             {
                 // A short wind-up: long enough to see, too short to feel.
                 _throwIn = item.Def.Size == ItemSize.Heavy ? 0.16f : 0.09f;
@@ -462,7 +462,7 @@ namespace Ahoy
         {
             float v = Mathf.Lerp(0.25f, 0.6f, pace / 7f) + 0.25f * _hands.Burden;
             bool sand = ShipMotion.AtSea && !_motor.OnRaft;
-            Sfx.PlayAt(wet || sand ? "step_wet" : "step_wood", p, sand && !wet ? v * 0.45f : v);
+            bool rock = sand && !wet && ShipProbe.OnRock(p); Sfx.PlayAt(rock ? "step_rock" : wet || sand ? "step_wet" : "step_wood", p, sand && !wet && !rock ? v * 0.45f : v);
             if (_hands.Burden > 0.9f) { Controls.Rumble(0.35f, 0f, 0.07f); Rig.AddShake(0.08f); }
         }
 

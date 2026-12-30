@@ -362,8 +362,135 @@ def shark_roll(r):
     return tidy(verb1(y, .14, **AIR)[:len(y)] * np.interp(T(X), [0, 3.2, X], [1, 1, 0]), -18, .9, 24)
 
 
+# ---------- fishing: a branch, a wooden winder, a length of cord. Nothing on it is metal but the hook.
+def float_land(r):
+    """A cork the size of a thumb, let down on the water."""
+    y = np.zeros(int(.45 * SR)); put(y, drip(r.uniform(520, 640), r, .10, 1.8), .004, .9); put(y, water_slap(.12, r, 500, 4200, .012), .001, .45); put(y, drip(r.uniform(820, 1100), r, .08), r.uniform(.07, .11), .35); put(y, bubbles(.25, 24, 700, 2200, r, [3, 2, 1]), .05, .12); return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(.45), [0, .34, .45], [1, 1, 0]), -29)
+
+
+def float_dip(r):
+    """A nibble. You hear it only if you are waiting for it."""
+    y = np.zeros(int(.3 * SR)); put(y, drip(r.uniform(760, 980), r, .07, 1.2), .003, .8); put(y, drip(r.uniform(1100, 1500), r, .06), r.uniform(.045, .08), .3); put(y, bp(noise(.06, r), 900, 3200, 1) * np.hanning(int(.06 * SR)), .0, .08); return tidy(y * np.interp(T(.3), [0, .2, .3], [1, 1, 0]), -34)
+
+
+def float_under(r):
+    """Pulled down hard: the water shuts over the cork with one round gulp, and swirls."""
+    y = np.zeros(int(.95 * SR)); put(y, water_slap(.2, r, 400, 5200, .028), .001, 1.8); t = T(.17); f = r.uniform(215, 245) * (1 + 1.5 * (t / .17) ** 1.4); put(y, np.sin(2 * np.pi * np.cumsum(f) / SR) * env(.17, [(0, 0), (.012, 1), (.17, 0)], 1.7), .008, 1.5)
+    put(y, drip(r.uniform(520, 640), r, .14, 2.4), .10, 1.7); put(y, bubbles(.7, 60, 380, 1900, r, [6, 5, 3, 2, 1, .5]), .09, .32); put(y, sweep(noise(.6, r), np.interp(T(.6), [0, .12, .6], [500, 1100, 500]), .9) * env(.6, [(0, 0), (.08, 1), (.6, 0)], 1.8), .03, .28); return tidy(verb1(y, .07, **AIR)[:len(y)] * np.interp(T(.95), [0, .7, .95], [1, 1, 0]), -20)
+
+
+def slaps(r, n, sec, first=0.0):
+    """A small wet body beating: palm-sized slaps, uneven, tiring."""
+    y = np.zeros(int(sec * SR)); a = first
+    for k in range(n): v = (1 - .12 * k) * r.uniform(.6, 1); put(y, bp(noise(.05, r), 380, 3400, 1) * np.exp(-T(.05) / r.uniform(.006, .011)), a, 1.5 * v); put(y, lp(noise(.09, r), 380) * np.exp(-T(.09) / .016), a, 1.4 * v); a += r.uniform(.055, .12)
+    return y
+
+
+def fish_out(r):
+    """Lifted clear: the water lets go of it, it kicks twice, and what it brought up falls back."""
+    X = 1.35; y = np.zeros(int(X * SR)); put(y, water_slap(.4, r, 320, 5200, .055), .002, .8); put(y, sweep(noise(.4, r), np.interp(T(.4), [0, .16, .4], [450, 1900, 900]), .8) * env(.4, [(0, 0), (.09, 1), (.4, 0)], 1.6), .0, .55); put(y, slaps(r, 2, .4), .17, .6)
+    fall = np.array([1, 5, 8, 7, 5, 3.4, 2.2, 1.3, .7, .3])
+    for a in r.choice(10, 90, p=fall / fall.sum()) + r.uniform(0, 1, 90): w = r.uniform(.002, .006); put(y, sweep(noise(w, r), r.uniform(1500, 6000), 1.2) * np.hanning(int(w * SR)), .08 + a * .115, .5 * r.uniform(.1, 1) ** 2)
+    put(y, bubbles(.9, 50, 500, 2600, r, [3, 5, 4, 2, 1]), .06, .25); return tidy(verb1(y, .07, **AIR)[:len(y)] * np.interp(T(X), [0, 1.1, X], [1, 1, 0]), -21.5)
+
+
+def fish_flap(r): return tidy(verb1(slaps(r, r.integers(3, 6), .65, .002), .05, **DECK)[:int(.65 * SR)] * np.interp(T(.65), [0, .5, .65], [1, 1, 0]), -25)
+
+
+def line_snap(r):
+    """Cord giving way at the end of its strength: a dry crack, the free end whipping by, the branch springing back."""
+    y = np.zeros(int(.7 * SR)); put(y, bp(noise(.02, r), 1100, 8000, 1) * np.exp(-T(.02) / .0035), .002, 1.4); put(y, pluck(r.uniform(300, 350), .3, r, .5, .25, .2, .6), .002, .05); t = T(.22); put(y, sweep(noise(.22, r), np.interp(t, [0, .22], [2400, 600]), 2.4) * np.exp(-t / .055), .006, .55)
+    s = .5; put(y, sweep(noise(s, r), 420, 1.2) * np.abs(np.sin(2 * np.pi * 10.5 * T(s))) ** 3 * np.exp(-T(s) / .11), .05, .35); put(y, struck(np.r_[np.hanning(50), np.zeros(7000)], *plank(r, 420, 2600, 7, .02)), .012, .16); return tidy(verb1(y, .06, **AIR)[:len(y)] * np.interp(T(.7), [0, .55, .7], [1, 1, 0]), -20)
+
+
+# ---------- the cave
+CAVE = dict(sec=2.3, bright=1500, pre=.018, seed=25)
+def drip_pool(r):
+    """One drop into still water with a roof over it."""
+    y = np.zeros(int(2.0 * SR)); f = np.exp(r.uniform(np.log(560), np.log(1250))); put(y, bp(noise(.006, r), 1500, 8000) * np.hanning(int(.006 * SR)), .001, .12); put(y, drip(f, r, .16, r.uniform(1.2, 3)), .006, 1.0)
+    if r.random() < .6: put(y, drip(f * r.uniform(1.25, 1.7), r, .12, r.uniform(1, 3)), r.uniform(.06, .12), .35)
+    return tidy(verb1(y, .35, **CAVE)[:len(y)] * np.interp(T(2.0), [0, 1.3, 2.0], [1, 1, 0]), -31)
+
+
+def drip_rock(r):
+    """The same drop on wet stone: a tick, flat, with less to say."""
+    y = np.zeros(int(1.6 * SR)); f = r.uniform(1300, 2300); put(y, modes(.05, (f, f * 1.7, f * 2.6), (.006, .004, .003), (1, .6, .4), r), .002, .5); put(y, bp(noise(.02, r), 1200, 6500) * np.exp(-T(.02) / .003), .002, .7)
+    for a in r.uniform(.01, .06, 4): put(y, bp(noise(.003, r), 2000, 7000) * np.hanning(int(.003 * SR)), a, .15)
+    return tidy(verb1(y, .32, **CAVE)[:len(y)] * np.interp(T(1.6), [0, 1.0, 1.6], [1, 1, 0]), -34)
+
+
+def step_rock(r):
+    """A boot on damp stone: no hollow under it, so nothing answers but grit."""
+    y = np.zeros(int(.34 * SR)); v = r.uniform(.8, 1)
+    for a, g in ((.002, 1), (r.uniform(.05, .08), .55)): put(y, lp(noise(.08, r), r.uniform(420, 560)) * np.exp(-T(.08) / .011), a, 3.4 * g * v); put(y, bp(noise(.05, r), 480, 2200, 1) * np.exp(-T(.05) / .008), a, .8 * g * v)
+    for a in r.uniform(.004, .13, 16): w = r.uniform(.001, .004); put(y, bp(noise(w, r), 1600, 8000) * np.hanning(int(w * SR)), a, .10 * r.uniform(.2, 1))
+    put(y, bp(noise(.09, r), 900, 4200, 1) * env(.09, [(0, 0), (.02, 1), (.09, 0)], 1.8), .02, .11); return tidy(verb1(y, .06, sec=.5, bright=2600, pre=.004, seed=26)[:len(y)] * np.interp(T(.34), [0, .24, .34], [1, 1, 0]), -26)
+
+
+# ---------- the fire ashore
+def cracks(r, sec, n, loud=1.0, dens=None, often=.12):
+    """Sap boiling out of small wood: most of it ticks, now and then a real crack."""
+    y = np.zeros(int(sec * SR)); k = len(dens) if dens else 1; at = (r.choice(k, n, p=np.array(dens) / sum(dens)) + r.uniform(0, 1, n)) * sec / k if dens else r.uniform(0, sec, n)
+    for a in at:
+        big = r.random() < often; g = loud * (r.uniform(.7, 1.2) if big else r.uniform(.08, .45)); w = r.uniform(.002, .006) if big else r.uniform(.0006, .0025); put(y, bp(noise(w, r), 900 if big else 1800, 9000, 1) * np.hanning(int(w * SR)), a, g * 2)
+        if big: put(y, struck(np.r_[np.hanning(20), np.zeros(2500)], *plank(r, 600, 3000, 5, .008)), a, g * .8)
+    return y
+
+
+def fire_strike(r):
+    """One stroke of a dry stick along another."""
+    s = r.uniform(.24, .30); y = np.zeros(int(.42 * SR)); t = T(s); x = noise(s, r) * env(s, [(0, .1), (.05, .8), (s * .75, 1), (s, 0)], 1.1) * (.55 + .45 * np.sin(2 * np.pi * np.cumsum(np.linspace(70, 125, len(t))) / SR)); f, d, g = plank(r, 480, 3000, 12, .010)
+    put(y, struck(x * .16, f, d, g), .004, 1); put(y, bp(x, 1500, 6500, 1), .004, .13); return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(.42), [0, .33, .42], [1, 1, 0]), -26)
+
+
+def fire_catch(r):
+    """It takes: one soft breath, and then the small stuff goes."""
+    X = 1.15; y = np.zeros(int(X * SR)); put(y, sweep(noise(.9, r), np.interp(T(.9), [0, .16, .9], [180, 620, 260]), .7) * env(.9, [(0, 0), (.13, 1), (.35, .45), (.9, 0)], 1.4), .003, 1.0); put(y, lp(noise(.7, r), 140) * env(.7, [(0, 0), (.12, 1), (.7, 0)], 2), .003, 1.2)
+    y += cracks(r, X, 46, .55, [1, 3, 8, 8, 6, 4, 3, 2]); return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(X), [0, .85, X], [1, 1, 0]), -23)
+
+
+def fire_burn(r):
+    """A stretch of low burning, soft at both ends so that one lies over the next."""
+    X = r.uniform(1.6, 1.8); n = int(X * SR); fl = 1 + 5 * lp(noise(X, r), 9); y = sweep(noise(X, r), 260 * (1 + 1.5 * lp(noise(X, r), 7)), .7) * np.clip(fl, .3, 2) * .8 + bp(noise(X, r), 700, 3000, 1) * np.clip(fl, .2, 2) ** 2 * .05 + cracks(r, X, r.integers(14, 26), .5, None, .035)[:n]
+    e = np.interp(T(X), [0, .4, X - .5, X], [0, 1, 1, 0]); return tidy(y * np.sin(e * np.pi / 2), -29)
+
+
+def sizzle(r):
+    """Fat and water on a hot stone."""
+    X = .85; y = bp(noise(X, r), 2600, 10500, 1) * (1 + 1.6 * lp(noise(X, r), 30)) * .5; n = 60
+    for a in r.uniform(0, X - .02, n): w = r.uniform(.001, .004); put(y, bp(noise(w, r), 1500, 8000, 1) * np.hanning(int(w * SR)), a, r.uniform(.3, 1.6))
+    y += bubbles(X, 40, 900, 3000, r) * .12; e = np.interp(T(X), [0, .16, X - .28, X], [0, 1, 1, 0]); return tidy(y * np.sin(e * np.pi / 2), -31)
+
+
+def leaves(r, sec, n, dens, lo=1100, hi=4600):
+    """Broad wet leaves dragging over each other: many soft brushes, each a little different, none of them a click."""
+    y = np.zeros(int(sec * SR)); k = len(dens)
+    for a in (r.choice(k, n, p=np.array(dens) / sum(dens)) + r.uniform(0, 1, n)) * sec / k:
+        w = r.uniform(.020, .070); f = np.exp(r.uniform(np.log(lo), np.log(hi))); put(y, sweep(noise(w, r), f * np.linspace(1.15, .85, int(w * SR)), .9) * np.hanning(int(w * SR)) ** 1.3, a, r.uniform(.15, 1) ** 1.6 * (lo / f) ** .6)
+    d = np.array(dens, float) / max(dens); return lp(y + bp(noise(sec, r), lo * .7, hi * .7, 1) * np.interp(T(sec), (np.arange(k) + .5) * sec / k, d) * .22, 6500)
+
+
+def vine_cut(r):
+    """Green stems parting: two or three wet snicks almost on top of each other, then the leaves they carried. The blade's own air is `throw`."""
+    X = .5; y = np.zeros(int(X * SR)); at = .004
+    for k in range(r.integers(2, 4)):
+        w = r.uniform(.020, .032); g = r.uniform(.7, 1) * .8 ** k; put(y, sweep(noise(w, r), np.interp(T(w), [0, w], [r.uniform(2900, 3900), r.uniform(800, 1200)]), 1.0) * env(w, [(0, 0), (.002, 1), (w, 0)], 1.6), at, 1.5 * g)
+        put(y, bp(noise(.05, r), 260, r.uniform(800, 1100), 1) * np.exp(-T(.05) / .010) * np.clip(T(.05) / .002, 0, 1), at + .003, 2.6 * g); put(y, thump(.35, r, .1, r.uniform(180, 250), .010), at + .002, .9 * g); at += r.uniform(.016, .034)
+    y += leaves(r, X, 85, [3, 9, 9, 7, 5, 3, 1.6, .7, .1, 0]) * .42
+    return tidy(verb1(y, .04, **AIR)[:len(y)] * np.interp(T(X), [0, .36, X], [1, 1, 0]), -23)
+
+
+def vine_fall(r):
+    """The last of it lets go: it slides down through itself, gathers, and settles on leaves."""
+    X = 1.0; y = np.zeros(int(X * SR)); hit = r.uniform(.40, .46); y += leaves(r, X, 190, [3, 5, 7, 9, 8, 5, 2.6, 1.3, .5, 0], 750, 3900) * .5
+    put(y, sweep(noise(hit + .1, r), np.interp(T(hit + .1), [0, hit, hit + .1], [900, 1700, 700]), .7) * env(hit + .1, [(0, 0), (hit * .85, 1), (hit + .1, 0)], 1.6), .005, .30)
+    put(y, thump(.6, r, .3, r.uniform(82, 100), .035, .1), hit, .9); put(y, lp(noise(.25, r), 420) * env(.25, [(0, 0), (.012, 1), (.25, 0)], 3), hit, 2.2); put(y, bp(noise(.2, r), 500, 2400, 1) * env(.2, [(0, 0), (.02, 1), (.2, 0)], 2.4), hit, .8)
+    put(y, thump(.3, r, .2, r.uniform(110, 135), .025, .2), hit + r.uniform(.09, .13), .5)
+    return tidy(verb1(y, .05, **AIR)[:len(y)] * np.interp(T(X), [0, .75, X], [1, 1, 0]), -22)
+
+
 ONE = dict(step_wood=(step_wood, 8), step_wet=(step_wet, 6), land=(land, 4), jump=(jump, 4), grab=(grab, 5), drop=(drop, 4), throw=(throw, 4), splash_small=(splash_small, 5), splash_big=(splash_big, 4), land_raft=(land_raft, 5), wood_creak=(wood_creak, 7), wood_crack=(wood_crack, 5),
-           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), bite=(bite, 4), gulp=(gulp, 3), crunch=(crunch, 4), swig=(swig, 3), lantern_on=(lantern_on, 3), lantern_off=(lantern_off, 3), glass_open=(glass_open, 3), glass_shut=(glass_shut, 3), lift=(lift, 5), fan_open=(fan_open, 3), fan_take=(fan_take, 3), shark_knock=(shark_knock, 3), shark_rush=(shark_rush, 2), shark_bite=(shark_bite, 3), shark_wood=(shark_wood, 4), shark_blade=(shark_blade, 3), shark_tail=(shark_tail, 3), shark_roll=(shark_roll, 1), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
+           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), bite=(bite, 4), gulp=(gulp, 3), crunch=(crunch, 4), swig=(swig, 3), lantern_on=(lantern_on, 3), lantern_off=(lantern_off, 3), glass_open=(glass_open, 3), glass_shut=(glass_shut, 3), lift=(lift, 5), fan_open=(fan_open, 3), fan_take=(fan_take, 3), shark_knock=(shark_knock, 3), shark_rush=(shark_rush, 2), shark_bite=(shark_bite, 3), shark_wood=(shark_wood, 4), shark_blade=(shark_blade, 3), shark_tail=(shark_tail, 3), shark_roll=(shark_roll, 1), float_land=(float_land, 3), float_dip=(float_dip, 4), float_under=(float_under, 3), fish_out=(fish_out, 3), fish_flap=(fish_flap, 4), line_snap=(line_snap, 2), drip_pool=(drip_pool, 6), drip_rock=(drip_rock, 5), step_rock=(step_rock, 8), fire_strike=(fire_strike, 4), fire_catch=(fire_catch, 2), fire_burn=(fire_burn, 7), sizzle=(sizzle, 4), vine_cut=(vine_cut, 4), vine_fall=(vine_fall, 2), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
 
 
 # ---------- loops
@@ -433,7 +560,50 @@ def L_fin(r, sec=9.0):
     return loop(np.atleast_2d(y + bubbles(sec + X, 60, 380, 1900, r) * .22), n, k), -23
 
 
-LOOPS = dict(wind=L_wind, rain=L_rain, sea=L_sea, flood=L_flood, groan=L_groan, underwater=L_under, fin=L_fin)
+def L_line_run(r, sec=6.0):
+    """Cord running out over a wooden peg: a dry whirr with the turns ticking past in it. Pitch follows the speed."""
+    X = .5; n = int(sec * SR); k = int(X * SR); m = tile(slow(sec, r, 2.2, .75, 1.0), k); y = sweep(noise(sec + X, r), 1900 + 700 * (m - .85), .9) * m * (1 + 1.8 * lp(noise(sec + X, r), 40)) * .35 + bp(noise(sec + X, r), 3500, 9000, 1) * m * .10; t = 0.0; tk = np.zeros(n + k)
+    while t < sec + X - .06: put(tk, struck(np.r_[np.hanning(int(r.uniform(16, 30))), np.zeros(1500)], *plank(r, 700, 3000, 4, .008)), t, r.uniform(.5, 1)); t += r.uniform(.044, .058)
+    return loop(np.atleast_2d(y + tk * .5), n, k), -25
+
+
+def L_line_wind(r, sec=6.0):
+    """Winding in by hand: a stick turned over, a click for each quarter, the wet cord laying itself down."""
+    n = int(sec * SR); y = np.zeros(n + SR); q = 36
+    for i in range(q):
+        a = i * sec / q + r.normal(0, .008) + .02; g = (1, .7, .85, .62)[i % 4] * r.uniform(.85, 1.1); put(y, struck(np.r_[np.hanning(int(r.uniform(26, 40))), np.zeros(3000)], *plank(r, 420, 2300, 6, .014)), a, g); put(y, bp(noise(.10, r), 700, 3200, 1) * env(.10, [(0, 0), (.04, 1), (.10, 0)], 1.4), a + .02, .10 * g)
+    return wrap(np.atleast_2d(y), n), -28
+
+
+def L_line_creak(r, sec=5.0):
+    """Cord and green wood near the end of what they will bear. Pitch goes up with the load."""
+    X = .5; n = int(sec * SR); k = int(X * SR); x = np.zeros(n + k); t = 0.0; w_ = tile(slow(sec, r, 1.4, .75, 1.3), k)
+    while t < sec + X - .01:
+        i = int(t * SR); w = int(r.uniform(12, 34)); m = min(w, n + k - i); a = r.uniform(.45, 1); x[i:i + m] += (np.hanning(w) * a)[:m] + (r.standard_normal(w) * np.hanning(w) * a * .35)[:m]; t += 1 / (58 * w_[i]) * r.uniform(.8, 1.2)
+    f, d, g = plank(r, 420, 2800, 14, .012); y = struck(x, f, d, g) + bp(x, 1800, 7000, 1) * .3; return loop(np.atleast_2d(y), n, k), -26
+
+
+def L_cave_air(r, sec=23.0):
+    """What a hole in a hill sounds like with nothing in it: three notes too low and too wide to be a tune, breathing past one another."""
+    X = 2.5; n = int(sec * SR); k = int(X * SR); ch = []; ms = [tile(slow(sec, r, .22, .25, 1.0), k) for _ in range(3)]
+    for c in range(2):
+        y = lp(noise(sec + X, r), 90) * .5
+        for (f, q, g), m in zip(((78, 9, 1.0), (121, 11, .8), (187, 13, .5)), ms): y += sweep(noise(sec + X, r), f * (1 + .03 * (m - .6)) * (1 + (c - .5) * .01), q) * m ** 1.5 * g
+        y += sweep(noise(sec + X, r), 430 + 160 * ms[1], 1.4) * ms[0] ** 2 * .10; ch.append(y)
+    return loop(np.stack(ch), n, k), -32
+
+
+def L_cave_pool(r, sec=17.0):
+    """The sea breathing in a stone bowl: one slow lift, a lap at the edge, a gurgle where it runs back under."""
+    X = 1.5; n = int(sec * SR); y = np.zeros(n + int(3 * SR))
+    for i in range(6):
+        a = (i + r.uniform(.05, .35)) * sec / 6; g = r.uniform(.5, 1); put(y, sweep(noise(1.6, r), np.interp(T(1.6), [0, .5, 1.6], [320, 760, 380]), .8) * env(1.6, [(0, 0), (.45, 1), (1.6, 0)], 1.7), a, .5 * g)
+        for _ in range(r.integers(1, 4)): put(y, water_slap(.4, r, 240, r.uniform(900, 1700), r.uniform(.03, .08)), a + r.uniform(.3, .9), .45 * g)
+        put(y, bubbles(1.0, 14, 240, 900, r, [1, 3, 4, 2, 1]), a + .6, .40 * g)
+    return wrap(np.atleast_2d(verb1(y, .35, **CAVE)[:n + int(3 * SR)]), n) + loop(np.atleast_2d(lp(noise(sec + X, r), 240)), n, int(X * SR)) * .02, -30
+
+
+LOOPS = dict(wind=L_wind, rain=L_rain, sea=L_sea, flood=L_flood, groan=L_groan, underwater=L_under, fin=L_fin, line_run=L_line_run, line_wind=L_line_wind, line_creak=L_line_creak, cave_air=L_cave_air, cave_pool=L_cave_pool)
 
 
 def note(wav):

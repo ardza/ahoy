@@ -8,7 +8,7 @@ using UnityEngine;
 
 /// Oda ashore, over many islands: she never sticks, never goes through anything solid or into deep water, her feet keep step with the ground, and
 /// the raft never leaves without her, whenever they push off.
-static class Program
+static partial class Program
 {
     static int checks, wrong;
     static void Check(bool ok, string what) { checks++; if (!ok && ++wrong <= 30) Console.WriteLine("WRONG " + what); }
@@ -24,6 +24,7 @@ static class Program
     static int Main(string[] a)
     {
         if (a.Length > 0 && a[^1] == "bigger") { IslandShape.Bigger = true; a = a[..^1]; } // the first leg goes to the bigger island
+        if (a.Length > 0 && a[0] == "crabs") return Crabs(a.Length > 1 ? int.Parse(a[1]) : 40, a.Length > 2 ? int.Parse(a[2]) : 0);
         int n = a.Length > 0 ? int.Parse(a[0]) : 300, from = a.Length > 1 ? int.Parse(a[1]) : 0; var clock = Stopwatch.StartNew();
         for (int s = from + 1; s <= from + n; s++) Island((uint)s);
         come.Sort(); boarded.Sort(); tick.Sort(); ready.Sort(); slice.Sort();

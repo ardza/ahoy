@@ -1,0 +1,1 @@
+namespace Ahoy.AtSea { sealed class FireShow { internal FireShow(LegSea s) { } internal void End() { } internal static void Ahead() { } internal void Bed(int bed, ShellKind kind, UnityEngine.Vector3 local) { } internal void Tick(in LegState s, float dt) { } } }

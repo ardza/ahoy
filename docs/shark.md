@@ -1,10 +1,10 @@
 # The shark
 
-Design accepted and playable in code, behind its switch, with a plain stand-in shape. `LegShark.cs` is its mind and the rules, `SharkRig.cs` puts it in the world, `LegHurt.cs` is being hurt, `SharkMemory.cs` keeps its scars from one evening to the next on the host's PC. To switch it on: `LegMore.Shark` in `OpenSea` (alone and for two) and `Swing.AtStart` in `CaptainStrike.cs`; without the second nobody can hit it. `SharkMemory.Always` brings it in every crossing, for trying it out. Still missing: the model and its clips, being hauled in after going down (she simply comes round on the raft), the crew's looks and words. One shark, always the same one, that keeps coming back until it is killed. Behind a switch (`LegMore.Shark`), off until whole.
+Design accepted and playable in code, behind its switch, with its model and clips (`SharkBody.cs`). `LegShark.cs` is its mind and the rules, `SharkRig.cs` puts it in the world, `LegHurt.cs` is being hurt, `SharkMemory.cs` keeps its scars from one evening to the next on the host's PC. To switch it on: `LegMore.Shark` in `OpenSea` (alone and for two) and `Swing.AtStart` in `CaptainStrike.cs`; without the second nobody can hit it. `SharkMemory.Always` brings it in every crossing, for trying it out. Still missing: the marks on its skin (they need a shader that reads `shark_marks.png`), being hauled in after going down (she simply comes round on the raft), the crew's looks and words. One shark, always the same one, that keeps coming back until it is killed. Behind a switch (`LegMore.Shark`), off until whole.
 
 Less a fight than a wait. A fin, then nothing, then you know which side and have a moment. No blood, health bars, markers, or music that warns you.
 
-## One visit, 30 to 40 seconds
+## One visit, 30 to 50 seconds
 
 | | Seconds | Seen and heard |
 |---|---|---|
@@ -12,7 +12,7 @@ Less a fight than a wait. A fin, then nothing, then you know which side and have
 | Under | 4-6 | It goes down, and the sea's sounds drop back. A long dark shape passes beneath the boards, out on the far side, turns out there and faces the raft |
 | Bump | 1.5 | A knock from below, and the raft tips towards the edge it will come at. A bump never lies |
 | Rush | 0.8 | A bulge of water runs straight at that edge, louder and louder |
-| Bite | 1.6 | In the last 0.3 s of the rush its head comes up out of the water. The jaws close on the edge log, and it hangs there and shakes for 1.25 s, out of the water to behind the fin, its head as high as a captain's waist. The raft dips on that side. Then it slides back in 0.35 s with whatever it takes |
+| Bite | 1.6 | In the last 0.3 s of the rush its head comes up out of the water. The jaws close on the edge log, and it hangs there and shakes for 1.25 s, letting go and biting again after 0.5 and 1.17 s, and each time the raft jolts, out of the water to behind the fin, its head as high as a captain's waist. The raft dips on that side. Then it slides back in 0.35 s with whatever it takes |
 
 The first go comes at the side where it came out from under the raft, so whoever keeps an eye on it knows. It is one animal in one place: on both PCs it moves no faster than it can swim (9 m/s, 24 in the rush) and can't turn on the spot. The knock only comes once it is in place.
 
@@ -62,7 +62,11 @@ Then no shark for three islands. Whether another ever comes is one number; if it
 
 1. Someone right at that edge is **knocked into the water**, not bitten. It needs at least 5 s to come round to them; climbing back takes about 2.
 2. Otherwise it **drags off one thing** from that side, which floats and can be fetched. What nobody fetches, the sea lays on the beach, as it does now. Never the oar, the Bell, or the last food or water.
-3. If nothing is there, **a board cracks**: three at most, and only to look at for now.
+3. If nothing is there, the raft alone gets it.
+
+**Whichever it was, its teeth leave a mark where it bit.** There are twelve places, three along each edge and 0.75 m apart, and three stages: scratched, cracked, a chunk missing. A bite that isn't beaten off cracks the board at least; one in two takes the chunk at once (`Outright`), and at a cracked place every one does. Scratches come only from bites that were beaten off once the jaws had closed; beaten off before that, it leaves nothing. In three visits and goes of four it wants the side and the place it has bitten worst, as long as there is something left to bite off: it circles a little longer for that, and still goes under so that whoever watches knows the side. With two captains the second go stays at the opposite side. The marks belong to the raft: they stay while she is ashore and pushes off again, and can come along to the next leg. A new game starts with a sound raft. Only to look at for now: she doesn't sink. `RaftWear.cs` keeps them (24 bits) and already knows the worst place, how worn she is all told and how to mend one stage, for sinking and mending with wood and rope later; `RaftMarks.cs` shows them.
+
+**You can see which place it is coming for:** the knock and its sound come from there, she heels towards it, and it rushes in on a straight line to it. Whoever stands at the next place along can still hit it; from the far end of a side only the longest reach does.
 
 She always floats and steers as before. Nothing is lost for good and nobody is stranded.
 
@@ -88,7 +92,8 @@ Whoever swims in water deeper than 1.6 m is what it wants. The fin turns to them
 - A hit is judged on the PC of whoever swings. Nothing is taken until it has slid back, 0.35 s after the last moment to hit it, so a guest's hit has time to arrive. On a slower line the hit still counts for up to 0.7 s more, but what it took stays taken.
 - Whether a swimmer is bitten is judged on the swimmer's PC, as with barrels now.
 - Wounds and scrapes are the host's to count, and belong to the voyage, not to the visit. A guest who comes back is told them.
-- About 22 bytes more in `LegState`, two new deeds (Strike, Bitten), and a new protocol version.
+- The marks on the raft are in `LegState` too, whole every time, so a friend who comes back has them at once.
+- About 26 bytes more in `LegState`, two new deeds (Strike, Bitten), and a new protocol version.
 
 ## What is needed
 

@@ -112,8 +112,8 @@ namespace Ahoy.UI
 
         static readonly string[,] Map =
         {
-            { "Move", "WASD", "L", "LS" }, { "Look", "Mouse", "R", "RS" }, { "Jump, climb out", "Space", "\u00D7", "A" }, { "Run", "Shift", "L3", "L3" }, { "Grab, use, paddle", "E", "\u25A1", "X" }, { "Drop", "Q", "\u25CB", "B" },
-            { "Aim", "Right click", "L2", "LT" }, { "Throw", "Left click", "R2", "RT" }, { "Hold on", "Ctrl", "L1", "LB" }, { "Whistle", "F", "R1", "RB" }, { "Emotes (hold)", "T", "Up", "Up" }, { "Use what you hold", "R", "\u25B3", "Y" }, { "What's aboard", "Tab", "Down", "Down" }, { "Pause", "Esc", "Options", "Menu" },
+            { "Move", "WASD", "L", "LS" }, { "Look", "Mouse", "R", "RS" }, { "Jump, climb out", "Space", "\u00D7", "A" }, { "Run", "Shift", "L3", "L3" }, { "Grab, use", "E", "\u25A1", "X" }, { "Drop", "Q", "\u25CB", "B" },
+            { "Aim", "Right click", "L2", "LT" }, { "Throw, paddle", "Left click", "R2", "RT" }, { "Hold on", "Ctrl", "L1", "LB" }, { "Whistle", "F", "R1", "RB" }, { "Emotes (hold)", "T", "Up", "Up" }, { "Use what you hold", "R", "\u25B3", "Y" }, { "What's aboard", "Tab", "Down", "Down" }, { "Pause", "Esc", "Options", "Menu" },
         };
         static bool Looks => Using.Enabled && Using.Cargo;
         RectTransform _buttons;
@@ -128,7 +128,7 @@ namespace Ahoy.UI
             {
                 if (!Emotes.Enabled && Map[i, 1] == "T" || !Using.Enabled && Map[i, 1] == "R" || !Looks && Map[i, 1] == "Tab") continue;
                 float y = -(at++ + 1.5f) * Layout.ButtonsRow;
-                Kit.Words(Using.Enabled && Map[i, 1] == "E" ? "Grab, paddle" : Map[i, 0], _buttons, Kit.Body, Layout.RowText, Kit.Cream, TextAnchor.MiddleLeft, new Vector2(0f, 1f), left, new Vector2(x[0], y), false);
+                Kit.Words(Using.Enabled && Map[i, 1] == "E" ? "Grab" : Map[i, 0], _buttons, Kit.Body, Layout.RowText, Kit.Cream, TextAnchor.MiddleLeft, new Vector2(0f, 1f), left, new Vector2(x[0], y), false);
                 for (int c = 1; c < 4; c++)
                 {
                     var g = new GlyphView(_buttons, Layout.ButtonsGlyph); g.Set(Map[i, c], c > 1);

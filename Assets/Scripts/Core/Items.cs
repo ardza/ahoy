@@ -26,6 +26,8 @@ namespace Ahoy
     }
 
     /// What is aboard the ship every run: 27 things, more than anyone can save in a minute. Model for each is Resources/Models/item_{Id}.
+    public enum ShellKind : byte { Oysters, Mussels, Crab }
+
     public static class ItemCatalog
     {
         /// How many pieces of driftwood there can be. They aren't from the ship, and their numbers follow on from All.
@@ -45,6 +47,14 @@ namespace Ahoy
             Silver = I("fish_silver", "Silver fish", ItemSize.Small, Zone.Deck, false, 0.08f, 0.12f, 0.32f, "9eadb8", ""), Snapper = I("fish_snapper", "Red snapper", ItemSize.Small, Zone.Deck, false, 0.13f, 0.24f, 0.5f, "b84d3d", ""),
             Tunny = I("fish_tunny", "Tunny", ItemSize.Big, Zone.Deck, false, 0.3f, 0.4f, 1.3f, "293a4d", "");
         public static readonly ItemDef[] Tackle = { Hooks, Branch, Branch, Branch, PoleDef, Silver, Silver, Silver, Snapper, Snapper, Tunny };
+        // From the shore: docs/island-life.md. Two of each may be about at a time, and none is unless the fire is on.
+        static readonly ItemDef Oysters = I("oysters", "Oysters", ItemSize.Small, Zone.Deck, false, 0.24f, 0.12f, 0.2f, "6f7480", ""), Mussels = I("mussels", "Mussels", ItemSize.Small, Zone.Deck, false, 0.24f, 0.12f, 0.2f, "2f3a55", ""), Crab = I("crab", "Crab", ItemSize.Small, Zone.Deck, false, 0.34f, 0.14f, 0.24f, "8a5a3c", "");
+        public static readonly ItemDef[] Shellfish = { Oysters, Oysters, Mussels, Mussels, Crab, Crab };
+        public static int FirstShell => FirstTackle + Tackle.Length;
+        /// Which of the places for shellfish this number is, or -1 if it isn't one. Two places for each kind.
+        public static int ShellSlot(int number) => number >= FirstShell && number < FirstShell + Shellfish.Length ? number - FirstShell : -1;
+        public static ShellKind ShellKindOf(int slot) => (ShellKind)(slot / 2);
+
         static int FirstTackle => All.Count + Driftwood + Old.Length;
         public static int HooksNumber => FirstTackle;
         public static int FirstBranch => FirstTackle + 1;
@@ -56,9 +66,9 @@ namespace Ahoy
         public static bool IsFish(string id) => id != null && id.StartsWith("fish_", System.StringComparison.Ordinal);
 
         /// How many numbers there are.
-        public static int Numbers => FirstTackle + Tackle.Length;
+        public static int Numbers => FirstShell + Shellfish.Length;
         /// What a number stands for, for every number two PCs can speak of.
-        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : n < FirstTackle ? Old[n - All.Count - Driftwood] : Tackle[n - FirstTackle];
+        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : n < FirstTackle ? Old[n - All.Count - Driftwood] : n < FirstShell ? Tackle[n - FirstTackle] : Shellfish[n - FirstShell];
         /// Of something that lies on the ship.
         public static int NumberOf(ItemDef d) => d == Hooks ? HooksNumber : All.IndexOf(d);
         static List<ItemDef> _withHooks;
@@ -96,7 +106,7 @@ namespace Ahoy
             I("shovel", "Shovel", ItemSize.Small, Zone.Hold, true, 0.25f, 0.1f, 1.15f, "8b6a48", "Digs, and drives off sharks"),
         };
 
-        public static ItemDef Get(string id) => All.Find(d => d.Id == id) ?? System.Array.Find(Tackle, d => d.Id == id);
+        public static ItemDef Get(string id) => All.Find(d => d.Id == id) ?? System.Array.Find(Tackle, d => d.Id == id) ?? System.Array.Find(Shellfish, d => d.Id == id);
 
         static ItemDef I(string id, string name, ItemSize s, Zone z, bool sinks, float x, float y, float d, string hex, string use)
         {

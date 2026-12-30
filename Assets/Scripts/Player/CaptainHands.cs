@@ -225,6 +225,26 @@ namespace Ahoy
             }
         }
 
+        /// Something in them, not counting the pockets. And whether it is the oar.
+        internal bool HandsBusy => _load.TwoHanded != null || _load.Right != null || _load.Left != null;
+        internal bool HoldsOar => _load.TwoHanded != null && _load.TwoHanded.Def.Id == "oar";
+
+        /// What is in the hands goes with the raft's cargo, to be had again by TakeBack. The pockets stay as they are.
+        internal void LayDown(List<ItemObject> laid)
+        {
+            Prune(); laid.Clear();
+            for (int i = 0; i < _load.Count; i++) if (_load.SlotAt(i) == CarrySlot.RightHand) laid.Insert(0, _load.ItemAt(i)); else if (_load.SlotAt(i) != CarrySlot.Pocket) laid.Add(_load.ItemAt(i));
+            foreach (var item in laid) Drop(item, Vector3.zero, true);
+        }
+
+        /// Into the hands they came from, whatever of it is still there. True once there is nothing left to wait for.
+        internal bool TakeBack(List<ItemObject> laid)
+        {
+            foreach (var item in laid) if (item != null && !item.Aboard && !item.Held && Net.Duo.Free(item) && item.gameObject.activeInHierarchy) return false; // not down yet
+            foreach (var item in laid) if (item != null && item.Aboard && !item.Held) Take(item);
+            laid.Clear(); return true;
+        }
+
         void Release(ItemObject item, Vector3 pos, Vector3 velocity, bool upright, bool asFound = false)
         {
             _load.Remove(item);

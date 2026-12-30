@@ -48,6 +48,9 @@ namespace Ahoy
         public void Snatch(int number) { var i = ItemSpawner.Live.FirstOrDefault(x => x != null && x.Number == number && x.gameObject.activeInHierarchy); if (i == null || i.Held || i.Aboard) return; transform.position = i.transform.position + Vector3.right * (Duo.Me == 0 ? 0.6f : -0.6f) + Vector3.up * 0.3f; Warps++; if (Hands.Take(i)) Picked++; else Beaten++; }
         /// Off the raft from wherever they stand, by the game's own hands; and all of it back.
         public void TakeOff(int number) { var i = ItemSpawner.Live.FirstOrDefault(x => x != null && x.Number == number && x.gameObject.activeInHierarchy); if (i != null && !i.Held && i.Aboard) Hands.Take(i); }
+        /// What kneeling down to paddle and getting up again does with what is in the hands.
+        readonly System.Collections.Generic.List<ItemObject> _laid = new System.Collections.Generic.List<ItemObject>();
+        public void Kneel() => Hands.LayDown(_laid); public string GetUp() => Hands.HandsBusy ? "busy" : Hands.TakeBack(_laid) + "";
         public void StowAll() { while (Hands.Active != null) Hands.Drop(Hands.Active, _v, true); }
         public void Empty(bool thrown) { while (Hands.Active != null) if (thrown) Fling(Hands.Active, transform.position + new Vector3(4f, 0f, 3f)); else Hands.Drop(Hands.Active, _v, false); }
         void Fling(ItemObject it, Vector3 aim) { var from = transform.position + Vector3.up * 1.3f; Hands.Throw(it, from, RunRules.Toss(from, aim, Vector3.up, out float t), t); Flung++; _plan = 0; _wait = 0.6f; }

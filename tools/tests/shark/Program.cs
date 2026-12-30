@@ -29,7 +29,7 @@ sealed class Hand
             bool on = st.Phase == SharkPhase.Bump || st.Phase == SharkPhase.Rush || st.Phase == SharkPhase.Hold;
             if (on && _go == st.Go && now >= _sees && !Drowsy)
             {
-                var to = SharkRules.Out(st.Edge) * (SharkRules.FromEdge(Vector2.zero, st.Edge) - Mathf.Min(0.85f, SharkRules.Reach(With) - 0.1f) * (With == SharkHit.Harpoon ? 1.6f : 1f)); var by = to - At; float far = by.magnitude; if (far > 0.02f) At += by * Mathf.Min(1f, 4f * dt / far);
+                var to = SharkRules.Out(st.Edge) * (SharkRules.FromEdge(Vector2.zero, st.Edge) - Mathf.Min(0.85f, SharkRules.Reach(With) - 0.1f) * (With == SharkHit.Harpoon ? 1.6f : 1f)); to += SharkRules.Spot(st.Edge, st.Along) - SharkRules.Spot(st.Edge, 1); var by = to - At; float far = by.magnitude; if (far > 0.02f) At += by * Mathf.Min(1f, 4f * dt / far);
                 if (now >= _swing && now >= _again)
                 {
                     bool hit = SharkRules.Lands(With, st, st.BiteAt - (float)now, At, SharkRules.Out(st.Edge)); _again = now + StrikeRules.Wait(Id(With), hit, true); if (!hit && SharkRules.TooSoon(With, st, st.BiteAt - (float)now, At)) { int go = st.Go; tell(line, () => s.TooSoon(go)); } if (st.BiteAt < now) Late_++; if (hit) { int gone = st.Go; tell(line, () => s.Struck(With, gone)); _swing = 1e9; } else { _early++; _swing = Hammers ? 0 : st.BiteAt - Late * 0.8 + Norm() * Spread * 0.7; }
@@ -46,7 +46,7 @@ sealed class Hand
 static class Program
 {
     static int _run, _failed; static void Check(bool ok, string what) { _run++; if (!ok) { _failed++; if (_failed < 40) Console.WriteLine("FAILED: " + what); } }
-    sealed class Tale { public int Visits, Goes, Hits, Wounds, Kills, Took, Cracks, KnockedIn, Bites, Downs, Meals; public double First = -1, FirstEnd; public List<double> Lengths = new(), Begins = new(); public bool Came; public SharkLife After; public double Longest; }
+    sealed class Tale { public int Visits, Goes, Hits, Wounds, Kills, Took, Cracks, KnockedIn, Bites, Downs, Meals; public double First = -1, FirstEnd; public List<double> Lengths = new(), Begins = new(); public bool Came; public SharkLife After; public RaftWear Wear; public double Longest; }
 
     /// One crossing of so many metres, and then time ashore and off again, as often as asked.
     static Tale Cross(int seed, SharkLife life, Hand[] hands, double metres, double speed, int legs, double line, bool cargo = true)
@@ -70,19 +70,21 @@ static class Program
             {
                 float top = st.Phase == SharkPhase.Rush || st.Phase == SharkPhase.Hold ? SharkRules.Rushes : SharkRules.Swims; Check((st.At - lastAt).magnitude <= top * dt + 0.003f, $"{seed}: it jumps {(st.At - lastAt).magnitude:0.00} m from {was} to {st.Phase}"); Check(Math.Abs(Chart2.Turn(lastWay, st.Heading)) <= SharkRules.Turns * dt + 0.05f, $"{seed}: it spins {Chart2.Turn(lastWay, st.Heading):0} degrees from {was} to {st.Phase}");
                 if (st.Phase == SharkPhase.Under && was != SharkPhase.Under) dived = now; if (st.Phase == SharkPhase.Turn && was != SharkPhase.Turn) { chased = was == SharkPhase.Swimmer; if (!chased) dived = now; }
-                if (st.Phase == SharkPhase.Bump && was != SharkPhase.Bump) { var from = SharkRules.Start(st.Edge, raft, heading, out float faces); Check((st.At - from).magnitude < 1.2f && Math.Abs(Chart2.Turn(st.Heading, faces)) < 40f, $"{seed}: the knock comes before it is there, {(st.At - from).magnitude:0.0} m"); if (was == SharkPhase.Under) Dives.Add(now - dived); else if (chased) Check(now - dived >= 3.0, $"{seed}: {now - dived:0.0} s from one go to the next, a swimmer in between"); else Turns.Add(now - dived); }
+                if (st.Phase == SharkPhase.Bump && was != SharkPhase.Bump) { var from = SharkRules.Start(st.Edge, st.Along, raft, heading, out float faces); Check((st.At - from).magnitude < 1.2f && Math.Abs(Chart2.Turn(st.Heading, faces)) < 40f, $"{seed}: the knock comes before it is there, {(st.At - from).magnitude:0.0} m"); if (was == SharkPhase.Under) Dives.Add(now - dived); else if (chased) Check(now - dived >= 3.0, $"{seed}: {now - dived:0.0} s from one go to the next, a swimmer in between"); else Turns.Add(now - dived); }
                 if (st.Phase == SharkPhase.Hold && was != SharkPhase.Hold) Check((st.At - raft).magnitude < 2.3f, $"{seed}: the jaws close {(st.At - raft).magnitude:0.0} m from the middle of the raft");
             }
             if (st.Phase == SharkPhase.None && was == SharkPhase.Leaving) Gone = Math.Min(Gone, (st.At - raft).magnitude);
             lastAt = st.At; lastWay = st.Heading; was = st.Phase;
             for (;;) { var did = s.Did(out int who); if (did == SharkDid.None) break; if (did == SharkDid.KnockedIn) { t.KnockedIn++; Check(SharkRules.FromEdge(hands[who].At, st.Edge) < 1.0f, $"{seed}: knocked in from the middle"); hands[who].Fall(raft); } else if (did == SharkDid.Took) { t.Took++; Check(who >= 2 && gone.Add(who), $"{seed}: took {who}"); } else if (did == SharkDid.Cracked) t.Cracks++; else t.Meals += who; }
         }
-        t.Hits = 0; t.Visits = s.Visits; t.Bites = hands.Sum(h => h.Bites); t.Downs = hands.Sum(h => h.Down); t.After = s.Life; t.Longest = t.Lengths.Count == 0 ? 0 : t.Lengths.Max(); Check(s.Visits <= (s.Life.Wounds > 0 || t.Wounds > 0 ? 3 : 2), $"{seed}: {s.Visits} visits"); Check(s.Cracks <= 3, "three boards at most");
+        t.Hits = 0; t.Visits = s.Visits; t.Bites = hands.Sum(h => h.Bites); t.Downs = hands.Sum(h => h.Down); t.After = s.Life; t.Longest = t.Lengths.Count == 0 ? 0 : t.Lengths.Max(); Check(s.Visits <= (s.Life.Wounds > 0 || t.Wounds > 0 ? 3 : 2), $"{seed}: {s.Visits} visits"); t.Wear = s.Wear; Check(RaftWear.Sound(s.Wear.Bits), "wear"); int marks = 0; for (int i = 0; i < RaftWear.Places; i++) marks += (int)s.Wear[i]; Check(marks >= 1 + t.KnockedIn + t.Took + t.Cracks || t.KnockedIn + t.Took + t.Cracks == 0 || s.Wear.Worst >= 0 && s.Wear[s.Wear.Worst] == WearStage.Missing, $"{seed}: every bite leaves a mark");
         for (int i = 1; i < t.Begins.Count; i++) Check(t.Begins[i] - t.Begins[i - 1] > 100, $"{seed}: visits {t.Begins[i] - t.Begins[i - 1]:0} s apart"); return t;
     }
 
     static readonly List<double> Dives = new(), Turns = new(); static double Gone = 1e9;
     static Hand Make(string kind, SharkHit w, int seed) => kind == "good" ? new Hand { With = w, See = 0.35, Late = 0.25, Spread = 0.08, R = new Random(seed) } : kind == "middling" ? new Hand { With = w, See = 0.6, Late = 0.36, Spread = 0.33, R = new Random(seed) } : kind == "surprised" ? new Hand { With = w, Surprised = true, R = new Random(seed) } : kind == "hammers" ? new Hand { With = w, See = 0.4, Hammers = true, R = new Random(seed) } : kind == "hopeless" ? new Hand { With = w, See = 1.0, Late = 0.4, Spread = 0.8, R = new Random(seed) } : new Hand { With = w, Drowsy = true, R = new Random(seed), See = 9 };
+
+    static int Marks(RaftWear w, WearStage s) { int n = 0; for (int i = 0; i < RaftWear.Places; i++) if (w[i] == s) n++; return n; }
 
     /// How often a single go is beaten off.
     static double Rate(string kind, SharkHit w, int n)
@@ -118,7 +120,8 @@ static class Program
         foreach (string kind in new[] { "good", "middling", "hopeless", "asleep" }) foreach (bool two in new[] { false, true }) foreach (double line in new[] { 0.05, 0.3 })
         {
             if (!two && line > 0.1) continue; var all = new List<Tale>(); for (int i = 0; i < n / 2; i++) { var h = two ? new[] { Make(kind, SharkHit.Cutlass, i), Make(kind, SharkHit.Oar, i + 9) } : new[] { Make(kind, i % 2 == 0 ? SharkHit.Cutlass : SharkHit.Harpoon, i) }; all.Add(Cross(i * 3 + 1, new SharkLife { Crossings = 1, Without = 1 }, h, 150, two ? 1.6 : 1.15, 5, line)); }
-            double A(Func<Tale, double> f) => all.Average(f); Console.WriteLine($"{kind,-8} {(two ? "two" : "one")}, line {line * 1000:0} ms, an evening of five legs: {A(t => t.Visits):0.0} visits, {A(t => t.Goes):0.0} goes, {A(t => t.Wounds):0.0} wounds, killed {A(t => t.Kills):0%}, knocked in {A(t => t.KnockedIn):0.0}, took {A(t => t.Took):0.0}, bitten {A(t => t.Bites):0.00}, down {A(t => t.Downs):0.00}, longest visit {all.Max(t => t.Longest):0} s"); Check(all.Max(t => t.Longest) < 130, "a visit ends");
+            double A(Func<Tale, double> f) => all.Average(f); Console.WriteLine($"{kind,-8} {(two ? "two" : "one")}, line {line * 1000:0} ms, an evening of five legs: {A(t => t.Visits):0.0} visits, {A(t => t.Goes):0.0} goes, {A(t => t.Wounds):0.0} wounds, killed {A(t => t.Kills):0%}, knocked in {A(t => t.KnockedIn):0.0}, took {A(t => t.Took):0.0}, bitten {A(t => t.Bites):0.00}, down {A(t => t.Downs):0.00}, longest visit {all.Max(t => t.Longest):0} s; on the raft {A(t => Marks(t.Wear, WearStage.Scratched)):0.0} scratched {A(t => Marks(t.Wear, WearStage.Cracked)):0.0} cracked {A(t => Marks(t.Wear, WearStage.Missing)):0.0} gone, a chunk in {A(t => Marks(t.Wear, WearStage.Missing) > 0 ? 1 : 0):0%} of evenings and a crack or worse in {A(t => Marks(t.Wear, WearStage.Missing) + Marks(t.Wear, WearStage.Cracked) > 0 ? 1 : 0):0%}"); Check(all.Max(t => t.Longest) < 130, "a visit ends");
+            double chunk = A(t => Marks(t.Wear, WearStage.Missing) > 0 ? 1 : 0); if (n >= 100) { if (kind == "middling" && !two) Check(chunk > 0.2 && chunk < 0.5, $"a middling captain sees a chunk missing in {chunk:0%} of evenings"); if (kind == "asleep") Check(chunk > 0.6 && A(t => Marks(t.Wear, WearStage.Scratched)) == 0, $"and whoever does nothing in {chunk:0%}, and never mere scratches"); }
             if (kind != "asleep") Check(all.All(t => t.Kills == 0 || t.Meals == 6), "what is dead can be hauled in"); if (kind == "asleep") Check(A(t => t.Wounds) == 0, "asleep");
         }
         // People who go swimming far out for the fun of it.
@@ -137,6 +140,15 @@ static class Program
 
         Check(Turns.Min() >= 3.0 && Turns.Max() < 12 && Dives.Min() >= 3.0 && Dives.Max() < 8, $"time to get ready: {Dives.Min():0.0} to {Dives.Max():0.0} s, and {Turns.Min():0.0} to {Turns.Max():0.0} s");
         Console.WriteLine($"from diving to the knock {Dives.Min():0.0} to {Dives.Max():0.0} s, {Dives.Average():0.0} on average; from one go to the next {Turns.Min():0.0} to {Turns.Max():0.0} s, {Turns.Average():0.0}; {Gone:0} m off at least when it vanishes");
+        // What is left on the raft.
+        for (int p = 0; p < RaftWear.Places; p++)
+        {
+            var w = new RaftWear(); Check(w.Worst == -1 && w.Worn == 0 && w.Graze(p) == WearStage.Scratched && w.Graze(p) == WearStage.Scratched && w.Worn == 0, "grazed: scratches, and no more"); Check(w.Bite(p) == WearStage.Cracked && w.Bite(p) == WearStage.Missing && w.Bite(p) == WearStage.Missing && w.Graze(p) == WearStage.Missing, "worse each time");
+            for (int q = 0; q < RaftWear.Places; q++) Check(q == p || w[q] == WearStage.None, "and nowhere else"); Check(w.Worst == p && RaftWear.From(w.Bits).Bits == w.Bits, "as it was"); Check(w.Mend(p) && w.Mend(p) && w.Mend(p) && !w.Mend(p) && w.Bits == 0, "mended"); Check(w.Bite(p) == WearStage.Cracked && w.Bite(p) == WearStage.Missing, "a sound board cracks at once"); { var x = new RaftWear(); Check(x.Bite(p, true) == WearStage.Missing, "bitten hard"); }
+            // Seen from the place itself, from the next one and from the far end: only the last is too far for an arm.
+            int e = p / RaftWear.Along, a = p % RaftWear.Along; var st = new SharkState { Phase = SharkPhase.Hold, Edge = (byte)e, Along = (byte)a }; for (int b = 0; b < RaftWear.Along; b++) { var on = SharkRules.Spot(e, b) - SharkRules.Out(e) * 0.5f; Check(SharkRules.Lands(SharkHit.Boot, st, -0.3f, on, SharkRules.Out(e)) == (Math.Abs(a - b) < 2), $"a boot from place {b} at {a}"); }
+            var from = SharkRules.Start(e, a, new Vector2(3f, 4f), 37f, out float faces); for (float t = 0.8f; t > 0f; t -= 0.1f) { st.BiteAt = 10f; SharkRules.Place(ref st, 10f - t, new Vector2(3f, 4f), 37f); var off = st.At - from; Check(Math.Abs(Chart2.Dot(off, Chart2.Dir(faces + 90f))) < 0.01f, $"{p}: it rushes in on a straight line"); }
+        }
         // Its marks and its end.
         { var s = new LegShark(5, new SharkLife { Crossings = 3, Without = 1, Wounds = 2, Scrapes = 5 }); Check(s.State.Wounds == 2 && s.State.Scrapes == 5 && s.State.Fresh == 0, "it brings its scars along"); }
         { var s = new LegShark(5, new SharkLife { Crossings = 4, Gone = 3, Before = 1 }); Check(s.Life.Gone == 2 && s.Life.Before == 1, "one island less to go"); }

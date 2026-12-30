@@ -147,11 +147,6 @@ static class PlayerLogicTests
             taps = 0; for (int i = 0; i < 20; i++) if (p.Tick(i == 0, i < 2, true, dt)) taps++; Check(taps == 1 && !p.Looking, $"{1 / dt:0}/s: a tap is a tap, {taps}");
             for (int i = 0; i < 100; i++) p.Tick(i == 0, true, i < 60, dt); Check(!p.Looking, "the glass gone, it is down");
             for (int i = 0; i < 60; i++) p.Tick(i == 0, true, true, dt); p.Cancel(); for (int i = 0; i < 60; i++) Check(!p.Tick(false, true, true, dt) && !p.Looking, "lowered, it stays down until the next press");
-
-            var c = new CargoPress(); var seen = new List<CargoPress.Out>(); for (int i = 0; i < 60; i++) seen.Add(c.Tick(i == 0, true, true, dt));
-            Check(seen.Count(o => o == CargoPress.Out.Paddle) == 1 && !seen.Contains(CargoPress.Out.Take), $"{1 / dt:0}/s: held over cargo it is the paddle, once"); Check(c.Tick(false, false, true, dt) == CargoPress.Out.Nothing, "and letting go takes nothing");
-            seen.Clear(); for (int i = 0; i < 20; i++) seen.Add(c.Tick(i == 0, i < 2, true, dt)); Check(seen.Count(o => o == CargoPress.Out.Take) == 1 && !seen.Contains(CargoPress.Out.Paddle), $"{1 / dt:0}/s: a tap takes it, once");
-            for (int i = 0; i < 30; i++) Check(c.Tick(i == 0, true, false, dt) == CargoPress.Out.Nothing, "no cargo there: not its business");
         }
     }
 

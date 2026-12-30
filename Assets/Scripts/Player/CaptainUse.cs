@@ -38,7 +38,8 @@ namespace Ahoy
                     bool inHand = _hands.SlotAt(i) != CarrySlot.Pocket; if (inHand != (pass == 0)) continue;
                     thing = _hands.ItemAt(i); if (thing == null) continue;
                     if (inHand && thing.Def.Id == "branch" && Fishing.Here && Hooks) return UseKind.Make;
-                    if (inHand && Swing.Here && StrikeRules.Weapon(thing.Def.Id)) { weapon = thing; return UseKind.None; }
+                    if (AtSea.LegFire.CanEat(s, thing, inHand)) return UseKind.Eat;
+                    if (inHand && Swing.With(thing.Def.Id, _motor.OnRaft)) { weapon = thing; return UseKind.None; }
                     var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None) return k;
                 }
             thing = null; return UseKind.None;
@@ -49,7 +50,7 @@ namespace Ahoy
         {
             // Something is coming at them: whatever else Use does waits, and it strikes at the press.
             bool feet = press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null && !Carrying; bool threat = feet && Threatened;
-            TickStrike(feet && Swing.Here, dt);
+            TickStrike(feet && (Swing.Here || Swing.Cuts != null && Using.Here), dt);
             if (threat) { _use.Cancel(); if (Controls.UseDown) { _eats = BodyAct.Move; Strike(BestToStrike(), true); } }
             bool here = Using.Here && !threat && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
             bool glass = here && _motor.Grounded && !Eating && !Striking && HasGlass();

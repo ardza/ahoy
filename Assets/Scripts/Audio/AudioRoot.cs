@@ -16,7 +16,7 @@ namespace Ahoy.Audio
 
         static AudioRoot _instance;
 
-        SoundBank _bank; Beds _beds; Band _band; SharkSound _shark; Speech _speech; Transform _ear; AudioLowPassFilter _water;
+        SoundBank _bank; Beds _beds; Band _band; SharkSound _shark; RodSound _rod; CaveSound _cave; Speech _speech; Transform _ear; AudioLowPassFilter _water;
         readonly Voice[] _pool = new Voice[Voices]; readonly AudioSource[] _ui = new AudioSource[UiVoices]; readonly float[] _uiVol = new float[UiVoices];
         int _nextUi; float _hush, _under, _bellAt = -99f, _was; bool _rang;
 
@@ -27,6 +27,8 @@ namespace Ahoy.Audio
         public SoundBank Bank => _bank;
         /// 0 .. 1: how far the sea has dropped back because of what is under it.
         public float Still => _shark.Still;
+        /// 0 .. 1: under the hill.
+        public float InCave => _cave.In;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -56,7 +58,7 @@ namespace Ahoy.Audio
                 _pool[i] = new Voice { Src = s, Muffle = m, T = t };
             }
             for (int i = 0; i < UiVoices; i++) { _ui[i] = Child("Flat").gameObject.AddComponent<AudioSource>(); Flat(_ui[i]); }
-            _shark = new SharkSound(this); _beds = new Beds(this); _band = new Band(this); _speech = new Speech(this);
+            _shark = new SharkSound(this); _rod = new RodSound(this); _cave = new CaveSound(this, _ear); _beds = new Beds(this); _band = new Band(this); _speech = new Speech(this);
 
             Sfx.PlayAt += PlayAt; Sfx.PlayUi += PlayUi; Sfx.Bark += _speech.Bark;
             Run.StateChanged += OnState; Run.HazardFired += OnHazard; Run.Restarting += OnRestarting;
@@ -75,7 +77,7 @@ namespace Ahoy.Audio
         internal Transform Child(string name) { var t = new GameObject(name).transform; t.SetParent(transform, false); return t; }
 
         /// Menu sounds: no position, and not silenced by the pause.
-        static void Flat(AudioSource s) { s.playOnAwake = false; s.spatialBlend = 0f; s.ignoreListenerPause = true; s.priority = 0; }
+        static void Flat(AudioSource s) { s.playOnAwake = false; s.spatialBlend = 0f; s.ignoreListenerPause = true; s.priority = 0; s.reverbZoneMix = 0f; }
 
         /// A looping or scheduled source that is part of the background.
         internal AudioSource Bed(string name, string path, bool loop)
@@ -83,7 +85,7 @@ namespace Ahoy.Audio
             var clip = Resources.Load<AudioClip>(path);
             if (clip == null) Debug.LogWarning("Ahoy audio: missing " + path);
             var s = Child(name).gameObject.AddComponent<AudioSource>();
-            s.playOnAwake = false; s.clip = clip; s.loop = loop; s.spatialBlend = 0f; s.volume = 0f; s.priority = 1;
+            s.playOnAwake = false; s.clip = clip; s.loop = loop; s.spatialBlend = 0f; s.volume = 0f; s.priority = 1; s.reverbZoneMix = 0f;
             return s;
         }
 
@@ -159,7 +161,7 @@ namespace Ahoy.Audio
 
         // ------------------------------------------------------------------ following the run
 
-        void OnState(RunState s) { if (s != RunState.Sea) _shark.Clear(); _band.OnState(s); _speech.OnState(s); if (s == RunState.Prelude) _rang = false; }
+        void OnState(RunState s) { if (s != RunState.Sea) { _shark.Clear(); _rod.Clear(); _cave.Clear(); } _band.OnState(s); _speech.OnState(s); if (s == RunState.Prelude) _rang = false; }
 
         void OnHazard(Hazard h)
         {
@@ -174,7 +176,7 @@ namespace Ahoy.Audio
         {
             foreach (var v in _pool) v.Src.Stop();
             foreach (var u in _ui) if (u.clip != null && u.clip.name.StartsWith("bell")) u.Stop();
-            _hush = 0f; _bellAt = -99f; _speech.Clear(); _shark.Clear();
+            _hush = 0f; _bellAt = -99f; _speech.Clear(); _shark.Clear(); _rod.Clear(); _cave.Clear();
         }
 
         void LateUpdate()
@@ -210,7 +212,7 @@ namespace Ahoy.Audio
             _speech.Tick(dt);
             float master = GameSettings.Gain(GameSettings.Master), talk = _speech.Talking;
             float quiet = Mathf.Clamp01(_hush * 1.4f);
-            _shark.Tick(Time.unscaledDeltaTime, master * GameSettings.Gain(GameSettings.Effects));
+            float effects = master * GameSettings.Gain(GameSettings.Effects); _shark.Tick(Time.unscaledDeltaTime, effects); _rod.Tick(dt, effects); _cave.Tick(dt, effects, _ear.position);
             _beds.Tick(dt, master * GameSettings.Gain(GameSettings.Effects) * (1f - 0.28f * talk) * (1f - 0.35f * quiet));
             _band.Tick(dt, master * GameSettings.Gain(GameSettings.Music) * (1f - 0.42f * talk) * (1f - 0.5f * quiet));
         }

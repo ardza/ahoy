@@ -9,7 +9,7 @@ namespace Ahoy
     public static class Fishing
     {
         /// Set AtStart to true to have it in the game. Needs Using as well.
-        const bool AtStart = false;
+        const bool AtStart = true;
         public static bool Enabled = AtStart;
         /// Empty hands count as holding a pole: only for trying things out in tests.
         public static bool Bare;

@@ -18,6 +18,8 @@ namespace Ahoy.AtSea
 
         readonly LegSea sea; readonly Shown[] shown = { new Shown(), new Shown(), new Shown() }; readonly Stopwatch clock = new Stopwatch();
         ShoreCrew crew; float age; bool greeted;
+        /// Where one can walk, once somebody has asked. For the crabs too.
+        internal ShoreGround Ground => crew?.Scene.Ground;
 
         public ShoreRig(LegSea s) { sea = s; }
 
@@ -54,6 +56,7 @@ namespace Ahoy.AtSea
             var rig = CrewRig.Current; if (rig == null || sea.Leg.Shore == null || !sea.Leg.Shore.Ready) return;
             List<Vector3> solid = null;
             if ((sea.State.More & LegMore.Cairns) != 0) { if (!sea.Plan.Cairns.Ready) return; solid = new List<Vector3>(); foreach (var c in sea.Plan.Cairns.Cairns) solid.Add(new Vector3(c.At.x, c.At.z, 0.3f)); }
+            if ((sea.State.More & LegMore.Crabs) != 0 && CrabPlaces.Of(sea.Plan.Shape) is CrabPlaces heap) (solid ??= new List<Vector3>()).Add(new Vector3(heap.Heap.x, heap.Heap.y, CrabPlaces.Thick));
             var seats = new Vector3?[ShoreCrew.Count]; for (int i = 0; i < seats.Length && i < rig.Count; i++) if (rig.Seat(i, out var at)) seats[i] = at;
             crew = new ShoreCrew(sea.Plan, sea.Leg.Shore, seats, solid);
         }

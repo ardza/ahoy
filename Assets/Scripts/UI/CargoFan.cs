@@ -18,6 +18,8 @@ namespace Ahoy.UI
             public readonly Image[] Digits = new Image[2]; public int Said = -1;
         }
         sealed class Stack { public ItemDef Def; public int Place, Count; }
+        /// More than this round one kind is too many to look over: then all fish share one plate.
+        const int Plenty = 8; bool _oneFish, _wouldBeOne; ItemDef _aFish;
 
         readonly RectTransform _root, _name, _dot; readonly CanvasGroup _group, _nameGroup; readonly Text _word; string _said = "";
         readonly Plate[] _kinds = new Plate[CargoTable.Kinds.Length], _things = new Plate[CargoPick.Most];
@@ -87,17 +89,20 @@ namespace Ahoy.UI
                 var it = live[i]; if (!Counts(it)) continue;
                 int k = CargoTable.KindOf(it.Def.Id, out _); if (_counts[k] == 0) _counts[k] = 1;
                 if (k != _shown) continue;
-                foreach (var s in _open) if (s.Def == it.Def) s.Count++;
+                foreach (var s in _open) if (Same(s, it.Def)) s.Count++;
             }
             if (_pick.Open && _pick.Kind == _shown) _counts[_shown] = _open.Count; // as when it opened, whatever has gone since
             else for (int k = 0; k < _counts.Length; k++) if (_counts[k] > 0) _counts[k] = Kinds(k);
         }
+
+        bool Same(Stack s, ItemDef d) => s.Def == d || _oneFish && ItemCatalog.IsFish(s.Def.Id) && ItemCatalog.IsFish(d.Id);
 
         readonly List<ItemDef> _seen = new List<ItemDef>(16);
         int Kinds(int kind)
         {
             _seen.Clear(); var live = ItemSpawner.Live;
             for (int i = 0; i < live.Count; i++) if (Counts(live[i]) && CargoTable.KindOf(live[i].Def.Id, out _) == kind && !_seen.Contains(live[i].Def)) _seen.Add(live[i].Def);
+            _wouldBeOne = _seen.Count > Plenty; if (_wouldBeOne) { _aFish = null; _seen.RemoveAll(d => { if (!ItemCatalog.IsFish(d.Id)) return false; if (_aFish == null) { _aFish = d; return false; } return true; }); }
             return Mathf.Min(_seen.Count, CargoPick.Most);
         }
 
@@ -108,7 +113,7 @@ namespace Ahoy.UI
             bool anew = _pick.Open && !_wasOpen; _wasOpen = _pick.Open;
             if (k >= 0 && (anew || k != _shown))
             {
-                _shown = k; _out = 0f; _spare.AddRange(_open); _open.Clear(); Kinds(k);
+                _shown = k; _out = 0f; _spare.AddRange(_open); _open.Clear(); Kinds(k); _oneFish = _wouldBeOne;
                 foreach (var d in _seen)
                 {
                     if (_open.Count >= CargoPick.Most) break;
@@ -132,10 +137,13 @@ namespace Ahoy.UI
         {
             var s = Chosen; if (s == null) return;
             var live = ItemSpawner.Live; ItemObject it = null; // as it stands this very frame
-            for (int i = 0; i < live.Count; i++) if (Counts(live[i]) && live[i].Def == s.Def && Net.Duo.Free(live[i])) it = live[i];
+            for (int i = 0; i < live.Count; i++) if (Counts(live[i]) && Same(s, live[i].Def) && Net.Duo.Free(live[i]) && (it == null || Ready(live[i]) > Ready(it))) it = live[i];
             if (it == null) return;
             Sfx.PlayUi("fan_take", 1f); me.TakeFromRaft(it);
         }
+
+        /// Of several that go by one plate, the one that is ready to eat; what is burnt comes last.
+        static int Ready(ItemObject i) { var g = AtSea.LegSea.Current; if (g == null) return 0; ref var s = ref g.State; int f = ItemCatalog.FishSlot(i.Number), k = ItemCatalog.ShellSlot(i.Number); return f < 0 && k < 0 ? 0 : s.Fire.IsBlack(i.Number) ? -1 : (f >= 0 ? s.Cooked(f) : s.Fire.Cooked(k)) ? 1 : 0; }
 
         // ------------------------------------------------------------------ how it looks
 
@@ -182,7 +190,7 @@ namespace Ahoy.UI
         void Name(Stack chosen)
         {
             int k = _pick.Kind; bool on = k >= 0 && (chosen == null || chosen.Count > 0); _nameGroup.Show(on ? 1f : 0f); if (!on) return;
-            string say = chosen != null ? chosen.Def.Name : CargoTable.Kinds[k].Name;
+            string say = chosen != null ? _oneFish && ItemCatalog.IsFish(chosen.Def.Id) ? "Fish" : chosen.Def.Name : CargoTable.Kinds[k].Name;
             if (say != _said) { _said = say; _word.text = say; _name.sizeDelta = new Vector2(_word.preferredWidth + 44f, NameHeight); }
             float angle = chosen != null ? CargoPick.AngleOf(k, _pick.Thing, _open.Count) : CargoTable.Kinds[k].Angle; var way = CargoPick.Place(angle, 1f); Vector2 at; float half = _name.sizeDelta.x * 0.5f;
             if (chosen == null && Mathf.Abs(way.y) > 0.8f) at = way * (CargoPick.Outer - 12f);
