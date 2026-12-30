@@ -17,7 +17,7 @@ namespace Ahoy
         Vector3 _calmUp;
         float _check;
 
-        public Vector3 Middle => transform.TransformPoint(new Vector3(0f, _item.Def.Bounds.y * 0.5f, 0f));
+        public Vector3 Middle => transform.TransformPoint(new Vector3(0f, _item.Def.Bounds.y * (_item.Def.Id == "torch" ? 1f : 0.5f), 0f));
         public bool Afloat => _item.WetSince >= 0f && !_item.Held && !_item.Aboard;
 
         public void Begin(ItemObject item)
@@ -25,7 +25,7 @@ namespace Ahoy
             _item = item;
             _body = item.Body;
             _calmUp = ShipMotion.WorldUp;
-            if (item.Def.Id == "lantern")
+            if (ItemCatalog.Burns(item.Def.Id))
             {
                 var g = new GameObject("glow");
                 g.transform.SetParent(transform, false);

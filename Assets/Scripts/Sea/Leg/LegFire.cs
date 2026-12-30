@@ -38,6 +38,8 @@ namespace Ahoy.AtSea
         }
 
         internal void End() => show.End();
+        /// It lies on the stones or hangs over the fire.
+        internal bool Holds(int number) { if (!F.Laid) return false; if (F.Pot == number + 1) return true; for (int i = 0; i < FireState.Stones; i++) if (F.Thing(i) == number) return true; return false; }
 
         // ------------------------------------------------------------ this PC's captain
 
@@ -56,6 +58,8 @@ namespace Ahoy.AtSea
             return -1;
         }
         internal static bool IsLog(int n) => ItemCatalog.Numbered(n)?.Id == "driftwood";
+        static bool IsLimes(int n) => ItemCatalog.Numbered(n)?.Id == "limes";
+        bool Sour => sea.Making != null && PotTakes && F.Stew > 0 && !F.Rich && F.StewFar < FireState.Done && sea.State.Net > 0 && Carried(IsLimes) >= 0;
         internal static bool IsPot(int n) => ItemCatalog.Numbered(n)?.Id == "pot";
         bool PotTakes => F.Pot != 0 && (F.StewIn == 0 || F.StewIn == F.Pot) && F.Stew < FireRules.MostStew;
         bool Raw(int n) => FireRules.Cooks(ItemCatalog.Numbered(n).Id) > 0f && !F.IsBlack(n) && !IsCooked(sea.State, n);
@@ -71,6 +75,7 @@ namespace Ahoy.AtSea
                 if (s.FireWood < FireRules.MostWood && Carried(IsLog) >= 0) return Job.Wood;
                 if (!s.FireLit) return s.FireWood > 0 ? Job.Light : F.Pot == 0 && Carried(IsPot) >= 0 ? Job.Pot : Dinner(ref s);
                 if (Carried(Raw) >= 0 && (PotTakes || Free)) return Job.Cook;
+                if (Sour) return Job.Cook;
                 if (F.Pot == 0 && Carried(IsPot) >= 0) return Job.Pot;
                 return Dinner(ref s);
             }
@@ -92,13 +97,13 @@ namespace Ahoy.AtSea
 
         internal void Press(IPlayer p, Job job)
         {
-            int n = job == Job.Lay || job == Job.Wood ? Carried(IsLog) : job == Job.Pot ? Carried(IsPot) : job == Job.Cook ? Carried(Raw) : -1; asked = now;
+            int n = job == Job.Lay || job == Job.Wood ? Carried(IsLog) : job == Job.Pot ? Carried(IsPot) : job == Job.Cook ? Carried(Raw) is int raw && raw >= 0 ? raw : Sour ? Carried(IsLimes) : -1 : -1; asked = now;
             if (job == Job.Eat) { sea.Ask(LegDeed.Eat, 1); Captain.Instance.Eat(BodyAct.Eat, EatPose.Biscuit, World(FireRules.PotAt)); return; }
             if (n < 0) return; sea.Ask(LegDeed.Stack, n); Sfx.PlayAt("drop", job == Job.Lay ? Before(p) : World(Vector3.zero), 0.7f); Controls.Rumble(0.15f, 0.1f, 0.08f);
         }
 
         /// Fire from a lantern that burns takes at once. Without one it is two dry sticks, and patience.
-        internal static bool Lamp { get { var h = CaptainHands.Own; if (h != null) for (int i = 0; i < h.Count; i++) { var it = h.ItemAt(i); if (it != null && it.Def.Id == "lantern" && it.Lit) return true; } return false; } }
+        internal static bool Lamp { get { var h = CaptainHands.Own; if (h != null) for (int i = 0; i < h.Count; i++) { var it = h.ItemAt(i); if (it != null && ItemCatalog.Burns(it.Def.Id) && it.Lit) return true; } return false; } }
         float LightSeconds => Lamp ? FireRules.FromLamp : FireRules.ByHand;
         internal void Strike()
         {
@@ -147,7 +152,7 @@ namespace Ahoy.AtSea
         internal bool Keeps(in LegAsk a, int who)
         {
             if (a.Deed == LegDeed.Stack) { Stack(a.Which, who); return true; }
-            if (a.Deed == LegDeed.Light) { var p = Who(who); if (p != null && p.Transform != null && F.Laid && By(p, World(Vector3.zero), Near + 1f)) V.Kindle(); return true; }
+            if (a.Deed == LegDeed.Light) { var p = Who(who); if (p != null && p.Transform != null && F.Laid && By(p, World(Vector3.zero), Near + 1f)) { if (V.Kindle()) sea.Making?.Made("fire"); } return true; }
             if (a.Deed == LegDeed.Eat && a.Which == 1) { var p = Who(who); if (p != null && p.Transform != null && F.Pot != 0 && F.Ready(F.Pot - 1) && By(p, World(Vector3.zero), Near + 1f)) V.Serve(who); return true; }
             if (a.Deed == LegDeed.Spot && a.Which >> 4 == 15) { Take(a.Which & 15, who); return true; }
             if (a.Deed != LegDeed.UseHeld || !Shut(a.Which)) return false;
@@ -170,6 +175,7 @@ namespace Ahoy.AtSea
                 return;
             }
             if (!there) return;
+            if (IsLimes(n)) { if (sea.Making != null && V.LimesIn() && V.LimesLeft == 0) Gone(it); return; }
             if (IsPot(n)) { if (!V.PutPot(n)) return; Gone(it); Put(FireState.Stones, n, FireRules.PotAt); return; }
             if (V.PotTakes && (F.Pot != 0) && V.IntoPot(n)) { Gone(it); return; }
             int s = V.FreeStone(); if (s < 0 || !V.PutOn(s, n)) return; Gone(it); Put(s, n, FireRules.Stone(s));

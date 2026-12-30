@@ -65,12 +65,12 @@ namespace Ahoy
             _body = CaptainModel.TryLoad(_pivot, true);
             if (_body == null) _body = new CaptainStandIn(_pivot, true);
             _carry = new CarryPose(transform, _body);
-            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _strike = new StrikePose(_pivot, _body); _eatPose.Loud = 0.65f;
+            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _strike = new StrikePose(_pivot, _body); _make = new MakePose(_pivot, _body); _eatPose.Loud = 0.65f;
             _body.Snap();
             _pivot.gameObject.SetActive(false);
         }
 
-        EatPose _eatPose; SpyPose _spy; StrikePose _strike; float _blowAt;
+        EatPose _eatPose; SpyPose _spy; StrikePose _strike; MakePose _make; float _blowAt;
         /// The number after the one they strike with, or 0: the best in their hands, as on their own PC.
         int StrikesWith { get { var r = ItemCatalog.Numbered(_s.Right - 1); var l = ItemCatalog.Numbered(_s.Left - 1); return l != null && (r == null || StrikeRules.Kind(r.Id) != (SwingKind)(int)_pose.ActLength && StrikeRules.Kind(l.Id) == (SwingKind)(int)_pose.ActLength) ? _s.Left : _s.Right; } }
         /// The hand they eat with. With the thing itself at their mouth, the one that has something to eat or drink in it.
@@ -113,7 +113,7 @@ namespace Ahoy
             transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
             var emote = Emotes.Enabled ? EmoteTable.FromAct(_s.Act) : null;
-            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Strike);
+            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Make);
             OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
             // Off the raft the same kneeling is digging, at the pace their own PC shows it.
@@ -208,7 +208,7 @@ namespace Ahoy
                 var mouthful = ItemCatalog.Numbered((EatsLeft ? _s.Left : _s.Right) - 1); _eatPose.Of = mouthful != null ? mouthful.Id : null;
                 _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
                 _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
-                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt);
+                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt); _make.Tick(_pose, transform.position + transform.forward * 0.8f + Vector3.up * (_pose.ActLength > 0.5f ? 0.3f : 1f), false, dt);
             }
             Fishes(dt); Carry(dt);
         }
@@ -248,7 +248,7 @@ namespace Ahoy
                     g = new Grip { Held = true, From = it.transform.position, Turn = it.transform.rotation };
                     if (Shown) { _body.Grab(); Sfx.PlayAt("grab", it.transform.position, 0.6f); }
                 }
-                if (it.Def.Id == "lantern" && (_s.Right == i + 1 || _s.Left == i + 1)) if (it.Lit != _s.Lit) { it.Lit = _s.Lit; Sfx.PlayAt(it.Lit ? "lantern_on" : "lantern_off", it.transform.position, 0.45f); }
+                if (ItemCatalog.Burns(it.Def.Id) && (_s.Right == i + 1 || _s.Left == i + 1)) if (it.Lit != _s.Lit) { it.Lit = _s.Lit; Sfx.PlayAt(it.Lit ? "lantern_on" : "lantern_off", it.transform.position, 0.45f); }
                 if (!Shown || !it.Held) continue;
                 g.Blend = Mathf.MoveTowards(g.Blend, 1f, dt / TakeSeconds);
                 var slot = SlotOf(i + 1, it.Def);

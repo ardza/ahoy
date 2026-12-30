@@ -93,7 +93,7 @@ namespace Ahoy.AtSea
             if (a.Deed != LegDeed.MakePole) return false;
             var hooks = Find(ItemCatalog.HooksNumber); var branch = a.Which >= ItemCatalog.FirstBranch && a.Which < ItemCatalog.PoleNumber ? Find(a.Which) : null;
             if (book == null || hooks == null || branch == null || Find(ItemCatalog.PoleNumber) != null || !Has(hooks, who) || !Has(branch, who)) return true;
-            Gone(branch); Gone(hooks); Give(ItemCatalog.PoleNumber, who); return true;
+            Gone(branch); Gone(hooks); Give(ItemCatalog.PoleNumber, who); sea.Making?.Made("pole"); return true;
         }
         static bool Has(ItemObject it, int who) => who == 0 ? CaptainHands.Own != null && CaptainHands.Own.Has(it) : Net.Duo.FriendHolds(it.Number);
 
@@ -108,6 +108,9 @@ namespace Ahoy.AtSea
             int k = laid++, n = k < ItemCatalog.Branches ? ItemCatalog.FirstBranch + k : ItemCatalog.HooksNumber; if (k >= places.Count || k == ItemCatalog.Branches && Find(n) is ItemObject had && had.gameObject.activeInHierarchy && (had.Aboard || had.Held)) return;
             sea.Lay(n, places[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xB1Au + (uint)k)) * 360f);
         }
+
+        /// A branch that was used up lies where it first lay.
+        internal void LayAgain(int n) { int k = n - ItemCatalog.FirstBranch; if (places != null && k >= 0 && k < ItemCatalog.Branches && k < places.Count) sea.Lay(n, places[k], 90f * k); }
 
         /// Three branches, each under another tree and the nearest one first, and last the hooks, on the sand by the landing. In the island's own space.
         internal static List<Vector3> Places(LegPlan plan, LegShore shore)
@@ -128,7 +131,7 @@ namespace Ahoy.AtSea
         }
 
         /// Dry, level enough to lie on, clear of what stands there and of what else washed up, and somewhere one can walk to.
-        static bool Fits(LegPlan plan, LegShore shore, List<Vector3> got, float x, float z, float apart)
+        internal static bool Fits(LegPlan plan, LegShore shore, List<Vector3> got, float x, float z, float apart)
         {
             var s = plan.Shape; float h = s.Height(x, z); if (h < 0.6f || s.Slope(x, z) > 16f || !shore.Reached(x, z) || s.Blocks(x, z, 1.1f)) return false; var here = new Vector2(x, z);
             foreach (var p in s.Props) { float t = LegShore.Thick(p); if (t > 0f && Chart2.Dist(new Vector2(p.At.x, p.At.z), here) < t + 0.6f) return false; }
