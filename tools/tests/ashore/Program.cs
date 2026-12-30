@@ -99,7 +99,7 @@ static class Program
             Check(!(off && !crew.Scene.Gone) || oda.Seated, here + ": left behind");
             if (ph is AshorePhase.Standing or AshorePhase.Mending or AshorePhase.Going or AshorePhase.Carrying or AshorePhase.GivingUp)
             {
-                Check(g.Clear(p, 0.3f), here + ": inside something solid"); Check(g.Height(p) > -0.6f, here + $": in deep water, {g.Height(p):0.00}");
+                Check(g.Clear(p, 0.3f), here + ": inside something solid"); Check(g.Height(p) > ShoreGround.Deepest - 0.1f, here + $": in deep water, {g.Height(p):0.00}");
                 Check(crew.Scene.Gone || g.RaftGap(p) > 0.33f, here + $": in the raft, {g.RaftGap(p):0.00}");
                 Check(shore.Reached(p.x, p.y) || Near(shore, p), here + ": where nobody can walk");
                 float moved = Chart2.Dist(p, last); if (ph == phase && (int)ph != 1) { Check(moved <= (ph == AshorePhase.Carrying ? 7.6f : 5.25f) * dt + 1e-3f, here + $": {moved / dt:0.0} m/s"); Check(Mathf.Abs(moved / dt - oda.Speed) < 0.15f, here + $": slides, {moved / dt:0.00} at {oda.Speed:0.00}");

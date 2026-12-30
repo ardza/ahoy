@@ -14,7 +14,7 @@ namespace Ahoy.AtSea
         /// Half as wide as the widest of them, and a little.
         public const float Body = 0.36f;
         /// How deep they wade, and how steeply they climb.
-        public const float Deepest = -0.5f, Steepest = 0.62f;
+        public const float Deepest = -0.9f, Steepest = 0.62f;
         /// Kept clear of the raft's sides.
         public const float Beside = 0.45f;
         const int Bin = 4;

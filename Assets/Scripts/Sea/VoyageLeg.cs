@@ -163,6 +163,13 @@ namespace Ahoy.AtSea
         }
 
         /// Sets her down somewhere else, at rest.
+        /// Only for trying things out: a few metres off the beach already, and on the way in.
+        public void Nearly()
+        {
+            var on = Chart2.Dir(Nav.Heading); float far = leg.Chart.LegDistance - leg.Island.Radius - 6f;
+            while (far < leg.Chart.LegDistance && leg.Under(on * far, Nav.Heading) < -0.4f) far += 0.25f;
+            PutLeg(on * (far - 1f), Nav.Heading); sea.Velocity = Nav.Velocity = on * 2.4f;
+        }
         public void PutLeg(Vector2 at, float heading) { sea.At = Nav.At = at; sea.Heading = Nav.Heading = heading; sea.Velocity = sea.Drift = Vector2.zero; sea.Turning = 0f; sea.Aground = false; }
 
         /// How deep the underside goes: a hand's breadth, more when laden.

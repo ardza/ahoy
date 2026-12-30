@@ -29,10 +29,14 @@ namespace Ahoy
         public int Leg => _leg; public void AtSeaAgain() { _leg = 0; _seaTime = 0f; Used = 0; Rowed = 0f; }
         static float Ground(Vector3 p) { var s = LegSea.Current; var l = s.Island.transform.InverseTransformPoint(p); return s.Plan.Shape.Height(l.x, l.z); }
 
+        /// Each thing keeps the number it had at first, also when others are gone.
+        static readonly System.Collections.Generic.Dictionary<LegThing, int> _number = new System.Collections.Generic.Dictionary<LegThing, int>(); static LegSea _numbered;
         bool TryUse(string words)
         {
             // Both go for the first few floating things at once, and share out the rest.
-            int k = 0; foreach (var t in LegSea.Current.GetComponentsInChildren<LegThing>()) if ((words != null || ++k < 3 || Duo.Friend == null || k % 2 == Duo.Me) && (words == null || t.Prompt == words) && t.CanUse(this) && (t.PromptPoint - transform.position).magnitude < Mathf.Max(2.6f, t.Reach + 1f)) { t.Use(this); Used++; _seaWait = 0.5f; return true; }
+            if (_numbered != LegSea.Current) { _numbered = LegSea.Current; _number.Clear(); }
+            foreach (var t in LegSea.Current.GetComponentsInChildren<LegThing>()) if (!_number.ContainsKey(t)) _number[t] = _number.Count + 1;
+            foreach (var t in LegSea.Current.GetComponentsInChildren<LegThing>()) if (_number[t] is var k && (words != null || k < 3 || Duo.Friend == null || k % 2 == Duo.Me) && (words == null || t.Prompt == words) && t.CanUse(this) && (t.PromptPoint - transform.position).magnitude < Mathf.Max(2.6f, t.Reach + 1f)) { t.Use(this); Used++; _seaWait = 0.5f; return true; }
             return false;
         }
 

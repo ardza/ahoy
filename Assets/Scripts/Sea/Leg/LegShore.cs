@@ -15,7 +15,7 @@ namespace Ahoy.AtSea
     {
         /// Metres from the island's middle to the edge of what is looked at: its land and a little water.
         readonly int Half, Wide;
-        const float Lowest = -0.5f, Steepest = 0.62f, Body = 0.45f;
+        const float Lowest = -0.9f, Steepest = 0.62f, Body = 0.45f;
 
         readonly LegPlan plan; readonly float[] high; readonly bool[] on;
         readonly List<Vector2> beach = new List<Vector2>();

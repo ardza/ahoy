@@ -5,7 +5,7 @@
 // Include after AhoyGlobals.hlsl. Costs one comparison while there is no cave near.
 float4 _AhoyCave;           // the island's middle in sea space x and z, cos and sin of which way it is turned
 float4 _AhoyCaveBox;        // the map in the island's own space: x and z of its corner, 1 / its width and depth in metres (0 when there is no cave)
-TEXTURE2D(_AhoyCaveTex);    // R how deep, G height of the roof
+TEXTURE2D(_AhoyCaveTex); SAMPLER(sampler_AhoyCaveTex);    // its own sampler: a borrowed one breaks any shader that doesn't use the texture it is named after. R how deep, G height of the roof
 float4 _AhoyCaveCrack;      // where daylight falls in: ship space, w its radius (0 when there is none)
 float4 _AhoyCaveBeam;       // which way it falls, w metres to the floor
 
@@ -18,7 +18,7 @@ float AhoyCaveDeep(float3 posShip)
         float2 uv = (float2(d.x * _AhoyCave.z - d.y * _AhoyCave.w, d.x * _AhoyCave.w + d.y * _AhoyCave.z) - _AhoyCaveBox.xy) * _AhoyCaveBox.zw;
         [branch] if (all(uv > 0.0) && all(uv < 1.0))
         {
-            float2 t = SAMPLE_TEXTURE2D_LOD(_AhoyCaveTex, sampler_AhoyCloudTex, uv, 0).rg;
+            float2 t = SAMPLE_TEXTURE2D_LOD(_AhoyCaveTex, sampler_AhoyCaveTex, uv, 0).rg;
             deep = t.r * smoothstep(t.g + 0.9, t.g + 0.4, posShip.y);        // on top of the hill it is day
         }
     }

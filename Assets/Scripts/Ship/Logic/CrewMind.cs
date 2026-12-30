@@ -101,6 +101,13 @@ namespace Ahoy
             return true;
         }
 
+        /// Straight to a place on the raft, for a run that begins out at sea.
+        internal bool PutAboard(CrewWorld w)
+        {
+            if (Away || Now.Seat < 0 && !TakePlace()) return false;
+            Now.At = w.Seats[Now.Seat]; Go(CrewPhase.Seated); return true;
+        }
+
         /// Gone for good this run. If they had a place, someone else can have it.
         public void Lose()
         {

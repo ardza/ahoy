@@ -20,10 +20,11 @@ namespace UnityEngine
         public static implicit operator bool(Object o) => !(o is null) && !o.Dead;
         public static void Destroy(Object o) { if (o != null) Engine.Doomed.Add(o); } public static void DontDestroyOnLoad(Object o) { } public static T FindFirstObjectByType<T>() where T : Object => Engine.Objects.SelectMany(g => g.All).OfType<T>().FirstOrDefault(c => !c.Dead); public static T[] FindObjectsByType<T>(FindObjectsInactive i, FindObjectsSortMode s) where T : Object => Engine.Objects.Where(g => !g.Dead).SelectMany(g => g.All).OfType<T>().Where(c => !c.Dead).ToArray(); public static T Instantiate<T>(T o, Transform p, bool w) where T : Object => throw new NotSupportedException();
     }
+    public sealed class MissingReferenceException : Exception { public MissingReferenceException(string m) : base(m) { } }
     public class Component : Object
     {
         public override string name { get => gameObject is null ? base.name : gameObject.name; set { if (gameObject is null) base.name = value; else gameObject.name = value; } }
-        public GameObject gameObject; public Transform transform => gameObject.transform; public T GetComponent<T>() => gameObject.GetComponent<T>(); public bool TryGetComponent<T>(out T c) { c = GetComponent<T>(); return c != null; }
+        /* As in Unity: a thing that was destroyed has no place any more. */ public GameObject gameObject; public Transform transform => Dead ? throw new MissingReferenceException(GetType().Name + " was destroyed") : gameObject.transform; public T GetComponent<T>() => gameObject.GetComponent<T>(); public bool TryGetComponent<T>(out T c) { c = GetComponent<T>(); return c != null; }
         public T[] GetComponents<T>() => gameObject.All.OfType<T>().ToArray(); public T GetComponentInChildren<T>(bool inactive = false) => GetComponentsInChildren<T>(inactive).FirstOrDefault(); public T[] GetComponentsInChildren<T>(bool inactive = false) => gameObject.GetComponentsInChildren<T>(inactive);
         public T GetComponentInParent<T>() { for (var t = transform; t is object; t = t.parent) { var c = t.GetComponent<T>(); if (c != null) return c; } return default; }
     }

@@ -150,7 +150,10 @@ namespace Ahoy.AtSea
     {
         /// Seconds from one stroke to the next, and the share of it spent pulling.
         public const float StrokeSeconds = 1.15f, Pulling = 0.62f;
-        const float Hands = 0.50f, WithOar = 0.64f;                // m/s2 at the height of an even pull, spread over the stroke
+        const float Hands = 0.50f, WithOar = 0.93f;                // m/s2 at the height of an even pull, spread over the stroke
+        /// The water holds her back by the square of the speed, so two would hardly be faster than one. While both pull the same way
+        /// this share of that is let go: with half of it she goes exactly twice as fast, and gathers way as gently as before.
+        const float Together = 0.5f;
         const float Rough = 0.235f, Smooth = 0.07f, SideDrag = 5f; // what the water takes
         const float Swing = 50f, Veer = 6f, SwingDrag = 1.5f;     // degrees
         const float Finest = 1f / 60f;
@@ -166,14 +169,15 @@ namespace Ahoy.AtSea
         static void Fine(ref LegState s, in LegAsk a, in LegAsk b, float dt)
         {
             s.Time += dt;
-            float heavy = 0.9f + 0.1f * Mathf.Min(s.Ride, 3f), push = 0f, turn = 0f, veer = 0f;
+            float heavy = 0.9f + 0.1f * Mathf.Min(s.Ride, 3f), push = 0f, push2 = 0f, turn = 0f, veer = 0f;
             Stroke(ref s.Stroke0, ref s.Effort0, a, s.Oar, dt, ref push, ref turn, ref veer);
-            Stroke(ref s.Stroke1, ref s.Effort1, b, s.Oar, dt, ref push, ref turn, ref veer);
+            Stroke(ref s.Stroke1, ref s.Effort1, b, s.Oar, dt, ref push2, ref turn, ref veer);
+            push += push2; float rough = a.Push * b.Push > 0f ? Rough * (1f - Together * Mathf.Min(s.Effort0, s.Effort1)) : Rough;
             if (s.Aground) { s.Velocity = Vector2.zero; s.Turning = 0f; return; }
 
             Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x), through = s.Velocity - s.Drift;
             float u = Chart2.Dot(through, bow), v = Chart2.Dot(through, side);
-            u += (push - (Rough * u * Mathf.Abs(u) + Smooth * u)) * (dt / heavy);
+            u += (push - (rough * u * Mathf.Abs(u) + Smooth * u)) * (dt / heavy);
             v -= (Rough * v * Mathf.Abs(v) + Smooth * v) * SideDrag * (dt / heavy);
             s.Velocity = s.Drift + bow * u + side * v;
             s.Turning += ((turn * Swing + veer * Veer) / heavy - SwingDrag * s.Turning) * dt;

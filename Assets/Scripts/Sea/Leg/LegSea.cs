@@ -30,7 +30,11 @@ namespace Ahoy.AtSea
         // ------------------------------------------------------------ beginning and end
 
         /// Alone or as host. haul: ids aboard; left: ids that went down with her.
-        public static LegSea Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None) => Open(Leg.Lead(seed, haul, left, crew, more));
+        public static LegSea Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None)
+        {
+            var leg = Leg.Lead(seed, haul, left, crew, more); if (Trying.Ashore) { leg.Voyage.Nearly(); leg.Voyage.Tell(ref leg.State); }
+            return Open(leg);
+        }
         /// Guest, once the first word has come.
         public static LegSea Follow(in LegState first) => Open(Leg.Follow(first));
 
@@ -364,7 +368,7 @@ namespace Ahoy.AtSea
                 var body = g.AddComponent<Rigidbody>(); body.isKinematic = true; body.interpolation = RigidbodyInterpolation.None;
                 item = g.AddComponent<ItemObject>(); item.Def = def; item.Body = body; item.Held = true; // not for the hands: it goes straight aboard
                 Ride(0f);
-                prompt = s.Thing(def.Name, () => item.transform.position + Vector3.up * (def.Bounds.y + 0.2f), 2f, p => !done && s.State.Pieces[n].Bit == LegBit.Afloat && OnRaft, p => { s.Ask(LegDeed.Reach, n); Sfx.PlayAt("grab", p.Transform.position, 0.7f); });
+                prompt = s.Thing(def.Name, () => (item != null ? item.transform.position : at) + Vector3.up * (def.Bounds.y + 0.2f), 2f, p => !done && s.State.Pieces[n].Bit == LegBit.Afloat && OnRaft, p => { s.Ask(LegDeed.Reach, n); Sfx.PlayAt("grab", p.Transform.position, 0.7f); });
                 if (s.State.Pieces[i].Bit == LegBit.Aboard) Stow();
             }
 
@@ -409,7 +413,7 @@ namespace Ahoy.AtSea
                 var raft = Raft.Current.transform; item.transform.position = Vector3.MoveTowards(item.transform.position, raft.position + Vector3.up * 0.3f, dt * 3f);
             }
 
-            public void Drop() { if (item != null) { item.gameObject.SetActive(false); Destroy(item.gameObject); } }
+            public void Drop() { if (prompt != null) Destroy(prompt.gameObject); if (item != null) { item.gameObject.SetActive(false); Destroy(item.gameObject); } }
         }
     }
 

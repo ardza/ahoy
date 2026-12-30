@@ -66,7 +66,7 @@ namespace Ahoy
         {
             _places.Clear(captains); _dance.Stop();
             for (int i = 0; i < _all.Length; i++) BackAboard(i);
-            int away = CrewPlaces.Away(attempt, captains);
+            int away = captains > 1 && Trying.Afloat ? 0 : CrewPlaces.Away(attempt, captains); // trying things out, Oda is always there
             for (int i = 0; i < _all.Length; i++) { _all[i].Mind.Away = i == away; _all[i].Restart(); }
         }
 
@@ -81,6 +81,14 @@ namespace Ahoy
                 if (madeIt && f.Mind.Now.Phase != CrewPhase.Waiting) f.Mind.Arrive(World); else f.Mind.Lose();
                 Settle(f, 0f, true);
             }
+            Tell();
+        }
+
+        /// Alone or host: Oda and one more on the raft at once, for a run that begins out at sea.
+        internal void Muster()
+        {
+            Look(); int aboard = 0;
+            for (int k = 1; k <= _all.Length && aboard < 2; k++) { var f = _all[k % _all.Length]; if (!f.Mind.PutAboard(World)) continue; aboard++; Settle(f, 0f, true); }
             Tell();
         }
 

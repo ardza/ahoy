@@ -47,7 +47,9 @@ static partial class Program
 
     static void Main(string[] args)
     {
-        int runs = args.Length > 0 && args[0] != "sea" && args[0] != "try" && args[0] != "ashore" && args[0] != "dances" && args[0] != "lift" && args[0] != "finds" && args[0] != "digs" && args[0] != "takes" && args[0] != "fish" && args[0] != "shark" && args[0] != "use" && args[0] != "emote" ? int.Parse(args[0]) : 6; bool talk = args.Length > 1;
+        int runs = args.Length > 0 && args[0] != "sea" && args[0] != "try" && args[0] != "starts" && args[0] != "crews" && args[0] != "ashore" && args[0] != "dances" && args[0] != "lift" && args[0] != "finds" && args[0] != "digs" && args[0] != "takes" && args[0] != "fish" && args[0] != "shark" && args[0] != "use" && args[0] != "emote" ? int.Parse(args[0]) : 6; bool talk = args.Length > 1;
+        if (args.Length > 0 && args[0] == "crews") { Crews(); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "starts") { Starts(args.Length > 1 ? args[1] : ""); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "try") { Tries(); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "sea") { int from = int.Parse(args[1]), to = int.Parse(args[2]); if (from == 0) SailAlone(args.Length > 3); for (int i = from; i < to; i++) Voyage(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "dances") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Dances(i); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }

@@ -4,7 +4,7 @@ A short playable stretch past the ship, for one captain or two. The owner asked 
 
 ## What you do
 
-1. The haul screen gets one more choice, **Set sail**. Host only when playing together; the friend is taken along.
+1. The haul screen gets one more choice, **Set sail**. It is there from the first second, counted or not, and whoever was saved, nobody included. Host only when playing together; the friend is taken along.
 2. You are standing on the raft in open water, with what you saved, whoever you saved, and your friend. Morning, light wind. The ship is gone.
 3. Things from the ship bob nearby: a cask, a crate and one thing you left behind. Paddle to them and pull them in.
 4. A small green island is in plain sight. Paddle there, run onto the beach, step off and walk about in the ordinary third-person way.
@@ -37,7 +37,7 @@ Left out on purpose, for later: sharks, storms, night, diving, the boar, raft da
 
 - Same captain, same camera, same buttons as on the ship. Move, jump, Grab. No aiming, no new modes to learn, no pop-ups, counters or explanations.
 - **Paddling:** stand near an edge of the raft and hold Grab with nothing to grab there. The captain kneels and paddles on that side, in a steady stroke. Paddling on the left turns her right. It must be possible for one captain to go straight without running from side to side: the stick or movement keys choose forward, turning or back while Grab is held.
-- **Two captains** paddling on opposite sides go straight and faster. This is the best thing in it for two, so it has to be smooth.
+- **An oar** is 1.4 times as fast as a bare hand. **Two captains** paddling the same way go exactly twice as fast as one, and straight if they sit on opposite sides. This is the best thing in it for two, so it has to be smooth.
 - **Pulling in:** near something afloat, the ordinary Grab prompt. An oar reaches further, a rope further still.
 - **Falling in** costs nothing but a wet captain: swim back and climb on, as at the ship. The raft can never be lost.
 - Hunger and thirst move slowly and show only as a small sign when they start to matter. Eating and drinking are the ordinary Grab on the cargo.

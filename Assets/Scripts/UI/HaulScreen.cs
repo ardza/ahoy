@@ -130,9 +130,9 @@ namespace Ahoy.UI
             bool guest = Net.Duo.Guest; // going again is the host's to say
             var mouse = Mouse.current;
             bool click = !guest && mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(_again, mouse.position.ReadValue(), null);
-            // Out to sea, once everything has been counted. Until then the same button hurries that along.
+            // Out to sea whenever they like, counted or not: whoever has to wait for it thinks something is missing.
             bool over = mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(_sail, mouse.position.ReadValue(), null);
-            if (_done && Run.CanSail() && (over || Controls.GrabDown))
+            if (_time > First && Run.CanSail() && (over || Controls.GrabDown))
             {
                 _leaving = _sailing = true; _sailPress.Velocity = -9f;
                 Sfx.PlayUi("ui_start", 1f);
@@ -140,8 +140,8 @@ namespace Ahoy.UI
                 if (Run.State == RunState.Haul) _leaving = _sailing = false;
                 return;
             }
-            // Anything but Again hurries the list along.
-            if (Controls.GrabDown || mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && !click) { _hurry = true; _step = Mathf.Min(_step, 0.05f); if (_time < First) _time = First; }
+            // A click beside the two hurries the list along, and so does Grab where there is no sailing.
+            if (Controls.GrabDown && !Run.CanSail() || mouse != null && Cursor.visible && mouse.leftButton.wasPressedThisFrame && !click) { _hurry = true; _step = Mathf.Min(_step, 0.05f); if (_time < First) _time = First; }
             if (!guest && (Controls.ConfirmDown || click))
             {
                 _leaving = true; _press.Velocity = -9f;
@@ -219,7 +219,7 @@ namespace Ahoy.UI
                 float x = 12f; _glyph.Rect.anchoredPosition = new Vector2(x, 0f); x += _glyph.Width + 16f;
                 _againText.rectTransform.anchoredPosition = new Vector2(x, 1f); _again.sizeDelta = new Vector2(x + _againText.preferredWidth + 36f, Layout.AgainHeight);
             }
-            _apart = Mathf.MoveTowards(_apart, _sailing || _on && _done && Run.CanSail() ? 1f : 0f, dt * 3.2f);
+            _apart = Mathf.MoveTowards(_apart, _sailing || _on && _time > First && Run.CanSail() ? 1f : 0f, dt * 3.2f);
             _sailGroup.Show(Ease.InOut(_apart));
             if (_apart > 0f)
             {

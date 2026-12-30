@@ -124,6 +124,13 @@ static class LegTests
         var back = Open(); Run(ref back, Hold(1, -1, 0), default, 12); Is(back.At.y < -4, "can't back her"); var let = one; Run(ref let, default, default, 4); Is(let.Velocity.magnitude < one.Velocity.magnitude * 0.62f && let.Velocity.magnitude > 0.1f, "she should glide and slow");
         // Aim: pushed anywhere, she ends up going there.
         for (int a = 0; a < 360; a += 15) { var s = Open(); var to = Chart2.Dir(a); for (float t = 0; t < 25; t += 1 / 60f) { LegMotion.Aim(to, s.Heading, out float p, out float q); LegMotion.Step(ref s, Hold(-1, p, q), default, 1 / 60f); } Is(MathF.Abs(Chart2.Turn(Chart2.Heading(s.Velocity), a)) < 6, "she doesn't go where the stick points"); }
+        // An oar is clearly faster than a hand, and two are twice as fast as one: with or without it, laden or not, in time with each other or not.
+        float Fast(bool oar, float ride, int captains, float late, int side2) { var s = Open(); s.Oar = oar; s.Ride = ride; Run(ref s, Hold(-1, 1, 0), default, late); Run(ref s, Hold(-1, 1, 0), captains == 2 ? Hold(side2, 1, 0) : default, 16); float way = 0; int n = (int)(LegMotion.StrokeSeconds * 60) * 6; for (int i = 0; i < n; i++) { LegMotion.Step(ref s, Hold(-1, 1, 0), captains == 2 ? Hold(side2, 1, 0) : default, 1 / 60f); way += s.Velocity.magnitude; } return way / n; }
+        foreach (float ride in new[] { 0f, 0.8f, 3f })
+        {
+            float hand = Fast(false, ride, 1, 0, 1), wood = Fast(true, ride, 1, 0, 1); Is(wood > hand * 1.33f && wood < hand * 1.5f, "an oar should be a good third faster than a hand"); if (ride == 0.8f) Console.WriteLine($"one with a hand {hand:0.00} m/s, with an oar {wood:0.00}");
+            foreach (bool oar in new[] { false, true }) foreach (float late in new[] { 0f, 0.3f, 0.6f, 0.9f }) foreach (int side in new[] { -1, 1 }) { float both = Fast(oar, ride, 2, late, side), k = both / (oar ? wood : hand); Is(k > 1.9f && k < 2.12f, "two should be twice as fast as one"); if (ride == 0.8f) Console.WriteLine($"  two, oar {oar}, {late:0.0} s behind, side {side}: {both:0.00}, {k:0.00} times one"); }
+        }
         Console.WriteLine($"feel: one {low:0.00}-{peak:0.00} m/s, two {two.Velocity.magnitude:0.00}; a quarter turn {easy:0.0} s on the near side, {hard:0.0} s sweeping");
     }
 

@@ -174,7 +174,7 @@ namespace Ahoy
             _blendFrom = Mathf.Abs(_motion - Run.Elapsed) < 4f ? _motion : Run.Elapsed;
             _blend = 0f;
             _crew.Muster(Net.Duo.Attempt, Net.Duo.Captains);
-            bool practise = Practice.Wanted && !Net.Duo.On;
+            bool practise = Practice.Wanted && !Net.Duo.On && !Trying.Afloat;
             if (practise) { Run.Elapsed = PracticeClock; Practice.Begin(_items); }
             if (Links.Player != null) Links.Player.ControlEnabled(practise);
             _in = 0f;
@@ -266,6 +266,23 @@ namespace Ahoy
             if (Run.State != RunState.Haul) { _crew.Finish(false); Net.Duo.Close(); } // came in half way through
             Unpause();
             Cast(AtSea.LegSea.Follow(_word));
+        }
+
+        // What a middling run brings along, and what there is to try out on the island.
+        static readonly string[] Packed = { "water", "hardtack", "limes", "oar", "rope", "cutlass", "hooks", "lantern", "spyglass", "pot", "shovel", "harpoon" };
+
+        /// Trying things out at sea or on the island: the minute on the ship is over as soon as it begins, with a good haul.
+        void StraightToSea()
+        {
+            if (_in < 0.5f || Links.Player == null) return; // everything has come to rest
+            if (!Net.Duo.Guest)
+            {
+                _items.Unlash();
+                foreach (var id in Packed) { ItemObject one = null; foreach (var i in ItemSpawner.Live) if (i != null && !i.Aboard && i.Def.Id == id) one = i; if (one == null) continue; if (one.Held && Net.Duo.Untie(one)) Lashing.Free(one); if (!one.Held && Net.Duo.Catches(one)) _raft.Take(one); }
+                _crew.Muster();
+            }
+            Links.Player.Teleport(_raft.transform.TransformPoint(new Vector3(0.2f, 0.05f, Net.Duo.Me == 0 ? 0.35f : -0.45f)), 270f);
+            Physics.SyncTransforms(); Finish(Ending.Aboard);
         }
 
         void Cast(AtSea.LegSea sea)
@@ -367,6 +384,11 @@ namespace Ahoy
                     Enter(RunState.Scramble);
                     break;
 
+                case RunState.Scramble when Trying.Afloat:
+                    Clock(dt);
+                    StraightToSea();
+                    break;
+
                 case RunState.Scramble:
                     Clock(dt);
                     KeepSafe(dt);
@@ -396,6 +418,7 @@ namespace Ahoy
                     _motion += dt;
                     Move(dt);
                     _schedule.Advance(_motion, _fire);
+                    if (Trying.Afloat && _in > 2f) SetSail(); // only where sailing is this PC's to say
                     break;
 
                 case RunState.Sea:

@@ -84,7 +84,7 @@ namespace Ahoy
             {
                 if (Dead(_bare[i])) { _bare.RemoveAt(i); continue; }
                 var comp = (Component)_bare[i];
-                if (comp.gameObject.activeInHierarchy) Consider(_bare[i], comp.transform, new Bounds(_bare[i].PromptPoint, Vector3.zero));
+                if (comp.gameObject.activeInHierarchy) Consider(_bare[i], comp.transform, null);
             }
 
             // Among cargo the view settles which is meant, for the raft's own jobs as much as for the things.
@@ -103,15 +103,16 @@ namespace Ahoy
                 }
             }
 
-            void Consider(IInteractable use, Transform t, Bounds b)
+            // Where it is, is asked only of what can be used at all: what is behind the rest may be gone.
+            void Consider(IInteractable use, Transform t, Bounds? box)
             {
-                if (!use.CanUse(who)) return;
+                if (!use.CanUse(who)) return; var at = use.PromptPoint; var b = box ?? new Bounds(at, Vector3.zero);
                 // Jobs and people come before loose cargo lying next to them.
-                float s = Score(chest, feet, facing, view, use.PromptPoint, b, t, 5.4f, use is IReachable r ? r.Reach : Reach); // high enough for someone up the mast
+                float s = Score(chest, feet, facing, view, at, b, t, 5.4f, use is IReachable r ? r.Reach : Reach); // high enough for someone up the mast
                 if (s <= 0f) return;
                 // A friend standing among things worth having is the last of them.
                 s += (use is LiftGrip ? -0.6f : 0.35f) + (ReferenceEquals(use, keep) ? Sticky : 0f);
-                if (Using.Here) s += Seen(use.PromptPoint);
+                if (Using.Here) s += Seen(at);
                 if (s > bestScore) { bestScore = s; best = use; bestItem = null; }
             }
 
