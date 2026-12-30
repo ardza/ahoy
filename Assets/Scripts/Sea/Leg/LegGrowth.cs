@@ -68,7 +68,7 @@ namespace Ahoy.AtSea
         {
             int n = LegPlan.CutStrokes - 1 - left; fell[n] = 0f; var to = whole.transform.TransformPoint(new Vector3(Aside[n], 1.3f, 0f));
             Fx.Debris(to, 0.7f, Green); Fx.Debris(to + Vector3.down * 0.5f, 0.45f, new Color(0.7f, 0.74f, 0.3f)); Fx.Puff(to, 0.6f, new Color(0.45f, 0.6f, 0.25f, 0.45f));
-            Sfx.PlayAt("vine_cut", to, 0.9f); if (left == 0) { Sfx.PlayAt("vine_fall", to, 0.9f); Open(); }
+            Sfx.PlayAt("vine_cut", to, 0.9f); sea.Making?.Fallen(sea.Island.transform.InverseTransformPoint(whole.transform.TransformPoint(new Vector3(Aside[n] * 0.6f, 0.1f, n == 2 ? 0f : 0.7f)))); if (left == 0) { Sfx.PlayAt("vine_fall", to, 0.9f); Open(); }
         }
 
         void Open()

@@ -108,7 +108,7 @@ namespace Ahoy.AtSea
         public const float Soon = 0.6f; public const byte SoonHit = 7;
         public static bool TooSoon(SharkHit with, in SharkState s, float before, Vector2 onRaft) => s.Comes && !s.Low && before > Mathf.Max(Moment(with) + 0.05f, Soon) && FromEdge(onRaft, s.Edge) <= Reach(with) && FromSpot(onRaft, s) <= Reach(with) + Aside;
 
-        public static SharkHit With(string id) => id == null ? SharkHit.Boot : id == "harpoon" ? SharkHit.Harpoon : id == "cutlass" ? SharkHit.Cutlass : id == "oar" ? SharkHit.Oar : id == "shovel" ? SharkHit.Shovel : SharkHit.Thing;
+        public static SharkHit With(string id) => id == null ? SharkHit.Boot : id == "harpoon" || id == "spear" ? SharkHit.Harpoon : id == "cutlass" ? SharkHit.Cutlass : id == "oar" ? SharkHit.Oar : id == "shovel" ? SharkHit.Shovel : SharkHit.Thing;
 
         /// Outwards from the middle of the raft, x to starboard and y to the bow.
         public static Vector2 Out(int edge) => edge == 0 ? new Vector2(0f, 1f) : edge == 1 ? new Vector2(1f, 0f) : edge == 2 ? new Vector2(0f, -1f) : new Vector2(-1f, 0f);
@@ -225,7 +225,7 @@ namespace Ahoy.AtSea
         bool Living => State.Phase != SharkPhase.Dead;
         bool About => State.Phase != SharkPhase.None && Living;
         int Most => State.Wounds > 0 ? SharkRules.VisitsWounded : SharkRules.VisitsALeg;
-        bool Due => Life.Gone <= 0 && Living && Visits < Most && now - since > (State.Wounds > 0 ? SharkRules.ApartWounded : SharkRules.Apart);
+        bool Due => Life.Gone <= 0 && Living && Visits < Most && now - since > fed + (State.Wounds > 0 ? SharkRules.ApartWounded : SharkRules.Apart);
 
         /// They push off again after having been ashore. Wounded, it has been waiting.
         public void PushedOff() { if (Life.Crossings > 1 && !pushed && Due && (State.Wounds > 0 || r.Chance(SharkRules.PushingOff))) { pushed = true; next = now + r.Range(3f, 12f); } }
@@ -236,6 +236,9 @@ namespace Ahoy.AtSea
             if (State.Phase != SharkPhase.None || !Living) return; since -= dt * SharkRules.Lured;
             if (!float.IsPositiveInfinity(next) && next > now + SharkRules.LuredSoonest) next = Mathf.Max(now + SharkRules.LuredSoonest, next - dt * SharkRules.Lured);
         }
+
+        /// Something better than the raft is towed behind her. It goes for that as soon as it has seen it, and then it has had enough for a good while.
+        public bool Bait; float fed;
 
         /// time: the voyage's clock. beach: metres to the nearest sand.
         public void Step(float time, float dt, Vector2 raft, float heading, bool aground, float beach)
@@ -266,6 +269,11 @@ namespace Ahoy.AtSea
             }
             switch (State.Phase)
             {
+                case SharkPhase.Fin when Bait && left < 7f:
+                {
+                    var lure = RaftRigs.LureAt(raft, heading); To(lure, dt, SharkRules.Swims); if ((State.At - lure).magnitude > 1.5f) break;
+                    Bait = false; fed = RaftRigs.Fed; Leave(); break;
+                }
                 case SharkPhase.Fin:
                 {
                     // Round and round, a little closer each time.
@@ -355,7 +363,7 @@ namespace Ahoy.AtSea
 
         void Begin(Vector2 raft, Vector2 about)
         {
-            Visits++; next = float.PositiveInfinity; pushed = false; goes = beaten = missed = 0; thrown = 0f; State.Low = false; Life.Without = 0; State.Fresh = 0; State.Prey = 0;
+            Visits++; fed = 0f; next = float.PositiveInfinity; pushed = false; goes = beaten = missed = 0; thrown = 0f; State.Low = false; Life.Without = 0; State.Fresh = 0; State.Prey = 0;
             side = r.Sign; spin = r.Range(0f, 360f); radius = 25f; State.At = about + Chart2.Dir(spin) * 27f; State.Heading = Mathf.Repeat(spin + side * 120f, 360f); State.Phase = SharkPhase.Fin; left = r.Range(8f, 12f); fancy = Fancy();
         }
 

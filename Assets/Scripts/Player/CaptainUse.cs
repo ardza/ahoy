@@ -23,7 +23,7 @@ namespace Ahoy
         }
 
         /// A lantern in the hands is burning.
-        bool LampLit { get { for (int i = 0; i < _hands.Count; i++) { var it = _hands.ItemAt(i); if (it != null && it.Def.Id == "lantern" && it.Lit) return true; } return false; } }
+        bool LampLit { get { for (int i = 0; i < _hands.Count; i++) { var it = _hands.ItemAt(i); if (it != null && ItemCatalog.Burns(it.Def.Id) && it.Lit) return true; } return false; } }
 
         bool Hooks { get { foreach (var d in _hands.Held) if (d == ItemCatalog.Hooks) return true; return false; } }
 
@@ -40,7 +40,7 @@ namespace Ahoy
                     if (inHand && thing.Def.Id == "branch" && Fishing.Here && Hooks) return UseKind.Make;
                     if (AtSea.LegFire.CanEat(s, thing, inHand)) return UseKind.Eat;
                     if (inHand && Swing.With(thing.Def.Id, _motor.OnRaft)) { weapon = thing; return UseKind.None; }
-                    var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None) return k;
+                    var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None && (k != UseKind.Light || CanLight(thing))) return k;
                 }
             thing = null; return UseKind.None;
         }
@@ -50,15 +50,18 @@ namespace Ahoy
         {
             // Something is coming at them: whatever else Use does waits, and it strikes at the press.
             bool feet = press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null && !Carrying; bool threat = feet && Threatened;
+            if (_motor.Swimming) foreach (var i in ItemSpawner.Live) if (i != null && i.Lit && i.Def.Id == "torch" && _hands.Has(i)) { i.Lit = false; Sfx.PlayAt("sizzle", i.transform.position, 0.6f); }
             TickStrike(feet && (Swing.Here || Swing.Cuts != null && Using.Here), dt);
             if (threat) { _use.Cancel(); if (Controls.UseDown) { _eats = BodyAct.Move; Strike(BestToStrike(), true); } }
             bool here = Using.Here && !threat && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
-            bool glass = here && _motor.Grounded && !Eating && !Striking && HasGlass();
+            LookAbout(here && _motor.Grounded && !Eating && !Striking && !_use.Looking, dt); bool work = _fits >= 0 || _undoes >= 0 || Making;
+            bool glass = !work && here && _motor.Grounded && !Eating && !Striking && HasGlass();
             if (!here || _use.Looking && (Controls.JumpDown || Controls.GrabDown || Controls.DropDown || Controls.ThrowDown || Controls.AimHeld)) _use.Cancel();
-            bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt);
+            bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt, work);
+            if (work && TickMake(here, _use.Working, dt, ref wish)) { UseWords = MakeWords; _wasLooking = false; return true; }
 
             var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking && !_reads) kind = Wanted(out thing, out weapon);
-            UseWords = kind != UseKind.None ? UseRules.Words(kind) : weapon != null ? "Swing" : _reads ? "Put the map away" : here && !_use.Looking && CanRead ? "Look at the map" : glass && !_use.Looking ? "Hold to look" : "";
+            UseWords = kind != UseKind.None ? UseRules.Words(kind) + (_fits >= 0 && kind != UseKind.Make ? ". " + MakeWords : "") : weapon != null && !work ? "Swing" : work ? MakeWords : _reads ? "Put the map away" : here && !_use.Looking && CanRead ? "Look at the map" : glass && !_use.Looking ? "Hold to look" : "";
             if (tap && kind != UseKind.None && !Eating && !Striking) Use(kind, thing);
             if (tap && weapon != null && !Eating) Strike(weapon, false);
             TickChart(here, tap && kind == UseKind.None && weapon == null, ref wish);

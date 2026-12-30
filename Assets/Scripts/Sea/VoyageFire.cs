@@ -82,6 +82,10 @@ namespace Ahoy.AtSea
         }
         int things; float boiling;
 
+        /// A lime or two into a stew that isn't done yet, once: it goes further, and it lasts.
+        internal int LimesLeft => kept["limes"];
+        internal bool LimesIn() { ref var f = ref sea.Fire; if (!PotTakes || f.Stew == 0 || f.Rich || f.StewFar >= FireState.Done) return false; Unstow("limes"); if (kept["limes"] <= 0) return false; kept["limes"]--; f.Rich = true; things++; f.Stew = (byte)things; stewed += 0.3f; return true; }
+
         /// A helping out of the pot, to whoever stands at it or holds it.
         internal bool Serve(int who)
         {
@@ -128,6 +132,7 @@ namespace Ahoy.AtSea
             {
                 boiling += dt * FireState.Done / FireRules.StewSeconds; f.StewFar = (byte)Mathf.Min(FireState.Done, (int)boiling);
                 if (f.StewFar >= FireState.Done) f.Stew = (byte)Mathf.Clamp(Mathf.CeilToInt(stewed * (f.Rich ? FireRules.Together : 1f) / FireRules.StewFeeds - 0.05f), 1, FireRules.MostStew);
+                if (f.StewFar >= FireState.Done) sea.Made |= RaftRigs.StewMade;
             }
             if ((burning += dt) < FireRules.LogBurns) return;
             burning = 0f; ashes++; if (--sea.FireWood == 0) sea.FireLit = false;

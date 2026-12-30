@@ -88,7 +88,7 @@ namespace Ahoy.Net
     public sealed class World
     {
         /// Things and crew this can hold. All of it fits two messages with room to spare; a bit for each thing has to fit 64.
-        public const int MostThings = 62, MostMates = 8;
+        public const int MostThings = 63, MostMates = 8;
         /// Crew the raft takes, and what one captain can carry: two hands and three pockets.
         public const int MateSeats = 2, Hands = 5;
 
@@ -294,7 +294,7 @@ namespace Ahoy.Net
             return things;
         }
 
-        public ulong AllThings => (1UL << Things.Length) - 1; // MostThings is well under 64
+        public ulong AllThings => (1UL << Things.Length) - 1; // so MostThings can't be more than 63
 
         /// The same on both PCs whenever they agree on everything that counts. Exact positions are left out: they are in motion.
         public uint Hash()
