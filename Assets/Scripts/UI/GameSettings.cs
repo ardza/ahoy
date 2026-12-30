@@ -9,6 +9,7 @@ namespace Ahoy
         static float _master, _music, _effects, _voice;
         static int _subtitles;
         static bool _hints;
+        static string _name;
         static bool _loaded;
 
         public static event Action Changed;
@@ -25,6 +26,10 @@ namespace Ahoy
             set { Load(); _subtitles = Mathf.Clamp(value, 0, 3); PlayerPrefs.SetInt(Key("subtitles"), _subtitles); Changed?.Invoke(); }
         }
         public static bool Hints { get { Load(); return _hints; } set { Load(); _hints = value; PlayerPrefs.SetInt(Key("hints"), value ? 1 : 0); Changed?.Invoke(); } }
+        /// What friends see when playing online. Empty is fine.
+        public static string PlayerName { get { Load(); return _name; } set { Load(); _name = Net.Names.Clean(value); PlayerPrefs.SetString(Key("name"), _name); Changed?.Invoke(); } }
+        /// The question has been put to them, whatever they made of it.
+        public static bool PlayerNameAsked => PlayerPrefs.HasKey(Key("name"));
         public static float SubtitleScale => Subtitles == 1 ? 0.82f : Subtitles == 3 ? 1.35f : 1f;
 
         /// Slider position to loudness: even steps by ear, silent at zero.
@@ -43,6 +48,7 @@ namespace Ahoy
             _effects = PlayerPrefs.GetFloat(Key("effects"), 0.9f);
             _voice = PlayerPrefs.GetFloat(Key("voice"), 1f);
             _hints = PlayerPrefs.GetInt(Key("hints"), 1) == 1;
+            _name = Net.Names.Clean(PlayerPrefs.GetString(Key("name"), ""));
             _subtitles = PlayerPrefs.GetInt(Key("subtitles"), 2);
         }
 

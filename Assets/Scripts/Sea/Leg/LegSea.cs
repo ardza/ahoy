@@ -30,9 +30,12 @@ namespace Ahoy.AtSea
         // ------------------------------------------------------------ beginning and end
 
         /// Alone or as host. haul: ids aboard; left: ids that went down with her.
-        public static LegSea Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew) => Open(Leg.Lead(seed, haul, left, crew));
+        public static LegSea Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None) => Open(Leg.Lead(seed, haul, left, crew, more));
         /// Guest, once the first word has come.
         public static LegSea Follow(in LegState first) => Open(Leg.Follow(first));
+
+        /// While the haul is being counted: everything that will be seen out there.
+        public static void Prepare() => Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar");
 
         static LegSea Open(Leg leg)
         {
@@ -41,6 +44,7 @@ namespace Ahoy.AtSea
             s.Leg = leg; s.word = LegState.New(); s.transform.position = leg.Plan.Origin;
             s.Island = IslandView.Create(leg.Plan.Island, leg.Plan.Shape, s.transform);
             for (int i = 0; i < leg.State.PieceCount; i++) s.floaters[i] = new Floater(s, i);
+            foreach (var i in ItemSpawner.Live) if (i != null && i.Aboard && i.Number >= 0 && i.Number < s.stowed.Length) s.stowed[i.Number] = true;
             s.LayPrompts();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
@@ -86,6 +90,8 @@ namespace Ahoy.AtSea
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
+            if (Leg.Leads && Leg.Washed != null) LayOut();
+            if (Leg.Leads) CountCargo();
             Splashes();
             clock.Restart(); Island.Watch(0f); Island.Work(clock, age < 0.35f ? HiddenMs : BuildMs);
         }
@@ -176,6 +182,54 @@ namespace Ahoy.AtSea
         {
             var off = Plan.OnChart(at) - Plan.Island.At; float d = off.magnitude; if (d < 440f) return Vector3.zero;
             return new Vector3(-off.x, 0f, -off.y) * (Mathf.Min(7f, (d - 440f) * 0.2f) / d);
+        }
+
+        // ------------------------------------------------------------ what is washed up
+
+        bool laid; readonly bool[] stowed = new bool[ItemCatalog.All.Count];
+
+        /// The things from the ship, as soon as there is ground to lie on.
+        void LayOut()
+        {
+            if (laid || !Island.Solid) return;
+            laid = true; foreach (var a in Leg.Washed) Lay(a.Number, a.At, a.Yaw);
+        }
+
+        void Lay(int number, Vector3 local, float yaw)
+        {
+            var at = Island.transform.TransformPoint(local); var up = Island.transform.TransformDirection(Plan.Shape.Normal(local.x, local.z));
+            ItemSpawner.Lie(ItemCatalog.Numbered(number), at, up, yaw, out var pos, out var rot);
+            if (ItemSpawner.Bring(number, pos, rot, transform) != null) Net.Duo.WashUp(number, pos, rot);
+        }
+
+        /// The voyage goes by what really is on the raft, whoever put it there or took it off.
+        void CountCargo()
+        {
+            var live = ItemSpawner.Live;
+            for (int k = 0; k < live.Count; k++)
+            {
+                var i = live[k]; if (i == null || i.Number < 0 || i.Number >= stowed.Length || i.Aboard == stowed[i.Number]) continue;
+                stowed[i.Number] = i.Aboard; if (i.Aboard) Leg.Voyage.Stow(i.Def.Id); else Leg.Voyage.Unstow(i.Def.Id);
+            }
+        }
+
+        /// The way to the island from here, along the water.
+        internal Vector3 Shoreward(Vector3 world) { var d = Plan.Island.At - Plan.OnChart(world); float l = d.magnitude; return l < 1f ? Vector3.zero : new Vector3(d.x / l, 0f, d.y / l); }
+
+        /// Under the sand.
+        internal bool Buried(Vector3 world) { var l = Island.transform.InverseTransformPoint(world); return l.x * l.x + l.z * l.z < Plan.Island.Radius * Plan.Island.Radius && l.y < Plan.Shape.Height(l.x, l.z) - 0.7f; }
+
+        /// Nothing is lost out here: it's lying on the sand, at the nearest place to walk to. The host's PC, or a lone captain's, says where.
+        internal void LayAshore(ItemObject i)
+        {
+            if (!Leg.Leads || Leg.Shore == null || i.Held || i.Aboard) return;
+            var from = i.transform.position; if (float.IsNaN(from.x + from.y + from.z)) from = Plan.World(State.At);
+            var l = Island.transform.InverseTransformPoint(from); var r = Island.transform.InverseTransformPoint(Plan.World(State.At));
+            var b = Leg.Shore.BeachBy(new Vector2(l.x, l.z), new Vector2(r.x, r.z)); var at = new Vector3(b.x, Plan.Shape.Height(b.x, b.y), b.y);
+            ItemSpawner.Lie(i.Def, Island.transform.TransformPoint(at), Island.transform.TransformDirection(Plan.Shape.Normal(b.x, b.y)), Hash.Unit(Hash.Mix((uint)i.Number + 1u, (uint)(age * 10f))) * 360f, out var pos, out var rot);
+            if (!i.Body.isKinematic) i.Body.linearVelocity = i.Body.angularVelocity = Vector3.zero;
+            i.transform.SetPositionAndRotation(pos, rot); i.Body.position = pos; i.Body.rotation = rot; i.WetSince = -1f;
+            Net.Duo.WashUp(i.Number, pos, rot);
         }
 
         // ------------------------------------------------------------ what floats

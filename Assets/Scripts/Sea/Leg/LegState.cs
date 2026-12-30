@@ -256,14 +256,19 @@ namespace Ahoy.AtSea
         public Voyage Voyage { get; private set; }
         public LegPlan Plan { get; private set; }
         public bool Leads => Voyage != null;
+        /// Whoever leads, when there is more to do ashore: where one can walk, and what lies about from the ship. Otherwise null.
+        public LegShore Shore { get; private set; }
+        public List<Ashore> Washed { get; private set; }
         public ref LegState State => ref state;
         LegState state = LegState.New();
 
         /// haul and left: item ids, as for Voyage.
-        public static Leg Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew)
+        public static Leg Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None)
         {
             var g = new Leg { Plan = new LegPlan(seed) };
-            g.Voyage = Voyage.ForLeg(g.Plan, haul, left, crew);
+            g.Voyage = Voyage.ForLeg(g.Plan, haul, left, crew, more);
+            if (more != LegMore.None) g.Shore = new LegShore(g.Plan);
+            if ((more & LegMore.WashedUp) != 0) g.Washed = g.Shore.Lay(g.Voyage.StillLeft);
             g.Voyage.Tell(ref g.state);
             return g;
         }

@@ -179,6 +179,19 @@ namespace Ahoy
             return local;
         }
 
+        /// The place nearest to this one along an edge of the raft with none of them sitting in it. along: which way the edge runs, raft space.
+        public Vector3 ClearAlong(Vector3 local, Vector3 along, float half)
+        {
+            float from = Vector3.Dot(local, along); var line = local - along * from;
+            for (float off = 0f; off <= half * 2f; off += 0.04f)
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    float to = from + off * s; if (Mathf.Abs(to) > half) continue;
+                    var at = line + along * to; if ((BesideCrew(at) - at).sqrMagnitude < 1e-6f) return at;
+                }
+            return local;
+        }
+
         /// One of them is in the water here.
         public bool Swimmer(Vector3 at)
         {

@@ -6,13 +6,18 @@ namespace UnityEngine
 {
     public static class Ground
     {
+        /// A square block three metres across, its top at y.
+        public static float Floor = -200f;
+        public static Vector3 Block = new Vector3(0f, -200f, 0f);
+        /// Something solid overhead, above the same square as the block: how high its underside is.
+        public static float Roof = 1000f; public static bool Under(float x, float z) => Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f;
         public static Collider Land, Boards; const float Thick = 0.32f;
         /// The top of whatever is highest at x, z.
         public static float At(float x, float z, out Collider what)
         {
             what = Land; float h = -100f; var sea = LegSea.Current;
             if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 90f * 90f) h = sea.Plan.Shape.Height(l.x, l.z); }
-            float b = Top(x, z); if (b > h) { h = b; what = Boards; } return h;
+            if (h < Floor) h = Floor; if (Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f && h < Block.y) h = Block.y; float b = Top(x, z); if (b > h) { h = b; what = Boards; } return h;
         }
         static float Top(float x, float z)
         {
@@ -38,7 +43,8 @@ namespace UnityEngine
         {
             for (float t = 0.02f; t <= l; t += 0.02f)
             {
-                var p = a + d * t; float y = Ground.At(p.x, p.z, out var c); if (p.y > y || c == Ground.Boards && p.y < y - 0.32f) continue;
+                var p = a + d * t; if (p.y > Ground.Roof && p.y < Ground.Roof + 0.5f && a.y < Ground.Roof && Ground.Under(p.x, p.z)) { h[0] = new RaycastHit { distance = t, point = p, normal = Vector3.down, collider = Ground.Land }; return 1; }
+                float y = Ground.At(p.x, p.z, out var c); if (p.y > y || c == Ground.Boards && p.y < y - 0.32f) continue;
                 const float e = 0.06f; var n = new Vector3(Ground.At(p.x - e, p.z, out _) - Ground.At(p.x + e, p.z, out _), 2f * e, Ground.At(p.x, p.z - e, out _) - Ground.At(p.x, p.z + e, out _)).normalized;
                 if (d.y < -0.99f) { t = a.y - y; p.y = y; } h[0] = new RaycastHit { distance = MathF.Max(t, 0.0001f), point = p, normal = n, collider = c }; return 1;
             }
@@ -49,7 +55,7 @@ namespace UnityEngine
             if (d.y > -0.99f) throw new Exception("only downwards"); float rest = Ground.Rest(a, r, out var touch, out var c), t = a.y - rest; if (t > l || t <= 0f) return 0;
             h[0] = new RaycastHit { distance = t, point = touch, normal = (new Vector3(a.x, rest, a.z) - touch).normalized, collider = c }; return 1;
         }
-        public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float r, Collider[] h, int m, QueryTriggerInteraction q) { if (Ground.Rest(a, r, out _, out var c) <= a.y + 0.01f) return 0; h[0] = c; return 1; }
+        public static int OverlapCapsuleNonAlloc(Vector3 a, Vector3 b, float r, Collider[] h, int m, QueryTriggerInteraction q) { if (b.y + r > Ground.Roof && a.y < Ground.Roof && Ground.Under(a.x, a.z)) { h[0] = Ground.Land; return 1; } if (Ground.Rest(a, r, out _, out var c) <= a.y + 0.01f) return 0; h[0] = c; return 1; }
     }
 
     [Flags] public enum CollisionFlags { None = 0, Sides = 1, Above = 2, Below = 4 }

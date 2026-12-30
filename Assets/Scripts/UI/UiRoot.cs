@@ -52,7 +52,7 @@ namespace Ahoy.UI
             _marker = new RaftMarker(this);
             _prompt = new PromptView(this);
             _hints = new Hints(this);
-            _friend = new FriendSigns(this);
+            _friend = new FriendSigns(this, _prompt);
             _needs = new NeedSigns(this);
             _title = new TitleScreen(this);
             _curtain = new Curtain(this);

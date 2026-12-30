@@ -58,7 +58,7 @@ class Solver:
         def put(b, R=None, off=None):
             p = s.par[b]; Dp, pp = P[p] if p else (np.eye(3), Z3); pos = pp + Dp @ (s.head[b] - (s.head[p] if p else 0) + (0 if off is None else np.asarray(off))); P[b] = (Dp if R is None else Dp @ R, pos)
         put('hips', E(g('hips', Z3)), g('pos', Z3)); st = g('stretch'); up = A(0, 1, 0)         # stretch: spine squash, metres added per joint
-        put('spine', E(g('spine', Z3)), up * st); put('chest', E(g('chest', Z3)), up * st); put('neck', E(g('neck', Z3)), up * st * .5); put('head', E(g('head', Z3)), up * st * .5); put('carry', E(g('carryr', Z3)), g('carry', Z3))
+        put('spine', E(g('spine', Z3)), up * st); put('chest', E(g('chest', Z3)), up * st); put('neck', E(g('neck', Z3)), up * st * .5); put('head', E(g('head', Z3)), up * st * .5); put('carry', E(g('carryr', Z3)) if 'carrym' not in c else np.reshape(c['carrym'], (3, 3)), g('carry', Z3))      # carrym: a whole turn, for something held at any angle
         Dc, pc = P['chest']; Dh, ph = P['hips']
         for sd in 'LR':
             M = np.eye(3) if sd == 'L' else MXM; j = lambda k: J[k + '_L']; G = lambda k, d: g(k + sd, g(k, d)); Dq = M @ Dc @ M; a0 = M @ pc + Dq @ (j('clavicle') - J['chest']); Dcl = Dq @ axis(A(0, 0, 1), G('shrug', 0.) * D2R) @ axis(A(0, 1, 0), -G('reach', 0.) * D2R)
@@ -82,13 +82,14 @@ class Solver:
             # legs: the ball of the foot is placed, the ankle follows from the heel lift. hang=1 places it relative to the hips instead of the ground
             Hl = M @ Dh @ M; hp = M @ ph + Hl @ (j('thigh') - J['hips']); x, y, z = G('foot', A(.118, 0, .075)); pt = G('pitch', 0.); Rf = axis(A(0, 1, 0), G('fyaw', 0.) * D2R) @ axis(A(1, 0, 0), pt * D2R) @ axis(A(0, 0, 1), G('froll', 0.) * D2R); an = A(x, y + j('toe')[1], z) + Rf @ (j('foot') - j('toe')); hg = G('hang', 0.)
             if hg: an = an * (1 - hg) + hg * (M @ ph + Hl @ (an - J['hips'])); Rf = Hl @ Rf if hg > .5 else Rf
-            kp = Hl @ A(G('knee', .12), 0, 1) + A(0, .15, 0) * (1 - hg); d1, d2 = nrm(j('shin') - j('thigh')), nrm(j('foot') - j('shin')); l1, l2 = (np.linalg.norm(j(q) - j(r)) for q, r in (('shin', 'thigh'), ('foot', 'shin'))); m, e, R1, R2 = limb(hp, an, l1, l2, kp, d1, d2); toe = G('toe', None); toe = -np.clip(pt, 0, 55) * .9 if toe is None else toe
+            kp = Hl @ A(G('knee', .12), 0, 1) + A(0, .15, 0) * (1 - hg); kp = kp if G('kneew', None) is None else A(*G('kneew', None)) - hp      # kneew: where the knee rests, in the world
+            d1, d2 = nrm(j('shin') - j('thigh')), nrm(j('foot') - j('shin')); l1, l2 = (np.linalg.norm(j(q) - j(r)) for q, r in (('shin', 'thigh'), ('foot', 'shin'))); m, e, R1, R2 = limb(hp, an, l1, l2, kp, d1, d2); toe = G('toe', None); toe = -np.clip(pt, 0, 55) * .9 if toe is None else toe
             P['thigh_' + sd] = (M @ R1 @ M, M @ hp); P['shin_' + sd] = (M @ R2 @ M, M @ m); P['foot_' + sd] = (M @ Rf @ M, M @ e); P['toe_' + sd] = (M @ Rf @ axis(A(1, 0, 0), toe * D2R) @ M, M @ (e + Rf @ (j('toe') - j('foot')))); s.miss = max(s.miss, np.linalg.norm(e - an))
         put('jaw', E(A(g('jaw'), 0, 0)))
         for sd, m in (('L', 1), ('R', -1)):
             G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, J.get('brow_z', .003 if s.who == 'captain' else -.008) * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
             Y = axis(A(0, 1, 0), J['yaw_' + sd]); lk = g('look', A(0, 0)); put('eye_' + sd, E(A(-lk[1], lk[0], 0))); L = Y @ axis(A(0, 0, 1), J['tilt_' + sd]); bl = G('blink'); wd = G('wide'); cl = J['lid_close'][sd]; put('lid_up_' + sd, L @ axis(A(1, 0, 0), (bl * cl[0] - wd * 14) * D2R) @ L.T); put('lid_lo_' + sd, L @ axis(A(1, 0, 0), -(bl * cl[1] + G('squint') * 14 - wd * 8) * D2R) @ L.T)
-        if 'hat' in J: put('hat', E(g('hat', Z3)), up * g('hatup'))
+        if 'hat' in J: put('hat', E(g('hat', Z3)), up * g('hatup') + g('hatat', Z3))
         if 'tool' in J:      # slides along the roll, swings out and turns; the hand that holds it is aimed by the clip
             u, n = J['palm_u'], J['palm_n']; q = g('tool', Z3); put('tool', axis(n, q[2] * D2R), u * q[0] + n * q[1])
         for b in s.par:

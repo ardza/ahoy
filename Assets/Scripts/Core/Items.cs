@@ -28,6 +28,12 @@ namespace Ahoy
     /// What is aboard the ship every run: 26 things, more than anyone can save in a minute. Model for each is Resources/Models/item_{Id}.
     public static class ItemCatalog
     {
+        /// How many pieces of driftwood there can be. They aren't from the ship, and their numbers follow on from All.
+        public const int Driftwood = 8;
+        public static readonly ItemDef Log = I("driftwood", "Driftwood", ItemSize.Big, Zone.Deck, false, 1.6f, 0.4f, 0.5f, "a08a70", "");
+        /// What a number stands for, for every number two PCs can speak of.
+        public static ItemDef Numbered(int n) => n >= 0 && n < All.Count ? All[n] : n >= All.Count && n < All.Count + Driftwood ? Log : null;
+
         public static readonly List<ItemDef> All = new List<ItemDef>
         {
             I("water", "Water cask", ItemSize.Big, Zone.Galley, false, 0.6f, 0.8f, 0.6f, "8c5630", "Fresh water for the raft"),

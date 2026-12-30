@@ -9,6 +9,9 @@ namespace Ahoy.UI
         readonly UiRoot _ui; readonly RectTransform _rt; readonly CanvasGroup _group; readonly GlyphView _glyph; readonly Text _text; readonly Image _track, _fill, _glow;
         IInteractable _focus; string _words; float _alpha, _held; Spring _pop = new Spring(0f); Vector2 _pos;
 
+        /// Is any of this under it, while it shows? Other labels keep off it.
+        public bool Covers(Rect r) => _alpha > 0f && r.Overlaps(new Rect(_pos.x - 12f, _pos.y - Layout.PromptHeight * 0.5f - 8f, _rt.sizeDelta.x + 24f, Layout.PromptHeight + 16f));
+
         public PromptView(UiRoot ui)
         {
             _ui = ui; var mid = new Vector2(0.5f, 0.5f);

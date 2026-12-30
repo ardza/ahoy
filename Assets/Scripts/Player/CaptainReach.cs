@@ -92,7 +92,8 @@ namespace Ahoy
                 // Jobs and people come before loose cargo lying next to them.
                 float s = Score(chest, feet, facing, view, use.PromptPoint, b, t, 5.4f, use is IReachable r ? r.Reach : Reach); // high enough for someone up the mast
                 if (s <= 0f) return;
-                s += 0.35f + (ReferenceEquals(use, keep) ? Sticky : 0f);
+                // A friend standing among things worth having is the last of them.
+                s += (use is LiftGrip ? -0.6f : 0.35f) + (ReferenceEquals(use, keep) ? Sticky : 0f);
                 if (s > bestScore) { bestScore = s; best = use; bestItem = null; }
             }
 

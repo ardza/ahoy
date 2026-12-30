@@ -7,6 +7,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);GROUND</DefineConstants>
     <NoWarn>CS8632;CS0649;CS0169;CS0414;CS0067</NoWarn>
   </PropertyGroup>
   <ItemGroup>
@@ -20,6 +21,10 @@
     <Compile Include="../../../Assets/Scripts/Player/Logic/*.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CaptainHands.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CaptainPose.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/CaptainMotor.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/CaptainLift.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Lifting.cs" />
+    <Compile Include="../shore/Ground.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CarryPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/FriendCaptain.cs" />
     <Compile Include="../../../Assets/Scripts/Player/PaddlePose.cs" />

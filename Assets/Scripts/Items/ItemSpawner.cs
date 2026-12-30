@@ -16,16 +16,17 @@ namespace Ahoy
         public static event Action<ItemDef> WentUnder;
 
         static Transform _home;
+        static ItemSpawner _me;
         readonly HashSet<ItemObject> _lashed = new HashSet<ItemObject>();
         SpawnPlan _plan;
         PhysicsMaterial _wood;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { _live.Clear(); Sunk.Clear(); WentUnder = null; _home = null; }
+        static void ResetStatics() { _live.Clear(); Sunk.Clear(); WentUnder = null; _home = null; _me = null; }
 
         void Awake()
         {
-            _home = transform;
+            _home = transform; _me = this;
             _plan = new SpawnPlan(Environment.TickCount);
             // Things hold still on a gentle slope and let go on a steep one, all at much the same angle.
             _wood = new PhysicsMaterial("cargo") { staticFriction = 0.42f, dynamicFriction = 0.3f, bounciness = 0.05f, frictionCombine = PhysicsMaterialCombine.Minimum };
@@ -56,6 +57,30 @@ namespace Ahoy
                 _live.Add(i);
                 if (all[n].Place == Net.Place.Lashed) Lashing.Tie(i, transform);
             }
+        }
+
+        /// <summary>
+        /// Ashore: the thing with this number, or driftwood, lies here now. Whatever was left of it from the ship makes way. Both PCs.
+        /// under: what it goes away with. The place is where the middle of its base is, or its back if it lies on that.
+        /// </summary>
+        internal static ItemObject Bring(int number, Vector3 pos, Quaternion rot, Transform under)
+        {
+            var d = ItemCatalog.Numbered(number); if (d == null || _me == null) return null;
+            for (int k = _live.Count - 1; k >= 0; k--) if (_live[k] == null) _live.RemoveAt(k); else if (_live[k].Number == number) { if (_live[k].Aboard || _live[k].Held && _live[k].gameObject.activeInHierarchy) return _live[k]; // but not what is still tied down on the ship
+                     Remove(_live[k]); _live.RemoveAt(k); }
+            var i = _me.Make(d, Vector3.zero, Quaternion.identity, under);
+            i.Number = number; i.transform.SetPositionAndRotation(pos, rot); i.Body.position = pos; i.Body.rotation = rot;
+            Sunk.Remove(d); _live.Add(i);
+            return i;
+        }
+
+        /// How a thing lies on ground that leans this way.
+        internal static void Lie(ItemDef d, Vector3 ground, Vector3 normal, float yaw, out Vector3 pos, out Quaternion rot)
+        {
+            var turn = Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(0f, yaw, 0f);
+            bool back = d.Bounds.z < 0.2f && d.Bounds.y > 0.6f; // flat things lie on their backs, face up
+            pos = ground + turn * (back ? new Vector3(0f, d.Bounds.z * 0.5f + 0.02f, d.Bounds.y * 0.5f) : new Vector3(0f, 0.02f, 0f));
+            rot = back ? turn * Quaternion.Euler(-90f, 0f, 0f) : turn;
         }
 
         /// Keeps hands off everything but one thing, for the practice: seen, but not to be taken yet. Returns that one.
@@ -104,16 +129,16 @@ namespace Ahoy
             return Make(d, place.Point + Vector3.up * 0.01f, turn);
         }
 
-        ItemObject Make(ItemDef d, Vector3 at, Quaternion turn)
+        ItemObject Make(ItemDef d, Vector3 at, Quaternion turn, Transform under = null)
         {
             var go = new GameObject("item " + d.Id);
             var t = go.transform;
-            t.SetParent(transform, false);
+            t.SetParent(under != null ? under : transform, false);
             t.localPosition = at;
             t.localRotation = turn;
 
             var middle = new Vector3(0f, d.Bounds.y * 0.5f, 0f);
-            Art.Spawn("item_" + d.Id, t, d.Bounds, d.Tint, middle);
+            Art.Spawn(d == ItemCatalog.Log ? "isle_driftwood" : "item_" + d.Id, t, d.Bounds, d.Tint, middle);
             var box = go.AddComponent<BoxCollider>();
             box.center = middle;
             box.size = d.Bounds;

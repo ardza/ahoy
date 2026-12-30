@@ -255,7 +255,7 @@ namespace Ahoy
             var haul = new System.Collections.Generic.List<string>(); var left = new System.Collections.Generic.List<string>();
             foreach (var d in _raft.Cargo) haul.Add(d.Id);
             foreach (var d in ItemCatalog.All) if (!haul.Contains(d.Id)) left.Add(d.Id);
-            Cast(AtSea.LegSea.Lead((uint)_rng.Next(1, int.MaxValue), haul, left, _raft.Crew));
+            Cast(AtSea.LegSea.Lead((uint)_rng.Next(1, int.MaxValue), haul, left, _raft.Crew, Net.Duo.On ? AtSea.OpenSea.ForTwo : AtSea.OpenSea.Alone));
         }
 
         /// Guest: the host is out at sea. Go there too, from wherever this PC has got to, once it's known what it looks like.
@@ -566,6 +566,7 @@ namespace Ahoy
 
         void ShowHaul()
         {
+            if (AtSea.OpenSea.Enabled) AtSea.LegSea.Prepare();
             var ending = Net.Duo.Shared(_ending);
             _crew.Finish(ending == Ending.Drowned);
             Net.Duo.Close();

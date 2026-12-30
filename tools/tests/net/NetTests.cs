@@ -19,7 +19,7 @@ static partial class NetTests
     static int Main(string[] args)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); int size = args.Length > 0 ? int.Parse(args[0]) : 2;
-        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish) };
+        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
         for (int k = 0; k < 8; k++) { int n = k; parts.Add(("fuzz " + k, () => Fuzz(n, 250000 * size))); parts.Add(("hostile " + k, () => Hostile(n, 25 * size))); }
         for (int w = 0; w < Weather.All.Length; w++) for (int k = 0; k < 4; k++) { int a = w, b = k; parts.Add(("play", () => Play(a, b, 25 * size))); parts.Add(("cuts", () => Cuts(a, b, 25 * size))); }
         Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 2 }, p => { try { p.Item2(); } catch (Exception e) { Check(false, p.Item1 + " threw " + e); } });
@@ -392,7 +392,7 @@ static partial class NetTests
             int seed = part * 1000 + g; var rng = new System.Random(seed); var p = new Pair(seed + 70000, Weather.All[1]); bool some = g % 2 == 0; int broke = 0;
             p.Net.Meddle = d => { if (rng.NextDouble() < (some ? 0.01 : 0.2)) { broke++; for (int k = rng.Next(1, 4); k > 0; k--) d[rng.Next(d.Length)] = (byte)rng.Next(256); } return true; };
             p.For(3); p.Host.StartRun(g); int sent = 0;
-            p.For(20, () => { if (rng.Next(some ? 40 : 4) != 0) return; var d = new byte[rng.Next(1, 60)]; rng.NextBytes(d); d[0] = (byte)rng.Next(1, 17); sent++; if (rng.Next(2) == 0) p.Net.Host.Inject(d); else p.GuestEnd.Inject(d); });
+            p.For(20, () => { if (rng.Next(some ? 40 : 4) != 0) return; var d = new byte[rng.Next(1, 60)]; rng.NextBytes(d); d[0] = (byte)rng.Next(1, 19); sent++; if (rng.Next(2) == 0) p.Net.Host.Inject(d); else p.GuestEnd.Inject(d); });
             Interlocked.Add(ref _fuzzed, sent + broke); var w = p.Host.S.World; foreach (var t in w.Things) if (!Pack.Sane(t.Pos) || t.Place > Place.Sunk) { Check(false, "the host's world is spoiled"); break; }
             Check(Pack.Sane(p.Guest.S.Clock) && Pack.Sane((float)p.Guest.S.SharedTime), "clocks survive"); if (p.Guest.S.Friend(out var f)) Check(Pack.Sane(f.Pos) && Pack.Sane(f.Yaw), "the friend survives");
             if (!some) Check(p.Host.S.Phase != SessionPhase.Together || p.Guest.S.Phase != SessionPhase.Together, "someone talking nonsense is hung up on");

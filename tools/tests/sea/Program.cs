@@ -19,6 +19,7 @@ static class Program
         if (what == "all" || what == "islands") ok &= IslandTests.Run();
         if (what == "all" || what == "logic") ok &= LogicTests.Run();
         if (what == "all" || what == "leg") ok &= LegTests.Run(a.Length > 1 ? int.Parse(a[1]) : 60, a.Length > 2 ? int.Parse(a[2]) : 0);
+        if (what == "all" || what == "finds") ok &= ShoreFinds.Run(a.Length > 1 ? int.Parse(a[1]) : 100, a.Length > 2 ? int.Parse(a[2]) : 0) == 0;
         int n = a.Length > 1 ? int.Parse(a[1]) : 30;
         if (what == "all" || what == "voyages") ok &= VoyageTests.Run(n);
         if (what == "all" || what == "winnable") { ok &= VoyageTests.Winnable(a.Length > 1 ? n : 100); ok &= VoyageTests.Garbage(); }

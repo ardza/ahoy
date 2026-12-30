@@ -24,15 +24,16 @@ namespace Ahoy
         public static Captain Instance; internal int Warps; public CaptainHands Hands; public static string Plan = "early"; public static int Seed;
         readonly System.Random _rng = new System.Random(Seed); Vector3 _v; bool _control = true, _swim, _raft; float _stumble, _wait, _busy; ItemObject _goal; Lashing _knot; int _mate; public int Lost, Took, Threw;
         public Transform Transform => transform; public Vector3 Velocity => _v; public IReadOnlyList<ItemDef> Held => Hands.Held; public IInteractable Focus => null; public bool Aiming => false; public bool ThrowReady => false; public bool InWater => _swim;
-        void Awake() { Instance = this; Links.Player = this; var cc = gameObject.AddComponent<CharacterController>(); Hands = new CaptainHands(cc); var p = new GameObject("body").transform; p.SetParent(transform, false); Hands.Attach(new CaptainStandIn(p)); Run.Restarting += () => { Hands.Forget(); _goal = null; _mate = 0; Warps++; Teleport(Duo.StartSpot, 180f); }; }
+        void Awake() { Instance = this; Links.Player = this; var cc = gameObject.AddComponent<CharacterController>(); Hands = new CaptainHands(cc); var p = new GameObject("body").transform; p.SetParent(transform, false); Hands.Attach(new CaptainStandIn(p)); Run.Restarting += () => { Hands.Forget(); _goal = null; _mate = 0; Warps++; ForgetLift(); _motor?.Warp(Duo.StartSpot, 180f); Teleport(Duo.StartSpot, 180f); }; }
         public void Stumble(Vector3 i, float s) { _v += i; _stumble = Mathf.Max(_stumble, s); Hands.DropHands(_v, _raft, 1f); }
         public void ControlEnabled(bool on) => _control = on; public void Teleport(Vector3 p, float yaw) { transform.SetPositionAndRotation(p, Quaternion.Euler(0, yaw, 0)); _v = default; Warps++; } public void DropAll() => Hands.DropAll(_v, _raft, 1f);
-        internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Speed = _v.magnitude; TellPaddle(ref s); Hands.Tell(ref s); }
+        internal void Tell(ref CaptainState s) { s.Pos = transform.position; s.Vel = _v; s.Yaw = transform.eulerAngles.y; s.OnRaft = _raft; s.InWater = _swim; s.Speed = _v.magnitude; TellPaddle(ref s); TellWalk(ref s); Hands.Tell(ref s); }
         static float Up(ItemDef d) => d.Bounds.y * 0.5f;
 
         void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f); if (dt <= 0) return;
+            if (Walk(dt)) return;
             var raft = Raft.Current; var p = transform.position; bool was = _raft;
             if (Run.State == RunState.Aboard) { transform.position = raft.transform.TransformPoint(RaftRules.CaptainSeat(Duo.Me)); _raft = true; _v = default; return; }
             if (was) p += raft.Deck.DeltaAt(p);
@@ -71,6 +72,6 @@ namespace Ahoy
         }
         static Lashing KnotOn(ItemObject i) { foreach (var l in Object_All()) if (l.Prompt == "Untie: " + i.Def.Name) return l; return null; }
         static Lashing[] Object_All() => RunDirector.Current.GetComponentsInChildren<Lashing>();
-        void LateUpdate() => Hands.Follow(Mathf.Min(Time.deltaTime, 0.05f));
+        void LateUpdate() { float dt = Mathf.Min(Time.deltaTime, 0.05f); if (_motor != null && dt > 0f) RideAlong(dt); Hands.Follow(dt); }
     }
 }

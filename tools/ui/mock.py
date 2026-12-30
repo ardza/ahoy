@@ -214,6 +214,35 @@ def tag(s, x, y, item, name):
     w = 66 + width(name, 'd', L.TagText) + 34; bar(s, 'tag', x, y - L.TagHeight / 2, w, L.TagHeight, 56 / L.TagHeight); text(s, name, x + 66, y - 2, 'd', L.TagText, INK, shadow=False); pic(s, item, x - 34, y - 6, L.TagIcon)
 
 
+def online(bg, heading, lines, rows, foc=0, name=None, keys=None, code=None):
+    """TogetherScreen: keys is the tile the controller is on, or None for a keyboard."""
+    s = Screen(bg); full(s, (10, 22, 32), .62); letters = re.search(r'NameLetters = "([^"]+)"', open(UI + 'TogetherScreen.cs').read())[1]; k = L.NameKeyStep; y = L.RowsTop; at = {}
+    if name is not None: at['name'] = y + 46; y += 104
+    if code: at['code'] = y + 132 * .42; y += 132
+    at['lines'] = y; y += len(lines) * 40 + 24
+    if keys is not None: at['keys'] = y; y += 5 * k + 14
+    ph = y + len(rows) * L.RowHeight + L.PanelBottom; x0 = W / 2 - L.PanelWidth / 2; y0 = H / 2 - ph / 2; bar(s, 'panel', x0, y0, L.PanelWidth, ph, .8); text(s, heading, W / 2, y0 + L.PanelTitleY, 'd', L.PanelTitle, anchor='mm')
+    if name is not None: size = L.NameSize * min(1, L.NameWidest / width(name + '|', 'b', L.NameSize)); text(s, name + '|', W / 2, y0 + at['name'], 'b', size, AMBER, 'mm')
+    if code: text(s, ' '.join(code), W / 2, y0 + at['code'], 'd', 92, AMBER, 'mm')
+    for i, l in enumerate(lines): text(s, l, W / 2, y0 + at['lines'] + 20 + i * 40, 'b', 27, CREAM, 'mm', False)
+    if keys is not None:
+        caps = not name or name[-1] in ' -.'
+        for i in range(len(letters) + 2):
+            wide = i >= len(letters); cx = W / 2 + ((-2.5 if i == len(letters) else 2.5) if wide else i % 10 - 4.5) * k; cy = y0 + at['keys'] + (i // 10 + .5) * k; w = (k * 5 if wide else k) - k + L.NameKey
+            if i == keys: bar(s, 'select', cx - w / 2, cy - L.NameKey / 2, w, L.NameKey)
+            text(s, ('Space', 'Delete')[i - len(letters)] if wide else letters[i] if caps else letters[i].lower(), cx, cy, 'b', 28 if wide else 34, INK if i == keys else CREAM, 'mm', False)
+    else: cy = y0 + y + (foc + .5) * L.RowHeight; bar(s, 'select', x0 + L.RowInset, cy - L.RowHeight / 2 - 2, L.PanelWidth - 2 * L.RowInset, L.RowHeight + 4)
+    for i, r in enumerate(rows): text(s, r, W / 2, y0 + y + (i + .5) * L.RowHeight, 'b' if r.startswith('Name:') else 'd', L.RowText * 1.18, INK if i == foc and keys is None else CREAM, 'mm', False)
+    return s
+
+
+def nametag(s, t, x, y):
+    """A friend's name over their head: four dark copies behind it, as Unity's Outline does."""
+    e = L.NameTagEdge; pic(s, 'soft', x, y, width(t, 'b', L.NameTagText) * 1.5 + 60, 96, a=L.NameTagShade, tint=(13, 8, 20))
+    for dx, dy in ((e, e), (-e, e), (e, -e), (-e, -e)): text(s, t, x + dx, y + dy, 'b', L.NameTagText, (13, 8, 20), 'mm', False, .92)
+    text(s, t, x, y, 'b', L.NameTagText, CREAM, 'mm', False)
+
+
 def main(out):
     os.makedirs(out, exist_ok=True); art = ROOT + '/art/target/'
     ship = clean(Image.open(art + 'ship.jpg'), [(1165, 14, 1590, 156), (702, 28, 898, 114), (888, 542, 1166, 610), (26, 808, 332, 878)]); raft = clean(Image.open(art + 'raft.jpg'), [(1165, 14, 1590, 156), (556, 806, 916, 874)]); r = {}
@@ -225,6 +254,10 @@ def main(out):
     def haul(items, crew, n, g, t=None): s = Screen(raft); shelf(s, items, crew, n); digits(s, n or len(items) + len(crew), W / 2, L.CountTop + L.CountDigitHeight / 2, L.CountDigitWidth, L.CountDigitHeight, L.CountDigitStep); t and tag(s, *t); button(s, 'select', W / 2, L.AgainY, L.AgainHeight, g, L.AgainGlyph, 'Again', L.AgainText, INK, 12, 36, 16, False); return s
     r['haul'] = haul(['water', 'hardtack', 'limes', 'rope', 'lantern', 'pillow', 'oar'], ['pip'], 5, '×', (1420, 560, 'item_pillow', "Pip's pillow"))
     r['haul_done'] = haul(['water', 'hardtack', 'rum', 'rope', 'lantern', 'pillow', 'oar', 'sailcloth', 'keg', 'barrel', 'saw', 'tar', 'blanket', 'harpoon'], ['pip', 'oda', 'biscuit'], None, 'Enter'); best(r['haul_done'], 'New best')
+    say = ['Your friend will see it over your head.', 'You can leave it empty.']; done = ['Done', 'Back']; mates = ['One of you hosts and gets a code.', 'The other joins with it.']; dark = Image.eval(ship, lambda v: int(v * .38))
+    r['name_keyboard'] = online(ship, 'Your name', say, done, name='Zo\u00eb Mu\u00f1oz'); r['name_pad'] = online(ship, 'Your name', say, done, name='Danny', keys=24); r['name_widest'] = online(ship, 'Your name', say, done, name='W' * 14, keys=40)
+    r['online'] = online(ship, 'Online', mates, ['Host', 'Join', 'Name: Danny', 'Back']); r['online_host'] = online(ship, 'Online', ['Danny is here!'], ['Start', 'Copy the code', 'Stop hosting'], code='K7RWNP')
+    for k, bg in (('tag', ship), ('tag_dark', dark)): s = hud(bg, 38); nametag(s, 'Danny', 690, 335); nametag(s, 'Zo\u00eb Mu\u00f1oz', 1130, 420); nametag(s, 'WWWWWWWWWWWWWW', 1560, 760); nametag(s, '\u0141ukasz', 330, 250); prompt(s, 1190, 690, 'E', 'Water cask'); r[k] = s
     for k, v in r.items(): v.image().save(f'{out}/{k}.png')
 
 

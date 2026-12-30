@@ -39,6 +39,11 @@ namespace Ahoy.Net
         public Fault Why { get; private set; }
         /// For the friend to type in.
         public string Code => _link.Code ?? "";
+        /// What this player is called. Set it before the first Tick, or at least before the friend comes; later it is told to the next one only.
+        public string MyName { get => _myName; set => _myName = Names.Clean(value); }
+        string _myName = "";
+        /// Known by the time FriendCame is raised. "" before that, or if they gave none. Stays when they have gone, until somebody else comes.
+        public string FriendName { get; private set; } = "";
         public bool FriendHere => Phase == SessionPhase.Together;
         /// Nothing heard for a moment. Worth a small sign on screen; the game goes on.
         public bool Stalled => FriendHere && _silence > StallSeconds;
@@ -92,6 +97,7 @@ namespace Ahoy.Net
             if (IsHost) TakeOverStrays(dt);
             StepTracks(dt);
             StepLeg(dt);
+            StepLift();
             if (FriendHere) Speak(dt);
             else if (IsHost) SettleUp();
             if (Phase != SessionPhase.Alone && Phase != SessionPhase.Ended) _link.Flush();
@@ -130,7 +136,7 @@ namespace Ahoy.Net
                 ForgetFriend();
                 _acked = 0; _refusedCount = 0; // someone new counts what they do from one
                 Go(SessionPhase.Greeting);
-                if (!IsHost) { Protocol.Hello(_w, _rules); SendReliable(); }
+                if (!IsHost) { Protocol.Hello(_w, _rules, _myName); SendReliable(); }
             }
         }
 
@@ -197,7 +203,8 @@ namespace Ahoy.Net
                 if (type != Msg.Hello) return type == Msg.Ping || type == Msg.Bye;
                 var no = Protocol.ReadHello(_r, _rules);
                 if (no != Fault.None) { Protocol.Refuse(_w, no); _link.SendReliable(_w.Data, _w.Length); _link.Flush(); Part(no, true); return true; }
-                _w.Begin(Msg.Welcome); _w.UShort(Protocol.Version);
+                FriendName = Names.Read(_r);
+                _w.Begin(Msg.Welcome); _w.UShort(Protocol.Version); Names.Write(_w, _myName);
                 if (!SendReliable()) return true;
                 Go(SessionPhase.Together);
                 if (_truth.Fates[1] == Fate.Absent || _truth.Stage == Stage.Lobby) _truth.Fates[1] = Fate.Watching;
@@ -212,7 +219,7 @@ namespace Ahoy.Net
             {
                 case Msg.Refuse: End(Protocol.ReadFault(_r)); return true;
                 case Msg.Bye: End(Fault.HostLeft); return true;
-                case Msg.Welcome: _r.UShort(); return _r.Done;
+                case Msg.Welcome: _r.UShort(); if (!_r.Ok) return false; FriendName = Names.Read(_r); return true;
                 // The first whole state is what says we're in.
                 case Msg.State:
                     if (!ReadState(true)) return false;
@@ -251,6 +258,8 @@ namespace Ahoy.Net
                 case Msg.Leg: return !IsHost && ReadLeg();
                 case Msg.Row: return IsHost && ReadRow();
                 case Msg.Deed: return IsHost && ReadDeed();
+                case Msg.Lift: return !IsHost && ReadLift();
+                case Msg.Hand: return IsHost && ReadHand();
                 case Msg.Pulse: return !IsHost && ReadPulse();
                 default: return false;
             }

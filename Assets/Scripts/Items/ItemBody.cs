@@ -51,7 +51,9 @@ namespace Ahoy
         {
             if (_item == null) return;
             if (_item.Held || _item.Aboard) { _item.WetSince = -1f; return; }
-            if (_body.isKinematic) { if (Net.Duo.Carried(_body)) Watch(); return; }
+            if (_body.isKinematic) { if (Net.Duo.Carried(_body)) { if (ShipMotion.AtSea) Fetch(Middle, ShipMotion.SeaDepth(Middle)); else Watch(); } return; }
+
+            if (ShipMotion.AtSea) { OutHere(); return; }
 
             // Sleeping bodies don't notice that gravity has moved.
             if (Vector3.Angle(_calmUp, ShipMotion.WorldUp) > 1.5f) { _calmUp = ShipMotion.WorldUp; if (_body.IsSleeping()) _body.WakeUp(); }
@@ -66,6 +68,37 @@ namespace Ahoy
             if (depth > GoneDepth && !overShip) { if (Net.Duo.Sinks(_item)) ItemSpawner.Sink(_item); return; }
             if ((_check -= Time.fixedDeltaTime) < 0f) { _check = 0.5f; Rescue(p); }
         }
+
+        /// Out at sea nothing sinks for good: everything floats, drifts for the beach, and if nobody fetches it the sea lays it there.
+        void OutHere()
+        {
+            var sea = AtSea.LegSea.Current; if (sea == null) return;
+            var p = Middle; if (float.IsNaN(p.x + p.y + p.z)) { sea.LayAshore(_item); return; }
+            float depth = ShipMotion.SeaDepth(p), wet = Mathf.Clamp01((depth + 0.1f) / 0.25f);
+            if (depth < -0.15f) _item.WetSince = -1f; else Wet(p, depth, false);
+            if (wet > 0f)
+            {
+                float dt = Time.fixedDeltaTime;
+                _body.AddForce(Vector3.up * (ShipMotion.GravityStrength * wet * (1f + Mathf.Clamp01(depth) * 0.8f)), ForceMode.Acceleration);
+                _body.linearVelocity = Vector3.Lerp(_body.linearVelocity, sea.Shoreward(p) * 0.6f, 1f - Mathf.Exp(-2.6f * wet * dt));
+                _body.angularVelocity *= Mathf.Exp(-2f * wet * dt);
+                _body.AddTorque(Vector3.Cross(transform.up, Vector3.up) * (4f * wet), ForceMode.Acceleration);
+                if (_body.IsSleeping()) _body.WakeUp();
+            }
+            Fetch(p, depth);
+        }
+
+        /// The sea lays it on the beach once it's been long enough in the water, or somewhere nobody could get at it. The host sees to this for what the friend's PC moves, too.
+        void Fetch(Vector3 p, float depth)
+        {
+            var sea = AtSea.LegSea.Current; if (sea == null || (_check -= Time.fixedDeltaTime) >= 0f) return;
+            _check = 0.5f;
+            if (_body.isKinematic) { if (depth < -0.15f) _item.WetSince = -1f; else if (_item.WetSince < 0f) _item.WetSince = Time.time; }
+            if (sea.Buried(p) || depth > 3f || _item.WetSince >= 0f && Time.time - _item.WetSince > AshoreAfter && !Near(p)) sea.LayAshore(_item);
+        }
+        /// Seconds in the water before it's found on the beach instead.
+        const float AshoreAfter = 45f;
+        static bool Near(Vector3 p) => Links.Player != null && (Links.Player.Transform.position - p).sqrMagnitude < 36f;
 
         void Wet(Vector3 p, float depth, bool overShip)
         {

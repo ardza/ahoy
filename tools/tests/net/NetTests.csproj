@@ -17,6 +17,7 @@
     <Compile Include="../../../Assets/Scripts/Core/ShipLayout.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/*.cs" Exclude="../../../Assets/Scripts/Sea/OpenSea.cs;../../../Assets/Scripts/Sea/IslandView.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegState.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShore.cs" />
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManaged)/UnityEngine.CoreModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.SharedInternalsModule"><HintPath>$(UnityManaged)/UnityEngine.SharedInternalsModule.dll</HintPath></Reference>
   </ItemGroup>

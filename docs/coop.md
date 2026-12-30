@@ -48,6 +48,10 @@ Main menu: Play, Online, Settings, Quit. Online: Host, or Join.
 - Captains on the raft are sent by their place and facing on it, so both stand still on the same moving deck.
 - The friend can join in the middle of it, unless all three crew are aboard: then they wait at the menu for the next run.
 - If the line goes quiet, held paddling stops after half a second. If the friend leaves, the other sails on alone.
+- Names: the guest's goes with Hello, the host's with Welcome, so both are known when the friend comes. `Names.Clean` is applied at both ends; an odd or missing name never turns anyone away.
+- Lifting each other: the host says who has whom, either may end it at once without asking. Where the lifted one is never crosses the line:
+  each PC puts them on the shoulders it shows, so neither sees them trail behind. A line quiet for a second ends it. Their own PC checks headroom and
+  footing, and pulling up only goes where there is room. In `Player/Lifting.cs`, `Player/CaptainLift.cs` and `Net/Logic/SessionLift.cs`; switched by `Lifting.Enabled`.
 - A change to any message raises `Protocol.Version`. Different versions refuse each other with a plain message.
 
 ## Shape of the code

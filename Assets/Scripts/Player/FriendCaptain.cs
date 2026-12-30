@@ -31,6 +31,8 @@ namespace Ahoy
         public bool Shown { get; private set; }
         /// Standing on the raft.
         public bool Aboard => Shown && _s.OnRaft;
+        /// On their feet and with nothing against being taken hold of.
+        internal bool CanBeLifted => Shown && !_s.OnRaft && !_s.InWater && (_act == BodyAct.Move || _act == BodyAct.Brace || _act == BodyAct.Fall);
         /// Whistled since the crew last listened.
         internal bool Whistled;
         /// Middle of the chest, for a camera to look at.
@@ -52,6 +54,7 @@ namespace Ahoy
         {
             var go = new GameObject("Friend");
             DontDestroyOnLoad(go);
+            go.AddComponent<LiftGrip>();
             return go.AddComponent<FriendCaptain>();
         }
 
@@ -79,6 +82,7 @@ namespace Ahoy
             {
                 Shown = see;
                 _pivot.gameObject.SetActive(see);
+                _up = 0f; _rode = false;
                 if (see) { _body.Snap(); _lean = Quaternion.identity; _stride = _s.Stride; _act = (BodyAct)_s.Act; }
             }
             if (!see || dt <= 0f) return;
@@ -89,14 +93,47 @@ namespace Ahoy
             float turned = riding ? Pack.Between(Pack.Heading(rig.RaftThen.Rot), Pack.Heading(raft.rotation)) : 0f;
             transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
-            var act = (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Paddle);
+            var act = (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Pull);
+            OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
             if (act == BodyAct.Paddle) _s.ActTime = rig.S.FriendStroke;
             Sounds(act);
             _act = act;
             _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride };
+            var lift = Duo.Lift; if (lift.Kind == LiftKind.Shoulders && lift.By != Duo.Me) _pose.Lifting = _pose.TwoHanded = true;
             _body.Tick(_pose, dt);
         }
+
+        float _up, _upYaw, _upFall, _upWait; bool _rode; byte _upNumber; Vector3 _upAt;
+
+        /// On this captain's shoulders they are where the shoulders are, here and now, whatever their PC last said: that is how it looked
+        /// to them a while ago. Until their PC shows them leaving they are still up there, or on the way down if it was this end that let go.
+        void OnShoulders(bool riding, float dt)
+        {
+            var me = Captain.Instance; var l = Duo.Lift;
+            bool mine = me != null && l.Kind == LiftKind.Shoulders && l.By == Duo.Me;
+            if (mine && l.Number != _upNumber) { _upNumber = l.Number; _rode = false; }
+            if (riding) _rode = true;
+            bool up = mine && (riding || !_rode);
+            if (!up && _up <= 0f) return;
+            if (up || riding && !Duo.LiftEndedHere && me != null)
+            {
+                _upAt = me.transform.position + Vector3.up * Lifting.Shoulder; _upYaw = me.transform.eulerAngles.y; _upFall = _upWait = 0f;
+                _up = Mathf.MoveTowards(_up, 1f, dt / Lifting.UpSeconds);
+            }
+            else
+            {
+                _upWait += dt; _upFall += ShipMotion.GravityStrength * dt;
+                float low = ShipProbe.Ray(_upAt + Vector3.up * 0.6f, Vector3.down, 4f, false, out var h) ? h.point.y : _upAt.y;
+                _upAt.y = Mathf.Max(Mathf.Min(low, _upAt.y), _upAt.y - _upFall * dt);
+                if (!riding || _upWait > 1.5f) _up = Mathf.MoveTowards(_up, 0f, dt / 0.25f);
+            }
+            float k = Mathf.SmoothStep(0f, 1f, _up);
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, _upAt, k), Quaternion.Euler(0f, Mathf.LerpAngle(transform.eulerAngles.y, _upYaw, k), 0f));
+        }
+
+        /// Their hand goes out, or up if they sit on somebody's shoulders: for something they did that puts nothing in it yet.
+        public void Reach() { if (Shown) _body.Grab(); }
 
         void Sounds(BodyAct act)
         {

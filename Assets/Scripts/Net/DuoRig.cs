@@ -187,7 +187,7 @@ namespace Ahoy.Net
                 if (S.World.Underway) S.SetStage(Run.Elapsed < 0f ? Stage.Prelude : Run.Elapsed < RunClock.Length ? Stage.Scramble : Stage.Leap);
             }
             TellCaptain();
-            if (S.World.Stage == Stage.Sea) return; // the ship and all that was on it is behind them
+            if (S.World.Stage == Stage.Sea) { _lostFor = 0f; return; } // the ship and all that was on it is behind them
             TellFate();
             // One captain of the two is enough for the raft to have a captain, and it sits as deep on both PCs.
             if (S.World.AnyoneMade && Raft.Current != null) Raft.Current.Board("wren", null);

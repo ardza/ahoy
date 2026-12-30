@@ -62,6 +62,17 @@ namespace Ahoy.UI
         public const float SkipText = 26f;
         public const float NameText = 34f;
 
+        // A friend's name over their head
+        public const float NameTagText = 27f;
+        public const float NameTagEdge = 2.4f;
+        public const float NameTagShade = 0.62f;
+        public const float NameTagRise = 20f;
+        // The page where you type your own
+        public const float NameSize = 66f;
+        public const float NameWidest = 640f;
+        public const float NameKey = 62f;
+        public const float NameKeyStep = 66f;
+
         // Raft pointer
         public const float MarkerBadge = 78f;
         public const float MarkerArrow = 34f;

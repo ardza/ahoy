@@ -22,10 +22,13 @@ namespace Ahoy.AtSea
         public static bool Enabled = AtStart;
         /// The switch: true puts "Set sail" on the haul screen.
         const bool AtStart = true;
+        /// More to do ashore, each part once it is finished: for one captain, and for two once the friend's PC shows it too.
+        public static LegMore Alone = AloneAtStart, ForTwo = ForTwoAtStart;
+        const LegMore AloneAtStart = LegMore.WashedUp, ForTwoAtStart = LegMore.None;
         public static OpenSea Current { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { Enabled = AtStart; Current = null; }
+        static void Reset() { Enabled = AtStart; Alone = AloneAtStart; ForTwo = ForTwoAtStart; Current = null; }
 
         public Voyage Voyage { get; private set; }
         public FirstDay Lessons { get; private set; }

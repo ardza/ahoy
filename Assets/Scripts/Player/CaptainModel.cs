@@ -33,16 +33,16 @@ namespace Ahoy
         PlayableGraph _graph;
         AnimationLayerMixerPlayable _layers;
         AnimationMixerPlayable[] _mixers;
-        readonly Track[] _full = new Track[9], _upper = new Track[3], _action = new Track[2];
+        readonly Track[] _full = new Track[11], _upper = new Track[5], _action = new Track[3];
         float _upperWeight, _actionWeight, _actionLeft, _idleTime;
         int _actionNow;
         bool _animated;
         AvatarMask _mask;
 
         // Order of the full-body tracks.
-        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8;
-        const int CarryIdle = 0, CarryRun = 1, Aim = 2;
-        const int ThrowT = 0, GrabT = 1;
+        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8, Ride = 9, Pull = 10;
+        const int CarryIdle = 0, CarryRun = 1, Aim = 2, LiftIdle = 3, LiftRun = 4;
+        const int ThrowT = 0, GrabT = 1, ReachUp = 2;
 
         /// Null if the model isn't in the project yet. friend: the second captain, in the other coat and hat.
         public static CaptainModel TryLoad(Transform parent, bool friend = false)
@@ -55,7 +55,7 @@ namespace Ahoy
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) UnityEngine.Object.Destroy(c);
             // Bounds come from the rest pose; without this the captain blinks out when a big pose leaves them.
             foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
-            body.Root = go.transform;
+            body.Root = go.transform; body._rootAt = go.transform.localPosition; body._rootTurn = go.transform.localRotation;
             if (friend) FriendCoat.PutOn(go);
             body.FindBones();
             body.BuildGraph(Resources.LoadAll<AnimationClip>(Path));
@@ -106,9 +106,9 @@ namespace Ahoy
             _layers = AnimationLayerMixerPlayable.Create(_graph, 3);
             _mixers = new[]
             {
-                Fill(_full, found, Full, "idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer"),
-                Fill(_upper, found, Upper, "carry_idle", "carry_run", "aim"),
-                Fill(_action, found, Action, "throw", "grab"),
+                Fill(_full, found, Full, "idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer", "ride", "pull"),
+                Fill(_upper, found, Upper, "carry_idle", "carry_run", "aim", "lift_idle", "lift_run"),
+                Fill(_action, found, Action, "throw", "grab", "reach_up"),
             };
             _layers.SetInputWeight(Full, 1f);
             var mask = _mask = UpperBodyMask(animator.transform);
@@ -185,7 +185,13 @@ namespace Ahoy
             _action[ThrowT].Time = skip;
             _actionLeft -= skip;
         }
-        public void Grab() => Play(GrabT);
+        /// From a friend's shoulders the hand goes up. What falls into it on the way doesn't start the reach again.
+        public void Grab()
+        {
+            bool up = _sit > 0f && _animated && _action[ReachUp].Clip != null;
+            if (up && _actionNow == ReachUp && _actionLeft > 0f) return;
+            Play(up ? ReachUp : GrabT);
+        }
 
         void Play(int which)
         {
@@ -224,24 +230,28 @@ namespace Ahoy
             _full[Sprint].Time = Phase(_full[Sprint], p.Stride);
             if (_full[Stumble].Clip != null) _full[Stumble].Time = Fit(_full[Stumble], p.ActTime, p.ActLength);
             _full[Swim].Time += dt * Mathf.Lerp(0.7f, 1.5f, p.Speed / 4.5f);
-            _full[Fall].Time += dt; _full[Slide].Time += dt; _full[Brace].Time += dt; _full[Cheer].Time += dt;
+            _full[Fall].Time += dt; _full[Slide].Time += dt; _full[Brace].Time += dt; _full[Cheer].Time += dt; _full[Ride].Time += dt; if (p.Act == BodyAct.Pull) _full[Pull].Time = p.ActTime;
+            Sit(p.Act == BodyAct.Ride, dt);
             for (int i = 0; i < _full.Length; i++) Apply(_mixers[Full], i, _full[i], sum, i != Stumble);
 
             // Arms: carrying something big, or lining up a throw one-handed.
-            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer;
+            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer || p.Act == BodyAct.Pull;
             bool aim = p.Aiming && !p.TwoHanded && _upper[Aim].Clip != null, carry = p.TwoHanded && _upper[CarryIdle].Clip != null;
             float moving = Mathf.InverseLerp(0.3f, 1.8f, p.Speed);
+            // Holding a friend up there has its own two clips; without them, carrying something big is near enough.
+            bool hold = p.Lifting && _upper[LiftIdle].Clip != null; int still = hold ? LiftIdle : CarryIdle, walk = hold ? LiftRun : CarryRun;
             sum = 0f;
             for (int i = 0; i < _upper.Length; i++)
             {
-                float want = i == Aim ? (aim ? 1f : 0f) : aim ? 0f : i == CarryRun ? moving : 1f - moving;
-                if (_upper[CarryRun].Clip == null && i == CarryIdle) want = aim ? 0f : 1f;
+                float want = i == Aim ? (aim ? 1f : 0f) : aim ? 0f : i == walk ? moving : i == still ? 1f - moving : 0f;
+                if (_upper[walk].Clip == null && i == still) want = aim ? 0f : 1f;
                 var t = _upper[i];
                 t.Weight = t.Clip == null ? 0f : DeckFooting.Damp(t.Weight, want, 13f, dt);
                 sum += t.Weight;
             }
             _upper[CarryIdle].Time = _idleTime; _upper[Aim].Time += dt;
             _upper[CarryRun].Time = Phase(_upper[CarryRun], p.Stride);
+            _upper[LiftIdle].Time = _idleTime; _upper[LiftRun].Time = Phase(_upper[LiftRun], p.Stride);
             for (int i = 0; i < _upper.Length; i++) Apply(_mixers[Upper], i, _upper[i], sum, true);
             _upperWeight = DeckFooting.Damp(_upperWeight, !busy && (aim || carry) ? 1f : 0f, 14f, dt);
             _layers.SetInputWeight(Upper, _upperWeight);
@@ -271,10 +281,23 @@ namespace Ahoy
                 case BodyAct.Stumble: i = Stumble; break;
                 case BodyAct.Brace: i = Brace; break;
                 case BodyAct.Cheer: i = Cheer; break;
+                case BodyAct.Ride: i = _full[Ride].Clip != null ? Ride : Slide; break;
+                case BodyAct.Pull: i = _full[Pull].Clip != null ? Pull : Brace; break;
                 default: return -1; // moving and climbing use the running range
             }
             return _full[i].Clip != null ? i : -1;
         }
+
+        /// On somebody's shoulders the body is drawn in the seat its clip was made for. Without that clip: the one for sliding on the seat, set upright.
+        void Sit(bool on, float dt)
+        {
+            if (!on && _sit <= 0f) return;
+            _sit = Mathf.MoveTowards(_sit, on ? 1f : 0f, dt * 5f);
+            bool clip = _full[Ride].Clip != null;
+            Root.localPosition = _rootAt + (clip ? Lifting.Seat - Vector3.up * Lifting.Shoulder : new Vector3(0f, -0.30f, 0f)) * _sit;
+            Root.localRotation = Quaternion.Euler(clip ? 0f : 28f * _sit, 0f, 0f) * _rootTurn;
+        }
+        float _sit; Vector3 _rootAt; Quaternion _rootTurn;
 
         static float Phase(Track t, float stride) => t.Clip == null ? 0f : stride * t.Clip.length;
 

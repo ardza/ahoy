@@ -10,6 +10,14 @@ namespace Ahoy
     {
         public static bool Has(string name) => Resources.Load<GameObject>("Models/" + name) != null;
 
+        static readonly System.Collections.Generic.Dictionary<string, ResourceRequest> _ahead = new System.Collections.Generic.Dictionary<string, ResourceRequest>();
+
+        /// Fetches models in the background, before they are wanted, and keeps them: otherwise the first of each kind makes the picture catch.
+        public static void Ahead(params string[] names)
+        {
+            foreach (var n in names) if (!_ahead.ContainsKey(n)) _ahead[n] = Resources.LoadAsync<GameObject>("Models/" + n);
+        }
+
         public static GameObject Spawn(string name, Transform parent, Vector3 boxSize, Color tint, Vector3 boxCentre = default)
         {
             var prefab = Resources.Load<GameObject>("Models/" + name);
@@ -37,7 +45,7 @@ namespace Ahoy
         public static System.Func<Color, Material> Paint = DefaultPaint;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => Paint = DefaultPaint;
+        static void Reset() { Paint = DefaultPaint; _ahead.Clear(); }
 
         static Material DefaultPaint(Color c)
         {

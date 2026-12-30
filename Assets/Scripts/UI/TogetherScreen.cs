@@ -14,18 +14,21 @@ namespace Ahoy.UI
     /// </summary>
     public sealed class TogetherScreen
     {
-        enum Page { Choose, Code, Busy, Host, Guest, Trouble }
+        enum Page { Name, Choose, Code, Busy, Host, Guest, Trouble }
 
         sealed class Row { public string Label; public Action Press; public RectTransform Rect; public Text Text; public float Y; public bool On; }
 
         /// What a code can be made of, and how long. The relay never uses vowels or anything that looks like something else.
         public const string Letters = "6789BCDFGHJKLMNPQRTW";
         const int Shortest = 6, Longest = 12, Columns = 10;
+        /// The letters for a name, for a controller. Two wide keys go under them: space and delete. A keyboard can type more than these.
+        const string NameLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ-'._1234567890";
         const float Tile = 62f, TileStep = 68f, CodeSize = 92f, CodeHeight = 132f, LineHeight = 40f, LineText = 27f;
 
         readonly RectTransform _root, _panel, _select, _here, _grid; readonly CanvasGroup _group; readonly Text _title, _lines, _code; readonly GlyphView _delete; readonly Text _deleteWords;
+        readonly Text _name; readonly RectTransform _nameGrid, _nameHere; readonly RectTransform[] _keys = new RectTransform[NameLetters.Length + 2]; readonly Text[] _keyText = new Text[NameLetters.Length + 2];
         readonly List<Row> _rows = new List<Row>(); readonly RectTransform[] _tiles = new RectTransform[20]; readonly Text[] _tileText = new Text[20];
-        Page _page; bool _open, _hadFriend, _friendLeft, _typing, _clicked, _wasOnline, _padShown; string _typed = "", _said = "", _shownCode = ""; float _alpha, _repeat, _time, _copied, _sure; int _focus, _tile = -1, _repeats; Vector2Int _dir; Vector2 _mouse;
+        Page _page; bool _open, _hadFriend, _friendLeft, _typing, _clicked, _wasOnline, _padShown; string _typed = "", _said = "", _shownCode = ""; string _mine = ""; bool _capitals = true, _first; float _alpha, _repeat, _time, _copied, _sure, _erase; int _focus, _tile = -1, _repeats; Vector2Int _dir; Vector2 _mouse;
         Spring _selY, _pop = new Spring(0f), _selPop = new Spring(1f);
 
         public bool IsOpen => _open;
@@ -52,12 +55,23 @@ namespace Ahoy.UI
                 _tiles[i] = Kit.Box("Letter", _grid, mid, mid, new Vector2((i % Columns - (Columns - 1) * 0.5f) * TileStep, (0.5f - i / Columns) * TileStep), new Vector2(TileStep, TileStep));
                 _tileText[i] = Kit.Words(Letters[i].ToString(), _tiles[i], Kit.Display, 36f, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, Vector2.zero, false);
             }
+            // Names go in the body font, here and everywhere: the other one has no letters for half of Europe.
+            _name = Kit.Words("", _panel, Kit.Body, Layout.NameSize, Kit.Amber, TextAnchor.MiddleCenter, top, mid, Vector2.zero);
+            _name.supportRichText = _lines.supportRichText = false;
+            _nameGrid = Kit.Box("Name letters", _panel, top, top, Vector2.zero, new Vector2(Columns * Layout.NameKeyStep, 5f * Layout.NameKeyStep));
+            _nameHere = Kit.Pic("select", _nameGrid, Vector2.zero, new Vector2(Layout.NameKey, Layout.NameKey)).rectTransform; Kit.Round(_nameHere.GetComponent<Image>(), Layout.NameKey);
+            for (int i = 0; i < _keys.Length; i++)
+            {
+                bool wide = i >= NameLetters.Length; float k = Layout.NameKeyStep, x = wide ? (i == NameLetters.Length ? -2.5f : 2.5f) * k : (i % Columns - (Columns - 1) * 0.5f) * k;
+                _keys[i] = Kit.Box("Key", _nameGrid, mid, mid, new Vector2(x, (2f - i / Columns) * k), new Vector2(wide ? k * 5f : k, k));
+                _keyText[i] = Kit.Words(!wide ? NameLetters[i].ToString() : i == NameLetters.Length ? "Space" : "Delete", _keys[i], Kit.Body, wide ? 28f : 34f, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, Vector2.zero, false);
+            }
             _delete = new GlyphView(_panel, 34f); _delete.Rect.anchorMin = _delete.Rect.anchorMax = top; _delete.Rect.pivot = mid;
             _deleteWords = Kit.Words("Delete", _panel, Kit.Body, 22f, Kit.Faded, TextAnchor.MiddleLeft, top, new Vector2(0f, 0.5f), Vector2.zero, false);
 
             _select = Kit.Pic("select", _panel, top, mid, Vector2.zero, new Vector2(Layout.PanelWidth - Layout.RowInset * 2f, Layout.RowHeight + 4f)).rectTransform;
             Kit.Round(_select.GetComponent<Image>(), Layout.RowHeight + 4f);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < 4; i++)
             {
                 var r = new Row { Rect = Kit.Box("Row", _panel, top, mid, Vector2.zero, new Vector2(Layout.PanelWidth - Layout.RowInset * 2f, Layout.RowHeight)) };
                 r.Text = Kit.Words("", r.Rect, Kit.Display, Layout.RowText * 1.18f, Kit.Cream, TextAnchor.MiddleCenter, mid, mid, Vector2.zero, false);
@@ -72,7 +86,8 @@ namespace Ahoy.UI
             if (_open) return;
             _open = true; _typed = ""; _wasOnline = Together.Session != null; _hadFriend = _friendLeft = false; _dir = Vector2Int.zero;
             Sfx.PlayUi("ui_select", 0.7f);
-            Go(Page.Choose); _pop.Snap(0f);
+            _first = Together.Session == null && Together.Unsaid == Fault.None && !GameSettings.PlayerNameAsked;
+            Go(_first ? Page.Name : Page.Choose); _pop.Snap(0f);
             if (Mouse.current != null) _mouse = Mouse.current.position.ReadValue();
         }
 
@@ -91,6 +106,7 @@ namespace Ahoy.UI
         {
             // Left over from a game that was stopped in the middle of typing.
             if (_root == null) { if (Keyboard.current != null) Keyboard.current.onTextInput -= Type; return; }
+            if (_page == Page.Name) { if (!char.IsControl(c)) Letter(c); return; }
             c = char.ToUpperInvariant(c);
             if (Letters.IndexOf(c) >= 0) Put(c); else if (c > ' ' && c < (char)127) Sfx.PlayUi("ui_move", 0.3f);
         }
@@ -103,8 +119,44 @@ namespace Ahoy.UI
 
         void Delete() { if (_typed.Length == 0) return; _typed = _typed.Substring(0, _typed.Length - 1); Sfx.PlayUi("ui_move", 0.5f); Written(); }
 
+        /// One more letter of the name, if it is one that names can have and there is room.
+        void Letter(char c)
+        {
+            string more = _mine + c;
+            bool fits = more.Length <= Names.Longest && (c == ' ' ? _mine.Length > 0 && _mine[_mine.Length - 1] != ' ' : Names.Clean(more) == more);
+            if (fits) { _mine = more; Named(); }
+            Sfx.PlayUi("ui_move", fits ? 0.7f : 0.3f);
+        }
+
+        void Erase() { if (_mine.Length == 0) return; _mine = _mine.Substring(0, _mine.Length - 1); Sfx.PlayUi("ui_move", 0.5f); Named(); }
+
+        /// Shows the name so far, small enough to fit, and turns the letters to capitals where a word begins.
+        void Named()
+        {
+            _name.text = _mine + "|"; _name.fontSize = Mathf.RoundToInt(Layout.NameSize);
+            float w = _name.preferredWidth; if (w > Layout.NameWidest) _name.fontSize = Mathf.FloorToInt(Layout.NameSize * Layout.NameWidest / w);
+            char last = _mine.Length > 0 ? _mine[_mine.Length - 1] : ' '; bool capitals = last == ' ' || last == '-' || last == '.';
+            if (capitals == _capitals) return;
+            _capitals = capitals;
+            for (int i = 0; i < 26; i++) _keyText[i].text = Key(i).ToString();
+        }
+
+        char Key(int i) => _capitals ? NameLetters[i] : char.ToLowerInvariant(NameLetters[i]);
+
+        void Settle()
+        {
+            GameSettings.PlayerName = _mine; GameSettings.Save(); Together.MyName = GameSettings.PlayerName;
+            _first = false; Sfx.PlayUi("ui_select", 0.7f); Go(Page.Choose);
+        }
+
         void Paste()
         {
+            if (_page == Page.Name)
+            {
+                string got = Names.Clean(GUIUtility.systemCopyBuffer);
+                if (got.Length > 0) { _mine = got; Sfx.PlayUi("ui_select", 0.7f); Named(); }
+                return;
+            }
             string s = GUIUtility.systemCopyBuffer ?? ""; var kept = "";
             for (int i = 0; i < s.Length && i < 200 && kept.Length < Longest; i++) { char c = char.ToUpperInvariant(s[i]); if (Letters.IndexOf(c) >= 0) kept += c; else if (!char.IsWhiteSpace(c) && c != '-') { kept = ""; break; } }
             if (kept.Length == 0) { Say("There's no code on the clipboard."); return; }
@@ -122,22 +174,31 @@ namespace Ahoy.UI
 
         void Go(Page p)
         {
-            _page = p; _focus = 0; _tile = p == Page.Code && Controls.UsingGamepad ? 0 : -1; _copied = 0f; _sure = 0f;
+            _page = p; _focus = 0; _tile = Writing && Controls.UsingGamepad ? 0 : -1; _erase = 0f; _copied = 0f; _sure = 0f;
             foreach (var r in _rows) r.On = false;
             switch (p)
             {
-                case Page.Choose: Set(0, "Host", Host); Set(1, "Join", () => Go(Page.Code)); Set(2, "Back", Close); break;
+                case Page.Name: Set(0, "Done", Settle); Set(1, "Back", Back); break;
+                case Page.Choose:
+                    Set(0, "Host", Host); Set(1, "Join", () => Go(Page.Code)); Set(3, "Back", Close);
+                    Set(2, GameSettings.PlayerName.Length > 0 ? "Name: " + GameSettings.PlayerName : "Your name", () => Go(Page.Name)); break;
                 case Page.Code: Set(0, "Join", Join); Set(1, "Paste", Paste); Set(2, "Back", Back); _focus = 0; break;
                 case Page.Busy: Set(0, "Back", Back); break;
                 case Page.Host: Set(1, "Copy the code", Copy); Set(2, "Stop hosting", Back); if (_hadFriend) Set(0, "Start", Begin); else _focus = 1; break;
                 case Page.Guest: Set(0, "Leave", Back); break;
                 case Page.Trouble: Set(0, "Try again", () => { if (_typed.Length > 0) Go(Page.Code); else Go(Page.Choose); }); Set(1, "Back", Close); break;
             }
-            Listen(p == Page.Code);
-            _title.text = p == Page.Code ? "Type the code" : p == Page.Trouble ? "That didn't work" : "Online";
+            // The row with the name on, like every name, is in the body font.
+            _rows[2].Text.font = p == Page.Choose && GameSettings.PlayerName.Length > 0 ? Kit.Body : Kit.Display; _rows[2].Text.supportRichText = false;
+            Listen(Writing);
+            _title.text = p == Page.Name ? "Your name" : p == Page.Code ? "Type the code" : p == Page.Trouble ? "That didn't work" : "Online";
+            if (p == Page.Name) { _mine = GameSettings.PlayerName; Named(); }
             if (p == Page.Code) Written(); else { _shownCode = null; Tell(); }
             LayOut(); _selY.Snap(_rows[_focus].Y); _selPop.Velocity += 1.6f; _pop.Snap(0.86f);
         }
+
+        /// A page where the keyboard writes instead of choosing.
+        bool Writing => _page == Page.Code || _page == Page.Name;
 
         void Set(int i, string label, Action press) { var r = _rows[i]; r.On = true; r.Label = label; r.Press = press; r.Text.text = label; }
 
@@ -151,13 +212,14 @@ namespace Ahoy.UI
             var s = Together.Session;
             switch (_page)
             {
+                case Page.Name: Say("Your friend will see it over your head.\nYou can leave it empty."); break;
                 case Page.Choose: Say("One of you hosts and gets a code.\nThe other joins with it."); break;
                 case Page.Busy: Say(s != null && s.IsHost ? "Getting you a code..." : "Looking for your friend's ship..."); break;
                 case Page.Host:
-                    Say(s == null ? "" : s.FriendHere ? s.Stalled ? "Can't hear your friend just now..." : _sure > 0f ? "You're connected, but this version can't play together yet." : "Your friend is here!"
-                        : _friendLeft ? "Your friend has gone. The same code still works." : "Give your friend this code.\nWaiting for them to join...");
+                    Say(s == null ? "" : s.FriendHere ? s.Stalled ? "Can't hear " + Mate.Then + " just now..." : _sure > 0f ? "You're connected, but this version can't play together yet." : Mate.First + " is here!"
+                        : _friendLeft ? Mate.First + " has gone. The same code still works." : "Give your friend this code.\nWaiting for them to join...");
                     break;
-                case Page.Guest: Say(s != null && s.Stalled ? "Can't hear your friend just now..." : "You're in!\nWaiting for your friend to start..."); break;
+                case Page.Guest: Say(s != null && s.Stalled ? "Can't hear " + Mate.Then + " just now..." : "You're in!\nWaiting for " + Mate.Then + " to start..."); break;
                 case Page.Trouble: Say(Plain(Together.Last)); break;
             }
             string code = _page == Page.Host && s != null ? s.Code : "";
@@ -177,9 +239,9 @@ namespace Ahoy.UI
                 case Fault.Version: return "You have different versions of the game.\nYou both need the same one.";
                 case Fault.NotSetUp: return "Online play isn't set up for this copy of the game.";
                 case Fault.ServiceTrouble: return "The online service isn't answering properly.\nTry again in a few minutes.";
-                case Fault.HostLeft: return "Your friend has stopped hosting.";
-                case Fault.GuestLeft: return "Your friend has left.";
-                case Fault.LostTouch: return "Lost touch with your friend.";
+                case Fault.HostLeft: return Mate.First + " has stopped hosting.";
+                case Fault.GuestLeft: return Mate.First + " has left.";
+                case Fault.LostTouch: return "Lost touch with " + Mate.Then + ".";
                 case Fault.NoAnswer: return "Nobody answered.\nCheck that your friend is still hosting.";
                 case Fault.PortInUse: return "Something else on this PC is using that connection.\nIs the game already hosting?";
                 case Fault.BadData: return "The connection went wrong.\nTry again.";
@@ -206,7 +268,9 @@ namespace Ahoy.UI
 
         void Back()
         {
-            if (_page == Page.Choose || _page == Page.Trouble) { Close(); return; }
+            // Away from the name without changing it.
+            if (_page == Page.Name && !_first) { Sfx.PlayUi("ui_select", 0.6f); Go(Page.Choose); return; }
+            if (_page == Page.Name || _page == Page.Choose || _page == Page.Trouble) { Close(); return; }
             var to = _page == Page.Busy && _typed.Length > 0 ? Page.Code : Page.Choose;
             _wasOnline = false; Together.Leave();
             Sfx.PlayUi("ui_select", 0.6f); Go(to);
@@ -261,7 +325,7 @@ namespace Ahoy.UI
 
         void Drive(float dt)
         {
-            var kb = Keyboard.current; var pad = Gamepad.current; bool writing = _page == Page.Code;
+            var kb = Keyboard.current; var pad = Gamepad.current; bool writing = Writing;
             if (_sure > 0f) _sure -= dt;
             if (_copied > 0f && (_copied -= dt) <= 0f && _page == Page.Host) _rows[1].Text.text = _rows[1].Label;
 
@@ -274,12 +338,13 @@ namespace Ahoy.UI
                 if (kb != null)
                 {
                     move = new Vector2((kb.rightArrowKey.isPressed ? 1f : 0f) - (kb.leftArrowKey.isPressed ? 1f : 0f), (kb.upArrowKey.isPressed ? 1f : 0f) - (kb.downArrowKey.isPressed ? 1f : 0f));
-                    if (kb.backspaceKey.wasPressedThisFrame) Delete();
+                    // Held down, it goes on deleting.
+                    if (kb.backspaceKey.wasPressedThisFrame) { Rub(); _erase = 0.4f; } else if (kb.backspaceKey.isPressed && (_erase -= dt) <= 0f) { Rub(); _erase = 0.06f; }
                     if ((kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) && kb.vKey.wasPressedThisFrame || kb.leftShiftKey.isPressed && kb.insertKey.wasPressedThisFrame) Paste();
                     if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) { if (_tile >= 0) Pick(_tile); else Press(_focus); return; }
                 }
                 if (pad != null && pad.leftStick.ReadValue().sqrMagnitude > move.sqrMagnitude) move = pad.leftStick.ReadValue();
-                if (pad != null && pad.buttonWest.wasPressedThisFrame) Delete();
+                if (pad != null && pad.buttonWest.wasPressedThisFrame) Rub();
             }
             if (pad != null) { var d = pad.dpad.ReadValue(); if (d.sqrMagnitude > move.sqrMagnitude) move = d; }
 
@@ -299,11 +364,37 @@ namespace Ahoy.UI
         }
 
         void Press(int i) { if (!_rows[i].On) return; _selPop.Velocity -= 5f; _rows[i].Press(); }
-        void Pick(int i) { _selPop.Velocity -= 5f; Put(Letters[i]); }
+        void Rub() { if (_page == Page.Name) Erase(); else Delete(); }
+        void Pick(int i)
+        {
+            _selPop.Velocity -= 5f;
+            if (_page == Page.Code) Put(Letters[i]);
+            else if (i > NameLetters.Length) Erase(); else Letter(i == NameLetters.Length ? ' ' : Key(i));
+        }
+
+        /// Among the letters of a name. The bottom two keys are each five letters wide. False when it goes off the top or bottom.
+        bool StepKey(Vector2Int dir)
+        {
+            int wide = NameLetters.Length, rows = wide / Columns;
+            if (_tile >= wide)
+            {
+                if (dir.x != 0) Hover(_tile == wide ? wide + 1 : wide); else if (dir.y > 0) Hover((rows - 1) * Columns + (_tile == wide ? 2 : 7)); else return false;
+                return true;
+            }
+            int x = _tile % Columns, y = _tile / Columns;
+            if (dir.x != 0) { Hover((x + dir.x + Columns) % Columns + y * Columns); return true; }
+            y -= dir.y; if (y < 0) return false;
+            Hover(y < rows ? x + y * Columns : x < Columns / 2 ? wide : wide + 1); return true;
+        }
 
         /// Up and down through the letters and then the rows, round and round. Sideways only among the letters.
         void Step(Vector2Int dir)
         {
+            if (_tile >= 0 && _page == Page.Name)
+            {
+                if (!StepKey(dir)) FocusRow(dir.y > 0 ? LastRow() : FirstRow());
+                return;
+            }
             if (_tile >= 0)
             {
                 int x = _tile % Columns, y = _tile / Columns;
@@ -315,7 +406,8 @@ namespace Ahoy.UI
             int i = _focus - dir.y;
             while (i >= 0 && i < _rows.Count && !_rows[i].On) i -= dir.y;
             if (i >= 0 && i < _rows.Count) { FocusRow(i); return; }
-            if (_page == Page.Code) Hover(dir.y > 0 ? Columns + Columns / 2 : Columns / 2); else FocusRow(dir.y > 0 ? LastRow() : FirstRow());
+            if (_page == Page.Name && _nameGrid.gameObject.activeSelf) Hover(dir.y > 0 ? NameLetters.Length : 0);
+            else if (_page == Page.Code) Hover(dir.y > 0 ? Columns + Columns / 2 : Columns / 2); else FocusRow(dir.y > 0 ? LastRow() : FirstRow());
         }
 
         int FirstRow() { for (int i = 0; i < _rows.Count; i++) if (_rows[i].On) return i; return 0; }
@@ -332,6 +424,9 @@ namespace Ahoy.UI
             if (_page == Page.Code)
                 for (int i = 0; i < _tiles.Length; i++)
                     if (RectTransformUtility.RectangleContainsScreenPoint(_tiles[i], p, null)) { Hover(i); if (down) { _clicked = true; Pick(i); } return; }
+            if (_page == Page.Name && _nameGrid.gameObject.activeSelf)
+                for (int i = 0; i < _keys.Length; i++)
+                    if (RectTransformUtility.RectangleContainsScreenPoint(_keys[i], p, null)) { Hover(i); if (down) { _clicked = true; Pick(i); } return; }
             // Off the letters again, so that Enter means Join and not whichever letter the mouse last crossed.
             if (_tile >= 0) { _tile = -1; _focus = FirstRow(); _selY.Snap(_rows[_focus].Y); }
             for (int i = 0; i < _rows.Count; i++)
@@ -342,15 +437,20 @@ namespace Ahoy.UI
 
         void LayOut()
         {
-            float y = -Layout.RowsTop; bool writing = _page == Page.Code, code = writing || _page == Page.Host;
+            float y = -Layout.RowsTop; bool writing = _page == Page.Code, name = _page == Page.Name, code = writing || _page == Page.Host;
             _code.gameObject.SetActive(code);
             if (code) { _code.rectTransform.anchoredPosition = new Vector2(0f, y - CodeHeight * 0.42f); y -= CodeHeight; }
+            _name.gameObject.SetActive(name);
+            if (name) { _name.rectTransform.anchoredPosition = new Vector2(0f, y - 46f); y -= 104f; }
             _lines.rectTransform.anchoredPosition = new Vector2(0f, y);
             int lines = 1; foreach (char c in _said) if (c == '\n') lines++;
             y -= lines * LineHeight + 24f;
             _grid.gameObject.SetActive(writing);
             if (writing) { _grid.anchoredPosition = new Vector2(0f, y); y -= 2f * TileStep + 14f; }
             _padShown = Controls.UsingGamepad; bool delete = writing && _padShown;
+            // With a keyboard there is nothing to pick from: they type.
+            _nameGrid.gameObject.SetActive(name && _padShown);
+            if (name && _padShown) { _nameGrid.anchoredPosition = new Vector2(0f, y); y -= 5f * Layout.NameKeyStep + 14f; }
             _delete.Rect.gameObject.SetActive(delete); _deleteWords.gameObject.SetActive(delete);
             if (delete) { _delete.Set(Act.Grab); _delete.Rect.anchoredPosition = new Vector2(-48f, y - 18f); _deleteWords.rectTransform.anchoredPosition = new Vector2(-22f, y - 18f); y -= 50f; }
             foreach (var r in _rows)
@@ -365,6 +465,7 @@ namespace Ahoy.UI
 
         void Paint(float dt)
         {
+            if (_open && _page == Page.Name && _padShown != Controls.UsingGamepad) { _tile = Controls.UsingGamepad ? 0 : -1; _focus = FirstRow(); LayOut(); }
             if (_open && _page == Page.Code && _padShown != Controls.UsingGamepad) { if (Controls.UsingGamepad && _tile < 0 && _typed.Length == 0) _tile = 0; Written(); LayOut(); }
             float open = _pop.Step(1f, 2.6f, 0.62f, dt), pop = _selPop.Step(1f, 3f, 0.45f, dt);
             _panel.localScale = Vector3.one * (_open ? Mathf.LerpUnclamped(0.9f, 1f, open) : Mathf.Lerp(0.95f, 1f, _alpha));
@@ -373,6 +474,12 @@ namespace Ahoy.UI
             if (_here.gameObject.activeSelf != letters) _here.gameObject.SetActive(letters);
             _select.anchoredPosition = new Vector2(0f, y); _select.localScale = squash;
             foreach (var r in _rows) if (r.On) r.Text.Tint(letters ? Kit.Cream : Color.Lerp(Kit.Cream, Kit.Ink, Mathf.Clamp01(1f - Mathf.Abs(y - r.Y) / (Layout.RowHeight * 0.6f))));
+            if (_page == Page.Name)
+            {
+                if (_nameHere.gameObject.activeSelf != letters) _nameHere.gameObject.SetActive(letters);
+                if (letters) { bool wide = _tile >= NameLetters.Length; _nameHere.anchoredPosition = _keys[_tile].anchoredPosition; _nameHere.sizeDelta = new Vector2(_keys[_tile].sizeDelta.x - Layout.NameKeyStep + Layout.NameKey, Layout.NameKey); _nameHere.localScale = wide ? Vector3.one : squash; }
+                for (int i = 0; i < _keyText.Length; i++) _keyText[i].Tint(i == _tile ? Kit.Ink : Kit.Cream);
+            }
             if (_page != Page.Code) return;
             if (letters) { _here.anchoredPosition = _tiles[_tile].anchoredPosition; _here.localScale = squash; }
             for (int i = 0; i < _tileText.Length; i++) _tileText[i].Tint(i == _tile ? Kit.Ink : Kit.Cream);

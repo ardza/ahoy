@@ -1,8 +1,8 @@
 """Checks on the exported files, by reading them back. verify.py <captain|pip|oda|doc>"""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from kit import *; from poses import bring, use, take
 import io_scene_fbx.parse_fbx as pf
-WANT = {'captain': 'idle run sprint carry_idle carry_run aim throw brace stumble fall swim grab cheer slide'.split(), 'pip': 'cling wave leap run sit cheer'.split()}; WANT['oda'] = WANT['doc'] = 'work turn run leap sit cheer down swim refuse'.split()
-SPEED = {('captain', 'run'): 5.5, ('captain', 'sprint'): 7., ('captain', 'carry_run'): 3.85, ('pip', 'run'): 5.5, ('oda', 'run'): 5.2, ('doc', 'run'): 3.3}; ONCE = {'throw', 'stumble', 'grab', 'leap', 'turn', 'down', 'refuse'}
+WANT = {'captain': 'idle run sprint carry_idle carry_run aim throw brace stumble fall swim grab cheer slide paddle_l paddle_r paddle_hands_l paddle_hands_r kneel_l kneel_r kneel ride lift_idle lift_run pull reach_up'.split(), 'pip': 'cling wave leap run sit cheer'.split()}; WANT['oda'] = WANT['doc'] = 'work turn run leap sit cheer down swim refuse'.split()
+SPEED = {('captain', 'run'): 5.5, ('captain', 'sprint'): 7., ('captain', 'carry_run'): 3.85, ('pip', 'run'): 5.5, ('oda', 'run'): 5.2, ('doc', 'run'): 3.3}; ONCE = {'throw', 'reach_up', 'stumble', 'grab', 'leap', 'turn', 'down', 'refuse'}
 def raw(path):
     root, ver = pf.parse(path); d = {e.id: e for e in root.elems}; st = [e.props[1].split(b'\x00')[0].decode() for e in d[b'Objects'].elems if e.id == b'AnimationStack']; out = {}
     for e in d[b'Objects'].elems:

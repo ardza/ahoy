@@ -26,6 +26,14 @@ public static class Peer
     public static string Errors() { var s = string.Join("\n", Engine.Errors); Engine.Errors.Clear(); return s; }
     public static void Do(string what)
     {
+        var a = what.Split(' '); float N(int i) => float.Parse(a[i]);
+        switch (a[0])
+        {
+            case "name": Together.MyName = a.Length > 1 ? a[1] : ""; return;
+            case "foot": Captain.OnFoot = true; Lifting.Enabled = true; Ground.Land ??= new GameObject("land").AddComponent<MeshCollider>(); Ground.Boards ??= Raft.Current.GetComponentInChildren<BoxCollider>(); return; case "nolift": Lifting.Enabled = false; return;
+            case "stick": Captain.Stick = new Vector2(N(1), N(2)); return; case "grab": Controls.GrabHeld = Controls.GrabDown = a[1] == "1"; return; case "jump": Controls.JumpDown = true; return; case "stumble": Captain.Instance.Feet.Stumble(new Vector3(2f, 2f, 0f), 0.6f); return;
+            case "put": Captain.Instance.Put(new Vector3(N(1), N(2), N(3))); return; case "floor": Ground.Floor = N(1); return; case "block": Ground.Block = new Vector3(N(1), N(2), N(3)); return; case "roof": Ground.Roof = N(1); return; case "menu": Run.MenuOpen = a[1] == "1"; return;
+        }
         switch (what)
         {
             case "host": Together.Host(_pipe); break; case "join": Together.Join(_pipe, "TEST"); break; case "leave": Together.Leave(); break;
@@ -34,6 +42,8 @@ public static class Peer
             default: Captain.Plan = what; break;
         }
     }
+    /// No banks close by: a slope to walk on, not to climb.
+    static bool Even(Ahoy.AtSea.LegSea g, Vector3 l) { for (float x = -5f; x <= 5f; x += 0.5f) for (float z = -5f; z <= 5f; z += 0.5f) if (g.Plan.Shape.Normal(l.x + x, l.z + z).y < 0.88f) return false; return true; }
     static string V(Vector3 v) => $"{v.x:0.0},{v.y:0.0},{v.z:0.0}";
     public static string Get(string what)
     {
@@ -48,6 +58,11 @@ public static class Peer
             case "survived": return HaulResult.Survived + ""; case "result": return HaulResult.Survived + " " + HaulResult.Score + " " + HaulResult.LeftBehind; case "ending": return HaulResult.Ending + ""; case "score": return HaulResult.Score + "";
             case "fates": return Duo.On ? string.Join(",", Duo.World.Fates) : ""; case "did": return $"took {c.Took} missed {c.Lost} threw {c.Threw}"; case "objects": return Resources_Count() + ""; case "mates": return Duo.On ? string.Join(",", Duo.World.Mates.Select(m => m.Phase)) : ""; case "spot": return V(c.transform.position);
             case "away": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.Mind.Away).Select(f => f.Mind.Id));
+            case "called": return Together.FriendName + "|" + Duo.FriendName + "|" + Duo.FriendNamed;
+            case "lift": { var l = Duo.Lift; return l.On ? l.Kind + " " + l.By : "-"; } case "up": return c.Lifted + ""; case "hauling": return c.Feet.Hauling + ""; case "grounded": return c.Feet.Grounded + ""; case "swims": return c.InWater + ""; case "asked": { bool p = Captain.Press; Captain.Press = false; return p + ""; }
+            case "ground": { var p = c.transform.position; return Ground.At(p.x, p.z, out _).ToString("R"); } case "friendground": { var f = Duo.Friend; if (f == null) return "-100"; var p = f.transform.position; return Ground.At(p.x, p.z, out _).ToString("R"); }
+            case "hill": { var g = Ahoy.AtSea.LegSea.Current; for (float r = 4f; r < 30f; r += 1f) for (int i = 0; i < 24; i++) { var l = new Vector3(r * Mathf.Sin(i * 0.2618f), 0f, r * Mathf.Cos(i * 0.2618f)); float h = g.Plan.Shape.Height(l.x, l.z); if (h > 1.2f && g.Plan.Shape.Normal(l.x, l.z).y is var up && up > 0.93f && up < 0.985f && Even(g, l)) { l.y = h; var w = g.Island.transform.TransformPoint(l); return $"{w.x:R} {w.y:R} {w.z:R}"; } } return ""; }
+            case "reaches": { var p = c.transform.position; string o = ""; for (float y = 2f; y < 4.5f; y += 0.1f) if (Lifting.Reaches(c, new Vector3(p.x, p.y - (c.Lifted ? Lifting.Shoulder : 0f) + y, p.z))) o = y.ToString("0.0"); return o; }
             case "cansail": return Run.CanSail() + ""; case "atsea": return ShipMotion.AtSea + "";
             case "ship": return string.Join(" ", RunDirector.Current.transform.Cast<Transform>().Select(t => t.name + (t.gameObject.activeSelf ? "" : ":off")).OrderBy(x => x));
             case "tidy": return $"{ShipMotion.AtSea} {Look.SunOverride == null && Look.StormOverride == null && Look.RainOverride == null} {Ahoy.AtSea.LegSea.Current == null} {Raft.Current.Cargo.Count} {Raft.Current.GetComponentsInChildren<ItemObject>(true).Count(i => !i.gameObject.Dead)}";

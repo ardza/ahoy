@@ -30,11 +30,17 @@ namespace Ahoy.Net
         /// Crew who can be saved: Pip, Oda and Doc, in that order.
         public static readonly string[] Mates = { "pip", "oda", "doc" };
 
+        /// What this player wants to be called, for every session opened from now on. Cleaned on the way in.
+        public static string MyName { get => _myName; set { _myName = Names.Clean(value); if (Session != null) Session.MyName = _myName; } }
+        /// What the friend is called, or "" if that isn't known. Also after they have gone or the session is over, until the next one opens.
+        public static string FriendName => Session != null ? Session.FriendName : _friendName;
+        static string _myName = "", _friendName = "";
+
         static GameObject _runner;
         static bool _background;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { Online = null; Direct = null; Begin = null; Session = null; Opened = null; Closed = null; Last = Unsaid = Fault.None; _runner = null; }
+        static void ResetStatics() { Online = null; Direct = null; Begin = null; Session = null; Opened = null; Closed = null; Last = Unsaid = Fault.None; _myName = _friendName = ""; _runner = null; }
 
         public static Session Host(ILinkMaker by) => by == null ? Never() : Open(by.Host());
         public static Session Join(ILinkMaker by, string code) => by == null ? Never() : Open(by.Join(code));
@@ -48,7 +54,8 @@ namespace Ahoy.Net
             var names = new string[ItemCatalog.All.Count + Mates.Length];
             for (int i = 0; i < ItemCatalog.All.Count; i++) names[i] = ItemCatalog.All[i].Id;
             Mates.CopyTo(names, ItemCatalog.All.Count);
-            var s = Session = new Session(link, Protocol.Rules(names), ItemCatalog.All.Count, Mates.Length);
+            var s = Session = new Session(link, Protocol.Rules(names), ItemCatalog.All.Count, Mates.Length) { MyName = _myName };
+            _friendName = "";
             s.Ended += why => { if (Session == s) Finish(why); };
             // The other PC mustn't stop hearing from this one because its player looked at another window.
             _background = Application.runInBackground; Application.runInBackground = true;
@@ -63,7 +70,7 @@ namespace Ahoy.Net
 
         static void Finish(Fault why)
         {
-            Session = null; Last = why;
+            _friendName = Session.FriendName; Session = null; Last = why;
             Application.runInBackground = _background;
             if (_runner != null) UnityEngine.Object.Destroy(_runner);
             _runner = null;

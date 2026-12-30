@@ -40,6 +40,10 @@ namespace Ahoy.Net
         /// This captain is lost, the friend isn't, and it's time to look at them instead.
         public static bool Watching => On && Rig.Watching;
 
+        /// The friend gave a name. If not, FriendName is what to call them at the start of a sentence, and Together.FriendName is "".
+        public static bool FriendNamed => Together.FriendName.Length > 0;
+        public static string FriendName => FriendNamed ? Together.FriendName : "Your friend";
+
         /// Side by side at the start, not inside each other.
         public static Vector3 StartSpot => Me == 0 ? ShipLayout.PlayerStart : ShipLayout.PlayerStart + new Vector3(0.9f, 0f, 0f);
 
@@ -101,6 +105,13 @@ namespace Ahoy.Net
         public static void Burn(int number) { if (Host) S.Burn(number); }
         /// Host: out of somebody's hands, and tied here.
         public static void Hang(int number, Vector3 pos, Quaternion rot) { if (Host) S.Hang(number, pos, rot); }
+
+        /// Which captain has the other on their shoulders or is pulling them up, if either.
+        public static LiftNow Lift => On ? S.Lift : default;
+        /// The last one was ended by this PC, not the friend's.
+        internal static bool LiftEndedHere => On && S.LiftEndedHere;
+        public static void AskLift(LiftKind kind, Vector3 to) { if (On) S.AskLift(kind, to); }
+        public static void EndLift() { if (On) S.EndLift(); }
 
         // ------------------------------------------------------------------ things
 

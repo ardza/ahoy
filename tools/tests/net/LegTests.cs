@@ -128,7 +128,7 @@ static partial class NetTests
         for (int g = 0; g < 24; g++)
         {
             var c = new Crewed(g, Weather.All[1]); var rng = new System.Random(g); bool some = g % 2 == 0; c.Net.Meddle = d => { if (rng.NextDouble() < (some ? 0.02 : 0.3)) for (int k = rng.Next(1, 4); k > 0; k--) d[rng.Next(d.Length)] = (byte)rng.Next(256); return true; };
-            c.Two.Paddling = true; c.Two.Push = 1f; bool sane = true; c.For(15, () => { sane &= Pack.Sane(c.Seen.At.x + c.Seen.At.y + c.Seen.Heading + c.Seen.Velocity.magnitude + c.Seen.Hatch) && Pack.Sane(c.Truth.At.x + c.Truth.At.y); if (rng.Next(20) == 0) { var d = new byte[rng.Next(1, 200)]; rng.NextBytes(d); d[0] = (byte)rng.Next(14, 17); if (rng.Next(2) == 0) c.Net.Host.Inject(d); else c.End.Inject(d); } });
+            c.Two.Paddling = true; c.Two.Push = 1f; bool sane = true; c.For(15, () => { c.A.ShowCaptain(new CaptainState()); c.B.ShowCaptain(new CaptainState()); if (rng.Next(9) == 0) c.B.AskLift(LiftKind.Shoulders); if (rng.Next(9) == 0) c.A.AskLift(LiftKind.Shoulders); if (rng.Next(9) == 0) c.B.EndLift(); sane &= Pack.Sane(c.B.Lift.To.x + c.A.Lift.To.y) && c.B.Lift.By < 2 && c.A.Lift.By < 2; sane &= Pack.Sane(c.Seen.At.x + c.Seen.At.y + c.Seen.Heading + c.Seen.Velocity.magnitude + c.Seen.Hatch) && Pack.Sane(c.Truth.At.x + c.Truth.At.y); if (rng.Next(20) == 0) { var d = new byte[rng.Next(1, 200)]; rng.NextBytes(d); d[0] = (byte)rng.Next(14, 17); if (rng.Next(2) == 0) c.Net.Host.Inject(d); else c.End.Inject(d); } });
             Check(sane, "the sea survives rubbish"); Check(c.A.World.Stage == Stage.Sea, "and the host is still on it"); Interlocked_Add(500);
         }
     }

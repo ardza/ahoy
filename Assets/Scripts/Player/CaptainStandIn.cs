@@ -154,12 +154,19 @@ namespace Ahoy
                 case BodyAct.Climb:
                     armL = new Vector3(-150f + s * 30f, 0f, -10f); armR = new Vector3(-150f - s * 30f, 0f, 10f); foreL = foreR = -30f;
                     legL = -40f - s * 30f; legR = -40f + s * 30f; shinL = shinR = 60f; break;
+                case BodyAct.Ride:
+                    chest = new Vector3(4f, 0f, 0f); head = Vector3.zero; armL = new Vector3(-30f, 0f, -14f); armR = new Vector3(-30f, 0f, 14f); foreL = foreR = -50f;
+                    legL = legR = -82f; shinL = shinR = 78f; bob = -0.54f; break;
+                case BodyAct.Pull:
+                    chest = new Vector3(52f, 0f, 0f); head = new Vector3(-18f, 0f, 0f); armL = new Vector3(-70f + Mathf.Sin(_time * 6f) * 14f, 0f, -6f); armR = new Vector3(-70f - Mathf.Sin(_time * 6f) * 14f, 0f, 6f); foreL = foreR = -8f;
+                    legL = -70f; shinL = 72f; legR = 8f; shinR = 84f; bob = -0.26f; break;
                 case BodyAct.Cheer:
                     float hop = Mathf.Abs(Mathf.Sin(_time * 6f));
                     armL = new Vector3(-10f, 0f, -150f - hop * 15f); armR = new Vector3(-10f, 0f, 150f + hop * 15f); foreL = foreR = -10f; bob = hop * 0.12f; head = new Vector3(-12f, 0f, 0f); break;
             }
             bool free = p.Act == BodyAct.Move || p.Act == BodyAct.Fall || p.Act == BodyAct.Slide || p.Act == BodyAct.Climb;
-            if (free && p.TwoHanded) { armL = new Vector3(-52f, 0f, -14f); armR = new Vector3(-52f, 0f, 14f); foreL = foreR = -42f; chest.x -= 12f; }
+            if (free && p.Lifting) { armL = new Vector3(-118f, 0f, -10f); armR = new Vector3(-118f, 0f, 10f); foreL = foreR = -62f; }
+            else if (free && p.TwoHanded) { armL = new Vector3(-52f, 0f, -14f); armR = new Vector3(-52f, 0f, 14f); foreL = foreR = -42f; chest.x -= 12f; }
             else if (free && p.Aiming) { armR = new Vector3(-165f, 0f, 24f); foreR = -55f; armL = new Vector3(-85f, 0f, -6f); foreL = -8f; chest.y = 16f; }
             if (_throw > 0f)
             {

@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
 
         LegPlan leg; LegState sea; float shove; int leftBehind = -1;
 
-        public static Voyage ForLeg(LegPlan plan, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew)
+        public static Voyage ForLeg(LegPlan plan, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None)
         {
             var v = new Voyage(plan.Chart) { leg = plan, sea = LegState.New() };
             foreach (var i in haul) v.Stores.Add(new Loot(i));
@@ -27,6 +27,9 @@ namespace Ahoy.AtSea
             var out_ = new List<string>(); foreach (var i in left) if (i != "bell" && !Leavings.IsSinker(i) && ItemCatalog.Get(i) != null) out_.Add(i);
             out_.Sort(System.StringComparer.Ordinal);
             if (out_.Count > 0) v.leftBehind = ItemCatalog.All.FindIndex(d => d.Id == out_[(int)(Hash.Mix(plan.Seed, 0x1EFu) % (uint)out_.Count)]);
+
+            foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
+            v.sea.More = more;
 
             v.sea.Seed = plan.Seed; v.sea.Heading = v.Nav.Heading = plan.Chart.FirstHeading;
             v.sea.PieceCount = LegPlan.PieceCount; v.sea.SpotCount = (byte)plan.Spots.Length;
@@ -43,6 +46,13 @@ namespace Ahoy.AtSea
             s.CopyFrom(sea);
         }
         static byte Few(float n) => (byte)Mathf.Clamp(Mathf.FloorToInt(n), 0, 255);
+
+        /// Numbers of what went down with the ship and hasn't turned up afloat. Not the Bell.
+        internal readonly List<int> StillLeft = new List<int>();
+
+        /// Ashore: a real thing has gone onto the raft, or come off it again.
+        public void Stow(string id) { if (!Has(id)) Stores.Add(new Loot(id)); }
+        public void Unstow(string id) => Stores.Drop(id);
 
         // ------------------------------------------------------------ time
 

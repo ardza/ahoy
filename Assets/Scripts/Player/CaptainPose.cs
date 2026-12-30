@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Ahoy
 {
     /// Whole-body things the captain can be doing, most of them one clip each.
-    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle }
+    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle, /* up on the friend's shoulders, the seat where the feet would be */ Ride, /* on one knee at an edge, drawing the friend up */ Pull }
 
     /// <summary>What the captain's body should show this frame. Filled by Captain, read by whichever body is in use.</summary>
     public struct CaptainPose
@@ -16,6 +16,8 @@ namespace Ahoy
         /// How long a stumble lasts, to fit the clip to it.
         public float ActLength;
         public bool TwoHanded, Aiming;
+        /// Holding on to the friend who sits on their shoulders. TwoHanded is set as well.
+        public bool Lifting;
         /// Running phase 0..1; the feet land at 0 and 0.5.
         public float Stride;
     }

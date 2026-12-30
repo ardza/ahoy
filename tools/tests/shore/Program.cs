@@ -12,16 +12,16 @@ static class Program
     static bool Check(bool ok, string what) { _checks++; if (!ok && ++_wrong <= 40) Console.WriteLine("WRONG " + what); return ok; }
     static void Note(string k, float v) { if (!Took.TryGetValue(k, out var l)) Took[k] = l = new List<float>(); l.Add(v); }
 
-    static CaptainMotor M; static Transform T; static readonly float[] Rates = { 1 / 60f, 1 / 144f, 1 / 30f }; static float Dt; static double Row; static int Side; static float Jerk, WasY, WasV; static readonly bool Show = Environment.GetEnvironmentVariable("SHOW") != null; static bool Watch, _fresh;
+    static CaptainMotor M; static CaptainHands Hands; static Transform T; static readonly float[] Rates = { 1 / 60f, 1 / 144f, 1 / 30f }; static float Dt; static double Row; static int Side; static float Jerk, WasY, WasV; static readonly bool Show = Environment.GetEnvironmentVariable("SHOW") != null; static bool Watch, _fresh;
     static LegSea Sea => LegSea.Current; static Transform Boat => Raft.Current.transform;
     static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
     /// One frame: the world, then the captain.
-    static void Frame(Vector3 wish, bool jump = false, float push = 0f, float turn = 0f)
+    static void Frame(Vector3 wish, bool jump = false, float push = 0f, float turn = 0f, bool held = false)
     {
         Sea?.Row(M.OnRaft, push != 0f || turn != 0f, Side, push, turn);
         Engine.Frame(Dt); if (Engine.Errors.Count > 0) { Check(false, Engine.Errors[0]); Engine.Errors.Clear(); }
-        M.Tick(new CaptainMotor.Order { Wish = wish, JumpDown = jump, JumpHeld = jump, LoadSpeed = 1f, CanJump = true }, Dt);
+        M.Tick(new CaptainMotor.Order { Wish = wish, JumpDown = jump, JumpHeld = jump || held, LoadSpeed = Hands.Speed, Burden = Hands.Burden, CanJump = Hands.Burden < 0.9f }, Dt); Hands.Follow(Dt);
         var p = T.position; if (float.IsNaN(p.x + p.y + p.z)) throw new Exception("lost");
         // How suddenly the body that is seen changes height.
         float y = p.y + M.StepLag, v = (y - WasY) / Dt; if (Show && Watch && !_fresh && MathF.Abs(y - WasY - WasV * Dt) > 0.08f) Console.WriteLine($"J {MathF.Abs(y - WasY - WasV * Dt):0.00} g {M.Grounded} raft {M.OnRaft} haul {M.Hauling} lag {M.StepLag:0.00} air {M.AirTime:0.00} v {WasV:0.0}->{v:0.0} pace {Flat(M.Velocity).magnitude:0.0} dt {Dt:0.000}"); if (Watch && !_fresh) Jerk = MathF.Max(Jerk, MathF.Abs(y - WasY - WasV * Dt)); WasY = y; WasV = _fresh ? 0f : v; _fresh = false;
@@ -32,17 +32,20 @@ static class Program
     static int Main(string[] a)
     {
         int seeds = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0;
-        Engine.Floor = p => ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Captain.Plan = "early"; Captain.Seed = from; Engine.Load(); OpenSea.Enabled = true;
+        Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Captain.Plan = "early"; Captain.Seed = from; Engine.Load(); OpenSea.Enabled = true; OpenSea.Alone = LegMore.WashedUp;
         PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1);
         var bot = new GameObject("captain").AddComponent<Captain>(); Ground.Land = new GameObject("land").AddComponent<MeshCollider>();
-        var body = new GameObject("walker"); T = body.transform; ShipProbe.Self = T; M = new CaptainMotor(body.AddComponent<CharacterController>());
+        var body = new GameObject("walker"); T = body.transform; ShipProbe.Self = T; var cc = body.AddComponent<CharacterController>(); M = new CaptainMotor(cc); Hands = new CaptainHands(cc); var limbs = new GameObject("body").transform; limbs.SetParent(T, false); Hands.Attach(new CaptainStandIn(limbs)); Run.Restarting += () => Hands.Forget();
         for (int s = from; s < from + seeds; s++)
         {
             Dt = Rates[s % Rates.Length]; bot.enabled = true; Captain.Idle = true;
             // The one playing the ship by rote goes down with her now and then: again.
             for (int go = 0; go < 6 && !(Run.State == RunState.Haul && Run.CanSail()); go++) { Run.RequestTitle(); Engine.Frame(Dt); Run.RequestStart(); for (double t = 0; t < 95 && Run.State != RunState.Haul; t += 1 / 60d) Engine.Frame(1 / 60d); }
             if (!Check(Run.State == RunState.Haul && Run.CanSail(), $"{s}: a haul to sail from, {Run.State}")) return 1;
-            Run.RequestSail(); bot.enabled = false; Ground.Boards = Raft.Current.GetComponentInChildren<BoxCollider>(); One(s, $"seed {s}, {1 / Dt:0} a second"); Run.RequestTitle(); Engine.Frame(Dt);
+            Run.RequestSail(); bot.enabled = false; Ground.Boards = Raft.Current.GetComponentInChildren<BoxCollider>(); One(s, $"seed {s}, {1 / Dt:0} a second");
+            // Off to the menu with something in the arms: nothing of it is left.
+            var last = ItemSpawner.Live.FirstOrDefault(i => i != null && i.Number >= 0 && i.gameObject.activeInHierarchy && !i.Aboard && !i.Held); if (last != null) Check(Hands.Take(last), s + ": takes one along"); int before = Hands.Held.Count;
+            Run.RequestTitle(); Engine.Frame(Dt); Engine.Frame(Dt); Check(Hands.Held.Count == 0, $"{s}: empty hands at the menu, had {before}"); Check(ItemSpawner.Live.Count == ItemCatalog.All.Count && ItemSpawner.Live.All(i => i != null && i.gameObject.activeInHierarchy && i.transform.position.magnitude < 40f), $"{s}: the ship has all her things again, {ItemSpawner.Live.Count}"); Check(ItemSpawner.Live.Select(i => i.Number).Distinct().Count() == ItemCatalog.All.Count, s + ": one of each");
         }
         foreach (var k in Took) { k.Value.Sort(); Console.WriteLine($"{k.Key}: median {k.Value[k.Value.Count / 2]:0.00}, most {k.Value[^1]:0.00}, of {k.Value.Count}"); }
         Console.WriteLine($"shore: {_checks} checks, {_wrong} wrong"); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "NOT GOOD"); return _wrong == 0 ? 0 : 1;
@@ -84,6 +87,21 @@ static class Program
         while (!Sea.State.Aground && legs < 400f) { LegMotion.Aim((Sea.Plan.Island.At - Sea.State.At).normalized, Sea.State.Heading, out float push, out float turn); Frame(Vector3.zero, false, push, turn); legs += Dt; }
         Check(Sea.State.Aground && M.OnRaft, $"{at}: aground after {legs:0} s"); Note("s to the island", legs); Note("jolt afloat, m in a frame", Jerk);
         for (float t = 0; t < 2.5f; t += Dt) Frame(Vector3.zero); var lay = Boat.position; var stood = T.position; for (float t = 0; t < 2f; t += Dt) Frame(Vector3.zero); Check((Boat.position - lay).magnitude < 0.12f, $"{at}: she lies still on the sand, {(Boat.position - lay).magnitude:0.00}");
+        // Nowhere on the raft is anyone boxed in by the crew: from everywhere, at most two straight walks lead off it.
+        for (float x = -1.6f; x <= 1.61f; x += 0.4f) for (float z = -1.2f; z <= 1.21f; z += 0.4f)
+            {
+                bool off = false; int straight = 0; Vector3 Way(int d) => Boat.rotation * new Vector3(MathF.Sin(d * 0.785f), 0f, MathF.Cos(d * 0.785f)); void Stand() { M.Warp(Boat.TransformPoint(new Vector3(x, 0.03f, z)), 0f); _fresh = true; Frame(Vector3.zero); }
+                for (int d = 0; d < 8; d++) { Stand(); for (float w = 0f; w < 1.6f && M.OnRaft; w += Dt) Frame(Way(d)); if (!M.OnRaft) { off = true; straight++; } }
+                for (int k = 0; k < 64 && !off; k++) { Stand(); for (float w = 0f; w < 0.5f && M.OnRaft; w += Dt) Frame(Way(k / 8)); for (float w = 0f; w < 1.6f && M.OnRaft; w += Dt) Frame(Way(k % 8)); off = !M.OnRaft; }
+                Check(off, $"{at}: no way off the raft from {x:0.0},{z:0.0}"); Note("ways of 8 that lead straight off the raft", straight);
+            }
+        M.Warp(Boat.TransformPoint(new Vector3(0.2f, 0.03f, 0.35f)), 0f); _fresh = true; Frame(Vector3.zero);
+        // Wherever they kneel to paddle, nobody is sitting there, and it is on the same edge.
+        for (float e = -1.2f; e <= 1.21f; e += 0.1f) foreach (bool flank in new[] { true, false }) foreach (float side in new[] { -1f, 1f })
+                {
+                    float hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f; var k = flank ? new Vector3(side * (hx - 0.33f), 0f, Mathf.Clamp(e, 0.5f - hz, hz - 0.5f)) : new Vector3(Mathf.Clamp(e, 0.5f - hx, hx - 0.5f), 0f, side * (hz - 0.33f));
+                    var to = CrewRig.Current.ClearAlong(k, flank ? Vector3.forward : Vector3.right, (flank ? hz : hx) - 0.5f); Check((CrewRig.Current.BesideCrew(to) - to).magnitude < 0.01f && MathF.Abs(flank ? to.x - k.x : to.z - k.z) < 0.01f, $"{at}: room to kneel at {k}, went to {to}"); Note("m along the edge to a free place to kneel", (to - k).magnitude);
+                }
         // Straight off over the bow and up the beach.
         Jerk = 0f; Check(Until(5f, () => Toward(isle), () => !M.OnRaft && M.Grounded && !Raft.Current.Contains(T.position, 0.1f), out took), $"{at}: off the raft on foot, on board {M.OnRaft}, {M.OnBoard}, depth {M.WaterDepth:0.0}"); Note("s from the middle of the raft to the sand", took); Note("jolt stepping off", Jerk);
         Jerk = 0f; Check(Until(8f, () => Toward(isle), () => M.WaterDepth < -0.4f && M.Grounded, out took), $"{at}: up out of the water, {M.WaterDepth:0.0}"); Note("s from there to dry sand", took);
@@ -91,9 +109,10 @@ static class Program
         foreach (var sp in Sea.Plan.Shape.Spots.Where(x => x.Kind != SpotKind.Store).OrderBy(x => rng.Next()))
         {
             var to = Sea.Island.transform.TransformPoint(sp.At); var road = Road(T.position, to); if (!Check(road != null, $"{at}: a way to {sp.Kind}")) continue; int n = 0; float walked = 0f;
-            Check(Until(90f, () => { walked += Dt; while (n < road.Count - 1 && Flat(road[n] - T.position).magnitude < 0.3f) n++; return Toward(road[n]); }, () => Flat(T.position - to).magnitude < 0.7f, out took), $"{at}: walking to {sp.Kind}, stopped {Flat(T.position - to).magnitude:0.0} m short at height {T.position.y:0.0}, next {(road[n] - T.position)}, on raft {M.OnRaft}, {M.OnBoard}, swimming {M.Swimming}, grounded {M.Grounded}, v {M.Velocity}, ground ahead {string.Join(" ", Enumerable.Range(0, 12).Select(q => (Ground.At(T.position.x + Toward(road[n]).x * q * 0.1f, T.position.z + Toward(road[n]).z * q * 0.1f, out _) - T.position.y).ToString("0.00")))}"); Note("s from one place ashore to the next", took);
+            Check(Until(90f, () => { walked += Dt; while (n < road.Count - 1 && Flat(road[n] - T.position).magnitude < 0.3f) n++;  return Toward(road[n]); }, () => Flat(T.position - to).magnitude < 0.7f, out took), $"{at}: walking to {sp.Kind}, stopped {Flat(T.position - to).magnitude:0.0} m short at height {T.position.y:0.0}, next {(road[n] - T.position)}, on raft {M.OnRaft}, {M.OnBoard}, swimming {M.Swimming}, grounded {M.Grounded}, v {M.Velocity}, ground ahead {string.Join(" ", Enumerable.Range(0, 12).Select(q => (Ground.At(T.position.x + Toward(road[n]).x * q * 0.1f, T.position.z + Toward(road[n]).z * q * 0.1f, out _) - T.position.y).ToString("0.00")))}"); Note("s from one place ashore to the next", took);
         }
         Check(!M.Swimming && MathF.Abs(Ground.Rest(T.position, 0.33f, out _, out _) - 0.33f - T.position.y) < 0.25f, at + ": feet on the ground"); Note("jolt ashore", Jerk);
+        Things(at, rng);
         // Back aboard from the beach, up each side, just by walking at her.
         for (int k = 0; k < 4; k++)
         {
@@ -105,6 +124,47 @@ static class Program
         Until(4f, () => Toward(isle), () => !M.OnRaft && M.Grounded, out _); for (float t = 0; t < 0.3f; t += Dt) Frame(Toward(isle)); Sea.Ask(LegDeed.PushOff); M.ClimbAboard(); Check(Until(3f, () => Vector3.zero, () => M.OnRaft, out took), at + ": jumps aboard as she goes");
         for (float t = 0; t < 6f; t += Dt) { LegMotion.Aim((Sea.State.At - Sea.Plan.Island.At).normalized, Sea.State.Heading, out float push, out float turn); Frame(Vector3.zero, false, push, turn); } Check(!Sea.State.Aground && M.OnRaft && !Raft.Current.Beached, at + ": afloat again with the captain on her"); Watch = false;
     }
+
+    static bool Go(Vector3 to, float close, float seconds, out float took)
+    {
+        took = 0f; var road = Road(T.position, to); if (road == null) return false; int n = 0;
+        // The route knows nothing of the raft: leave out what lies on her, where somebody may be sitting.
+        bool lap = false; while (n < road.Count - 1 && Raft.Current.Contains(road[n], 0.1f)) { var q = Quaternion.Inverse(Boat.rotation) * (road[n] - Boat.position); q.y = 0f; lap |= (CrewRig.Current.BesideCrew(q) - q).magnitude > 0.2f; n++; }
+        if (lap) Note("routes that led through somebody's lap", 1f);
+        var was = T.position; float still = 0f, round = 0f, way = 80f; int tries = 0;
+        return Until(seconds, () => { while (n < road.Count - 1 && Flat(road[n] - T.position).magnitude < 0.3f) n++; 
+            // Somebody sits in the way on the raft: round them, as anyone would.
+            if ((round -= Dt) > 0f) return Quaternion.Euler(0f, way, 0f) * Toward(road[n]); still = M.OnRaft && (T.position - was).magnitude < 0.2f * Dt ? still + Dt : 0f; was = T.position; if (still > 0.4f) { still = 0f; tries++; round = 0.5f + 0.3f * (tries % 4); way = (tries % 2 == 0 ? 1f : -1f) * (70f + 37f * (tries % 5)); }
+            return Toward(road[n]); }, () => Flat(T.position - to).magnitude < close, out took);
+    }
+
+    /// What washed up from the ship: fetched with the captain's own hands, and stowed on the raft.
+    static void Things(string at, System.Random rng)
+    {
+        var lying = ItemSpawner.Live.Where(i => i != null && i.gameObject.activeInHierarchy && i.Number >= 0 && !i.Aboard).ToList(); Check(lying.Count == Sea.Leg.Washed.Count && lying.Count >= 3, $"{at}: {lying.Count} things lie about"); float t = 0f; int k = 0;
+        foreach (var i in lying) Check(!i.Held && i.Body.IsSleeping() | i.Body.linearVelocity.magnitude < 0.2f, $"{at}: {i.Def.Id} lies still, {i.Body.linearVelocity.magnitude:0.0}");
+        foreach (var i in lying.OrderBy(x => rng.Next()))
+        {
+            string it = $"{at}: {i.Def.Id}"; if (!Check(Go(i.transform.position, 1.2f, 90f, out float took), $"{it} walked to, from {Sea.Island.transform.InverseTransformPoint(T.position)} to {Sea.Island.transform.InverseTransformPoint(i.transform.position)}, {took:0} s, swimming {M.Swimming}, by the raft {Boat.InverseTransformPoint(T.position)}, on it {M.OnRaft}, heading for {string.Join(" ", (Road(T.position, i.transform.position) ?? new List<Vector3>()).Take(4).Select(q => Boat.InverseTransformPoint(q)))}")) continue; t += took; float ride = Sea.State.Ride; int cargo = Raft.Current.Cargo.Count;
+            if (k == lying.Count - 1) break; // one stays, for the way home
+            if (!Check(Hands.Take(i) && Hands.Held.Contains(i.Def), it + " taken up")) continue;
+            if (k++ == 1)
+            {
+                // Dropped far out: it comes back to the sand by itself, where it can be fetched.
+                Hands.Drop(i, Vector3.zero, false); var out_ = Sea.Plan.World(Sea.Plan.Island.At + (Sea.State.At - Sea.Plan.Island.At).normalized * 70f); out_.y = 0.3f; i.transform.position = out_; i.Body.position = out_; float swim = 0f; while (swim < 70f && Sea.Island.transform.InverseTransformPoint(i.transform.position) is var q && !(Sea.Leg.Shore.Reached(q.x, q.z) && q.y > 0.5f)) { Frame(Vector3.zero); swim += Dt; }
+                Check(i != null && i.gameObject.activeInHierarchy && ItemSpawner.Live.Contains(i) && swim < 70f, $"{it} comes ashore again after {swim:0} s, at {i.transform.position - Sea.Island.transform.position}"); Note("s for the sea to bring a thing back", swim);
+                if (!Check(Go(i.transform.position, 1.2f, 120f, out took) && Hands.Take(i), it + " fetched from there")) continue;
+            }
+            var home = Boat.position + Flat(T.position - Boat.position).normalized * 0.01f; Go(Beside(), 0.8f, 120f, out took); t += took; Check(Until(8f, () => Toward(Boat.position), () => M.OnRaft, out took), $"{it} carried aboard, {Flat(T.position - Boat.position).magnitude:0.0} m off, swimming {M.Swimming}");
+            Hands.Drop(i, Vector3.zero, M.OnRaft); for (float w = 0; w < 0.6f; w += Dt) Frame(Vector3.zero); Check(i.Aboard && Raft.Current.Cargo.Count == cargo + 1 && Sea.Leg.Voyage.Has(i.Def.Id), it + " stowed, and the voyage knows"); if (i.Def.Load > 0) Check(Sea.State.Ride > ride, it + " weighs on her");
+        }
+        // And off again, as the crabs will have it.
+        var some = lying.FirstOrDefault(i => i.Aboard); if (some != null) { int cargo = Raft.Current.Cargo.Count; Raft.Current.GiveUp(some); Frame(Vector3.zero); Check(!some.Aboard && some.Held && Raft.Current.Cargo.Count == cargo - 1, at + ": given up"); var b = Beside(); var l = Sea.Island.transform.InverseTransformPoint(b); var to = Sea.Leg.Shore.BeachBy(new Vector2(l.x, l.z), new Vector2(l.x, l.z)); var put = Sea.Island.transform.TransformPoint(new Vector3(to.x, Sea.Plan.Shape.Height(to.x, to.y) + 0.1f, to.y)); Raft.LetLoose(some, put, Quaternion.identity); for (float w = 0; w < 2f; w += Dt) Frame(Vector3.zero); Check(!some.Held && Flat(some.transform.position - put).magnitude < 1f, at + ": and lies loose elsewhere"); Check(!some.Aboard && !Sea.Leg.Voyage.Has(some.Def.Id) && Raft.Current.Cargo.Count == cargo - 1, at + ": off the raft and out of the voyage"); }
+        Note("s of walking for all of them, one at a time", t);
+        M.Warp(Boat.TransformPoint(new Vector3(0.2f, 0.03f, 0.35f)), 0f); _fresh = true; Frame(Vector3.zero);
+    }
+    /// Dry ground close to the raft.
+    static Vector3 Beside() { var isle = Sea.Plan.World(Sea.Plan.Island.At); var d = Flat(isle - Boat.position).normalized; for (float f = 1.5f; f < 9f; f += 0.3f) { var p = Boat.position + d * f; if (Ground.At(p.x, p.z, out var c) > 0.15f && c == Ground.Land) { p.y = Ground.At(p.x, p.z, out _); return p; } } return Boat.position; }
 
     /// A way a person would go: over ground no steeper than about forty degrees, and not through deep water.
     static List<Vector3> Road(Vector3 a, Vector3 b)

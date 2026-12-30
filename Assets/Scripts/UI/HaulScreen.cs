@@ -70,8 +70,8 @@ namespace Ahoy.UI
             if (_survived) Gather();
             else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew); }
             var them = Net.Duo.On ? Net.Duo.World.Fates[1 - Net.Duo.Me] : Net.Fate.Absent;
-            _behindText.text = !_survived ? "" : HaulResult.LeftBehind ? "You went down with the ship. Your friend got away." : them == Net.Fate.Lost ? "Your friend went down with the ship." : "";
-            _waitText.text = Net.Duo.Guest ? AtSea.OpenSea.Enabled ? "Waiting for your friend" : "Waiting for your friend to go again" : "";
+            _behindText.text = !_survived ? "" : HaulResult.LeftBehind ? "You went down with the ship. " + Mate.First + " got away." : them == Net.Fate.Lost ? Mate.First + " went down with the ship." : "";
+            _waitText.text = Net.Duo.Guest ? AtSea.OpenSea.Enabled ? "Waiting for " + Mate.Then : "Waiting for " + Mate.Then + " to go again" : "";
             _bestText.text = !_survived ? "" : HaulResult.NewBest ? "New best" : HaulResult.Best > 0 ? "Best  " + HaulResult.Best : "";
             _bestBox.sizeDelta = new Vector2(_bestText.preferredWidth + 52f, Layout.BestHeight);
             _digits.Set(0);

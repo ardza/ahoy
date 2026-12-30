@@ -21,7 +21,11 @@ namespace Ahoy
             if (sea == null || raft == null || !_motor.OnRaft) { Paddling = false; sea?.Row(false, false, 0, 0f, 0f); return false; }
 
             // Only a fresh press begins it: whoever is still holding the button after taking something isn't asking to paddle.
-            if (!Paddling && press && Controls.GrabDown && _reach.Focus == null && _hands.Burden <= 0f && AtEdge()) { Paddling = true; _body.Grab(); }
+            if (!Paddling && press && Controls.GrabDown && _reach.Focus == null && AtEdge())
+            {
+                Paddling = true; _body.Grab();
+                if (_hands.Active != null) _hands.DropAll(Vector3.zero, true, 0f); // it takes both hands: whatever is in them goes with the cargo
+            }
             else if (Paddling && (!steer || !Controls.GrabHeld || _motor.Stumbling || Controls.JumpDown)) Paddling = false;
             if (!Paddling) { sea.Row(true, false, 0, 0f, 0f); return false; }
 
@@ -51,6 +55,8 @@ namespace Ahoy
             bool flank = x <= EdgeReach;
             _faceOut = flank ? new Vector3(_side, 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(p.z));
             _kneel = flank ? new Vector3(_side * (hx - KneelIn), 0f, Mathf.Clamp(p.z, -hz + 0.5f, hz - 0.5f)) : new Vector3(Mathf.Clamp(p.x, -hx + 0.5f, hx - 0.5f), 0f, Mathf.Sign(p.z) * (hz - KneelIn));
+            // Not in the lap of anyone sitting there.
+            if (CrewRig.Current != null) _kneel = CrewRig.Current.ClearAlong(_kneel, flank ? Vector3.forward : Vector3.right, (flank ? hz : hx) - 0.5f);
             return true;
         }
     }

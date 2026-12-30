@@ -143,7 +143,7 @@ namespace Ahoy
             if (dt <= 0f) return;
             Ride(dt, false);
             Stow(dt);
-            if (Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard || Net.Duo.Playing) { Catch(); Hook(dt); }
+            if (Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard || Run.State == RunState.Sea || Net.Duo.Playing) { Catch(); Hook(dt); }
         }
 
         void Ride(float dt, bool snap)
@@ -319,6 +319,25 @@ namespace Ahoy
             }
         }
 
+        /// Off the raft again and in somebody's grip, so that nobody else takes it, and what is left moves up. Whoever carries it moves it.
+        internal void GiveUp(ItemObject item)
+        {
+            int n = _stowed.FindIndex(s => s.Item == item); if (n < 0) return;
+            _stowed.RemoveAt(n);
+            item.Aboard = false; item.Held = true; item.WetSince = -1f;
+            item.transform.SetParent(AtSea.LegSea.Current != null ? AtSea.LegSea.Current.transform : null, true);
+            Repack();
+        }
+
+        /// Loose again, here, after GiveUp.
+        internal static void LetLoose(ItemObject item, Vector3 pos, Quaternion rot)
+        {
+            item.Held = false; item.WetSince = -1f; item.transform.SetPositionAndRotation(pos, rot);
+            foreach (var c in item.GetComponentsInChildren<Collider>(true)) c.enabled = true;
+            var body = item.Body; body.position = pos; body.rotation = rot;
+            body.isKinematic = false; body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; body.interpolation = RigidbodyInterpolation.Interpolate;
+        }
+
         /// Puts the cargo in the order the two PCs have agreed on, if it isn't already, and packs it again. Hardly ever needed: only
         /// when both captains put something aboard in the same moment.
         internal void Sort(Net.Thing[] all)
@@ -327,6 +346,11 @@ namespace Ahoy
             for (int i = 1; i < _stowed.Count && sorted; i++) sorted = Order(all, _stowed[i - 1]) <= Order(all, _stowed[i]);
             if (sorted) return;
             _stowed.Sort((a, b) => Order(all, a).CompareTo(Order(all, b)));
+            Repack();
+        }
+
+        void Repack()
+        {
             _grid.Clear(); _cargo.Clear(); _key = 0;
             foreach (var s in _stowed)
             {

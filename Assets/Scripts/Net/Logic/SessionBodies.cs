@@ -40,7 +40,7 @@ namespace Ahoy.Net
             Array.Clear(_slack, 0, _slack.Length);
         }
 
-        void ForgetFriend() { ForgetRowing(); _friend.Reset(); _playout.Reset(); _shotCount = 0; for (int i = 0; i < MostBodies; i++) if (!Simulates(i)) { _tracks[i].Reset(); _heardOf[i] = -1; } }
+        void ForgetFriend() { ForgetRowing(); ForgetLift(); _friend.Reset(); _playout.Reset(); _shotCount = 0; for (int i = 0; i < MostBodies; i++) if (!Simulates(i)) { _tracks[i].Reset(); _heardOf[i] = -1; } }
 
         // ------------------------------------------------------------------ what the game says
 

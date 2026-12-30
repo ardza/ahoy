@@ -24,11 +24,12 @@ namespace Ahoy
             public bool Sinking;
         }
 
-        enum Mode { Deck, Swim, Net, Haul }
+        enum Mode { Deck, Swim, Net, Haul, /* on the friend's shoulders */ Lifted }
 
         public const float Radius = 0.33f, Height = 1.72f;
         const float RunSpeed = 5.5f, SprintSpeed = 7f, SwimSpeed = 3.6f, SwimSprint = 4.6f, NetSpeed = 2.9f;
-        const float JumpSpeed = 6.7f, Coyote = 0.12f, JumpBuffer = 0.15f, SnapDown = 0.42f;
+        public const float JumpSpeed = 6.7f;
+        const float Coyote = 0.12f, JumpBuffer = 0.15f, SnapDown = 0.42f;
         const float SwimIn = 1.22f, SwimOut = 1.05f, FloatDepth = 1.2f;
 
         readonly CharacterController _cc;
@@ -41,7 +42,7 @@ namespace Ahoy
         bool _rail; Vector3 _railNormal;
         RaycastHit _ground; bool _hasGround, _touchedSide;
         // Hauling up onto a ledge or the raft
-        Vector3 _haulFrom, _haulTo; float _haulT, _haulLength; bool _haulRaft;
+        Vector3 _haulFrom, _haulTo; float _haulT, _haulLength, _haulOver; bool _haulRaft, _pulled;
         // Riding the raft
         // Standing on anything else that moves, such as the fallen mast
         Transform _ride; Vector3 _rideLocal;
@@ -56,6 +57,7 @@ namespace Ahoy
         public bool Swimming => _mode == Mode.Swim;
         public bool OnNet => _mode == Mode.Net;
         public bool Hauling => _mode == Mode.Haul;
+        public bool Lifted => _mode == Mode.Lifted;
         public bool OnRaft { get; private set; }
         public bool Sliding => _mode == Mode.Deck && Grounded && _feet.Sliding;
         public bool Stumbling => _stumble > 0f;
@@ -112,7 +114,7 @@ namespace Ahoy
         /// impulse is a change of speed in m/s. Returns false if the captain was holding on and shrugged it off.
         public bool Stumble(Vector3 impulse, float seconds)
         {
-            if (_rail) return false;
+            if (_rail || Hauling && _pulled) return false;
             if (Hauling) FinishHaul();
             float part = Ducking ? 0.45f : 1f;
             Velocity += impulse * part;
@@ -138,6 +140,7 @@ namespace Ahoy
             WaterDepth = ShipMotion.Gale > 0f ? -1f : ShipProbe.Depth(_t.position); // behind the menu the captain keeps their feet
 
             if (_mode == Mode.Haul) { TickHaul(dt); Remember(); return; }
+            if (_mode == Mode.Lifted) { _airTime = 0f; StepLag *= Mathf.Exp(-26f * dt); Bank = DeckFooting.Damp(Bank, 0f, 9f, dt); return; }
 
             bool deep = WaterDepth > SwimIn;
             if (_mode == Mode.Swim)
@@ -489,6 +492,7 @@ namespace Ahoy
 
         void StartHaul(Vector3 to, bool raft, float seconds)
         {
+            _pulled = false; _haulOver = 0.3f;
             _mode = Mode.Haul; _haulFrom = _t.position; _haulTo = to; _haulRaft = raft; _haulT = 0f; _haulLength = seconds;
             _buffer = 0f; _cc.enabled = false; JustHauled = true; Grounded = false; OnRaft = false; _raftHeld = false;
             var d = Flat((raft ? FromRaft(to) : to) - _haulFrom);
@@ -502,7 +506,7 @@ namespace Ahoy
             var to = _haulRaft ? FromRaft(_haulTo) : _haulTo;
             float k = Mathf.Clamp01(_haulT);
             // Up first, then over.
-            float rise = 1f - (1f - Mathf.Clamp01(k * 1.45f)) * (1f - Mathf.Clamp01(k * 1.45f)), over = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 1f, k));
+            float rise = 1f - (1f - Mathf.Clamp01(k * 1.45f)) * (1f - Mathf.Clamp01(k * 1.45f)), over = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(_haulOver, 1f, k));
             var p = Vector3.Lerp(_haulFrom, to, over);
             p.y = Mathf.Lerp(_haulFrom.y, to.y, rise);
             _t.position = p;
@@ -518,6 +522,48 @@ namespace Ahoy
             Velocity = Flat(_t.forward) * 1.5f;
             if (_haulRaft) { OnRaft = true; Velocity = Vector3.zero; }
             Grounded = true;
+        }
+
+        // ------------------------------------------------------------------ the friend
+
+        /// The friend draws them up to there. False if it can't be done from here.
+        public bool PullUp(Vector3 to, float seconds)
+        {
+            if (Hauling || Lifted || OnRaft || Swimming || !Lifting.WayUp(_t.position, to)) return false;
+            StartHaul(to, false, seconds);
+            _pulled = true; _haulOver = 0.62f; // all the way up before going over: it's higher than anyone climbs alone
+            return true;
+        }
+
+        /// Let go of on the way up. False if they are already over the edge, or there's no room to fall: then it goes on to the end.
+        public bool PullOff()
+        {
+            if (!Hauling || !_pulled || _haulT >= _haulOver || !ShipProbe.Fits(_t.position, Radius, Height)) return false;
+            _pulled = false;
+            Loose(Vector3.zero);
+            return true;
+        }
+
+        /// Up onto the friend's shoulders. From here on UpAt says where, until ComeDown.
+        public void GoUp()
+        {
+            _mode = Mode.Lifted; _cc.enabled = false; _ride = null; _feet = default; Velocity = Vector3.zero;
+            _rail = Ducking = OnRaft = _raftHeld = Grounded = false; _stumble = _buffer = _coyote = _airTime = 0f;
+        }
+
+        public void UpAt(Vector3 pos, float yaw, Vector3 velocity)
+        {
+            if (_mode != Mode.Lifted) return;
+            Yaw = yaw; Velocity = velocity; _t.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+        }
+
+        public void ComeDown(Vector3 velocity) { if (_mode == Mode.Lifted) Loose(velocity); }
+
+        /// In the air here, and on their own again.
+        void Loose(Vector3 velocity)
+        {
+            _mode = Mode.Deck; _cc.enabled = true; Physics.SyncTransforms();
+            Velocity = velocity; Grounded = false; _noGround = 0.12f; _buffer = _coyote = _airTime = 0f; _haulCooldown = 0f; _feet = default;
         }
 
         // ------------------------------------------------------------------ the raft

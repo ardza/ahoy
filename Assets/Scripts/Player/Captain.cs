@@ -104,7 +104,7 @@ namespace Ahoy
 
         void BackToStart()
         {
-            Aiming = Paddling = false; _aim.Hide(); _reach.Clear();
+            Aiming = Paddling = false; ForgetLift(); _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
             Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
@@ -192,7 +192,8 @@ namespace Ahoy
             var stick = steer ? Controls.Move : Vector2.zero;
             var wish = Rig.Heading * new Vector3(stick.x, 0f, stick.y);
             var ahead = Rig.Heading * Vector3.forward;
-            if (!TickPaddle(press && !busy, steer, stick, dt, ref wish, out var outward)) TickGrab(press && !busy, steer, dt, ref wish);
+            bool armful = TickLift(press, steer, dt, ref wish);
+            if (!TickPaddle(press && !busy && !armful, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy, steer, dt, ref wish);
             if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
 
             _faceTime -= dt;
@@ -200,23 +201,24 @@ namespace Ahoy
             if (_loading && _faceTime > 0f && Links.Raft?.Transform != null) face = Flat(Links.Raft.Transform.position - transform.position).normalized;
             if (_holding != null) face = Flat(_holding.PromptPoint - transform.position);
             if (Paddling) face = outward;
+            if (Pulling && _friend != null) face = Flat(_friend.transform.position - transform.position);
             _motor.Tick(new CaptainMotor.Order
             {
                 Wish = Aiming ? wish * 0.55f : wish,
-                Sprint = Controls.SprintHeld && !Aiming,
+                Sprint = Controls.SprintHeld && !Aiming && !armful,
                 Brace = steer && Controls.BraceHeld,
                 JumpDown = press && Controls.JumpDown,
                 JumpHeld = InputReader.JumpHeld,
                 Face = face,
-                LoadSpeed = _hands.Speed,
-                Burden = _hands.Burden,
+                LoadSpeed = Carrying ? Lifting.Pace : _hands.Speed,
+                Burden = Carrying ? 0.6f : _hands.Burden,
                 CanJump = _hands.Burden < 0.9f,
                 Sinking = Run.State == RunState.Drowned,
             }, dt);
 
             _aim.TrackRaft(dt);
-            TickHands(press && !busy, dt);
-            if (steer && !busy && _throwIn < 0f && !Paddling) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
+            TickHands(press && !busy && !armful, dt);
+            if (steer && !busy && _throwIn < 0f && !Paddling && !armful) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
             if (press && Controls.WhistleDown) { Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f); Net.Duo.Whistle(); }
             Feedback(dt);
         }
@@ -236,6 +238,7 @@ namespace Ahoy
         void LateUpdate()
         {
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.05f);
+            if (dt > 0f) RideAlong(dt);
             if (dt > 0f) Lean(dt);
             if (dt > 0f) _paddle.Tick(_showing, AtSea.LegSea.Current != null && AtSea.LegSea.Current.State.Oar, dt);
             _hands.Follow(dt);
@@ -243,7 +246,7 @@ namespace Ahoy
             if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
             Rig.Tick(Run.Paused || Run.State == RunState.Title || Run.State == RunState.Haul ? Vector2.zero : Controls.Look, dt);
             if (Run.Paused) return;
-            _aim.Draw(Aiming, _motor.Swimming || _throwIn >= 0f || !(Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap) ? null : _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
+            _aim.Draw(Aiming, _motor.Swimming || _throwIn >= 0f || !(Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Sea) ? null : _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
@@ -408,7 +411,7 @@ namespace Ahoy
             _showing = new CaptainPose
             {
                 Act = act, Speed = pace, ActTime = act == BodyAct.Paddle ? AtSea.LegSea.Current.Stroke : act == BodyAct.Stumble ? _motor.StumbleTime : _actTime, ActLength = act == BodyAct.Paddle ? (_side > 0 ? 1f : 0f) : _motor.StumbleLength,
-                TwoHanded = _hands.TwoHanded, Aiming = Aiming || _throwIn >= 0f, Stride = _stride,
+                TwoHanded = _hands.TwoHanded || Carrying, Lifting = Carrying, Aiming = Aiming || _throwIn >= 0f, Stride = _stride,
             };
             _body.Tick(_showing, dt);
         }
@@ -435,7 +438,9 @@ namespace Ahoy
         BodyAct WhatAct(float speed)
         {
             if (Run.State == RunState.Haul && _motor.OnRaft) return BodyAct.Cheer;
+            if (_motor.Lifted) return BodyAct.Ride;
             if (_motor.Stumbling) return BodyAct.Stumble;
+            if (Pulling) return BodyAct.Pull;
             if (Paddling && AtSea.LegSea.Current != null) return BodyAct.Paddle;
             if (_motor.Swimming) return BodyAct.Swim;
             if (_motor.OnNet || _motor.Hauling) return BodyAct.Climb;

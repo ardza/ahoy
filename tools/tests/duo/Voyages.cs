@@ -17,7 +17,7 @@ static partial class Program
             bool ashore = For(420, () => p["part"] == "1"); Check(ashore, $"{at}: gets to the island, {p["isle"]} m off after {p["legtime"]} s"); if (talk) Console.WriteLine($"{at}: ashore after {p["legtime"]} s, {p["leg"]}, {p["did_"]}"); Check(For(90, () => p["part"] == "2"), at + ": and off again"); float was = p.Num("isle"); For(15); Check(p.Num("isle") > was + 4f, $"{at}: away from the shore, {was} to {p["isle"]}");
             Check(p["leg"].Count(c => c == '+') > 1, at + ": pulled things in: " + p["leg"]); Clean(p, at);
             if (go == 1) { p.Do("restart"); For(0.1); Tidy(p, ship, at + " restarted"); Check(p["state"] == "Prelude", at + ": straight to the ship again"); } else { p.Do("title"); For(0.1); Tidy(p, ship, at + " at the menu"); Check(p["state"] == "Title", at + ": the menu"); For(1); p.Do("solo"); }
-            For(90); Check(p["state"] == "Haul" && p["survived"] == "True", at + ": and the ship plays as before, " + p["state"]); Clean(p, at + " after");
+            For(90); Check(p["state"] == "Haul" && p["survived"] == "True", at + ": and the ship plays as before, " + p["state"] + " " + p["ending"] + " " + p["onraft"] + " left " + p["score"] + " crew " + p["crew"]); Clean(p, at + " after");
         }
     }
 
