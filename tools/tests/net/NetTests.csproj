@@ -21,6 +21,8 @@
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCairns.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftWear.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftState.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/RaftMind.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegFishing.cs" />
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(UnityManaged)/UnityEngine.CoreModule.dll</HintPath></Reference>
     <Reference Include="UnityEngine.SharedInternalsModule"><HintPath>$(UnityManaged)/UnityEngine.SharedInternalsModule.dll</HintPath></Reference>

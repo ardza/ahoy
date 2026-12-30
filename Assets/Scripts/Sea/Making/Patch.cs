@@ -11,12 +11,13 @@ namespace Ahoy.AtSea
         /// Places one patch of tarred cloth sees to.
         const int Places = 2;
 
-        static bool Find(LegSea sea, Vector3 at, Vector3 faces, MendWith with, out HurtKind kind, out int n)
+        static bool Find(LegSea sea, Vector3 at, Vector3 faces, MendWith with, out HurtKind kind, out int n, float slack = 0f)
         {
             kind = HurtKind.None; n = -1; var raft = Raft.Current; if (raft == null || !sea.State.Wears) return false; var l = raft.transform.InverseTransformPoint(at); var f = raft.transform.InverseTransformDirection(faces);
-            return sea.State.Raft.Find(with, new Vector2(l.x, l.z), new Vector2(f.x, f.z).normalized, sea.State.Wear, out kind, out n);
+            return sea.State.Raft.Find(with, new Vector2(l.x, l.z), new Vector2(f.x, f.z).normalized, sea.State.Wear, out kind, out n, slack);
         }
-        internal static bool Any(LegSea sea, IPlayer p, MendWith with) => p != null && p.Transform != null && Find(sea, p.Transform.position, p.Transform.forward, with, out _, out _);
+        internal static bool Any(LegSea sea, IPlayer p, MendWith with) => p != null && p.Transform != null && Find(sea, p.Transform.position, p.Transform.forward, with, out _, out _, Slack(p));
+        static float Slack(IPlayer p) => ReferenceEquals(p, Links.Player) ? 0f : 0.5f;
         /// Where the hands go.
         internal static Vector3 At(LegSea sea, IPlayer p, MendWith with) => Find(sea, p.Transform.position, p.Transform.forward, with, out var k, out int n) ? World(k, n) : p.Transform.position + p.Transform.forward * 0.5f;
         internal static Vector3 World(HurtKind k, int n) { var q = RaftState.At(k, n); return Raft.Current.transform.TransformPoint(new Vector3(q.x, 0.08f, q.y)); }
@@ -32,7 +33,7 @@ namespace Ahoy.AtSea
         /// Whoever leads. Done, and what it was done with is a little less.
         internal static bool Put(LegSea sea, int who, MendWith with)
         {
-            var p = LegMaking.Who(who); if (p == null || p.Transform == null || !Find(sea, p.Transform.position, p.Transform.forward, with, out var kind, out int n)) return false;
+            var p = LegMaking.Who(who); if (p == null || p.Transform == null || !Find(sea, p.Transform.position, p.Transform.forward, with, out var kind, out int n, Slack(p))) return false;
             if (with == MendWith.Nails && sea.Making.Using.Count < 2 && !sea.Leg.Voyage.TakePlank()) return false;
             if (!sea.Leg.Voyage.MendRaft(with, kind, n, Helps(sea, "oda"), out bool freed)) return false; if (freed) sea.PillowBack();
             Tell(sea); foreach (int number in sea.Making.Using) Used(sea, number); return true;
@@ -47,7 +48,7 @@ namespace Ahoy.AtSea
         public static bool Near(LegSea sea, Vector3 worldPoint) => Find(sea, worldPoint, Vector3.zero, MendWith.TarredCloth, out _, out _);
         public static bool Put(LegSea sea, Vector3 worldPoint)
         {
-            int done = 0; for (; done < Places && Find(sea, worldPoint, Vector3.zero, MendWith.TarredCloth, out var kind, out int n) && sea.Leg.Voyage.MendRaft(MendWith.TarredCloth, kind, n, true, out bool freed); done++) { if (freed) sea.PillowBack(); Tell(sea); }
+            int done = 0; for (; done < Places && Find(sea, worldPoint, Vector3.zero, MendWith.TarredCloth, out var kind, out int n, 0.5f) && sea.Leg.Voyage.MendRaft(MendWith.TarredCloth, kind, n, true, out bool freed); done++) { if (freed) sea.PillowBack(); Tell(sea); }
             if (done > 0) foreach (int number in sea.Making.Using) Used(sea, number); return done > 0;
         }
     }

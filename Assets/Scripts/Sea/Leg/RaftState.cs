@@ -57,8 +57,8 @@ namespace Ahoy.AtSea
 
         /// The lashings hold the logs to the two cross beams: three along the starboard one from the bow, then three along the other.
         public static Vector2 LashAt(int i) => new Vector2(i < 3 ? 1.36f : -1.36f, 1.05f * (1 - i % 3));
-        /// Between two logs, a little way in from each corner. 0 starboard bow, 1 starboard stern, 2 port stern, 3 port bow.
-        public static Vector2 LeakAt(int i) => new Vector2(i < 2 ? 0.95f : -0.95f, i == 0 || i == 3 ? 0.723f : -0.709f);
+        /// Between two logs, a little way in from each corner, clear of the coil and of anyone sitting. 0 starboard bow, 1 starboard stern, 2 port stern, 3 port bow.
+        public static Vector2 LeakAt(int i) => new Vector2(i == 0 ? 0.50f : i == 1 ? 0.78f : -0.95f, i == 0 || i == 3 ? 0.723f : -0.709f);
         public static Vector2 LogAt(int place) => SharkRules.Spot(place / RaftWear.Along, place % RaftWear.Along);
         public static Vector2 At(HurtKind k, int i) => k == HurtKind.Log ? LogAt(i) : k == HurtKind.Lash ? LashAt(i) : LeakAt(i);
         /// The leak that a hurt at this place opens, and the lashing that holds the logs there.
@@ -104,14 +104,15 @@ namespace Ahoy.AtSea
             }
         }
 
+        /// slack: how much further, where whoever leads goes by what it has seen of the friend.
         /// What somebody who stands there, on the boards, and faces that way would mend with it. False: nothing within reach.
-        public bool Find(MendWith with, Vector2 from, Vector2 faces, in RaftWear w, out HurtKind kind, out int at)
+        public bool Find(MendWith with, Vector2 from, Vector2 faces, in RaftWear w, out HurtKind kind, out int at, float slack = 0f)
         {
             kind = HurtKind.None; at = -1; float best = float.MaxValue;
             for (var k = HurtKind.Log; k <= HurtKind.Leak; k++)
                 for (int i = 0, n = k == HurtKind.Log ? RaftWear.Places : k == HurtKind.Lash ? Lashes : Leaks; i < n; i++)
                 {
-                    if (!Helps(with, k, i, w)) continue; var to = At(k, i) - from; float far = to.magnitude; if (far > Reach) continue;
+                    if (!Helps(with, k, i, w)) continue; var to = At(k, i) - from; float far = to.magnitude; if (far > Reach + slack) continue;
                     // The nearest, of those before them; and with tar a leak rather than a crack.
                     float s = far - 0.5f * Chart2.Dot(to, faces) / Mathf.Max(0.2f, far) + (k == HurtKind.Log && with >= MendWith.Tar ? 1f : 0f); if (s < best) { best = s; kind = k; at = i; }
                 }

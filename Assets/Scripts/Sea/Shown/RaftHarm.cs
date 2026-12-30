@@ -41,7 +41,7 @@ namespace Ahoy.AtSea
             for (int i = 0; i < RaftState.Leaks; i++)
             {
                 var p = RaftState.LeakAt(i); var q = s.In(i);
-                if (q != was.In(i)) { Set(ref plug[i], t, q == Plug.None ? null : q == Plug.Pillow ? "pillow" : q == Plug.Well ? "plug_well" : "plug_rough", p, 90f, new Vector3(0.34f, 0.08f, 0.24f), q == Plug.Well ? Canvas : Pitch); if (began && q == Plug.Pillow) Pip(); }
+                if (q != was.In(i)) { Set(ref plug[i], t, q == Plug.None ? null : q == Plug.Pillow ? "pillow" : q == Plug.Well ? "plug_well" : "plug_rough", p, 0f, new Vector3(0.40f, 0.05f, 0.24f), q == Plug.Well ? Canvas : Pitch); if (began && q == Plug.Pillow) Pip(); }
                 Leak(s, i, t, p, dt);
             }
             if (began && s.Knocks != was.Knocks) { var p = RaftState.LogAt(s.KnockAt); var at = t.TransformPoint(new Vector3(p.x, 0f, p.y)); Sfx.PlayAt("wood_crack", at, 0.9f); Fx.Debris(at, 0.5f); raft.Knock(-p.normalized, 0.6f); Jolt(at, 0.3f); }
@@ -56,7 +56,7 @@ namespace Ahoy.AtSea
         /// Between the logs it is dark and wet; then a pool stands there, and at last it bubbles up. The pool grows with what she has taken in, wherever it came from.
         void Leak(in RaftState s, int i, Transform t, Vector2 p, float dt)
         {
-            var open = s.Open(i); float to = open == LeakStage.Runs ? 0.34f : open == LeakStage.Weeps ? 0.16f : 0f; if (s.Water > 0.08f && s.Leaking(i) != LeakStage.Dry) to += 0.35f * s.Water;
+            var open = s.Open(i); float to = open == LeakStage.Runs ? 0.34f : open == LeakStage.Weeps ? 0.16f : 0f; if (s.Water > 0.08f && s.Leaking(i) != LeakStage.Dry) to += 0.35f * Mathf.Min(s.Water, 0.6f);
             wide[i] = began ? Mathf.MoveTowards(wide[i], to, dt * 0.05f) : to; bool on = wide[i] > 0.01f; if (on && pool[i] == null) pool[i] = RigShow.Disc(t, 1f, Wet); if (pool[i] == null) return; if (pool[i].activeSelf != on) pool[i].SetActive(on); if (!on) return;
             float up = open == LeakStage.Runs ? 0.008f * Mathf.Sin(clock * 5f + i) : 0f; pool[i].transform.localPosition = new Vector3(p.x, -0.030f + 0.05f * s.Water + up, p.y); pool[i].transform.localScale = new Vector3(wide[i] * 1.5f, 1f, wide[i]);
             if (open == LeakStage.Dry || sea.State.Aground || (wells[i] -= dt) > 0f) return; bool runs = open == LeakStage.Runs; wells[i] = runs ? 0.45f + 0.35f * Random.value : 2.2f + 1.5f * Random.value;
