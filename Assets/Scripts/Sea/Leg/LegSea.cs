@@ -166,7 +166,8 @@ namespace Ahoy.AtSea
         void BreaksUp()
         {
             var p = Links.Player; var at = Raft.Current != null ? Raft.Current.transform.position : Vector3.zero; Sfx.PlayAt("wood_crack", at, 1f); Sfx.PlayAt("splash_big", at, 1f); for (int i = 0; i < 4; i++) { var o = Random.insideUnitCircle * 1.4f; Fx.Splash(at + new Vector3(o.x, 0f, o.y), 1.6f); Fx.Debris(at + new Vector3(o.x, 0.2f, o.y), 1f); }
-            if (Leg.Leads) washed = LegHurt.DarkSeconds * 0.35f; if (p == null || !OnRaft && !p.InWater || wakes > 0f) return;
+            if (Leg.Leads) washed = LegHurt.DarkSeconds * 0.35f; if (p == null || !OnRaft && Dry(p.Transform.position)) return; // whoever is ashore only hears of it
+            if (wakes > 0f) { wakes = LegHurt.DarkSeconds; return; }
             Links.Shake(1f, at); Controls.Rumble(1f, 1f, 0.7f); p.DropAll(); p.ControlEnabled(false); wakes = LegHurt.DarkSeconds;
         }
 
