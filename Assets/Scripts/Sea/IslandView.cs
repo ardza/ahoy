@@ -112,7 +112,7 @@ namespace Ahoy.AtSea
             if (p.Name == "isle_spring" && Art.Has(p.Name)) SpringWater.Create(Shape, p, go.transform);
             if (p.Name == "isle_wreck_ribs") for (int i = 0; i < IslandShape.WreckParts.Length; i += 2) { var b = go.AddComponent<BoxCollider>(); b.center = IslandShape.WreckParts[i]; b.size = IslandShape.WreckParts[i + 1] * 2f; }
             if (p.Name == "isle_trunk") { var b = go.AddComponent<BoxCollider>(); b.center = new Vector3(0f, 0.4f, 0f); b.size = new Vector3(8f, 0.72f, 0.72f); }
-            if (solid > 0f) { var c = go.AddComponent<CapsuleCollider>(); c.radius = solid; c.height = Mathf.Max(size.y, 2f * solid); c.center = new Vector3(0f, size.y * 0.5f, 0f); }
+            if (solid > 0f) { var c = go.AddComponent<CapsuleCollider>(); c.radius = solid; c.height = Mathf.Max(size.y, 2f * solid); c.center = new Vector3(0f, IslandShape.Boulder(p.Name, out _, out _) ? size.y - c.height * 0.5f : size.y * 0.5f, 0f); }
         }
 
         /// Size and colour of the stand-in box, and how thick a post to walk into (0 = walk through).
@@ -127,7 +127,7 @@ namespace Ahoy.AtSea
                 case "isle_trunk": size = new Vector3(8f, 0.8f, 0.8f); break;
                 case "prop_crate": size = new Vector3(0.8f, 0.8f, 0.8f); solid = 0.5f; break;
                 case "isle_stones": size = new Vector3(1.2f, 0.4f, 1f); tint = IslandShape.RockHigh; break;
-                case "isle_boulder": size = new Vector3(1.5f, 1.1f, 1.3f); tint = IslandShape.RockHigh; solid = 0.7f; break;
+                case "isle_boulder": case "isle_boulder_b": case "isle_boulder_c": IslandShape.Boulder(name, out solid, out float high); size = new Vector3(2f * solid, high, 1.8f * solid); tint = IslandShape.RockHigh; break;
                 case "isle_bush": case "isle_fern": size = new Vector3(1.2f, 0.8f, 1.2f); tint = IslandShape.GrassLow; break;
                 case "isle_fruit_bush": size = new Vector3(1.3f, 1.4f, 1.3f); tint = new Color(0.85f, 0.45f, 0.2f); break;
                 case "isle_spring": size = new Vector3(2.2f, 0.35f, 2.2f); tint = new Color(0.25f, 0.7f, 0.75f); break;

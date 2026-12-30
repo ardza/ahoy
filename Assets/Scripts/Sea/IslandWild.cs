@@ -302,6 +302,15 @@ namespace Ahoy.AtSea
         /// The broad trees of the jungle: broad, tall and leaning, low and forked.
         public static readonly string[] JungleTrees = { "isle_jungle_tree", "isle_jungle_tree_b", "isle_jungle_tree_c" };
         public static bool JungleTree(string name) => name.StartsWith("isle_jungle_tree", System.StringComparison.Ordinal);
+        /// The three boulders: how thick, how high above their foot, at scale 1. The second is long and low, the third tall and split.
+        public static bool Boulder(string name, out float thick, out float high)
+        {
+            thick = high = 0f; if (!name.StartsWith("isle_boulder", System.StringComparison.Ordinal)) return false;
+            if (name == "isle_boulder_b") { thick = 0.85f; high = 0.6f; } else if (name == "isle_boulder_c") { thick = 0.7f; high = 1.3f; } else { thick = 0.7f; high = 1.05f; } return true;
+        }
+        /// Which of them lies here. By the way it is turned, so that nothing else on the island moves for it.
+        static string Boulder(float yaw) { int n = (int)(yaw * 7f) % 5; return n < 2 ? "isle_boulder" : n < 4 ? "isle_boulder_b" : "isle_boulder_c"; }
+
         /// How thick the round things of the bigger island are, where one walks into them.
         public static float Post(IslandProp p) => p.Name == "isle_palm_low" ? 0.3f * p.Scale : JungleTree(p.Name) ? 0.36f * p.Scale : p.Name == "isle_old_tree" ? 1.05f * p.Scale : p.Name == "prop_crate" ? 0.5f * p.Scale : 0f;
 
@@ -447,7 +456,7 @@ namespace Ahoy.AtSea
             {
                 var p = Somewhere(ref r); if (InMeadow(p, 2f) || !Free(p, 2.4f)) continue; float h = Height(p.x, p.y), px = p.x * M; bool east = px > 27f && p.y < 22f;
                 if (h < -0.6f || h > 9f || r.Value > (east ? 0.7f : h < 1.3f ? 0.25f : Slope(p.x, p.y) > 28f ? 0.35f : 0f) || Chart2.Dist(p, V(37.5f * M, -11f)) < 7.5f) continue;
-                Props.Add(new IslandProp { Name = "isle_boulder", At = new Vector3(p.x, h - 0.12f, p.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.7f, 1.45f) }); n++;
+                float turned = r.Range(0f, 360f); Props.Add(new IslandProp { Name = Boulder(turned), At = new Vector3(p.x, h - 0.12f, p.y), Yaw = turned, Scale = r.Range(0.7f, 1.45f) }); n++;
             }
             standing = null;
         }

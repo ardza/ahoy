@@ -53,8 +53,8 @@ namespace Ahoy.AtSea
             }
             for (int n = 0; n < 16 && post < plan.All.Count; n++, post++)
             {
-                var o = plan.All[post]; float thick = o.Name == "isle_boulder" ? 0.7f * o.Scale : o.Name == "isle_palm" || o.Name == "isle_palm_bent" ? 0.3f * o.Scale : IslandShape.Post(o); if (thick <= 0f) continue;
-                float high = o.Name == "isle_boulder" ? Mathf.Max(1.1f * o.Scale, 2f * thick) : 5f; var c = posts.AddComponent<CapsuleCollider>(); c.radius = thick; c.height = high; c.center = o.At + Vector3.up * (high * 0.5f);
+                var o = plan.All[post]; bool rock = IslandShape.Boulder(o.Name, out float thick, out float high); thick = rock ? thick * o.Scale : o.Name == "isle_palm" || o.Name == "isle_palm_bent" ? 0.3f * o.Scale : IslandShape.Post(o); if (thick <= 0f) continue;
+                high = rock ? high * o.Scale : 5f; float tall = Mathf.Max(high, 2f * thick); var c = posts.AddComponent<CapsuleCollider>(); c.radius = thick; c.height = tall; c.center = o.At + Vector3.up * (high - tall * 0.5f); // its top is where the rock ends
             }
             if (post < plan.All.Count) return true;
             Stream(); ready = true; return true;

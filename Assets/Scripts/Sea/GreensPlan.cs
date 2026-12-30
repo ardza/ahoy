@@ -22,7 +22,7 @@ namespace Ahoy.AtSea
         {
             new Kind("isle_palm", null, Always, 0f, 28f, 24f, 8f, "isle_palm_far"), new Kind("isle_palm_bent", null, Always, 0f, 28f, 24f, 8f, "isle_palm_bent_far"), new Kind("isle_jungle_tree", "isle_palm", Always, 0f, 28f, 24f, 9.5f, "isle_jungle_tree_far"),
             new Kind("isle_jungle_tree_b", "isle_jungle_tree", Always, 0f, 28f, 24f, 12.5f, "isle_jungle_tree_b_far"), new Kind("isle_jungle_tree_c", "isle_jungle_tree", Always, 0f, 28f, 24f, 9.5f, "isle_jungle_tree_c_far"),
-            new Kind("isle_boulder", null, 170f, 20f, 36f, 56f, 1.2f), new Kind("isle_bush", null, 40f, 12f, 14f, 24f, 1.3f), new Kind("isle_fern", null, 32f, 10f, 10f, 24f, 1.2f),
+            new Kind("isle_boulder", null, 170f, 20f, 36f, 28f, 1.2f), new Kind("isle_boulder_b", "isle_boulder", 170f, 20f, 36f, 28f, 1.2f), new Kind("isle_boulder_c", "isle_boulder", 170f, 20f, 36f, 28f, 1.5f), new Kind("isle_bush", null, 40f, 12f, 14f, 24f, 1.3f), new Kind("isle_fern", null, 32f, 10f, 10f, 24f, 1.2f),
             new Kind("isle_bigleaf", "isle_fern", 40f, 12f, 14f, 24f, 2f), new Kind("isle_broadleaf", "isle_bigleaf", 44f, 12f, 18f, 24f, 2.6f), new Kind("isle_tallgrass", "isle_grass", 32f, 10f, 0f, 28f, 1.7f),
             new Kind("isle_tallgrass_b", "isle_tallgrass", 32f, 10f, 0f, 28f, 1.7f), new Kind("isle_tallgrass_c", "isle_tallgrass", 32f, 10f, 0f, 28f, 1.7f),
         };

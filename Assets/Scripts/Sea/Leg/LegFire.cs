@@ -127,7 +127,7 @@ namespace Ahoy.AtSea
             if (p == null || p.Transform == null || p.InWater) return false; if (F.Laid && By(p, World(Vector3.zero), Near)) return true;
             var l = sea.Island.transform.InverseTransformPoint(p.Transform.position); var at = new Vector2(l.x, l.z); var shape = sea.Plan.Shape;
             foreach (var o in shape.Spots) if (o.Kind == SpotKind.Oysters && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 3f) return true;
-            foreach (var o in shape.Props) if ((o.Name == "isle_boulder" || o.Name == "isle_stones") && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 2f + 0.75f * o.Scale) return true;
+            foreach (var o in shape.Props) if ((o.Name.StartsWith("isle_boulder", System.StringComparison.Ordinal) || o.Name == "isle_stones") && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 2f + 0.75f * o.Scale) return true;
             return false;
         }
 
