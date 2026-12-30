@@ -32,7 +32,7 @@ namespace Ahoy.AtSea
         /// Alone or as host. haul: ids aboard; left: ids that went down with her.
         public static LegSea Lead(uint seed, IEnumerable<string> haul, IEnumerable<string> left, IEnumerable<string> crew, LegMore more = LegMore.None, RaftWear wear = default)
         {
-            var leg = Leg.Lead(seed, haul, left, crew, more, wear); if (Trying.Ashore) { leg.Voyage.Nearly(); leg.Voyage.Tell(ref leg.State); }
+            seed = seed & LegPlan.Proper | (OpenSea.SailOn ? LegPlan.GoesOn : 0u); var leg = Leg.Lead(seed, haul, left, crew, more, wear); if (Trying.Ashore) { leg.Voyage.Nearly(); leg.Voyage.Tell(ref leg.State); }
             return Open(leg);
         }
         /// Guest, once the first word has come.
@@ -50,17 +50,43 @@ namespace Ahoy.AtSea
             s.Island = IslandView.Create(leg.Plan.Island, leg.Plan.Shape, s.transform);
             for (int i = 0; i < leg.State.PieceCount; i++) s.floaters[i] = new Floater(s, i);
             foreach (var i in ItemSpawner.Live) if (i != null && i.Aboard && i.Number >= 0 && i.Number < s.stowed.Length) s.stowed[i.Number] = true;
-            if ((leg.State.More & LegMore.Crew) != 0) s.crew = new ShoreRig(s);
+            if (leg.Plan.Other != null) s.other = IslandView.Create(leg.Plan.Other, leg.Plan.Chart.Shape(leg.Plan.Other), s.transform);
             if ((leg.State.More & LegMore.Shark) != 0) s.shark = new SharkRig(s);
-            if ((leg.State.More & LegMore.Crabs) != 0) s.crabs = new CrabRig(s);
             if (Fishing.Enabled) s.Angling = new LegAngling(s);
-            if ((leg.State.More & LegMore.Fire) != 0) s.Fire = new LegFire(s);
             if ((leg.State.More & LegMore.Making) != 0) s.Making = new LegMaking(s);
-            s.LayPrompts();
+            s.Settle();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
             return s;
         }
+
+        // ------------------------------------------------------------ from one island to the next
+
+        /// The one that can be seen from here, or null. / What there is to do on the island they are at now. / The plan all of that was made for.
+        IslandView other; readonly List<LegThing> ashore = new List<LegThing>(); bool settling; LegPlan at;
+
+        /// What belongs to the island: who walks about on it, its fire, and everything to be done there.
+        void Settle()
+        {
+            settling = true; at = Plan;
+            if ((State.More & LegMore.Crew) != 0) crew = new ShoreRig(this);
+            if ((State.More & LegMore.Crabs) != 0) crabs = new CrabRig(this);
+            if ((State.More & LegMore.Fire) != 0) Fire = new LegFire(this);
+            LayPrompts(); settling = false;
+        }
+
+        /// The second island takes over from the first, out on the water between them, and nothing is seen of it. Both stand where they stood, and what was left on the first stays there.
+        void SailOn()
+        {
+            var was = Island; Island = other ?? IslandView.Create(Plan.Island, Plan.Shape, transform); other = was;
+            crew?.End(); crabs?.End(); Fire?.End(); crew = null; crabs = null; Fire = null; if (Swing.Cuts == Cut) Swing.Cuts = null;
+            foreach (var t in ashore) if (t != null) { t.gameObject.SetActive(false); Destroy(t.gameObject); }
+            ashore.Clear(); bushes.Clear(); growths.Clear(); meadow = null; given = false; laid = 0; hut = null; cave = null; nooks = null; Angling?.Further(); Making?.Further();
+            Settle();
+        }
+
+        /// It lies on the island they have left behind.
+        internal bool LeftThere(Vector3 world) => Plan.OnOther(Plan.OnChart(world));
 
         /// Everything it made goes with it, and the sky is the ship's again.
         public void End()
@@ -100,10 +126,10 @@ namespace Ahoy.AtSea
                 Clear(dt); Angling?.Tick(); Fire?.Think(dt); Making?.Think(dt);
                 var row = Net.Duo.FriendRow; crew?.Think(ask, row, dt); crabs?.Think(ask, row, dt);
                 var pace = Leg.Voyage.DigPace; pace[0] = Shovel() ? ShovelDigs : 1f; pace[1] = Net.Duo.FriendHolds(ShovelNumber) ? ShovelDigs : 1f;
-                Leg.Step(dt, ask, row); shark?.Think(ask, row, dt);
+                Leg.Voyage.Two = Net.Duo.FriendAtSea; Leg.Step(dt, ask, row); if (!ReferenceEquals(at, Plan)) SailOn(); shark?.Think(ask, row, dt);
                 Net.Duo.ShowLeg(State);
             }
-            else if (Net.Duo.Leg(ref word)) Leg.Show(word);
+            else if (Net.Duo.Leg(ref word)) { Leg.Show(word); if (!ReferenceEquals(at, Plan)) SailOn(); }
             Put(broke); broke = false;
             crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); if (State.Wears) Holds(dt); Fire?.Tick(dt); Making?.Tick(dt); Mend(dt);
             Weather();
@@ -115,7 +141,8 @@ namespace Ahoy.AtSea
             for (int i = 0; i < bushes.Count; i++) bushes[i].Tick(dt);
             for (int i = 0; i < growths.Count; i++) growths[i].Tick(dt);
             Splashes();
-            clock.Restart(); Island.Watch(0f); Island.Work(clock, age < 0.35f ? HiddenMs : BuildMs);
+            clock.Restart(); double ms = age < 0.35f ? HiddenMs : BuildMs; Island.Watch(0f); bool busy = Island.Work(clock, ms);
+            if (other != null && !busy) { other.Watch(Plan.AtSecond ? 0f : Chart2.Dist(State.At, Plan.Other.At)); other.Work(clock, ms); }
         }
 
         /// Some asks are for whoever is about ashore, or for the shark.
@@ -206,7 +233,7 @@ namespace Ahoy.AtSea
 
         void Put(bool cut)
         {
-            float off = Plan.Island.Off(State.At);
+            float off = Plan.Off(State.At);
             ShipMotion.OpenSea(Mathf.Lerp(Sheltered, Swell, Chart2.Smooth01((off - 1f) / 90f)));
             var raft = Raft.Current; if (raft == null) return;
             if (State.Wears) { raft.Lists = State.Raft.Lists(State.Wear); raft.Lies = lies ??= b => State.Raft.Lies(b, State.Wear); }
@@ -278,7 +305,7 @@ namespace Ahoy.AtSea
 
         internal LegThing Thing(string words, System.Func<Vector3> at, float reach, System.Func<IPlayer, bool> can, System.Action<IPlayer> use)
         {
-            var g = new GameObject(words); g.transform.SetParent(transform, false); var t = g.AddComponent<LegThing>(); t.Words = words; t.At = at; t.Reach = reach; t.Can = can; t.Did = use; return t;
+            var g = new GameObject(words); g.transform.SetParent(transform, false); var t = g.AddComponent<LegThing>(); t.Words = words; t.At = at; t.Reach = reach; t.Can = can; t.Did = use; if (settling) ashore.Add(t); return t;
         }
 
         static bool Carries(string id) { var h = Links.Player?.Held; if (h != null) foreach (var d in h) if (d != null && d.Id == id) return true; return false; }
@@ -306,7 +333,9 @@ namespace Ahoy.AtSea
         /// Swimming off for ever gets nobody anywhere: far from the island the water carries them back.
         public Vector3 Homeward(Vector3 at)
         {
-            var off = Plan.OnChart(at) - Plan.Island.At; float d = off.magnitude; if (d < 440f) return Vector3.zero;
+            var here = Plan.OnChart(at); var off = here - Plan.Island.At; float d = off.magnitude, by = Plan.Other != null ? Plan.Other.Off(here) : 999f, keep = Plan.AtSecond ? LegPlan.NotBack : LegPlan.Arrives;
+            if (by < keep) return new Vector3(-off.x, 0f, -off.y) * (Mathf.Min(7f, (keep - by) * 0.08f) / d); // nor to the other island without the raft
+            if (d < 440f) return Vector3.zero;
             return new Vector3(-off.x, 0f, -off.y) * (Mathf.Min(7f, (d - 440f) * 0.2f) / d);
         }
 
@@ -347,6 +376,7 @@ namespace Ahoy.AtSea
 
         internal void Lay(int number, Vector3 local, float yaw)
         {
+            if (Plan.AtSecond) { var had = LegMaking.Find(number); if (had != null && (had.Aboard || had.Held)) return; } // they have brought it along
             var at = Island.transform.TransformPoint(local); var up = Island.transform.TransformDirection(Plan.Shape.Normal(local.x, local.z));
             ItemSpawner.Lie(ItemCatalog.Numbered(number), at, up, yaw, out var pos, out var rot);
             if (ItemSpawner.Bring(number, pos, rot, transform) != null) Net.Duo.WashUp(number, pos, rot);
