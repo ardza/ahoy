@@ -246,7 +246,7 @@ namespace Ahoy.Net
         /// Into this captain's hands, out of nowhere: a fish off the hook, or something just made. Not out of anybody's hands, and not off the raft.
         internal bool HostGive(int i, byte who) { ref var t = ref Things[i]; if (Stage != Stage.Sea || who > 1 || Fates[who] != Fate.Playing || t.Place != Place.Sunk && t.Place != Place.Lashed) return false; t.Set(Place.Held, who); return true; }
         /// Used up, straight out of the hands if need be.
-        internal bool HostBurn(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held && t.Place != Place.Loose) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
+        internal bool HostBurn(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held && t.Place != Place.Loose && t.Place != Place.Lashed) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
         internal bool HostSink(int i) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
         internal void HostTake(int i, Vector3 pos, Vector3 vel, Quaternion rot) { ref var t = ref Things[i]; t.Set(Place.Loose, Thing.Nobody); t.Pos = pos; t.Vel = vel; t.Rot = rot; }
 

@@ -35,7 +35,8 @@ namespace Ahoy
             if (_made < all) return true;
             // Whoever leads looks again and gives what comes of it.
             LegSea.Current.Ask(job >= 100 ? LegDeed.TakeDown : LegDeed.Make, job >= 100 ? job - 100 : job); Sfx.PlayAt("drop", _fitAt, 0.7f); Controls.Rumble(0.35f, 0.5f, 0.14f);
-            _works = _fits = _undoes = -1; HoldProgress = 0f; _makeSpent = true; _makeRest = 0.6f; return false;
+            _works = _fits = _undoes = -1; HoldProgress = 0f; _makeSpent = true; _makeRest = Net.Duo.On ? 0.6f : 0.2f; // until the word has gone there and back
+            return false;
         }
 
         /// Beside the button: only what they have made before is called by its name.
