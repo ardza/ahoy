@@ -54,7 +54,7 @@ namespace Ahoy
             TickStrike(feet && (Swing.Here || Swing.Cuts != null && Using.Here), dt);
             if (threat) { _use.Cancel(); if (Controls.UseDown) { _eats = BodyAct.Move; Strike(BestToStrike(), true); } }
             bool here = Using.Here && !threat && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
-            LookAbout(here && _motor.Grounded && !Eating && !Striking && !_use.Looking, dt); bool work = _fits >= 0 || _undoes >= 0 || Making;
+            LookAbout(here && _motor.Grounded && !Eating && !Striking && !_use.Looking, dt); bool work = !_reads && (_fits >= 0 || _undoes >= 0) || Making;
             bool glass = !work && here && _motor.Grounded && !Eating && !Striking && HasGlass();
             if (!here || _use.Looking && (Controls.JumpDown || Controls.GrabDown || Controls.DropDown || Controls.ThrowDown || Controls.AimHeld)) _use.Cancel();
             bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt, work);

@@ -85,7 +85,7 @@ namespace Ahoy.AtSea
             sea.Gone(it); Give(it.Number, to);
         }
 
-        void Give(int number, int who)
+        internal void Give(int number, int who)
         {
             var p = Who(who); var at = p.Transform.position + Vector3.up * 0.9f + p.Transform.forward * 0.5f; var it = ItemSpawner.Bring(number, at, p.Transform.rotation, sea.transform); if (it == null) return;
             if (!Net.Duo.Give(number, who)) { Net.Duo.WashUp(number, at, it.transform.rotation); return; }

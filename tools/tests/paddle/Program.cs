@@ -47,6 +47,7 @@ static partial class Program
         var g = new GameObject("captain"); g.transform.SetParent(new GameObject("player").transform, false); g.AddComponent<CharacterController>(); Me = g.AddComponent<Captain>(); for (int i = 0; i < 5; i++) Frame(false, default);
         if (a.Length > 0 && a[0] == "edge") { FullEdges(); Console.WriteLine($"edge: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "map") { Reads(); Console.WriteLine($"map: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fruit") { Fruit(a.Length > 1 ? int.Parse(a[1]) : 6); Console.WriteLine($"fruit: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }

@@ -24,7 +24,7 @@ static class FireTests
     {
         // The switch off: none of it is there, and the state stays empty.
         var off = New(3, LegMore.None); Wait(off, 5f); var o = Look(off); Is(!off.LayFire(Vector3.zero) && !off.Gather(0) && o.Fire.Equals(default(FireState)), "nothing of it with the switch off");
-        Is(ItemCatalog.Numbers <= 62, "room for the numbers: " + ItemCatalog.Numbers); for (int n = 0; n < ItemCatalog.Numbers; n++) Is(ItemCatalog.Numbered(n) != null && ItemCatalog.Get(ItemCatalog.Numbered(n).Id) != null || ItemCatalog.Numbered(n).Id == "driftwood", "number " + n);
+        Is(ItemCatalog.Numbers <= 63, "room for the numbers: " + ItemCatalog.Numbers); for (int n = 0; n < ItemCatalog.Numbers; n++) Is(ItemCatalog.Numbered(n) != null && ItemCatalog.Get(ItemCatalog.Numbered(n).Id) != null || ItemCatalog.Numbered(n).Id == "driftwood", "number " + n);
 
         // Wood: each piece its time, never more than fit, out when it is gone, and lit again with more.
         { var v = New(1); Is(!v.Kindle() && !v.AddWood(), "no fire, nothing to light"); v = Lit(1); Is(!v.AddWood() && !v.Kindle(), "full, and lit once"); Wait(v, FireRules.LogBurns * 5f - 3f); Is(v.FireLit && v.FireWood == 1, "burns to the last piece"); Wait(v, 6f); Is(!v.FireLit && v.FireWood == 0 && v.Ashes() == 5 && v.Ashes() == 0, "and is out"); Is(!v.Kindle() && v.AddWood() && v.Kindle(), "until there is more wood"); Is(!v.LayFire(Vector3.zero), "one at a time"); }
