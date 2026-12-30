@@ -157,6 +157,12 @@ namespace Ahoy.AtSea
             return Mathf.Lerp(inside, 0.6f, under * inside) + inside * Chart2.Smooth01(side * 1.4f);
         }
 
+        /// Sand on the floor here, 0 .. 1: round the pool and at the cove end. a: how it frays, about 0 on average.
+        public float Sand(Vector3 p, float a = 0f)
+        {
+            float x = p.x - Pool.x, z = p.z - Pool.z; return Mathf.Max(1f - Chart2.Smooth01((Mathf.Sqrt(x * x + z * z) - 5f - a) / 2f), Chart2.Smooth01((p.z - 23f - 2f * a) / 3f));
+        }
+
         /// 0 in the open .. 1 indoors, for the camera.
         public float Indoors(Vector3 p) => p.x > Low.x && p.x < High.x && p.z > Low.z && p.z < High.z && p.y < High.y && Rock(p + Vector3.up) < 0.8f ? Mathf.Clamp01((Roofed(p) + 0.8f) / 2f) : 0f;
 

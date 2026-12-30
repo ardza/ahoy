@@ -93,7 +93,7 @@ namespace Ahoy
                 default: if (speed > 0.25f) Body.Stride(s.Arms ? CrewAct.Carry : CrewAct.Run, speed, dt); else if (s.Arms && Body.Has(CrewAct.Take)) Body.Tick(CrewAct.Take, _took < 0.5f ? 1f : 60f, dt); /* its end is standing with full arms */ else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
             }
             _splash -= dt * speed; if (_splash > 0f || speed < 0.5f) return;
-            _splash = 1.4f; Sfx.PlayAt(s.At.y < 0.05f ? "step_wet" : ShipProbe.Cave != null && ShipProbe.Cave(s.At) > 0.5f ? "step_rock" : "step_wood", s.At, 0.25f);
+            _splash = 1.4f; bool wet = s.At.y < 0.05f, rock = !wet && ShipProbe.OnRock(s.At); Sfx.PlayAt(rock ? "step_rock" : "step_wet", s.At, wet || rock ? 0.25f : 0.12f); // sand sounds as it does under the captains
         }
 
         /// Back in the seat, with empty hands.

@@ -200,8 +200,8 @@ namespace Ahoy.AtSea
         /// Sand by the pool and at the cove end, trodden earth between, bare rock for the rest.
         static Color Paint(IslandShape s, CavePlan c, Vector3 p, Vector3 n, out Vector4 mask)
         {
-            float a = Noise.Smooth(s.Seed + 51u, p.x / 2.3f, (p.z + p.y) / 2.3f), floor = Chart2.Smooth01((n.y - 0.72f - 0.06f * a) / 0.14f), x = p.x - c.Pool.x, z = p.z - c.Pool.z;
-            float sand = Mathf.Max(1f - Chart2.Smooth01((Mathf.Sqrt(x * x + z * z) - 5f - a) / 2f), Chart2.Smooth01((p.z - 23f - 2f * a) / 3f)), loose = floor * Mathf.Clamp01(0.75f + 0.5f * a);
+            float a = Noise.Smooth(s.Seed + 51u, p.x / 2.3f, (p.z + p.y) / 2.3f), floor = Chart2.Smooth01((n.y - 0.72f - 0.06f * a) / 0.14f);
+            float sand = c.Sand(p, a), loose = floor * Mathf.Clamp01(0.75f + 0.5f * a);
             var rock = Mix(IslandShape.RockLow, IslandShape.RockHigh, 0.3f + 0.3f * Mathf.Sin(p.y * 2.1f + 0.8f * a) + 0.2f * a); var under = Mix(IslandShape.PathTone, Mix(IslandShape.WetSand, IslandShape.DrySand, (p.y - 0.2f) / 0.8f), sand);
             mask = new Vector4(loose * sand, 0f, 1f - loose, loose * (1f - sand)); return Mix(rock, under, loose);
         }

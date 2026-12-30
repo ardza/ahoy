@@ -9,7 +9,7 @@ namespace Ahoy.AtSea
         /// Beyond this from the middle of the cave its rock isn't drawn: there is a hill round it.
         const float Seen = 60f;
 
-        CavePlan plan; Transform water; Mesh mesh; Renderer rock; System.Func<Vector3, float> indoors;
+        CavePlan plan; Transform water; Mesh mesh; Renderer rock; System.Func<Vector3, float> indoors, sand;
 
         /// rock: the inside of the cave, as it is drawn.
         public static void Create(CavePlan plan, Transform ground, Renderer rock)
@@ -25,8 +25,8 @@ namespace Ahoy.AtSea
 
         /// Lapping, and drops into it. The plan comes just after the first OnEnable.
         void Heard() { if (plan != null) Audio.Cave.Pool(transform.TransformPoint(plan.Pool), plan.PoolR); }
-        void OnEnable() { ShipProbe.Cave = indoors ??= p => plan.Indoors(transform.InverseTransformPoint(p)); Heard(); }
-        void OnDisable() { Audio.Cave.Gone(); if (ShipProbe.Cave == indoors) ShipProbe.Cave = null; }
+        void OnEnable() { ShipProbe.Cave = indoors ??= p => plan.Indoors(transform.InverseTransformPoint(p)); ShipProbe.CaveSand = sand ??= p => plan.Sand(transform.InverseTransformPoint(p)); Heard(); }
+        void OnDisable() { Audio.Cave.Gone(); if (ShipProbe.Cave == indoors) ShipProbe.Cave = null; if (ShipProbe.CaveSand == sand) ShipProbe.CaveSand = null; }
         void OnDestroy() { if (mesh != null) Destroy(mesh); }
 
         void LateUpdate()
