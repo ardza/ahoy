@@ -22,7 +22,7 @@ namespace Ahoy.AtSea
         {
             new Kind("isle_palm", null, Always, 0f, 28f, 24f, 8f, "isle_palm_far"), new Kind("isle_palm_bent", null, Always, 0f, 28f, 24f, 8f, "isle_palm_bent_far"), new Kind("isle_jungle_tree", "isle_palm", Always, 0f, 28f, 24f, 9.5f, "isle_jungle_tree_far"),
             new Kind("isle_jungle_tree_b", "isle_jungle_tree", Always, 0f, 28f, 24f, 12.5f, "isle_jungle_tree_b_far"), new Kind("isle_jungle_tree_c", "isle_jungle_tree", Always, 0f, 28f, 24f, 9.5f, "isle_jungle_tree_c_far"),
-            new Kind("isle_boulder", null, 170f, 20f, 36f, 56f, 1.2f), new Kind("isle_bush", null, 40f, 12f, 14f, 24f, 1.3f), new Kind("isle_fern", null, 32f, 10f, 10f, 24f, 1.2f),
+            new Kind("isle_boulder", null, 170f, 20f, 36f, 28f, 1.2f), new Kind("isle_boulder_b", "isle_boulder", 170f, 20f, 36f, 28f, 1.2f), new Kind("isle_boulder_c", "isle_boulder", 170f, 20f, 36f, 28f, 1.5f), new Kind("isle_bush", null, 40f, 12f, 14f, 24f, 1.3f), new Kind("isle_fern", null, 32f, 10f, 10f, 24f, 1.2f),
             new Kind("isle_bigleaf", "isle_fern", 40f, 12f, 14f, 24f, 2f), new Kind("isle_broadleaf", "isle_bigleaf", 44f, 12f, 18f, 24f, 2.6f), new Kind("isle_tallgrass", "isle_grass", 32f, 10f, 0f, 28f, 1.7f),
             new Kind("isle_tallgrass_b", "isle_tallgrass", 32f, 10f, 0f, 28f, 1.7f), new Kind("isle_tallgrass_c", "isle_tallgrass", 32f, 10f, 0f, 28f, 1.7f),
         };
@@ -74,6 +74,34 @@ namespace Ahoy.AtSea
                 if (s.x * x + s.y * y + s.z * z + s.w < 0f) return 0;
             }
             return 1;
+        }
+
+        /// What one call draws: patches of one kind that are to be shown the same way, however far apart. First and Patches: where they are in Which. Count: plants in all of them.
+        public struct Call { public int Kind, First, Patches, Count; public bool Light, Shade; }
+        /// For Calls: which patches, call by call.
+        public readonly List<int> Which = new List<int>();
+        byte[] looks;
+
+        /// The picture from here, in as few calls as it takes. Which plants are drawn, how and with what shadow is as Shows and LowAt say for each patch by itself.
+        public void Picture(Vector3 eye, Vector4[] sides, List<Call> calls)
+        {
+            calls.Clear(); Which.Clear(); looks ??= new byte[Patches.Count];
+            for (int i = 0; i < looks.Length; i++) { int s = Shows(Patches[i], eye, sides); looks[i] = (byte)(s == 0 ? 0 : s + (Off(Patches[i], eye) > LowAt ? 2 : 0)); } // 1 .. 4
+            for (int from = 0, to; from < looks.Length; from = to) // they lie kind by kind
+            {
+                int kind = Patches[from].Kind; for (to = from; to < looks.Length && Patches[to].Kind == kind;) to++;
+                for (int look = 1; look <= 4; look++)
+                {
+                    var c = new Call { Kind = kind, First = Which.Count, Light = look > 2, Shade = (look & 1) == 0 };
+                    for (int i = from; i < to; i++)
+                    {
+                        if (looks[i] != look) continue; int n = Patches[i].Count;
+                        if (c.Count + n > Most) { calls.Add(c); c.First = Which.Count; c.Patches = c.Count = 0; }
+                        Which.Add(i); c.Patches++; c.Count += n;
+                    }
+                    if (c.Count > 0) calls.Add(c);
+                }
+            }
         }
 
         /// The four sides of what an eye sees. forward, up and right are unit; tall and wide: half the picture at one metre.

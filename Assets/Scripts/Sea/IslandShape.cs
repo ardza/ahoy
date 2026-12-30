@@ -473,7 +473,7 @@ namespace Ahoy.AtSea
                 if (h < -0.6f || !Free(d, 1.9f) || InMeadow(d, 0f) && r.Chance(0.75f)) continue;
                 string name = h < 1.4f ? "isle_boulder" : sl < 32f ? (r.Chance(0.55f) ? "isle_bush" : r.Chance(0.5f) ? "isle_fern" : "isle_boulder") : null;
                 if (name == null || (name == "isle_boulder" && r.Chance(0.35f))) continue;
-                Props.Add(new IslandProp { Name = name, At = new Vector3(d.x, h - 0.12f, d.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.7f, 1.35f) });
+                float turned = r.Range(0f, 360f); Props.Add(new IslandProp { Name = name == "isle_boulder" ? Boulder(turned) : name, At = new Vector3(d.x, h - 0.12f, d.y), Yaw = turned, Scale = r.Range(0.7f, 1.35f) });
                 rest--;
             }
         }

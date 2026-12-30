@@ -25,7 +25,7 @@ static class WildTests
             for (int z = -Half; z <= Half; z++) for (int x = -Half; x <= Half; x++) { H[At(x, z)] = s.Height(x, z); }
             foreach (var o in s.Props)
             {
-                float t = o.Name == "isle_boulder" ? 0.75f * o.Scale : o.Name.StartsWith("isle_palm") ? 0.3f * o.Scale : IslandShape.Post(o); if (t <= 0) continue; t += 0.45f;
+                float t = IslandShape.Boulder(o.Name, out float thick, out _) ? (thick + 0.05f) * o.Scale : o.Name.StartsWith("isle_palm") ? 0.3f * o.Scale : IslandShape.Post(o); if (t <= 0) continue; t += 0.45f;
                 for (int z = Mathf.CeilToInt(o.At.z - t); z <= o.At.z + t; z++) for (int x = Mathf.CeilToInt(o.At.x - t); x <= o.At.x + t; x++) if (Mathf.Abs(x) <= Half && Mathf.Abs(z) <= Half && (x - o.At.x) * (x - o.At.x) + (z - o.At.z) * (z - o.At.z) < t * t) H[At(x, z)] = float.NaN;
             }
             for (int z = -Half; z <= Half; z++) for (int x = -Half; x <= Half; x++) if (s.Blocks(x, z, 0.4f)) H[At(x, z)] = float.NaN;
@@ -114,7 +114,7 @@ static class WildTests
             // The stream always runs down, and is nowhere deeper than a knee.
             var st = s.Stream.P; for (int i = 1; i < st.Length; i++) Is(st[i].y < st[i - 1].y + 1e-4f, "the stream runs down", at); Is(st[^1].y < 0.35f, "the stream reaches the sea", at + $" {st[^1].y:0.00}");
             // What stops one lies nowhere on a path.
-            foreach (var p in s.Props) if (p.Name == "isle_boulder" || p.Name == "isle_palm" || p.Name == "isle_palm_bent" || IslandShape.JungleTree(p.Name) || p.Name == "isle_old_tree") Is(s.OnPath(p.At.x, p.At.z, out _) < 0.5f, "nothing stands on a path", at + " " + p.Name);
+            foreach (var p in s.Props) if (p.Name.StartsWith("isle_boulder") || p.Name == "isle_palm" || p.Name == "isle_palm_bent" || IslandShape.JungleTree(p.Name) || p.Name == "isle_old_tree") Is(s.OnPath(p.At.x, p.At.z, out _) < 0.5f, "nothing stands on a path", at + " " + p.Name);
             Is(s.Props.Count(p => p.Name == "isle_fruit_bush") == s.Spots.Count(p => p.Kind == SpotKind.Fruit), "one bush to each fruit spot", at);
         }
         foreach (var b in bad.OrderByDescending(b => b.Value)) Console.WriteLine($"  {b.Value,5} x {b.Key}");
@@ -257,8 +257,18 @@ static class WildTests
     }
 
     // Triangles of the models, read from the files. Those still to be made: what was asked for.
-    static readonly Dictionary<string, int> Tri = new() { ["isle_palm"] = 1370, ["isle_palm_bent"] = 1398, ["isle_jungle_tree"] = 1902, ["isle_jungle_tree_b"] = 1542, ["isle_jungle_tree_c"] = 1904, ["isle_broadleaf"] = 316, ["isle_boulder"] = 450, ["isle_bush"] = 414, ["isle_fern"] = 288, ["isle_bigleaf"] = 192, ["isle_tallgrass"] = 36, ["isle_tallgrass_b"] = 36, ["isle_tallgrass_c"] = 36 };
+    static readonly Dictionary<string, int> Tri = new() { ["isle_palm"] = 1370, ["isle_palm_bent"] = 1398, ["isle_jungle_tree"] = 1902, ["isle_jungle_tree_b"] = 1542, ["isle_jungle_tree_c"] = 1904, ["isle_broadleaf"] = 316, ["isle_boulder"] = 450, ["isle_boulder_b"] = 450, ["isle_boulder_c"] = 500, ["isle_bush"] = 414, ["isle_fern"] = 288, ["isle_bigleaf"] = 192, ["isle_tallgrass"] = 36, ["isle_tallgrass_b"] = 36, ["isle_tallgrass_c"] = 36 };
     const int Low = 300;                          // what the lighter trees were ordered at
+
+    static readonly List<GreensPlan.Call> drawn = new();
+    static int Cost(GreensPlan.Call d, bool lows) => (d.Light && lows && GreensPlan.Kinds[d.Kind].Low != null ? Low : Tri[GreensPlan.Kinds[d.Kind].Model]) * d.Count;
+    /// The calls hold just what each patch by itself would be shown as: none left out, none twice, none lighter or darker.
+    static bool Same(GreensPlan g, Vector3 eye, Vector4[] sides)
+    {
+        var got = new int[g.Patches.Count]; foreach (var d in drawn) { int n = 0; for (int i = d.First; i < d.First + d.Patches; i++) { int k = g.Which[i]; if (g.Patches[k].Kind != d.Kind || got[k] != 0) return false; got[k] = (d.Shade ? 2 : 1) + (d.Light ? 2 : 0); n += g.Patches[k].Count; } if (n != d.Count || n > GreensPlan.Most) return false; }
+        for (int k = 0; k < got.Length; k++) { int v = GreensPlan.Shows(g.Patches[k], eye, sides); if (got[k] != (v == 0 ? 0 : v + (GreensPlan.Off(g.Patches[k], eye) > GreensPlan.LowAt ? 2 : 0))) return false; }
+        return true;
+    }
 
     /// What a picture costs, from every stretch of path and from the hilltop, all round: as counted, not measured on a graphics card.
     public static void Greens(int seeds)
@@ -271,14 +281,14 @@ static class WildTests
                     {
                         var f = new Vector3(MathF.Sin(a * Mathf.Deg2Rad), -0.12f, MathF.Cos(a * Mathf.Deg2Rad)); f /= f.magnitude; var right = new Vector3(f.z, 0, -f.x); right /= right.magnitude; var up = new Vector3(f.y * right.z - f.z * right.y, f.z * right.x - f.x * right.z, f.x * right.y - f.y * right.x);
                         var q = path.P[i]; var eye = new Vector3(q.x, s.Height(q.x, q.z) + 2.2f, q.z) - f * 3.5f; GreensPlan.Sides(eye, f, up, right, tall, tall * 16 / 9f, sides); int c = 0, h = 0, t = 0, b = 0, bt = 0; var w = System.Diagnostics.Stopwatch.StartNew();
-                        foreach (var p in g.Patches) { int v = GreensPlan.Shows(p, eye, sides); if (v == 0) continue; c++; if (v == 2) h++; t += (GreensPlan.Kinds[p.Kind].Low != null && GreensPlan.Off(p, eye) > GreensPlan.LowAt ? Low : Tri[GreensPlan.Kinds[p.Kind].Model]) * p.Count; } worst = Math.Max(worst, w.Elapsed.TotalMilliseconds);
+                        g.Picture(eye, sides, drawn); worst = Math.Max(worst, w.Elapsed.TotalMilliseconds); foreach (var d in drawn) { c++; if (d.Shade) h++; t += Cost(d, true); } if (!Same(g, eye, sides)) bad++;
                         foreach (var o in g.All) { float x = o.At.x - eye.x, y = o.At.y + 1 - eye.y, z = o.At.z - eye.z; bool seen = true; foreach (var d in sides) seen &= d.x * o.At.x + d.y * (o.At.y + 1) + d.z * o.At.z + d.w > -2f; if (seen) { b++; bt += Tri[o.Name]; } }
                         calls.Add(c); shade.Add(h); tris.Add(t); before.Add(b); beforeTris.Add(bt);
                     }
         }
         int Q(List<int> l, float q) { var o = l.OrderBy(x => x).ToList(); return o[(int)((o.Count - 1) * q)]; }
         Two(seeds, true); Two(seeds, false);
-        Console.WriteLine($"greens: {plants.Average():0} plants, tufts and boulders, {bad} plans with some missing; {calls.Count} pictures. Calls: middle {Q(calls, 0.5f)}, most {Q(calls, 1)}; into the shadows, for each ring of them: {Q(shade, 0.5f)}, most {Q(shade, 1)}; triangles: middle {Q(tris, 0.5f)}, most {Q(tris, 1)}. One object each without patches or distance: middle {Q(before, 0.5f)}, most {Q(before, 1)} objects, {Q(beforeTris, 0.5f)} / {Q(beforeTris, 1)} triangles.");
+        Console.WriteLine($"greens: {plants.Average():0} plants, tufts and boulders, {bad} plans or pictures with some missing; {calls.Count} pictures. Calls: middle {Q(calls, 0.5f)}, most {Q(calls, 1)}; into the shadows, for each ring of them: {Q(shade, 0.5f)}, most {Q(shade, 1)}; triangles: middle {Q(tris, 0.5f)}, most {Q(tris, 1)}. One object each without patches or distance: middle {Q(before, 0.5f)}, most {Q(before, 1)} objects, {Q(beforeTris, 0.5f)} / {Q(beforeTris, 1)} triangles.");
     }
 
     /// The same from the shore and from where it grows thickest, and how far one sees there.
@@ -300,7 +310,7 @@ static class WildTests
                     {
                         var f = new Vector3(MathF.Sin(a * Mathf.Deg2Rad), -0.12f, MathF.Cos(a * Mathf.Deg2Rad)); f /= f.magnitude; var right = new Vector3(f.z, 0, -f.x); right /= right.magnitude; var up = new Vector3(f.y * right.z - f.z * right.y, f.z * right.x - f.x * right.z, f.x * right.y - f.y * right.x);
                         var eye = new Vector3(q.x, head + 0.6f, q.y) - f * 3.5f; GreensPlan.Sides(eye, f, up, right, tall, tall * 16 / 9f, sides); int c = 0, t = 0;
-                        foreach (var p in g.Patches) { if (GreensPlan.Shows(p, eye, sides) == 0) continue; c++; t += (GreensPlan.Kinds[p.Kind].Low != null && lows && GreensPlan.Off(p, eye) > GreensPlan.LowAt ? Low : Tri[GreensPlan.Kinds[p.Kind].Model]) * p.Count; } calls.Add(c); tris.Add(t);
+                        g.Picture(eye, sides, drawn); foreach (var d in drawn) { c++; t += Cost(d, lows); } calls.Add(c); tris.Add(t);
                     }
                     if (from == "thickest") for (int a = 0; a < 360; a += 10)
                     {

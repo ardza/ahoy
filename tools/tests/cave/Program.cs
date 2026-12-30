@@ -43,6 +43,7 @@ static class Program
     static void Put(Vector3 local, float yaw) { Me.Teleport(Ground.Out(local + Vector3.up * 0.05f), yaw); Now = null; for (int i = 0; i < 40; i++) Frame(default, yaw); }
     static List<Vector3> Floors(IEnumerable<CavePlan.Point> p) => p.Select(q => new Vector3(q.At.x, 0f, q.At.z)).ToList();
 
+    static int Hard, Inside;
     static int Main(string[] a)
     {
         int many = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0; IslandShape.Bigger = IslandShape.Caves = true;
@@ -55,9 +56,13 @@ static class Program
             foreach (var f in RunDirector.Current.GetComponentsInChildren<CrewFigure>(true)) if (f.Mind.Id == "oda") { var now = f.Mind.Now; now.Phase = CrewPhase.Seated; now.Seat = 0; f.Mind.Follow(now, 0f); }
             typeof(RunDirector).GetMethod("Cast", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(RunDirector.Current, new object[] { LegSea.Lead((uint)(s * 977 + 3), haul, ItemCatalog.All.Select(d => d.Id).Where(i => !haul.Contains(i)), new[] { "oda" }, More) }); if (C == null) continue; done++;
             var shape = Sea.Plan.Shape; var near = new IslandMesher(shape); while (near.Step()) { }
-            Ground.Lay(Sea.Island.transform, near.Tiles.Concat(CaveMesh.Build(shape, near.Heights, near.Side, near.Cell)), shape.Props.Select(p => (p, t: p.Name == "isle_boulder" ? 0.7f * p.Scale : p.Name == "isle_palm" || p.Name == "isle_palm_bent" ? 0.3f * p.Scale : IslandShape.Post(p))).Where(q => q.t > 0f).Select(q => new Vector4(q.p.At.x, q.p.At.y + (q.p.Name == "isle_boulder" ? 1.4f * q.p.Scale : 5f), q.p.At.z, q.t)));
-            ShipProbe.Cave = p => C.Indoors(Ground.In(p)); One($"island {s}{(shape.Mirror ? " mirrored" : "")}"); ShipProbe.Cave = null;
+            Ground.Lay(Sea.Island.transform, near.Tiles.Concat(CaveMesh.Build(shape, near.Heights, near.Side, near.Cell)), shape.Props.Select(p => (p, t: IslandShape.Boulder(p.Name, out float thick, out _) ? thick * p.Scale : p.Name == "isle_palm" || p.Name == "isle_palm_bent" ? 0.3f * p.Scale : IslandShape.Post(p))).Where(q => q.t > 0f).Select(q => new Vector4(q.p.At.x, q.p.At.y + (q.p.Name == "isle_boulder" ? 1.4f * q.p.Scale : 5f), q.p.At.z, q.t)));
+            ShipProbe.Cave = p => C.Indoors(Ground.In(p)); ShipProbe.CaveSand = p => C.Sand(Ground.In(p));
+            // Steps: sand by the pool, rock on most of the way through.
+            { var strand = Ground.Out(C.OnStrand); Check(ShipProbe.Cave(strand) > 0.5f && !ShipProbe.OnRock(strand), $"island {s}: sand by the pool sounds like rock"); int hard = 0, inside = 0; foreach (var m in C.Mid) { var at = Ground.Out(m.At); if (ShipProbe.Cave(at) <= 0.5f) continue; inside++; if (ShipProbe.OnRock(at)) hard++; } Check(hard > 2 && hard < inside, $"island {s}: rock underfoot at {hard} of {inside} places"); Hard += hard; Inside += inside; }
+            One($"island {s}{(shape.Mirror ? " mirrored" : "")}"); ShipProbe.Cave = ShipProbe.CaveSand = null;
         }
+        Console.WriteLine($"steps in the cave: rock at {Hard} of {Inside} places on the way through, sand at the rest");
         foreach (var v in Views) { var q = v.Value; q.Back.Sort(); q.Jump.Sort(); Console.WriteLine($"{v.Key}: {q.Back[q.Back.Count / 10]:0.0} / {q.Back[q.Back.Count / 2]:0.0} m behind (tenth, half); too close to show them {100f * q.Hidden / q.Frames:0.0} % of the time, {q.Longest * Dt:0.0} s at a stretch; the view moves {q.Jump[q.Jump.Count / 2] * 100:0} cm a frame, 99 in 100 under {q.Jump[q.Jump.Count * 99 / 100] * 100:0}, most {q.Jump[^1] * 100:0}; in the rock {q.InRock} frames of {q.Frames}; slowest {q.Slow:0} s"); Check(q.InRock == 0, v.Key + ": the view never in the rock"); }
         Console.WriteLine($"gaps: {_through} of {_looks} lines of sight"); Console.WriteLine("lying there: " + string.Join(", ", What.GroupBy(x => x).Select(g => g.Key + " " + g.Count())) + $"; Oda stood waiting up to {Rests:0} s, in the end: {string.Join(", ", Where)}"); Check(CharacterController.Stuck < 0.06f, $"never pressed into the rock, {CharacterController.Stuck:0.00} m"); Console.WriteLine($"cave walk: {_checks} checks, {_wrong} wrong"); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "NOT GOOD"); return _wrong == 0 ? 0 : 1;
     }

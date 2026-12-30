@@ -42,6 +42,8 @@ namespace Ahoy
                     if (inHand && Swing.With(thing.Def.Id, _motor.OnRaft)) { weapon = thing; return UseKind.None; }
                     var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None && (k != UseKind.Light || CanLight(thing))) return k;
                 }
+            // Nothing better to do with any of it: an oyster nobody has a blade for.
+            for (int i = _hands.Count - 1; i >= 0; i--) if (_hands.SlotAt(i) != CarrySlot.Pocket && AtSea.LegFire.WontOpen(s, thing = _hands.ItemAt(i))) return UseKind.Try;
             thing = null; return UseKind.None;
         }
 
@@ -84,6 +86,8 @@ namespace Ahoy
             }
             // Whoever leads takes the two away and puts the pole in the hand.
             if (kind == UseKind.Make) { AtSea.LegSea.Current.Ask(AtSea.LegDeed.MakePole, thing.Number); Sfx.PlayAt("grab", thing.transform.position, 0.8f); Controls.Rumble(0.1f, 0.3f, 0.1f); return; }
+            // Nobody has to be asked: it stays as it is.
+            if (kind == UseKind.Try) { EatHeld(BodyAct.Eat, thing); _eatKind = EatPose.Shut; Controls.Rumble(0.15f, 0.3f, 0.2f); return; }
             AtSea.LegSea.Current.Ask(AtSea.LegDeed.UseHeld, thing.Number);
             EatHeld(kind == UseKind.Eat ? BodyAct.Eat : BodyAct.Drink, thing);
         }
