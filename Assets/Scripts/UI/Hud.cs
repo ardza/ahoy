@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace Ahoy.UI
 {
-    /// <summary>What you see while the ship goes down: the watch filling with sea, your hands, your pockets, and the raft's tally.</summary>
+    /// <summary>What you see while the ship goes down: the watch filling with sea, your hands, your pockets, and the raft's tally. Out at sea and ashore, only the hands and pockets.</summary>
     public sealed class Hud
     {
         readonly UiRoot _ui; readonly CanvasGroup _group; readonly Watch _watch; readonly Hands _hands; readonly Tally _tally; readonly Image _edge;
@@ -21,12 +21,12 @@ namespace Ahoy.UI
 
         public void Dispose() => _tally.Dispose();
         public void OnRestarting() { _hands.Clear(); _tally.Clear(); }
-        public void OnState(RunState s) { if (s == RunState.Prelude) _watch.Hide(); }
+        public void OnState(RunState s) { if (s == RunState.Prelude || s == RunState.Sea) _watch.Hide(); }
 
         public void Tick(float dt)
         {
             var s = Run.State;
-            bool on = s == RunState.Scramble || s == RunState.Leap || s == RunState.Aboard || (s == RunState.Prelude && (Run.Elapsed > -1.2f || Practice.Active));
+            bool on = s == RunState.Scramble || s == RunState.Leap || s == RunState.Aboard || s == RunState.Sea || (s == RunState.Prelude && (Run.Elapsed > -1.2f || Practice.Active));
             _alpha = Mathf.MoveTowards(_alpha, on ? 1f : 0f, dt * (s == RunState.Drowned ? 1.2f : 4f));
             _group.Show(Ease.InOut(_alpha));
             Edge(dt);
@@ -84,7 +84,7 @@ namespace Ahoy.UI
             public void Tick(float dt)
             {
                 float left = Run.State == RunState.Prelude ? RunClock.Length : Run.Remaining;
-                bool over = Run.State == RunState.Leap || Run.State == RunState.Aboard && !(Net.Duo.Playing && left > 0f) || Practice.Active;
+                bool over = Run.State == RunState.Leap || Run.State == RunState.Sea || Run.State == RunState.Aboard && !(Net.Duo.Playing && left > 0f) || Practice.Active;
                 bool hot = left <= 10f && !over;
                 _drop.Step(over ? 1f : 0f, 1.3f, 0.55f, dt);
                 _rt.anchoredPosition = new Vector2(0f, -Layout.WatchTop + _drop.Value * (Layout.WatchHeight + 30f));
@@ -288,7 +288,7 @@ namespace Ahoy.UI
                 }
             }
 
-            void OnLost(ItemDef d) { _shake.Velocity += 12f; _flash = 1f; }
+            void OnLost(ItemDef d) { if (Run.State == RunState.Sea) return; _shake.Velocity += 12f; _flash = 1f; }
 
             public void Tick(float dt)
             {

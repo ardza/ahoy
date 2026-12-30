@@ -15,7 +15,7 @@ namespace Ahoy.UI
         static Sign Make(UiRoot ui, string sprite)
         {
             var mid = new Vector2(0.5f, 0.5f); var s = new Sign();
-            s.Rt = Kit.Box("Need " + sprite, ui.Safe, Vector2.zero, mid, new Vector2(Layout.Edge + Size * 0.5f, Layout.Edge + Size * 0.5f), Vector2.one * Size); s.Group = Kit.Group(s.Rt, 0f);
+            s.Rt = Kit.Box("Need " + sprite, ui.Safe, new Vector2(1f, 0f), mid, new Vector2(-Layout.Edge - Size * 0.5f, Layout.Edge + Size * 0.5f), Vector2.one * Size); s.Group = Kit.Group(s.Rt, 0f);
             Kit.Pic("soft", s.Rt, mid, mid, Vector2.zero, Vector2.one * Size * 1.7f, Kit.A(Kit.Hex("0a1620"), 0.6f));
             Kit.Pic(sprite, s.Rt, mid, mid, Vector2.zero, Vector2.one * Size);
             return s;
@@ -37,7 +37,7 @@ namespace Ahoy.UI
             float urge = Mathf.Clamp01((Low - left) / 0.25f);
             s.Group.Show(Ease.InOut(s.Alpha) * Mathf.Lerp(0.8f, 1f, urge));
             if (s.Alpha <= 0f) return;
-            s.Rt.anchoredPosition = new Vector2(Layout.Edge + Size * 0.5f + along, Layout.Edge + Size * 0.5f);
+            s.Rt.anchoredPosition = new Vector2(-Layout.Edge - Size * 0.5f - along, Layout.Edge + Size * 0.5f);
             s.Rt.localScale = Vector3.one * (s.Pop.Step(1f, 2.8f, 0.45f, dt) * (1f + 0.06f * urge * Mathf.Sin(_time * 3.5f)));
         }
     }
