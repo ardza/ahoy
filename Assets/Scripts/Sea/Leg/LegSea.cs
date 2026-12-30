@@ -159,6 +159,8 @@ namespace Ahoy.AtSea
         {
             var d = a.Deed == LegDeed.UseHeld ? ItemCatalog.Numbered(a.Which) : null; if (d != null && (d.Id == "hardtack" || d.Id == "limes" || ItemCatalog.IsFish(d.Id) || ItemCatalog.ShellSlot(a.Which) >= 0) && State.Left(a.Which, d.Id) == 0) empty.Add((a.Which, EatPose.Seconds));
         }
+        /// It has been finished, and is about to go.
+        internal bool Emptying(int number) { foreach (var e in empty) if (e.Number == number) return true; return false; }
         void Clear(float dt)
         {
             for (int k = empty.Count - 1; k >= 0; k--)
@@ -432,6 +434,8 @@ namespace Ahoy.AtSea
     {
         internal string Words; internal System.Func<Vector3> At; internal System.Func<IPlayer, bool> Can; internal System.Action<IPlayer> Did;
         public float Reach { get; internal set; }
+        /// Whatever else there is to have right here comes first.
+        internal bool Last;
         public string Prompt => Words;
         public Vector3 PromptPoint => At();
         System.Action work; System.Func<float> done;

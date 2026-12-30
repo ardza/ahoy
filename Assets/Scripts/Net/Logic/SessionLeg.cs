@@ -242,7 +242,7 @@ namespace Ahoy.Net
     {
         /// Further than anyone paddles.
         const float FarOff = 20000f;
-        public const LegDeed LastDeed = LegDeed.MakePole;
+        public const LegDeed LastDeed = LegDeed.TakeBack;
         const int LastHold = (int)LegHold.Haul, AllMore = 127, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)
@@ -270,7 +270,7 @@ namespace Ahoy.Net
             w.Byte((byte)s.More); w.Byte(s.RopeBy); w.Byte(s.RopeThing); w.Fine(s.Hatch); w.Byte(s.FireWood);
             for (int i = 0; i < LegState.CairnCount; i++) w.Byte(s.Cairns[i]);
             for (int i = 0; i < LegState.CrabCount; i++) { var c = s.Crabs[i]; w.Byte((byte)c.Phase); w.Byte(c.Carries); w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); }
-            for (int i = 0; i < LegState.CrewCount; i++) { var c = s.Crew[i]; w.Byte((byte)((int)c.Phase | c.With << 4)); if (c.Phase == AshorePhase.Seated) continue; w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); w.Real(c.Speed); }
+            for (int i = 0; i < LegState.CrewCount; i++) { var c = s.Crew[i]; int arms = c.Phase == AshorePhase.Seated ? 0 : c.Arms; w.Byte((byte)((int)c.Phase | c.With << 4 | arms << 6)); if (c.Phase == AshorePhase.Seated) continue; w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); w.Real(c.Speed); for (int k = 0; k < arms; k++) w.Byte((byte)(c.Arm(k) + 1)); }
             var h = s.Shark; w.Byte((byte)((int)h.Phase | h.Edge << 4 | h.Prey << 6)); w.Byte((byte)(h.Wounds | h.Along << 2 | (int)h.Did << 4 | (h.Low ? 128 : 0))); w.Byte(h.Whom); w.Byte(h.Scrapes); w.Byte(h.Fresh); w.Byte(h.Go);
             if (h.Phase != SharkPhase.None) { w.Real(h.At.x); w.Real(h.At.y); w.Turn(h.Heading); w.Real(h.BiteAt); w.Fine(h.Hauled); }
             w.UInt(s.Wear.Bits);
@@ -296,8 +296,9 @@ namespace Ahoy.Net
             for (int i = 0; i < LegState.CrabCount; i++) s.Crabs[i] = new LegCrab { Phase = (LegCrabPhase)r.Byte(LastCrab), Carries = r.Byte(World.MostThings), At = new Vector2(r.Real(FarOff), r.Real(FarOff)), Heading = r.Turn() };
             for (int i = 0; i < LegState.CrewCount; i++)
             {
-                int b = r.Byte(), what = b & 15, with = b >> 4; if (what > LastAshore || with > 3) { r.Fail(); s.Crew[i] = default; continue; }
+                int b = r.Byte(), what = b & 15, with = b >> 4 & 3, arms = b >> 6; if (what > LastAshore || what == 0 && arms > 0) { r.Fail(); s.Crew[i] = default; continue; }
                 s.Crew[i] = what == 0 ? default : new LegMate { Phase = (AshorePhase)what, With = (byte)with, At = new Vector2(r.Real(FarOff), r.Real(FarOff)), Heading = r.Turn(), Speed = r.Real(50f) };
+                for (int k = 0; k < arms; k++) { int n = r.Byte(World.MostThings); if (n == 0) r.Fail(); else s.Crew[i].Load(n - 1); }
             }
             int p1 = r.Byte(), p2 = r.Byte(); if ((p1 & 15) > LastShark || p1 >> 6 > 2 || (p2 >> 4 & 7) > LastDid || (p2 >> 2 & 3) >= RaftWear.Along) r.Fail();
             s.Shark = new SharkState { Phase = (SharkPhase)(p1 & 15), Edge = (byte)(p1 >> 4 & 3), Prey = (byte)(p1 >> 6), Wounds = (byte)(p2 & 3), Along = (byte)(p2 >> 2 & 3), Did = (SharkDid)(p2 >> 4 & 7), Low = p2 > 127, Whom = r.Byte(), Scrapes = r.Byte((1 << SharkRules.MostScrapes) - 1), Fresh = r.Byte(), Go = r.Byte() };

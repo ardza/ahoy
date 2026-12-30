@@ -22,7 +22,7 @@ namespace Ahoy
     public sealed partial class Captain
     {
         public bool OnRaft => _raft; public static bool Idle; public int Used; public float Rowed; int _side = 1, _leg; float _seaWait, _seaTime; bool _row;
-        internal static bool CanEat => true; internal void Eat(BodyAct act, float kind, Vector3 at) { }
+        internal static bool CanEat => true; internal static bool Eating => false; internal void Eat(BodyAct act, float kind, Vector3 at) { }
         internal void ClimbAboard() { transform.position = Raft.Current.transform.TransformPoint(new Vector3(0f, 0.05f, Duo.Me == 0 ? 0.5f : -0.5f)); _raft = true; Warps++; }
         void TellPaddle(ref CaptainState s) { if (!_row || Run.State != RunState.Sea) return; s.Act = (byte)BodyAct.Paddle; s.ActLength = _side > 0 ? 1f : 0f; }
         /// What the captain has been through: 0 at sea, 1 ashore, 2 back aboard and off again.

@@ -68,7 +68,7 @@ namespace Ahoy.AtSea
             for (int i = 0; i < Count; i++)
             {
                 var m = Minds[i]; if (m == null || m.Seated) { into[i] = default; continue; }
-                into[i] = new LegMate { Phase = m.Phase, With = m.Called ? (byte)3 : (byte)m.With, At = plan.Island.ToChart(m.At), Heading = m.Heading + plan.Island.Facing, Speed = m.Speed };
+                into[i] = new LegMate { Phase = m.Phase, With = m.Called ? (byte)3 : (byte)m.With, At = plan.Island.ToChart(m.At), Heading = m.Heading + plan.Island.Facing, Speed = m.Speed }; foreach (int n in m.Arms) into[i].Load(n);
             }
         }
     }

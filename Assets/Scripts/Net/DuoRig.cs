@@ -269,6 +269,8 @@ namespace Ahoy.Net
             Shift(i);
             // Not aboard after all, or taken off again.
             if (it.Aboard && S.World.Stage == Stage.Sea && t.Place != Place.Aboard && t.Place != Place.Sunk) { Raft.Current.GiveUp(it); it.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; Freeze(i); }
+            // One of the crew has it in their arms, out of these: ShoreRig puts it there.
+            if (t.Place == Place.Lashed && S.World.Stage == Stage.Sea && hands != null && hands.Slip(it)) { it.Held = true; it.transform.localScale = Vector3.one; Freeze(i); Solid(i, false); }
             if (it.Aboard || t.Place == Place.Lashed) return;
             if (t.Place == Place.Held && mine)
             {

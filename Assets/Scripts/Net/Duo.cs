@@ -109,8 +109,10 @@ namespace Ahoy.Net
         public static void Snatch(int number) { if (Host) S.Snatch(number); }
         /// Host: used up, straight out of the hands if need be.
         public static void Burn(int number) { if (Host) S.Burn(number); }
-        /// Host: out of somebody's hands, and tied here.
-        public static void Hang(int number, Vector3 pos, Quaternion rot) { if (Host) S.Hang(number, pos, rot); }
+        /// Host: out of somebody's hands, and out of reach until it is given, washed up or hauled aboard. False: nobody has hold of it. Always true alone.
+        public static bool Hang(int number, Vector3 pos, Quaternion rot) => !On || Host && S.Hang(number, pos, rot);
+        /// In nobody's hands and out of everyone's reach: whoever of the crew has it in their arms may move it. Always true alone.
+        internal static bool Tied(int number) => !On || number >= 0 && number < S.World.Things.Length && S.World.Things[number].Place == Place.Lashed;
 
         /// Host: made there and then in this captain's hands. Always true alone.
         internal static bool Give(int number, int who) => !On || Host && S.Give(number, who);

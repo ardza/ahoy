@@ -74,13 +74,15 @@ namespace Ahoy
 
         CrewGrip _grip;
 
+        float _took; // since the first thing came into their arms
+
         /// Off the raft and on the island: worked out elsewhere, and shown as it is.
         internal void ShowAshore(in CrewAshore s, float dt)
         {
             if (transform.parent != _home) transform.SetParent(_home, true);
             transform.SetPositionAndRotation(s.At, Quaternion.Euler(0f, s.Yaw, 0f)); transform.localScale = Vector3.one;
             if (_grip == null) _grip = gameObject.AddComponent<CrewGrip>();
-            _grip.Hold(s.Load); float speed = Mathf.Abs(s.Speed);
+            if (s.Arms) _grip.Cradle(s.Left, s.Right); else _grip.Hold(s.Load); float speed = Mathf.Abs(s.Speed); _took = s.Arms ? _took + dt : 0f;
             switch (s.Phase)
             {
                 case AtSea.AshorePhase.Hopping: case AtSea.AshorePhase.Boarding: Body.Tick(CrewAct.Leap, 1f, dt); return;
@@ -88,7 +90,7 @@ namespace Ahoy
                 case AtSea.AshorePhase.GivingUp when speed < 0.25f: Body.Tick(CrewAct.GiveUp, 1f, dt); return; // a shrug, and hands on hips until something changes
                 case AtSea.AshorePhase.Swimming when s.Wet: Body.Stride(CrewAct.Swim, speed, dt); return;
                 case AtSea.AshorePhase.Carrying when speed > 0.25f: Body.Stride(CrewAct.Haul, -s.Speed, dt); break;
-                default: if (speed > 0.25f) Body.Stride(CrewAct.Run, speed, dt); else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
+                default: if (speed > 0.25f) Body.Stride(s.Arms ? CrewAct.Carry : CrewAct.Run, speed, dt); else if (s.Arms && Body.Has(CrewAct.Take)) Body.Tick(CrewAct.Take, _took < 0.5f ? 1f : 60f, dt); /* its end is standing with full arms */ else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
             }
             _splash -= dt * speed; if (_splash > 0f || speed < 0.5f) return;
             _splash = 1.4f; Sfx.PlayAt(s.At.y < 0.05f ? "step_wet" : ShipProbe.Cave != null && ShipProbe.Cave(s.At) > 0.5f ? "step_rock" : "step_wood", s.At, 0.25f);

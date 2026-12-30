@@ -13,6 +13,8 @@ namespace Ahoy
         public bool Wet;
         /// What they have the other end of, if anything.
         public ItemObject Load;
+        /// Things in their arms, and where that puts each hand. In the world.
+        public bool Arms; public Vector3 Left, Right;
     }
 
     /// <summary>
@@ -23,7 +25,7 @@ namespace Ahoy
     public sealed class CrewGrip : MonoBehaviour
     {
         struct Arm { public Transform Upper, Fore, Hand; public bool Any => Upper != null && Fore != null && Hand != null; }
-        Arm _left, _right; ItemObject _load; float _hold;
+        Arm _left, _right; ItemObject _load; float _hold; bool _arms; Vector3 _toLeft, _toRight;
 
         void Start()
         {
@@ -36,12 +38,16 @@ namespace Ahoy
         }
 
         /// This one, from now on, or null to let go.
-        public void Hold(ItemObject load) => _load = load;
+        public void Hold(ItemObject load) { _load = load; _arms = false; }
+        /// Each hand here: something in their arms.
+        public void Cradle(Vector3 left, Vector3 right) { _load = null; _arms = true; _toLeft = left; _toRight = right; }
 
         void LateUpdate()
         {
-            float dt = Mathf.Min(Time.deltaTime, 0.05f); _hold = Mathf.MoveTowards(_hold, _load != null ? 1f : 0f, dt * 6f);
-            if (_hold <= 0f || _load == null || !_left.Any || !_right.Any) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f); _hold = Mathf.MoveTowards(_hold, _load != null || _arms ? 1f : 0f, dt * 6f);
+            if (_hold <= 0f || !_left.Any || !_right.Any) return;
+            if (_arms) { Bend(_left, _toLeft); Bend(_right, _toRight); return; }
+            if (_load == null) return;
             // Under its near edge, a little in from the corners.
             var size = _load.Def.Bounds; var mid = _load.transform.position + _load.transform.up * (size.y * 0.3f); var way = transform.position - mid; way.y = 0f; way = way.sqrMagnitude > 1e-4f ? way.normalized : transform.forward;
             var side = Vector3.Cross(Vector3.up, way); var edge = mid + way * (Mathf.Min(size.z, size.x) * 0.5f - 0.03f); float half = Mathf.Min(0.3f, size.x * 0.4f);

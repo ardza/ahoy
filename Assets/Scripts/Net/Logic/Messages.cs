@@ -9,7 +9,7 @@ namespace Ahoy.Net
     public static class Protocol
     {
         /// Raise this whenever any message changes shape or meaning.
-        public const ushort Version = 9;
+        public const ushort Version = 10;
         public const uint Mark = 0x594F4841; // "AHOY"
         /// No message is longer. Small enough to cross any network in one piece, with room for the relay's own wrapping.
         public const int MaxMessage = 1100;

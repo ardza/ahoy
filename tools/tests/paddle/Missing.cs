@@ -30,7 +30,7 @@ namespace Ahoy.AtSea
 }
 namespace Ahoy
 {
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp, Carry, Take }
     public sealed class CrewLook { public string Model; public Color Coat, Skin, Hair, Legs; public Action<Transform> Extras; public float RunSpeed, SwimSpeed, StrokeAt, Hip, Arm, Thick, Shoulder, ShoulderUp, Feet, Head, Stoop, Swing, Beat; public int Strokes; public Vector3 Torso, Skull; public static readonly CrewLook Oda = new CrewLook(), Doc = new CrewLook(); }
     public sealed class CrewBody { public static bool Dances; public CrewAct Now; public float RoundNow; public bool Has(CrewAct a) => Dances; public void At(CrewAct a, float round, float share, float dt) { Now = a; RoundNow = round; } public bool Stroke => false; public CrewBody(Transform p, CrewLook l, CrewAct a) { } public void Dispose() { } public void Snap(CrewAct a) { } public void Stride(CrewAct a, float s, float dt) { } public void Tick(CrewAct a, float s, float dt) { } }
     public static class CaptainModel { public static ICaptainBody TryLoad(Transform p, bool friend = false) => null; }

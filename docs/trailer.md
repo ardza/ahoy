@@ -13,3 +13,5 @@ About 45 to 50 seconds:
 7. A fin slides past behind. Black. AHOY.
 
 Wanted: voice lines from the owner, a music track. Order: storyboard stills, rough moving cut, final.
+
+Direction from the owner: high quality, smooth movement and transitions, as if a great large-format director had shot it. Weight and scale, a camera that feels real, light from things in the scene, tension by cross-cutting, silence at the leap, the spoon played straight. A way of filming only: no shot, title or music is taken from any film.

@@ -86,11 +86,15 @@ The switch is `LegMore.Crew` in `OpenSea`, for one captain and for two. The code
 - If somebody stands and waits with it and she gets no nearer for eight seconds, she shrugs, puts her hands on her hips and stays like that. As soon as they move two metres, or there is room, she tries again.
 - With two captains, whoever took hold first gets her until it's down.
 - Pushing off, or paddling while the raft is aground, calls her. She answers at once and runs, and the raft waits for her, nine seconds at most. If she is further away than that she swims after it.
+- Holding something and standing beside her, Grab says "Hand to Oda". Everything else worth having in reach comes first. She takes three small things or one big one, never a heavy one: those stay for the two of you. To have it back: Grab again with a free hand.
+- She waits three and a half seconds for more, or goes at once when her arms are full. She walks to the raft, puts the things down one by one, packed as everything else is, and comes back to whoever gave them to her. With a big thing she is slower than two carrying together.
+- If there is no way to the raft she stands there with it, shrugs, and tries again every five seconds. Called back meanwhile, she brings it: it is on the raft when she sits down.
+- What she carries is the thing itself, on both PCs, and `Lashed` in the world as a crab's loot is: in nobody's hands and out of everyone's reach. The host decides about every hand-over. `LegMate` has the numbers.
 - Nobody needs her: without her everything can still be carried, only more slowly.
 
 For whoever builds Pip or Doc ashore: a class beside `OdaAshore` with its own `Busy`, one line in `ShoreCrew`, and their lines. Stepping off, coming along, the way round things, getting back aboard, showing them and the other PC are there already.
 
-Clips: `haul` (walking backwards with the far end, a loop made for 2.2 m/s; `CrewGrip` puts her hands to the thing itself) and `giveup` (plays once and holds).
+Clips: `take` (0.4 s, both arms out and in to the chest; plays once, and its end is standing with full arms), `carry` (walking forward with something in her arms, a loop made for 3.2 m/s, `CrewBody.CarrySpeed`). `haul` (walking backwards with the far end, a loop made for 2.2 m/s; `CrewGrip` puts her hands to the thing itself) and `giveup` (plays once and holds).
 
 ## Dancing after the escape
 

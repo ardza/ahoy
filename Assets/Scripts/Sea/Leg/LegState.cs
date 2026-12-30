@@ -44,6 +44,11 @@ namespace Ahoy.AtSea
         public Vector2 At;
         /// Degrees on the chart, and metres a second over the ground.
         public float Heading, Speed;
+        /// What they carry in their arms, in the order they got it: how many, and each thing's number plus one.
+        public const int MostArms = 3;
+        public byte Arms, Arm0, Arm1, Arm2;
+        public int Arm(int i) => i >= Arms ? -1 : (i == 0 ? Arm0 : i == 1 ? Arm1 : Arm2) - 1;
+        internal void Load(int number) { byte n = (byte)(number + 1); if (Arms == 0) Arm0 = n; else if (Arms == 1) Arm1 = n; else Arm2 = n; Arms++; }
     }
 
     /// <summary>Everything that is true at sea in the first leg. Make one with New; copy it with CopyFrom, which makes no garbage.</summary>
@@ -123,7 +128,8 @@ namespace Ahoy.AtSea
 
     /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
-    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole }
+    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole,
+        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
     public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }

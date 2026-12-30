@@ -55,12 +55,16 @@ namespace Ahoy.AtSea
         public Vector2 At => Feet != null ? Feet.At : default;
         public float Heading => Feet != null ? Feet.Heading : 0f;
         public float Speed { get; private set; }
+        /// What they carry, by number, in the order they got it.
+        public readonly List<int> Arms = new List<int>(LegMate.MostArms);
+        /// Which captain they'd rather go back to, if one has stayed behind: 0 neither, 1 or 2.
+        protected int Fond;
         /// Seconds in this phase.
         public float Time { get; private set; }
         /// Put into the seat because nothing else worked. For tests: it should never happen.
         public int Forced { get; private set; }
 
-        float still, haste, look; Vector2 a, b, home; float homeHeading; bool along, sat, back;
+        float still, haste, look; Vector2 a, b; protected Vector2 home; float homeHeading; bool along, sat, back;
 
         protected ShoreMind(Vector3 seat) { this.seat = new Vector2(seat.x, seat.z); }
 
@@ -90,6 +94,9 @@ namespace Ahoy.AtSea
 
         protected void To(AshorePhase p) { if (p == Phase) return; Phase = p; Time = 0f; }
 
+        /// How fast they run when they are called.
+        protected virtual float Hurry => RunSpeed;
+
         /// Something of their own to do now. False: nothing, so they wait or come along.
         protected abstract bool Busy(float dt);
 
@@ -107,7 +114,7 @@ namespace Ahoy.AtSea
         }
 
         /// A clear place close beside the raft, as near as can be to here.
-        bool Spot(Vector2 near, bool dry, out Vector2 at)
+        protected bool Spot(Vector2 near, bool dry, out Vector2 at)
         {
             float best = float.MaxValue; at = default; float hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
             for (int i = 0; i < 40; i++)
@@ -125,6 +132,7 @@ namespace Ahoy.AtSea
         {
             int who = -1; float near = float.MaxValue;
             for (int i = 0; i < 2; i++) { var c = Scene.Captains[i]; if (!c.Ashore || Chart2.Dist(c.At, home) < Home) continue; float d = Chart2.Dist(c.At, Feet.At); if (d < near) { near = d; who = i; } }
+            if (Fond > 0) { var c = Scene.Captains[Fond - 1]; if (c.Ashore && Chart2.Dist(c.At, home) >= Home) { who = Fond - 1; near = Chart2.Dist(c.At, Feet.At); if (near < Close) Fond = 0; } }
             if (who < 0)
             {
                 along = false;
@@ -159,7 +167,7 @@ namespace Ahoy.AtSea
             To(AshorePhase.Going);
             if ((look -= dt) <= 0f) { look = 0.5f; if (back || !Spot(Feet.At, false, out b)) b = home; } // the nearest side, or if there is no way to that, the one they came from
             // As far as the ground goes. After that there is only water between them.
-            if (!Feet.Walk(b, 0.1f, RunSpeed, dt) && !Feet.Lost) return;
+            if (!Feet.Walk(b, 0.1f, Hurry, dt) && !Feet.Lost) return;
             if (Scene.Gone) { Feet.Forget(); To(AshorePhase.Swimming); } else if (!back) { back = true; look = 0f; }
         }
     }
@@ -177,12 +185,47 @@ namespace Ahoy.AtSea
         public const float Patience = 8f;
         const float Shrug = 1.6f, Afresh = 2f;
         float balk, bad, tried, least; Vector2 held, gave; bool room;
+        // Things a captain hands her: she waits a moment for more, takes them to the raft, puts them down there one by one, and comes back.
+        const float More = 3.5f, FullArms = 0.6f, Near = 5f, Laying = 0.4f, Beside = 1.1f, Walks = 3.7f, WalksBig = 2.6f, Again = 5f, NoWay = 1.2f;
+        bool big, off; float since, lay, spot; Vector2 goal; int put = -1;
 
         public OdaAshore(Vector3 seat) : base(seat) { }
 
+        /// She can have this in her arms now: up to three small things or a single big one, until she sets off with them.
+        public bool Accepts(bool large) => With == 0 && !Called && !off && !big && Arms.Count < (large ? 1 : LegMate.MostArms) && (Phase == AshorePhase.Standing || Phase == AshorePhase.Mending || Phase == AshorePhase.Going || Phase == AshorePhase.GivingUp);
+        /// From captain number who, 0 or 1.
+        public void Give(int number, bool large, int who) { Arms.Add(number); big = large; Fond = who + 1; since = 0f; }
+        /// Out of her arms again, for a captain who wants it back.
+        public bool TakeBack(int number) { if (!Arms.Remove(number)) return false; since = 0f; if (Arms.Count == 0) Empty(); return true; }
+        void Empty() { big = off = false; tried = 0f; least = float.MaxValue; }
+        /// Something she puts aboard at this moment, or -1. In her seat it is all that is left.
+        public int Puts() { int n = put; put = -1; if (n < 0 && Seated && Arms.Count > 0) { n = Arms[Arms.Count - 1]; Arms.RemoveAt(Arms.Count - 1); if (Arms.Count == 0) Empty(); } return n; }
+        protected override float Hurry => big ? RunSpeed * 0.8f : RunSpeed;
+
+        void Fetch(float dt)
+        {
+            since += dt; var c = Scene.Captains[Mathf.Max(0, Fond - 1)];
+            if (!off)
+            {
+                bool by = c.Ashore && Chart2.Dist(c.At, Feet.At) < Near;
+                if (since < (big || Arms.Count == LegMate.MostArms || !by ? FullArms : More)) { if (by) Watch(c.At, dt); else if (Feet.Halt(dt)) To(AshorePhase.Standing); return; }
+                off = true; tried = spot = 0f; lay = Laying;
+            }
+            if (Phase == AshorePhase.GivingUp) { if (Time < Again) return; tried = spot = 0f; }
+            if (Ground.RaftGap(Feet.At) < Beside && Feet.Speed < 1f)
+            {
+                Watch(Ground.RaftSide(Feet.At), dt); if ((lay -= dt) > 0f) return;
+                lay = Laying; put = Arms[Arms.Count - 1]; Arms.RemoveAt(Arms.Count - 1); if (Arms.Count == 0) Empty(); return;
+            }
+            if ((spot -= dt) <= 0f) { spot = Ground.RaftGap(Feet.At) > 12f ? 6f : 0.5f; if (!Spot(Feet.At, false, out goal)) goal = home; } // which side is nearest matters only close by
+            var was = Feet.At; Feet.Walk(goal, 0.1f, big ? WalksBig : Walks, dt); To(AshorePhase.Going);
+            // No way there: she says so, with it still in her arms, and tries again after a while.
+            tried = Chart2.Dist(was, Feet.At) < 0.2f * dt ? tried + dt : 0f; if (tried > NoWay) { Feet.Forget(); To(AshorePhase.GivingUp); }
+        }
+
         protected override bool Busy(float dt)
         {
-            balk -= dt;
+            balk -= dt; if (Arms.Count > 0) { With = 0; Fetch(dt); return true; }
             // Whoever has something first gets her, until it's down.
             if (With > 0 && !Needs(With - 1)) With = 0;
             if (With == 0) { With = Needs(0) ? 1 : Needs(1) ? 2 : 0; tried = 0f; least = float.MaxValue; }

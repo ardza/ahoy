@@ -110,8 +110,8 @@ namespace Ahoy
                 // Jobs and people come before loose cargo lying next to them.
                 float s = Score(chest, feet, facing, view, at, b, t, 5.4f, use is IReachable r ? r.Reach : Reach); // high enough for someone up the mast
                 if (s <= 0f) return;
-                // A friend standing among things worth having is the last of them.
-                s += (use is LiftGrip ? -0.6f : 0.35f) + (ReferenceEquals(use, keep) ? Sticky : 0f);
+                // A friend, or one of the crew, standing among things worth having is the last of them.
+                s += (use is LiftGrip || use is AtSea.LegThing { Last: true } ? -0.6f : 0.35f) + (ReferenceEquals(use, keep) ? Sticky : 0f);
                 if (Using.Here) s += Seen(at);
                 if (s > bestScore) { bestScore = s; best = use; bestItem = null; }
             }
