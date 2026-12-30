@@ -102,6 +102,15 @@ def stick(e, p, along, face, slide=.10, k=1.):
 def stride(f, clip, n, t, pace=1., ph=0., **k):
     """a running clip at its own ground speed times pace; ph in clip frames. The left foot lands at 0, the right one at n / 2"""
     return f.pose(clip, 1 + (30 * pace * t + ph) % n, **k)
+def lift(f, b):
+    """how far a bone looks up, in degrees"""
+    return math.degrees(math.asin(max(-1, min(1, f.fwd(b, f.R()).z))))
+def gaze(f, p, neck=.35, head=.55, up=40, side=45):
+    """look, but no further than a neck goes: up degrees back from the chest and side degrees round"""
+    e = (f.head('eye_L') + f.head('eye_R')) / 2; d = f.R().inverted() @ (Vector(p) - e); g = BL((0, 0, 1)); s_ = BL((1, 0, 0)); flat = Vector((d.x, d.y, 0)); a = math.atan2(flat.dot(s_), flat.dot(g)); a = max(-math.radians(side), min(math.radians(side), a)); h = math.degrees(math.atan2(d.z, flat.length)); h = math.radians(min(h, lift(f, 'chest') + up + 12)); f.look(e + f.R() @ ((g * math.cos(a) + s_ * math.sin(a)) * math.cos(h) + Vector((0, 0, math.sin(h)))) * 6, neck, head)
+    over = lift(f, 'head') - lift(f, 'chest') - up
+    if over > 0: f.turn(head=(over, 0, 0))
+    return lift(f, 'head') - lift(f, 'chest')
 def falls(n, pace, ph, L):
     """the moments of the footfalls within L seconds"""
     return sorted(round((j * n / 2 - ph) / 30 / pace, 3) for j in range(99) if 0 <= (j * n / 2 - ph) / 30 / pace < L)
