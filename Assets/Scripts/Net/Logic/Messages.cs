@@ -3,13 +3,13 @@ using UnityEngine;
 namespace Ahoy.Net
 {
     /// First byte of every message. Never renumber Hello and Refuse: old and new copies must still be able to turn each other away.
-    public enum Msg : byte { Hello = 1, Refuse = 2, Welcome = 3, State = 4, Op = 5, Shot = 6, Bye = 7, Again = 8, Ping = 9, Pong = 10, Pulse = 11, Captain = 12, Bodies = 13, Leg = 14, Row = 15, Deed = 16, Lift = 17, Hand = 18, Rest = 19, Fish = 20 }
+    public enum Msg : byte { Hello = 1, Refuse = 2, Welcome = 3, State = 4, Op = 5, Shot = 6, Bye = 7, Again = 8, Ping = 9, Pong = 10, Pulse = 11, Captain = 12, Bodies = 13, Leg = 14, Row = 15, Deed = 16, Lift = 17, Hand = 18, Rest = 19, Fish = 20 /* 22 the map, 23 the raft's wear */ }
 
     /// <summary>What both ends must agree on before anything else, and the opening messages, whose shape can never change.</summary>
     public static class Protocol
     {
         /// Raise this whenever any message changes shape or meaning.
-        public const ushort Version = 10;
+        public const ushort Version = 11;
         public const uint Mark = 0x594F4841; // "AHOY"
         /// No message is longer. Small enough to cross any network in one piece, with room for the relay's own wrapping.
         public const int MaxMessage = 1100;
@@ -23,8 +23,8 @@ namespace Ahoy.Net
         }
 
         /// The lowest bits of the rules say what is being tried out: only those differ, and it is the same game otherwise.
-        const uint Trials = 0xFF;
-        public static uint Rules(uint rules, byte trials) => rules ^ trials;
+        const uint Trials = 0xFFFF;
+        public static uint Rules(uint rules, ushort trials) => rules ^ trials;
 
         public static void Hello(Writer w, uint rules, string name = "") { w.Begin(Msg.Hello); w.UInt(Mark); w.UShort(Version); w.UInt(rules); Names.Write(w, name); }
 

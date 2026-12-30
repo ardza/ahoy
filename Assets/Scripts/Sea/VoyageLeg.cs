@@ -128,11 +128,13 @@ namespace Ahoy.AtSea
         internal LegMate[] CrewAshore => sea.Crew; internal LegCrab[] CrabsNow => sea.Crabs;
         /// And the shark, for whoever minds it.
         internal ref SharkState SharkNow => ref sea.Shark; internal ref RaftWear WearNow => ref sea.Wear;
+        /// What stands on her, and what has been made: LegMaking writes it here.
+        internal ref RaftRigs RigsNow => ref sea.Rigs; internal ref uint MadeNow => ref sea.Made;
         internal void Meat(int meals) => Stores.Food += meals;
 
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
-            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt);
+            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt); if (sea.Rigs.Has(RigKind.Catcher)) Catch(dt);
             for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
             Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt * Hunger / LegFood);
 
@@ -140,6 +142,7 @@ namespace Ahoy.AtSea
             float off = Chart2.Dist(sea.At, leg.Island.At), out_ = leg.Island.Off(sea.At), inshore = Chart2.Smooth01((out_ - 6f) / 60f);
             var breeze = Chart2.Dir(Chart.FirstHeading) * (0.12f * inshore);
             float astray = out_ - Fence; if (astray > 0f) breeze += (leg.Island.At - sea.At) * (astray * 0.03f / off); // far out it brings her round again
+            if (sea.Rigs.Has(RigKind.Sail)) breeze += RaftRigs.Pull(sea.Heading, Chart.FirstHeading) * inshore;
             if (!one.Aboard && !two.Aboard) { breeze = Vector2.zero; sea.Velocity *= Mathf.Exp(-1.2f * dt); }
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
@@ -162,6 +165,9 @@ namespace Ahoy.AtSea
             }
             Nav.At = sea.At; Nav.Velocity = sea.Velocity; Nav.Heading = sea.Heading; Nav.Turning = sea.Turning;
         }
+
+        /// Rain in the cloth runs down into the barrel, until there is as much aboard as she can take.
+        void Catch(float dt) => Stores.Drinks = Mathf.Max(Stores.Drinks, Mathf.Min(LegDrinks, Stores.Drinks + dt * Showers.At(sea.Seed, Time) / RaftRigs.DrinkEvery));
 
         /// Sets her down somewhere else, at rest.
         /// Only for trying things out: a few metres off the beach already, and on the way in.

@@ -20,7 +20,7 @@ namespace Ahoy
             {
                 case "hardtack": case "limes": case "fish_silver": case "fish_snapper": case "fish_tunny": return left > 0 && food < room ? UseKind.Eat : UseKind.None;
                 case "water": case "rum": return left > 0 && water < room ? UseKind.Drink : UseKind.None;
-                case "lantern": return !inHand ? UseKind.None : lit ? UseKind.PutOut : UseKind.Light;
+                case "lantern": case "torch": return !inHand ? UseKind.None : lit ? UseKind.PutOut : UseKind.Light;
                 default: return UseKind.None;
             }
         }
@@ -39,19 +39,23 @@ namespace Ahoy
         /// The glass is wanted at the eye.
         public bool Looking { get; private set; }
 
+        /// Held for longer than a tap, with something to make by it.
+        public bool Working { get; private set; }
+
         /// down: pressed this frame. held: still down. glass: there is a spyglass and a hand for it. True once for a tap.
-        public bool Tick(bool down, bool held, bool glass, float dt)
+        public bool Tick(bool down, bool held, bool glass, float dt, bool work = false)
         {
+            if (Working) { if (!held || !work) Cancel(); return false; } if (work) glass = true;
             if (Looking) { if (!held || !glass) Cancel(); return false; }
             if (down) { if (!glass) { _held = -1f; return true; } _held = 0f; }
             if (_held < 0f) return false;
             if (!held) { _held = -1f; return true; }
             _held += dt;
-            if (_held >= HoldSeconds) { _held = -1f; Looking = glass; }
+            if (_held >= HoldSeconds) { _held = -1f; if (work) Working = true; else Looking = glass; }
             return false;
         }
 
         /// Lowered, and not raised again before the next press.
-        public void Cancel() { _held = -1f; Looking = false; }
+        public void Cancel() { _held = -1f; Looking = Working = false; }
     }
 }

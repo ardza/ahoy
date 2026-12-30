@@ -127,7 +127,7 @@ namespace Ahoy.AtSea
 
         public int Load => Stores.Load + CrewAboard.Count;
         /// How heavily she rides for her size: 0 bare, 1 about ten load on twelve boards. Everything about her handling follows from this.
-        public float Ride => RaftNav.RideOf(Load, Hull.Count, Standing("float", "barrel", "rope") ? 1 : 0);
+        public float Ride => RaftNav.RideOf(Load, Hull.Count, (leg != null ? sea.Rigs.Has(RigKind.Float) : Standing("float", "barrel", "rope")) ? 1 : 0);
         public bool HasSail => Has("sailcloth") || Standing("blanket_sail", "blanket", "oar");
         /// Shared list: use it before asking again.
         public List<Find> Around(float radius)

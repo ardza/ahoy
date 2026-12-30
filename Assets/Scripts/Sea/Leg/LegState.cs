@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
     }
 
     /// Which of the later parts of the island are switched on. The guest goes by the host's.
-    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64 }
+    [System.Flags] public enum LegMore : byte { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64, Making = 128 }
 
     public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
 
@@ -116,6 +116,9 @@ namespace Ahoy.AtSea
         /// Where it has bitten the raft. Stays with her, from one leg to the next.
         public RaftWear Wear;
 
+        /// What stands on the raft that was made by hand. / Everything made since she set sail, a bit for each of Crafts.All: what the book learns from.
+        public RaftRigs Rigs; public uint Made;
+
         public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 
         public void CopyFrom(in LegState s)
@@ -129,7 +132,8 @@ namespace Ahoy.AtSea
     /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
     public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole,
-        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack }
+        /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack,
+        /* hold these together: the place in Crafts.All */ Make, /* what is rigged up on the raft is two things again: a RigKind */ TakeDown }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
     public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }

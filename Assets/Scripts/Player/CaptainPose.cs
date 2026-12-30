@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Ahoy
 {
     /// Whole-body things the captain can be doing, most of them one clip each.
-    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle, /* up on the friend's shoulders, the seat where the feet would be */ Ride, /* on one knee at an edge, drawing the friend up */ Pull, /* a hand to something and to the mouth: ActLength says what, see EatPose */ Eat, Drink, /* a spyglass at the eye */ Spy, /* a swing with whatever is in the hands: ActLength says how, see SwingKind */ Strike, /* one of the emotes: Emote says which, ActTime how far into its clip */ Emote }
+    public enum BodyAct { Move, Fall, Slide, Swim, Stumble, Brace, Climb, Cheer, /* kneeling at the edge of the raft: ActTime is how far through the stroke, 0..1, ActLength 0 to port, 1 to starboard */ Paddle, /* up on the friend's shoulders, the seat where the feet would be */ Ride, /* on one knee at an edge, drawing the friend up */ Pull, /* a hand to something and to the mouth: ActLength says what, see EatPose */ Eat, Drink, /* a spyglass at the eye */ Spy, /* a swing with whatever is in the hands: ActLength says how, see SwingKind */ Strike, /* two things held together, and worked at: ActLength 1 when the other is on the ground or the boards */ Make, /* one of the emotes: Emote says which, ActTime how far into its clip */ Emote }
 
     /// <summary>What the captain's body should show this frame. Filled by Captain, read by whichever body is in use.</summary>
     public struct CaptainPose

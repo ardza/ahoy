@@ -139,7 +139,7 @@ namespace Ahoy
             t.localRotation = turn;
 
             var middle = new Vector3(0f, d.Bounds.y * 0.5f, 0f);
-            Art.Spawn(d == ItemCatalog.Log ? "isle_driftwood" : "item_" + d.Id, t, d.Bounds, d.Tint, middle);
+            Art.Spawn(d == ItemCatalog.Log ? "isle_driftwood" : d.Model != null && !Art.Has("item_" + d.Id) ? d.Model : "item_" + d.Id, t, d.Bounds, d.Tint, middle);
             var box = go.AddComponent<BoxCollider>();
             box.center = middle;
             box.size = d.Bounds;

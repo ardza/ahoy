@@ -4,19 +4,20 @@ using UnityEngine;
 
 namespace Ahoy
 {
-    /// What can be tried out before it is in the game. Goes on the wire: new ones at the end, eight at most.
-    [Flags] public enum Trial : byte { None, Fishing = 1, Shark = 2, Island = 4, /* the bigger island with a cave in it, which seven in ten have */ Cave = 8, Fire = 16, /* with the fire, or nobody would want one */ Crabs = 32,
-        /* not new things but a quicker way there: from Play straight out to sea, or to a beach, with a good haul and two of the crew */ AtSea = 64, Ashore = 128 }
+    /// What can be tried out before it is in the game. Goes on the wire: new ones at the end, sixteen at most.
+    [Flags] public enum Trial : ushort { None, Fishing = 1, Shark = 2, Island = 4, /* the bigger island with a cave in it, which seven in ten have */ Cave = 8, Fire = 16, /* with the fire, or nobody would want one */ Crabs = 32,
+        /* not new things but a quicker way there: from Play straight out to sea, or to a beach, with a good haul and two of the crew */ AtSea = 64, Ashore = 128,
+        /* things made by hand, and showers to fill the rain catcher */ Making = 256 }
 
     /// <summary>
-    /// Things that aren't finished, switched on for one run only: "Ahoy.exe -try fishing,shark,island,cave,fire,crabs,atsea,ashore", any of them in any order. In the
+    /// Things that aren't finished, switched on for one run only: "Ahoy.exe -try fishing,shark,island,cave,fire,crabs,atsea,ashore,making", any of them in any order. In the
     /// editor: the ticks under Ahoy > Try. Without either, this changes nothing at all. Online both must try the same things.
     /// </summary>
     public static class Trying
     {
         /// Where the editor's ticks are kept, until Unity is closed.
         public const string Ticks = "ahoy.try";
-        static readonly Trial[] Each = { Trial.Fishing, Trial.Shark, Trial.Island, Trial.Cave, Trial.Fire, Trial.Crabs, Trial.AtSea, Trial.Ashore };
+        static readonly Trial[] Each = { Trial.Fishing, Trial.Shark, Trial.Island, Trial.Cave, Trial.Fire, Trial.Crabs, Trial.AtSea, Trial.Ashore, Trial.Making };
         static string _unknown = ""; static bool _widened, _dug;
         public static Trial Now { get; private set; }
 
@@ -70,6 +71,7 @@ namespace Ahoy
             if ((t & Trial.Shark) != 0) { OpenSea.Alone |= LegMore.Shark; OpenSea.ForTwo |= LegMore.Shark; Swing.Enabled = true; SharkMemory.Always = true; }
             if ((t & (Trial.Fire | Trial.Crabs)) != 0) { OpenSea.Alone |= LegMore.Fire; OpenSea.ForTwo |= LegMore.Fire; }
             if ((t & Trial.Crabs) != 0) { OpenSea.Alone |= LegMore.Crabs; OpenSea.ForTwo |= LegMore.Crabs; }
+            if ((t & Trial.Making) != 0) { OpenSea.Alone |= LegMore.Making; OpenSea.ForTwo |= LegMore.Making; }
             if ((t & (Trial.Island | Trial.Cave)) != 0 && !IslandShape.Bigger) { IslandShape.Bigger = true; _widened = true; }
             if ((t & Trial.Cave) != 0 && !IslandShape.Caves) { IslandShape.Caves = true; _dug = true; }
         }
