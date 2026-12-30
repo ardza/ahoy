@@ -22,6 +22,9 @@ static partial class Program
     static bool Made(string id) => (State.Made >> Crafts.Find(id) & 1) == 1;
     static void Once(string at) { var n = ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && i.gameObject.activeInHierarchy).Select(i => i.Number).ToArray(); Check(n.Distinct().Count() == n.Length, at + ": nothing is there twice"); }
 
+    /// Pointed down the wind, where the island gives no lee.
+    static void PushOut() { Sea.Leg.Voyage.PutLeg(Sea.Plan.Island.At - Chart2.Dir(Sea.Plan.Chart.FirstHeading) * 260f, Sea.Plan.Chart.FirstHeading); Press(false); }
+
     static void Makings()
     {
         Using.Enabled = true; _more = LegMore.Making | LegMore.WashedUp | LegMore.Fire | LegMore.Shark; Check(RaftRigs.StewMade == 1u << Crafts.Find("stew"), "the stew's bit is the stew's"); SharkMemory.Always = false;
@@ -46,6 +49,7 @@ static partial class Program
             foreach (var cloth in new[] { "sailcloth", "blanket" })
             {
                 Aboard(4, cloth, "oar"); By("oar"); Take(cloth); By("oar"); Hold(4f); Check(State.Rigs.Has(RigKind.Sail), $"{at}{cloth} and an oar: {About}"); Once(at);
+                PushOut(); for (float t = 0f; t < 12f; t += Dt) Press(false); var with = Vector2.Dot(State.Drift, Chart2.Dir(State.Heading)); Sea.Making.TakeDown(RigKind.Sail); for (float t = 0f; t < 12f; t += Dt) Press(false); var bare = Vector2.Dot(State.Drift, Chart2.Dir(State.Heading)); Check(with > bare + 0.25f, $"{at}it draws: {with:0.00} m/s with it, {bare:0.00} without"); Once(at);
             }
 
             // Bait on a rope.
@@ -61,6 +65,8 @@ static partial class Program
 
             // A patch over a sound raft: nobody offers it. Over a bitten one: they do, and it holds.
             Aboard(4, "tar", "sailcloth"); By("tar"); Take("sailcloth"); By("tar"); Check(Me.UseWords == "", at + "nothing to patch: " + Me.UseWords);
+            { int place = -1; float best = 9f; var me = Boat.InverseTransformPoint(Me.transform.position); for (int i = 0; i < RaftWear.Places; i++) { var s = SharkRules.Spot(i / RaftWear.Along, i % RaftWear.Along); float d = (s - new Vector2(me.x, me.z)).magnitude; if (d < best) { best = d; place = i; } }
+              const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var rig = typeof(LegSea).GetField("shark", F).GetValue(Sea); var mind = (LegShark)rig.GetType().GetField("mind", F).GetValue(rig); mind.Wear[place] = WearStage.Cracked; Rest(3); Check(State.Wear[place] == WearStage.Cracked, at + "it is cracked there"); var spot = SharkRules.Spot(place / RaftWear.Along, place % RaftWear.Along); Stand(spot.x * 0.75f, spot.y * 0.75f, Mathf.Atan2(spot.x, spot.y) * Mathf.Rad2Deg); Rest(20); string offered = Me.UseWords; Hold(4f); Rest(4); Check(Sea.Leg.Voyage.WearNow[place] == WearStage.None && State.Wear[place] == WearStage.None, $"{at}patched ({offered}, {best:0.0} m, place {place}): {State.Wear[place]}; {About}"); Check(Here("sailcloth") != null && Here("tar") == null, at + "the tar is used up and the cloth isn't: " + About); }
         }
         // The book: opens, is walked about with, turns, and is put away by whatever else they do.
         Dt = 1 / 60f; Aboard(4, "sailcloth", "barrel"); Stand(0f, 0f, 0f); Rest(20); void Book() { Controls.BookDown = true; Press(false); Controls.BookDown = false; Press(false); }

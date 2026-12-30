@@ -152,7 +152,7 @@ static class Program
         // Something towed behind her that is better than the raft: it takes that, bites nobody, and stays away for longer.
         for (int seed = 1; seed <= 60; seed++)
         {
-            var s = new LegShark((uint)seed, new SharkLife { Crossings = 5 }) { Bait = true }; s.Captain(0) = new SharkCaptain { Here = true, Aboard = true }; float dt = 1f / 30f; double had = -1, came = -1, again = -1; bool bit = false; var was = SharkPhase.None;
+            var s = new LegShark((uint)seed, new SharkLife { Crossings = 5, Without = 1 }) { Bait = true }; s.Captain(0) = new SharkCaptain { Here = true, Aboard = true }; float dt = 1f / 30f; double had = -1, came = -1, again = -1; bool bit = false; var was = SharkPhase.None;
             for (double t = 0; t < 900 && again < 0; t += dt)
             {
                 s.Step((float)t, dt, Vector2.zero, 0f, false, 200f); var ph = s.State.Phase; if (had < 0 && (s.Did(out _) != SharkDid.None || ph == SharkPhase.Bump)) bit = true; if (ph == SharkPhase.Fin && was == SharkPhase.None) { if (came < 0) came = t; else again = t; }
