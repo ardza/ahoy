@@ -89,10 +89,10 @@ namespace Ahoy
         void Strain(in Arm arm, float t, float up, float down, float k)
         {
             var other = _useLeft ? _right : _left; float side = _useLeft ? -1f : 1f, teeth = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1.02f, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.12f, 1.24f, t))), pull = Mathf.InverseLerp(0.5f, 0.6f, t) * (1f - Mathf.InverseLerp(0.8f, 0.88f, t));
-            Vector3 right = _pivot.right, ahead = _pivot.forward, chest = _pivot.position + _pivot.up * 0.98f + ahead * 0.36f, mouth = Mouth - _pivot.up * 0.05f + ahead * 0.1f; float shiver = Mathf.Sin(t * 74f) * 0.008f * pull;
+            Vector3 right = _pivot.right, ahead = _pivot.forward, chest = _pivot.position + _pivot.up * 0.9f + ahead * 0.27f, mouth = Mouth - _pivot.up * 0.05f + ahead * 0.1f; float shiver = Mathf.Sin(t * 74f) * 0.008f * pull;
             var mid = Vector3.Lerp(chest, mouth, teeth) + _pivot.up * shiver; _pivot.rotation *= Quaternion.Euler(9f * pull * k, 0f, 0f);
-            Bend(arm, Vector3.Lerp(arm.Hand.position, Vector3.Lerp(mid + right * (0.05f * side), arm.Hand.position, down), up * k), right * (0.9f * side) - _pivot.up * 0.4f);
-            if (OtherFree && other.Whole) { float with = up * k * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1f, t))); Bend(other, Vector3.Lerp(other.Hand.position, mid - right * ((0.06f + 0.02f * pull) * side), with), right * (-0.9f * side) - _pivot.up * 0.4f); }
+            Bend(arm, Vector3.Lerp(arm.Hand.position, Vector3.Lerp(mid + right * (0.1f * side), arm.Hand.position, down), up * k), right * (0.9f * side) - _pivot.up * 0.4f);
+            if (OtherFree && other.Whole) { float with = up * k * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1f, t))); Bend(other, Vector3.Lerp(other.Hand.position, mid - right * ((0.08f + 0.02f * pull) * side), with), right * (-0.9f * side) - _pivot.up * 0.4f); }
             if (_body.Head != null) _body.Head.rotation = Quaternion.AngleAxis(Mathf.Sin(Mathf.InverseLerp(1.14f, Seconds, t) * Mathf.PI * 3f) * 16f * k, _pivot.up) * _body.Head.rotation;
         }
 
