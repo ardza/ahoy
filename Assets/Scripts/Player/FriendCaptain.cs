@@ -78,7 +78,7 @@ namespace Ahoy
         {
             get
             {
-                if (_pose.ActLength != EatPose.Held) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
+                if (!EatPose.InHand(_act, _pose.ActLength)) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
                 var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || !ItemCatalog.IsFish(d.Id) && ItemCatalog.ShellSlot(_s.Right - 1) < 0 && d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
             }
         }
@@ -206,7 +206,7 @@ namespace Ahoy
                 var sea = AtSea.LegSea.Current;
                 _paddle.Tick(_pose, sea != null && sea.State.Oar && _s.OnRaft, dt);
                 var mouthful = ItemCatalog.Numbered((EatsLeft ? _s.Left : _s.Right) - 1); _eatPose.Of = mouthful != null ? mouthful.Id : null;
-                _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
+                _eatPose.OtherFree = (EatsLeft ? _s.Right : _s.Left) == 0; _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
                 _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
                 _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt);
             }
@@ -257,7 +257,7 @@ namespace Ahoy
                 it.transform.SetPositionAndRotation(Vector3.Lerp(g.From, pos, k), Quaternion.Slerp(g.Turn, rot, k));
                 it.transform.localScale = Vector3.one * (slot == CarrySlot.Pocket ? Mathf.Max(0.001f, 1f - g.Blend) : 1f);
                 FishShow.Veil(it, (Captain.RodState)(Shown ? _s.Fish.Rod : 0));
-                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_act == BodyAct.Strike) { if (i + 1 == StrikesWith) _strike.Hold(it.transform); } else if (_pose.ActLength == EatPose.Held && (_act == BodyAct.Eat || _act == BodyAct.Drink) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
+                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_act == BodyAct.Strike) { if (i + 1 == StrikesWith) _strike.Hold(it.transform); } else if (EatPose.InHand(_act, _pose.ActLength) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
             }
         }
 

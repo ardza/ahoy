@@ -116,6 +116,8 @@ namespace Ahoy.AtSea
             if (ItemCatalog.ShellSlot(thing.Number) < 0 && !IsPot(thing.Number) || IsPot(thing.Number) && !inHand) return false;
             return s.Fire.Left(thing.Number) > 0 && (!g.Fire.Shut(thing.Number) || Carried(IsBlade) >= 0 || g.Fire.StoneBy(Links.Player));
         }
+        /// A raw oyster, hunger, and nothing to open it with: they try it with their hands and teeth.
+        internal static bool WontOpen(in LegState s, ItemObject thing) { var f = LegSea.Current?.Fire; return f != null && thing != null && (s.More & LegMore.Fire) != 0 && s.Food < UseRules.Full && f.Shut(thing.Number) && s.Fire.Left(thing.Number) > 0 && !CanEat(s, thing, true); }
         bool Shut(int n) { int k = ItemCatalog.ShellSlot(n); return k >= 0 && ItemCatalog.ShellKindOf(k) == ShellKind.Oysters && !F.Cooked(k) && !F.IsBlack(n); }
         static bool IsBlade(int n) { switch (ItemCatalog.Numbered(n)?.Id) { case "cutlass": case "hammer": case "saw": case "shovel": return true; default: return false; } }
 

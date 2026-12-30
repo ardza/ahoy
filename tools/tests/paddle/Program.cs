@@ -49,6 +49,7 @@ static partial class Program
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "oyster") { Oyster_(); Console.WriteLine($"oyster: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fruit") { Fruit(a.Length > 1 ? int.Parse(a[1]) : 6); Console.WriteLine($"fruit: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         Afloat(); Settle(); Steer(); Fruit(3); if (a.Length == 0 || a[0] != "settle") Voyage(a.Length > 0 ? int.Parse(a[0]) : 12);
         Console.WriteLine($"paddle: {_checks} checks, {_wrong} wrong"); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "NOT GOOD"); return _wrong == 0 ? 0 : 1;
