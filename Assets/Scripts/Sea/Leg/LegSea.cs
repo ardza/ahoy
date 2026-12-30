@@ -68,7 +68,7 @@ namespace Ahoy.AtSea
         {
             if (Current == this) Current = null;
             if (Swing.Cuts == Cut) Swing.Cuts = null;
-            crew?.End(); shark?.End(); crabs?.End(); marks.End(); Fire?.End(); Making?.End(); Chart?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
+            crew?.End(); shark?.End(); crabs?.End(); marks.End(); harm?.End(); Fire?.End(); Making?.End(); Chart?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
             Look.StormOverride = Look.RainOverride = null; Look.SunOverride = null; Look.Cut();
             foreach (var f in floaters) f?.Drop();
             foreach (var o in made) if (o != null) Destroy(o);
@@ -105,8 +105,8 @@ namespace Ahoy.AtSea
                 Net.Duo.ShowLeg(State);
             }
             else if (Net.Duo.Leg(ref word)) Leg.Show(word);
-            Put(false);
-            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); Fire?.Tick(dt); Making?.Tick(dt); Chart?.Tick(dt); Mend(dt);
+            Put(broke); broke = false;
+            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); if (State.Wears) Holds(dt); Fire?.Tick(dt); Making?.Tick(dt); Chart?.Tick(dt); Mend(dt);
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
@@ -152,6 +152,37 @@ namespace Ahoy.AtSea
             if (wakes <= 0f) p.ControlEnabled(true);
         }
 
+        // ------------------------------------------------------------ how the raft holds
+
+        System.Func<float, float> lies; RaftHarm harm; int wrecks; bool broke; float washed;
+        void Holds(float dt)
+        {
+            (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); int now = State.Raft.Wrecks; if (now == 0) return; bool fresh = wrecks != 0 && now != wrecks; wrecks = now; if (fresh) BreaksUp();
+            if (!Leg.Leads) return; var t = Leg.Voyage.Timbers; if (t.PillowOut) { t.PillowOut = false; PillowBack(); }
+            // Before anyone comes round, she lies on the beach.
+            if (washed > 0f && (washed -= dt) <= 0f) { Leg.Voyage.WashUp(); Leg.Voyage.Tell(ref State); broke = true; Strew(); }
+        }
+
+        /// The sea has had her. It goes dark for both captains, and they come round on the beach with what is left of her.
+        void BreaksUp()
+        {
+            var p = Links.Player; var at = Raft.Current != null ? Raft.Current.transform.position : Vector3.zero; Sfx.PlayAt("wood_crack", at, 1f); Sfx.PlayAt("splash_big", at, 1f); for (int i = 0; i < 4; i++) { var o = Random.insideUnitCircle * 1.4f; Fx.Splash(at + new Vector3(o.x, 0f, o.y), 1.6f); Fx.Debris(at + new Vector3(o.x, 0.2f, o.y), 1f); }
+            if (Leg.Leads) washed = LegHurt.DarkSeconds * 0.35f; if (p == null || !OnRaft && Dry(p.Transform.position)) return; // whoever is ashore only hears of it
+            if (wakes > 0f) { wakes = LegHurt.DarkSeconds; return; }
+            Links.Shake(1f, at); Controls.Rumble(1f, 1f, 0.7f); p.DropAll(); p.ControlEnabled(false); wakes = LegHurt.DarkSeconds;
+        }
+
+        /// Half of what lay on her lies along the beach. Whoever leads.
+        void Strew()
+        {
+            var live = ItemSpawner.Live; var off = new List<ItemObject>(); int k = 0; for (int i = 0; i < live.Count; i++) if (live[i] != null && live[i].Aboard && live[i].Number >= 0 && (k++ & 1) == 0) off.Add(live[i]);
+            foreach (var it in off) { var raft = Raft.Current; var at = it.transform.position; raft.GiveUp(it); Raft.LetLoose(it, at, it.transform.rotation); Net.Duo.WashUp(it.Number, at, it.transform.rotation); LayAshore(it); }
+        }
+
+        /// The pillow is free again, and lies with the cargo, wet. Whoever leads.
+        internal void PillowBack() { if (Making != null && Raft.Current != null && LegMaking.Find(PillowNumber) == null) Making.Aboard(PillowNumber); }
+        static readonly int PillowNumber = ItemCatalog.All.FindIndex(d => d.Id == "pillow");
+
         /// This captain hauls at the dead shark, this frame.
         internal void HaulShark() => mine.Hold = LegHold.Haul;
 
@@ -179,6 +210,7 @@ namespace Ahoy.AtSea
             float off = Plan.Island.Off(State.At);
             ShipMotion.OpenSea(Mathf.Lerp(Sheltered, Swell, Chart2.Smooth01((off - 1f) / 90f)));
             var raft = Raft.Current; if (raft == null) return;
+            if (State.Wears) { raft.Lists = State.Raft.Lists(State.Wear); raft.Lies = lies ??= b => State.Raft.Lies(b, State.Wear); }
             raft.Sail(Plan.World(State.At), State.Heading, State.Aground, Plan.Under(State.At, State.Heading), cut);
         }
 

@@ -1,0 +1,31 @@
+// A captain who mends the raft: stands at the damaged place and does what holding Use would do there, if it would do anything.
+using Ahoy.AtSea;
+using Ahoy.Net;
+using UnityEngine;
+namespace Ahoy
+{
+    static class MendBot
+    {
+        static LegSea Sea => LegSea.Current; static Captain Me => Captain.Instance;
+        /// The same on both PCs once the word has come.
+        public static string Say() { if (Sea == null) return "-"; var s = Sea.State.Raft; return $"boards {s.Boards:x} lash {s.Lash:x} knots {s.Knots:x} leak {s.Leak:x} plugs {s.Plugs:x} wrecks {s.Wrecks} mends {s.Mends} at {s.MendAt:x} wear {Sea.State.Wear.Bits:x} water {s.Water:0.0}"; }
+        public static string Craft() { if (Sea?.Making == null) return "-"; int n = Sea.Making.Fits(Me, Duo.Me, out var at); return n < 0 ? "none" : $"{Crafts.All[n].Id} {Sea.Making.Seconds(n, Me):0.0} {(at - Me.transform.position).magnitude:0.0}"; }
+        public static void Do(string[] a)
+        {
+            int N(int i) => int.Parse(a[i]); var t = Sea.Leg.Leads ? Sea.Leg.Voyage.Timbers : null;
+            switch (a[1])
+            {
+                // Host: something is wrong there. log, lash or leak; which; how bad.
+                case "hurt": if (a[2] == "log") Sea.Leg.Voyage.WearNow[N(3)] = (WearStage)N(4); else if (a[2] == "lash") t.State.SetLashing(N(3), (LashStage)N(4)); else t.State.SetLeak(N(3), (LeakStage)N(4)); return;
+                // Host: where the voyage began, at rest.
+                case "afloat": Sea.Leg.Voyage.PutLeg(Vector2.zero, Sea.State.Heading); return;
+                case "water": t.State.Water = N(2) / 100f; return;
+                case "whole": t.State = new RaftState { Wrecks = t.State.Wrecks, Mends = t.State.Mends, MendAt = t.State.MendAt }; Sea.Leg.Voyage.WearNow = default; return;
+                // Host: this thing, new, into somebody's hands. 0 host, 1 guest.
+                case "give": { var it = LegMaking.Find(N(2)); if (it != null) Sea.Gone(it); Sea.Making.Give(N(2), N(3)); return; }
+                case "stand": { var p = RaftState.At((HurtKind)N(2), N(3)); var in_ = new Vector3(Mathf.Clamp(p.x * 0.55f, -1.4f, 1.4f), 0.05f, Mathf.Clamp(p.y * 0.55f, -1.2f, 1.2f)); var r = Raft.Current.transform; Me.transform.rotation = Quaternion.LookRotation(r.TransformDirection(new Vector3(p.x - in_.x, 0f, p.y - in_.z))); Me.Put(r.TransformPoint(in_)); return; }
+                case "press": { int n = Sea.Making.Fits(Me, Duo.Me, out _); if (n >= 0 && Crafts.All[n].Id == a[2]) Sea.Ask(LegDeed.Make, n); return; }
+            }
+        }
+    }
+}

@@ -51,7 +51,8 @@ public static class Peer
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
             case "hand": HandBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
-            case "chart": ChartBot.Do(a); return; case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
+            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
+            case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
             case "fire": FireBot.Do(a); return; case "fires": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire; return;
             case "fetch": { int n = (int)N(1); var i = ItemSpawner.Live.FirstOrDefault(k => k != null && k.Number == n && !k.Aboard && !k.Held && k.gameObject.activeInHierarchy); if (i != null) Captain.Instance.Hands.Take(i); return; } case "pole": Ahoy.AtSea.LegSea.Current.Ask(Ahoy.AtSea.LegDeed.MakePole, (int)N(1)); return;
             case "respawn": UnityEngine.Object.FindObjectsByType<ItemSpawner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)[0].Respawn(); return;
@@ -139,11 +140,11 @@ public static class Peer
             case "left": { var g = Ahoy.AtSea.LegSea.Current; return g == null ? "" : $"{g.State.Left("hardtack")} {g.State.Left("limes")} {g.State.Left("water")} {g.State.Left("rum")} {g.State.Drinks}"; }
             case "tackle": return $"{ItemCatalog.HooksNumber} {ItemCatalog.FirstBranch} {ItemCatalog.PoleNumber} {ItemCatalog.FirstFish}"; case "rod": return c.Fishy; case "bit": return $"{c.Bit.Any} {c.Bit.Cast} {c.Bit.Kind} {c.Bit.Seed}"; case "fished": return $"{c.Cast_} {c.Landed_} {c.Lost_}";
             // The friend's fishing as it is drawn here: how it stands, how far the float is from the place it's at there, and whether the pole is to be seen.
-            case "friendrod": { var f = Duo.Friend; if (f == null) return "- - -"; object Of(object o, string n) => o.GetType().GetField(n, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(o); var s_ = ((CaptainState)Of(f, "_s")).Fish; var show = (FishShow)Of(f, "_fish"); return $"{(Captain.RodState)s_.Rod} {(Ahoy.AtSea.FishPhase)s_.Phase} {(Ahoy.AtSea.FishKind)s_.Kind} {(show != null && show.Out)} {f.transform.position.x + s_.Off.x:R} {f.transform.position.z + s_.Off.z:R}"; }
+            case "friendrod": { var f = Duo.Friend; if (f == null) return "- - -"; object Of(object o, string n) => o.GetType().GetField(n, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(o); var s_ = ((CaptainState)Of(f, "_s")).Fish; var show = (FishShow)Of(f, "_fish"); return $"{(Captain.RodState)s_.Rod} {(Ahoy.AtSea.FishPhase)s_.Phase} {(Ahoy.AtSea.FishKind)s_.Kind} {(show != null && show.Out)} {s_.Near(f.transform.position).x:R} {s_.Near(f.transform.position).z:R}"; }
             case "float": return $"{c.Float.x:R} {c.Float.z:R}"; case "fishleft": { var g = Ahoy.AtSea.LegSea.Current; return string.Join(" ", Enumerable.Range(0, ItemCatalog.Fishes).Select(i => g.State.Helpings(i))); } case "food": return Ahoy.AtSea.LegSea.Current.State.Food.ToString("R");
             case "crab": return CrabBot.Say(); case "crabgap": return CrabBot.Gap(); case "crabmind": return CrabBot.Mind(); case "crabat": return CrabBot.At(); case "crabloot": return CrabBot.Loot(); case "crabdid": return CrabBot.Grabbed;
             case "chart": return ChartBot.Say(); case "offers": return ChartBot.Offers(); case "seen": return ChartBot.Sees(); case "made": return MakeBot.Say(); case "fits": return MakeBot.Fit(); case "book": return MakeBot.Book();
-            case "fire": return FireBot.Say(); case "job": return FireBot.Job();
+            case "fire": return FireBot.Say(); case "hull": return MendBot.Say(); case "craft": return MendBot.Craft(); case "job": return FireBot.Job();
             case "lit": return ItemSpawner.Live.First(i => i != null && i.Def.Id == "lantern").Lit + "";
             case "attempt": return Duo.On ? Duo.World.Attempt + "" : "";
             case "aboutship": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.transform.localScale.x > 0f).Select(f => f.Mind.Id).OrderBy(x => x));

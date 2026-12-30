@@ -27,6 +27,8 @@ namespace Ahoy.AtSea
         public Func<LegSea, int, bool> Done;
         /// Made in some other way, and here only so that the book can show it.
         public bool Told;
+        /// Before anything else that could be made there: the place itself asks for it.
+        public bool First;
 
         public Craft(string id, string name, float seconds, params string[] parts) { Id = id; Name = name; Seconds = seconds; Parts = parts; }
 
@@ -54,12 +56,20 @@ namespace Ahoy.AtSea
             new Craft("stew", "Stew", 0f, "pot", "fish") { Told = true },    // over the fire: LegFire
             new Craft("rope", "Rope", 2.2f, "vine", "vine") { Gives = "rope" },
             new Craft("rain_catcher", "Rain catcher", 1.6f, "sailcloth", "barrel") { Where = CraftPlace.Raft, Done = (sea, who) => sea.Making.Rig(RigKind.Catcher) },
-            new Craft("tarred_patch", "Tarred patch", 2f, "tar", "sailcloth") { Keeps = new[] { "sailcloth" }, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Near(sea, p.Transform.position), Done = (sea, who) => Patch.Put(sea, LegMaking.Who(who).Transform.position) },
+            new Craft("tarred_patch", "Tarred patch", 2f, "tar", "sailcloth") { First = true, Keeps = new[] { "tar", "sailcloth" }, Takes = (sea, p) => Patch.Takes(sea, 2f), At = (sea, p) => Patch.At(sea, p, MendWith.TarredCloth), Where = CraftPlace.Raft, Can = (sea, p) => Patch.Near(sea, p.Transform.position), Done = (sea, who) => Patch.Put(sea, LegMaking.Who(who).Transform.position) },
             new Craft("float", "Float", 2f, "barrel", "rope") { Where = CraftPlace.Raft, Done = (sea, who) => sea.Making.Rig(RigKind.Float) },
             new Craft("blanket_sail", "Sail", 1.8f, "oar", "sailcloth|blanket") { Where = CraftPlace.Raft, Done = (sea, who) => sea.Making.Rig(RigKind.Sail) },
             new Craft("shark_lure", "Shark lure", 1.4f, "fish", "rope") { Where = CraftPlace.Raft, Can = (sea, p) => (sea.State.More & LegMore.Shark) != 0, Done = (sea, who) => sea.Making.Rig(RigKind.Lure) },
             new Craft("spear", "Spear", 2.4f, "branch", "cutlass|saw") { Keeps = Blades, Gives = "spear" },
             new Craft("torch", "Torch", 1.6f, "branch", "sailcloth|blanket") { Keeps = Cloth, Gives = "torch" }, // a strip off the edge
+            // Mending the raft: Patch. What is kept wears out by itself (RaftMind.Uses).
+            new Craft("lashing", "Lashing", 2.6f, "rope") { Keeps = new[] { "rope" }, First = true, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Any(sea, p, MendWith.Rope), Takes = (sea, p) => Patch.Takes(sea, 2.6f), At = (sea, p) => Patch.At(sea, p, MendWith.Rope), Done = (sea, who) => Patch.Put(sea, who, MendWith.Rope) },
+            new Craft("lashed_log", "Lashed driftwood", 3.0f, "driftwood") { First = true, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Any(sea, p, MendWith.Wood), Takes = (sea, p) => Patch.Takes(sea, 3.0f), At = (sea, p) => Patch.At(sea, p, MendWith.Wood), Done = (sea, who) => Patch.Put(sea, who, MendWith.Wood) },
+            new Craft("nailed_board", "Nailed board", 2.4f, "hammer", "driftwood") { Keeps = new[] { "hammer" }, First = true, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Any(sea, p, MendWith.Nails), Takes = (sea, p) => Patch.Takes(sea, 2.4f), At = (sea, p) => Patch.At(sea, p, MendWith.Nails), Done = (sea, who) => Patch.Put(sea, who, MendWith.Nails) },
+            new Craft("nailed_plank", "Nailed plank", 2.4f, "hammer") { Keeps = new[] { "hammer" }, First = true, Where = CraftPlace.Raft, Can = (sea, p) => sea.State.Planks > 0 && Patch.Any(sea, p, MendWith.Nails), Takes = (sea, p) => Patch.Takes(sea, 2.4f), At = (sea, p) => Patch.At(sea, p, MendWith.Nails), Done = (sea, who) => Patch.Put(sea, who, MendWith.Nails) },
+            new Craft("tarred_seam", "Tarred seam", 2.2f, "tar") { Keeps = new[] { "tar" }, First = true, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Any(sea, p, MendWith.Tar), Takes = (sea, p) => Patch.Takes(sea, 2.2f), At = (sea, p) => Patch.At(sea, p, MendWith.Tar), Done = (sea, who) => Patch.Put(sea, who, MendWith.Tar) },
+            new Craft("stuffed_leak", "Rag in a leak", 2.0f, "sailcloth") { Keeps = new[] { "sailcloth" }, First = true, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Any(sea, p, MendWith.Cloth), Takes = (sea, p) => Patch.Takes(sea, 2.0f), At = (sea, p) => Patch.At(sea, p, MendWith.Cloth), Done = (sea, who) => Patch.Put(sea, who, MendWith.Cloth) },
+            new Craft("pillow_leak", "Pillow in a leak", 1.2f, "pillow") { First = true, Where = CraftPlace.Raft, Can = (sea, p) => Patch.Any(sea, p, MendWith.Pillow), Takes = (sea, p) => Patch.Takes(sea, 1.2f), At = (sea, p) => Patch.At(sea, p, MendWith.Pillow), Done = (sea, who) => Patch.Put(sea, who, MendWith.Pillow) },
             new Craft("map", "Map", 1.2f, "charcoal", "sailcloth|bark") { Keeps = new[] { "sailcloth" }, Can = (sea, p) => sea.Chart != null, Done = (sea, who) => sea.Chart.Begin(sea.Making.Using[1]), Gives = "map" }, // a piece cut from the cloth; the bark is all used up: LegChart
         };
 

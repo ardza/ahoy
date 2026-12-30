@@ -4,7 +4,7 @@ namespace Ahoy.Net
 {
     /// First byte of every message. Never renumber Hello and Refuse: old and new copies must still be able to turn each other away.
     public enum Msg : byte { Hello = 1, Refuse = 2, Welcome = 3, State = 4, Op = 5, Shot = 6, Bye = 7, Again = 8, Ping = 9, Pong = 10, Pulse = 11, Captain = 12, Bodies = 13, Leg = 14, Row = 15, Deed = 16, Lift = 17, Hand = 18, Rest = 19, Fish = 20,
-        /* what is new on the map somebody draws: SessionChart */ Chart = 22 /* 23 the raft's wear */ }
+        /* what is new on the map somebody draws: SessionChart */ Chart = 22, /* how worn the raft is */ Raft = 23 }
 
     /// <summary>What both ends must agree on before anything else, and the opening messages, whose shape can never change.</summary>
     public static class Protocol
@@ -107,21 +107,26 @@ namespace Ahoy.Net
         public bool Afloat, Looked, Running, Pulls, Left;
         /// 0 .. 1. While they draw back, Tension is how far.
         public float Tension, Danger;
-        /// Where the float is, seen from where they stand: the world's directions, not theirs.
-        public Vector3 Off;
-        public const float Furthest = 32f; const int LastRod = 4;
+        /// Where the float is: its own place in the world, not how far it is from them, because the two PCs never show them in quite the same spot. x and z only
+        /// say where within a square of Square metres; Near finds the right square, as the line is never half that long.
+        public Vector3 Float;
+        public const float Square = 64f; const int LastRod = 4; const float Grain = 4096f / Square;
+        public Vector3 Near(Vector3 who) => new Vector3(who.x + Short(Float.x - who.x), Float.y, who.z + Short(Float.z - who.z));
+        static float Short(float d) => d - Square * Mathf.Round(d / Square);
+        /// Between two words, over the edge of a square too.
+        internal static Vector3 Mix(Vector3 a, Vector3 b, float t) => new Vector3(a.x + Short(b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + Short(b.z - a.z) * t);
 
         public void Write(Writer w)
         {
             w.Byte((byte)(Rod | Phase << 3 | (Afloat ? 64 : 0) | (Looked ? 128 : 0))); w.Byte((byte)(Kind | (Running ? 4 : 0) | (Pulls ? 8 : 0) | (Left ? 16 : 0)));
             w.Byte((byte)(Pack.Whole(Tension * 15f, 0, 15) | Pack.Whole(Danger * 15f, 0, 15) << 4));
-            int x = Pack.Whole(Off.x * (2047f / Furthest), -2047, 2047) + 2047, z = Pack.Whole(Off.z * (2047f / Furthest), -2047, 2047) + 2047; w.UShort((ushort)(x | (z & 15) << 12)); w.Byte((byte)(z >> 4)); w.Byte((byte)(Pack.Whole(Off.y * 16f, -127, 127) + 127));
+            int x = Pack.Whole(Pack.Wrap(Float.x, Square) * Grain, 0, 4096) & 4095, z = Pack.Whole(Pack.Wrap(Float.z, Square) * Grain, 0, 4096) & 4095; w.UShort((ushort)(x | (z & 15) << 12)); w.Byte((byte)(z >> 4)); w.Byte((byte)(Pack.Whole(Float.y * 16f, -127, 127) + 127));
         }
 
         public static FishSight Read(Reader r)
         {
-            int a = r.Byte(), b = r.Byte(31), c = r.Byte(), x = r.UShort(), z = x >> 12 | r.Byte() << 4, y = r.Byte(254); x &= 4095; if ((a & 7) > LastRod || (a & 7) == 0 || x > 4094 || z > 4094) { r.Fail(); return default; }
-            return new FishSight { Rod = (byte)(a & 7), Phase = (byte)(a >> 3 & 7), Afloat = (a & 64) != 0, Looked = (a & 128) != 0, Kind = (byte)(b & 3), Running = (b & 4) != 0, Pulls = (b & 8) != 0, Left = (b & 16) != 0, Tension = (c & 15) / 15f, Danger = (c >> 4) / 15f, Off = new Vector3((x - 2047) * (Furthest / 2047f), (y - 127) / 16f, (z - 2047) * (Furthest / 2047f)) };
+            int a = r.Byte(), b = r.Byte(31), c = r.Byte(), x = r.UShort(), z = x >> 12 | r.Byte() << 4, y = r.Byte(254); x &= 4095; if ((a & 7) > LastRod || (a & 7) == 0) { r.Fail(); return default; }
+            return new FishSight { Rod = (byte)(a & 7), Phase = (byte)(a >> 3 & 7), Afloat = (a & 64) != 0, Looked = (a & 128) != 0, Kind = (byte)(b & 3), Running = (b & 4) != 0, Pulls = (b & 8) != 0, Left = (b & 16) != 0, Tension = (c & 15) / 15f, Danger = (c >> 4) / 15f, Float = new Vector3(x / Grain, (y - 127) / 16f, z / Grain) };
         }
     }
 

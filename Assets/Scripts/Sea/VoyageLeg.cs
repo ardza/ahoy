@@ -29,7 +29,7 @@ namespace Ahoy.AtSea
             if (out_.Count > 0) v.leftBehind = ItemCatalog.All.FindIndex(d => d.Id == out_[(int)(Hash.Mix(plan.Seed, 0x1EFu) % (uint)out_.Count)]);
 
             foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
-            v.sea.More = more;
+            v.sea.More = more; if (v.sea.Wears) { v.Timbers = new RaftMind(plan.Seed); v.sea.Raft = v.Timbers.State; }
             if ((more & LegMore.Cairns) != 0) foreach (var i in Treasure) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (v.StillLeft.Remove(n)) { v.InChest = n; break; } }
             // They saved all of those: then something else that can be carried off, so that nobody digs for nothing.
             if ((more & LegMore.Cairns) != 0 && v.InChest < 0) foreach (int n in v.StillLeft) if (ItemCatalog.All[n].Size == ItemSize.Small || ItemCatalog.All[n].Size == ItemSize.Pocket) { v.InChest = n; v.StillLeft.Remove(n); break; }
@@ -128,6 +128,30 @@ namespace Ahoy.AtSea
         internal LegMate[] CrewAshore => sea.Crew; internal LegCrab[] CrabsNow => sea.Crabs;
         /// And the shark, for whoever minds it.
         internal ref SharkState SharkNow => ref sea.Shark; internal ref RaftWear WearNow => ref sea.Wear;
+        /// How the raft holds. Null unless there is making: then she wears, and can be mended.
+        internal RaftMind Timbers { get; private set; }
+        /// The shark goes by what it finds there: a new board is as good as a sound log.
+        internal RaftWear WearSeen { get { var w = sea.Wear; if (Timbers != null) for (int i = 0; i < RaftWear.Places; i++) if (Timbers.State.Board(i) != Patched.No) w[i] = WearStage.None; return w; } }
+        /// And this is what it has left of it.
+        internal void Gnawed(in RaftWear w)
+        {
+            if (Timbers == null) { sea.Wear = w; return; } Timbers.Wear = sea.Wear;
+            for (int i = 0; i < RaftWear.Places; i++)
+            {
+                bool boarded = Timbers.State.Board(i) != Patched.No; var was = boarded ? WearStage.None : sea.Wear[i]; if (w[i] <= was || boarded && w[i] < WearStage.Cracked) continue;
+                if (w[i] > sea.Wear[i]) Timbers.Wear[i] = w[i]; if (w[i] >= WearStage.Cracked) Timbers.Bitten(i);
+            }
+            sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
+        }
+        /// Mended, there. freed: the pillow was in it.
+        internal bool MendRaft(MendWith with, HurtKind kind, int at, bool better, out bool freed)
+        {
+            freed = false; if (Timbers == null) return false; Timbers.Wear = sea.Wear; if (!Timbers.Mend(with, kind, at, better, out freed)) return false; sea.Raft = Timbers.State; return true;
+        }
+        /// A plank from the stores. False: there is none.
+        internal bool TakePlank() { if (Stores.Boards < 1) return false; Stores.Boards--; return true; }
+        /// Broken up, she is thrown on the beach with whoever is on her.
+        internal void WashUp() { Nearly(); sea.Velocity = Nav.Velocity = sea.Velocity * 0.4f; Timbers?.Spare(); }
         /// What stands on her, and what has been made: LegMaking writes it here.
         internal ref RaftRigs RigsNow => ref sea.Rigs; internal ref uint MadeNow => ref sea.Made;
         internal void Meat(int meals) => Stores.Food += meals;
@@ -162,6 +186,11 @@ namespace Ahoy.AtSea
                     sea.At = was.At; sea.Velocity = Vector2.zero;
                     if (Touch(sea.At, sea.Heading) > Mathf.Max(before, bottom + SandGives) + 1e-5f) { sea.Heading = was.Heading; sea.Turning = 0f; }
                 }
+            }
+            if (Timbers != null)
+            {
+                Timbers.Wear = sea.Wear; if (sea.Aground && !was.Aground && was.Velocity.sqrMagnitude > 0.4f) { int rock = leg.RockBy(sea.At, sea.Heading); if (rock >= 0) Timbers.Rock(rock, was.Velocity.magnitude); }
+                Timbers.Step(dt, !sea.Aground, one.Aboard || two.Aboard, Ride); sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
             }
             Nav.At = sea.At; Nav.Velocity = sea.Velocity; Nav.Heading = sea.Heading; Nav.Turning = sea.Turning;
         }
