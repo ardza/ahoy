@@ -5,11 +5,11 @@ import sys, os, json, math, subprocess
 import numpy as np
 from PIL import Image
 H = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(H + '/../../..'); FPS = 24
-LEN = {'01': 120, '02': 96, '03': 36, '05': 48, '04': 60, '06': 72, '07': 48, '08': 42, '09': 60, '10': 120, '11': 60, '12': 96, '13': 84, '14': 90, '15': 108, '16': 120}      # as in moving.py
+LEN = {'01': 120, '02': 96, '03': 36, '05': 48, '04': 60, '06': 72, '07': 48, '08': 42, '09': 60, '10': 120, '11': 60, '12': 132, '13': 84, '14': 90, '15': 108, '16': 120}      # as in moving.py
 LOGO, GONE = 14, 101      # the name catches the light; the black after the fin
 # in frames of the shot. picture: the black opens. lantern: the swing turns round. steps: every foot that comes down
 EVENTS = {'01': dict(picture=18, lantern=[19, 36, 54, 80, 95, 119], flash=73), '02': {'flash': [13, 64], 'break': 80}, '03': dict(open=8, blink=34), '04': dict(flash=[1, 37], steps=[3, 10, 17, 23, 30, 37, 43, 50, 57], barrel=34), '05': dict(door=6, flash=[11, 36], steps=[9, 17, 25, 33, 41], look=33), '06': dict(strike=30, flash=61), '07': dict(crack=[3, 41], jerks=[3, 14, 26, 37]), '08': dict(ropes=[9, 21, 34]), '09': dict(look=8, shadow=[28, 46]),
-    '10': dict(lean=[14, 120], flash=[2, 46, 86], tear=74, run=98), '11': dict(flash=8, crash=24, splash=27, steps=[6, 16, 26, 35, 45, 54]), '12': dict(leap=2, flash=58, white=88), '13': dict(morning=0), '14': dict(glance=[28, 38]), '15': dict(fin=4, turn=[23, 35, 40, 50], creak=52, stare=82, black=GONE), '16': dict(logo=LOGO)}
+    '10': dict(lean=[14, 120], flash=[2, 46, 86], tear=74, run=98), '11': dict(flash=8, crash=24, splash=27, steps=[6, 16, 26, 35, 45, 54]), '12': dict(steps=[4, 15, 27], split=[8, 20], leap=31, **{'break': 31}, cut=26, flash=[31, 78], silence=55, white=122), '13': dict(morning=0), '14': dict(glance=[28, 38]), '15': dict(fin=4, turn=[23, 35, 40, 50], creak=52, stare=82, black=GONE), '16': dict(logo=LOGO)}
 def timing():
     t, cuts = 0, []; sec = lambda f: round(f / FPS, 4)
     for s, n in LEN.items(): cuts.append(dict(shot='s' + s, start=sec(t), end=sec(t + n), frames=[t, t + n], events={k: [sec(x) for x in v] if type(v) is list else sec(v) for k, v in EVENTS[s].items()})); t += n
@@ -25,7 +25,7 @@ def picture(d, s, f, step, w):
     if s == '16': return card(f, w)
     x = np.asarray(Image.open(f'{d}/{s}_{f // step * step:03d}.png').convert('RGB').resize((w, h), Image.LANCZOS), np.float32)
     if s == '01': x = x * ease(f, 14, 34)
-    if s == '12': k = ease(f, 87, 95); x = x + (236 - x) * k
+    if s == '12': k = ease(f, 121, 130); x = x + (236 - x) * k
     if s == '13': k = 1 - ease(f, 0, 20); x = x + (236 - x) * k
     if s == '15' and f >= GONE: x = x * 0
     return x

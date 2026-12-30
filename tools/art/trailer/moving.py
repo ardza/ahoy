@@ -6,7 +6,7 @@ from pieces import *
 from mathutils import Euler
 FPS = 24
 # frames per shot; the clock runs through all of them, so the sea does not start again at every cut
-LEN = {'01': 120, '02': 96, '03': 36, '05': 48, '04': 60, '06': 72, '07': 48, '08': 42, '09': 60, '10': 120, '11': 60, '12': 96, '13': 84, '14': 90, '15': 108, '16': 120}
+LEN = {'01': 120, '02': 96, '03': 36, '05': 48, '04': 60, '06': 72, '07': 48, '08': 42, '09': 60, '10': 120, '11': 60, '12': 132, '13': 84, '14': 90, '15': 108, '16': 120}
 START = dict(zip(LEN, np.cumsum([0] + list(LEN.values()))[:-1].tolist()))
 def ease(x, a=0., b=1.): u = smooth(x, a, b); return float(u) if np.ndim(u) == 0 else u
 def out(x, a, b, p=3.): u = min(max((x - a) / (b - a), 0), 1); return 1 - (1 - u) ** p
@@ -133,12 +133,12 @@ def quads(name, V, F, m, par=None, smooth=True, attrs=None, bl=False):
 class Sea:
     """one grid that is moved, not made again"""
     def __init__(s, level=-2.7, k=1., mid=(0, 0), extra=None, size=260., n=460, hull=True, col='#0a1c24', foam=1., gather=2.1):
-        r = np.linspace(-1, 1, n); r = np.sign(r) * abs(r) ** gather * size; s.x, s.z = np.meshgrid(r + mid[0], r + mid[1]); s.level, s.k, s.extra, s.hull = level, k, extra, hull; i = np.arange((n - 1) * n).reshape(n - 1, n)[:, :-1].ravel(); s.F = np.stack([i, i + 1, i + n + 1, i + n], 1); s.o = None; s.m = water(col, foam)
+        r = np.linspace(-1, 1, n); r = np.sign(r) * abs(r) ** gather * size; s.x, s.z = np.meshgrid(r + mid[0], r + mid[1]); s.level, s.k, s.extra, s.hull, s.gap = level, k, extra, hull, 0.; i = np.arange((n - 1) * n).reshape(n - 1, n)[:, :-1].ravel(); s.F = np.stack([i, i + 1, i + n + 1, i + n], 1); s.o = None; s.m = water(col, foam)
     def at(s, T):
         x, z, k = s.x, s.z, s.k; y = swell(x, z, T, k); lit = np.zeros_like(y); fx = 0.; xx = x; y0 = y
         if s.extra: xx, y, lit, fx = s.extra(x, z, y, T)
         gz, gx = np.gradient(y, z[:, 0], x[0]); st = np.hypot(gx, gz); f = smooth(y0, .45 * k, 1.6 * k) * .8 + smooth(st, .55, 1.3) * .5
-        if s.hull: half = np.interp(z, [-18, -14, 6, 11, 14.5], [2.6, 3.5, 3.6, 2.2, .1]); ins = (abs(x) < half) & (z > -17.6) & (z < 14.3); y = np.where(ins, np.minimum(y, -3.2 - s.level), y); f = f + np.exp(-np.maximum(abs(x) - half, 0) * 1.1) * ((z > -19) & (z < 16)) * .9
+        if s.hull: half = np.interp(z, [-18, -14, 6, 11, 14.5], [2.6, 3.5, 3.6, 2.2, .1]); ins = (abs(x) < half) & (z > -17.6) & (z < 14.3) & (abs(z + 3) >= s.gap); y = np.where(ins, np.minimum(y, -3.2 - s.level), y); f = f + np.exp(-np.maximum(abs(x) - half, 0) * 1.1) * ((z > -19) & (z < 16)) * .9
         P = np.stack([xx, y + s.level, z], -1)
         if s.o is None: s.o = quads('sea', P, s.F, s.m, attrs=dict(foam=f + fx, lit=lit))
         else: me = s.o.data; me.vertices.foreach_set('co', (P.reshape(-1, 3) @ C3.T).astype(np.float32).ravel()); me.attributes['foam'].data.foreach_set('value', (f + fx).astype(np.float32).ravel()); me.attributes['lit'].data.foreach_set('value', lit.astype(np.float32).ravel()); me.update()
