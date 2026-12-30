@@ -134,7 +134,7 @@ namespace Ahoy.AtSea
         static LineRenderer Line(Transform t, string name, Color c, float thick, int many) { var g = new GameObject(name); g.transform.SetParent(t, false); var l = g.AddComponent<LineRenderer>(); l.sharedMaterial = Art.Paint(c); l.positionCount = many; l.startWidth = l.endWidth = thick; l.useWorldSpace = true; return l; }
         static void Stick(Transform t, Vector3 a, Vector3 b, float thick, Color c) { var g = Art.Spawn("rig_stick", t, new Vector3(thick, thick, (b - a).magnitude), c).transform; g.localPosition = (a + b) * 0.5f; g.localRotation = Quaternion.LookRotation(b - a); }
         static GameObject Hang(Transform t, string name, Mesh m, Color c) { var g = new GameObject(name); g.transform.SetParent(t, false); g.AddComponent<MeshFilter>().sharedMesh = m; g.AddComponent<MeshRenderer>().sharedMaterial = Art.Paint(c); return g; }
-        static GameObject Disc(Transform t, float r, Color c)
+        internal static GameObject Disc(Transform t, float r, Color c)
         {
             var at = new Vector3[13]; var tri = new int[36]; for (int i = 0; i < 12; i++) { float a = i * 30f * Mathf.Deg2Rad; at[i + 1] = new Vector3(Mathf.Sin(a) * r, 0f, Mathf.Cos(a) * r); tri[i * 3 + 1] = i + 1; tri[i * 3 + 2] = (i + 1) % 12 + 1; }
             var m = new Mesh { vertices = at, triangles = tri }; m.RecalculateNormals(); m.RecalculateBounds(); var g = Hang(t, "rain", m, c); g.AddComponent<OwnsMesh>().Mesh = m; return g;

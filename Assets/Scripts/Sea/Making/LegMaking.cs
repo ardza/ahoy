@@ -80,8 +80,8 @@ namespace Ahoy.AtSea
             Gather(p, who, 0f); var raft = Raft.Current; bool aboard = raft != null && raft.Contains(p.Transform.position, 0.4f);
             for (int i = 0; i < Crafts.All.Length; i++)
             {
-                var c = Crafts.All[i]; if (c.Parts.Length < most || Occupied(c) || !Match(c, p, aboard, out float far) || c.Parts.Length == most && far >= nearest) continue;
-                found = i; most = c.Parts.Length; nearest = far; best.Clear(); best.AddRange(parts);
+                var c = Crafts.All[i]; int rank = c.Parts.Length + (c.First ? 8 : 0); if (rank < most || Occupied(c) || !Match(c, p, aboard, out float far) || rank == most && far >= nearest) continue;
+                found = i; most = rank; nearest = far; best.Clear(); best.AddRange(parts);
             }
             if (found < 0) return -1; var chosen = Crafts.All[found]; if (chosen.At != null) { other = chosen.At(sea, p); return found; }
             other = p.Transform.position + p.Transform.forward * 0.4f + Vector3.up * 0.9f; foreach (var it in best) if (it != null && Holder(it) != who) other = it.transform.position + Vector3.up * (it.Def.Bounds.y * 0.5f);
@@ -147,7 +147,7 @@ namespace Ahoy.AtSea
             return true;
         }
 
-        void Aboard(int n)
+        internal void Aboard(int n)
         {
             var raft = Raft.Current; var it = ItemSpawner.Bring(n, raft.transform.TransformPoint(new Vector3(0f, 0.6f, 0f)), raft.transform.rotation, sea.transform); if (it == null || it.Aboard) return;
             raft.Take(it); Net.Duo.Haul(n);
