@@ -22,6 +22,9 @@ static partial class Program
     static bool Made(string id) => (State.Made >> Crafts.Find(id) & 1) == 1;
     static void Once(string at) { var n = ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && i.gameObject.activeInHierarchy).Select(i => i.Number).ToArray(); Check(n.Distinct().Count() == n.Length, at + ": nothing is there twice"); }
 
+    /// Pointed down the wind, where the island gives no lee.
+    static void PushOut() { Sea.Leg.Voyage.PutLeg(Sea.Plan.Island.At - Chart2.Dir(Sea.Plan.Chart.FirstHeading) * 260f, Sea.Plan.Chart.FirstHeading); Press(false); }
+
     static void Makings()
     {
         Using.Enabled = true; _more = LegMore.Making | LegMore.WashedUp | LegMore.Fire | LegMore.Shark; Check(RaftRigs.StewMade == 1u << Crafts.Find("stew"), "the stew's bit is the stew's"); SharkMemory.Always = false;
@@ -46,6 +49,7 @@ static partial class Program
             foreach (var cloth in new[] { "sailcloth", "blanket" })
             {
                 Aboard(4, cloth, "oar"); By("oar"); Take(cloth); By("oar"); Hold(4f); Check(State.Rigs.Has(RigKind.Sail), $"{at}{cloth} and an oar: {About}"); Once(at);
+                PushOut(); for (float t = 0f; t < 12f; t += Dt) Press(false); var with = Vector2.Dot(State.Drift, Chart2.Dir(State.Heading)); Sea.Making.TakeDown(RigKind.Sail); for (float t = 0f; t < 12f; t += Dt) Press(false); var bare = Vector2.Dot(State.Drift, Chart2.Dir(State.Heading)); Check(with > bare + 0.25f, $"{at}it draws: {with:0.00} m/s with it, {bare:0.00} without"); Once(at);
             }
 
             // Bait on a rope.

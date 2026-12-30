@@ -193,6 +193,12 @@ No recipes. Hold one thing against another; if they fit, the hands show it.
 | Blanket + oar | Emergency sail |
 | Pot + fish + limes | Stew that restores everyone at once |
 
+**How it is built** (0.99, `Sea/Making/`, behind "Making things by hand" under Ahoy > Try). One table, `Crafts.All`, holds everything that can be made. One part is in somebody's hands; the others are in the other hand or a pocket, lie within a step, are stowed on the raft they stand on, or are in the friend's hands. The hands turn towards what fits, and holding Use makes it. Beside the button stands only "Hold" until they have made that thing once; after that, its name. Use held with empty hands at something rigged on the raft takes it down into its two parts.
+
+- On the raft: rain catcher (short showers fill it), float (she carries two loads more), sail (sailcloth or blanket on an oar; it pulls with the wind behind and costs the oar while it stands), shark lure (any fish on a rope; the shark takes it instead of the raft and stays away longer), tarred patch.
+- Anywhere: rope from two vines, spear from a branch and a blade, torch from a branch and a strip of cloth. The torch is lit from a flame, burns five minutes, and goes out in the water.
+- Not built, because their parts or their use aren't in the first leg: glowing trap, fire harpoon, mast light.
+
 ### The captain's notebook
 
 Owner's request: once you have made something, you never have to remember how.
