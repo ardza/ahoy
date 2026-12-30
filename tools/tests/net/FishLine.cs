@@ -13,11 +13,11 @@ static partial class NetTests
         var w = new Writer(Protocol.MaxMessage); var rd = new Reader(); var dice = new System.Random(8); float off = 0f; int bare = 0;
         for (int k = 0; k < 4000; k++)
         {
-            var f = new FishSight { Rod = (byte)dice.Next(1, 5), Phase = (byte)dice.Next(8), Kind = (byte)dice.Next(4), Afloat = dice.Next(2) == 0, Looked = dice.Next(2) == 0, Running = dice.Next(2) == 0, Pulls = dice.Next(2) == 0, Left = dice.Next(2) == 0, Tension = (float)dice.NextDouble(), Danger = (float)dice.NextDouble(), Off = new Vector3((float)dice.NextDouble() * 60f - 30f, (float)dice.NextDouble() * 14f - 7f, (float)dice.NextDouble() * 60f - 30f) };
+            var f = new FishSight { Rod = (byte)dice.Next(1, 5), Phase = (byte)dice.Next(8), Kind = (byte)dice.Next(4), Afloat = dice.Next(2) == 0, Looked = dice.Next(2) == 0, Running = dice.Next(2) == 0, Pulls = dice.Next(2) == 0, Left = dice.Next(2) == 0, Tension = (float)dice.NextDouble(), Danger = (float)dice.NextDouble(), Float = new Vector3((float)dice.NextDouble() * 60f - 30f, (float)dice.NextDouble() * 14f - 7f, (float)dice.NextDouble() * 60f - 30f) }; var who = new Vector3((float)dice.NextDouble() * 2400f - 1200f, 0f, (float)dice.NextDouble() * 2400f - 1200f); f.Float += who;
             var s = new CaptainState { Right = 3, Limps = k % 2 == 0, Fish = k % 5 == 0 ? default : f }; s.Write(w, 1, 5, 0, Vector3.zero, Vector3.zero); if (k % 5 == 0) bare = w.Length;
             rd.Begin(w.Data, w.Length).Byte(); if (!CaptainState.Read(rd, 60, out _, out _, out _, out _, out var b)) { Check(false, "fishing survives the trip"); return; }
-            var g = b.Fish; if (k % 5 == 0) { if (g.On || g.Off != Vector3.zero) { Check(false, "no pole, nothing to see"); return; } continue; }
-            if (w.Length - bare > 7) { Check(false, $"{w.Length - bare} bytes for it"); return; } off = Math.Max(off, (g.Off - f.Off).magnitude);
+            var g = b.Fish; if (k % 5 == 0) { if (g.On || g.Float != Vector3.zero) { Check(false, "no pole, nothing to see"); return; } continue; }
+            if (w.Length - bare > 7) { Check(false, $"{w.Length - bare} bytes for it"); return; } off = Math.Max(off, (g.Near(who + new Vector3(1.4f, 3f, -1.4f)) - f.Float).magnitude);
             if (g.Rod != f.Rod || g.Phase != f.Phase || g.Kind != f.Kind || g.Afloat != f.Afloat || g.Looked != f.Looked || g.Running != f.Running || g.Pulls != f.Pulls || g.Left != f.Left || Math.Abs(g.Tension - f.Tension) > 0.04f || Math.Abs(g.Danger - f.Danger) > 0.04f || b.Limps != s.Limps) { Check(false, "all of the fishing survives the trip"); return; }
         }
         Check(off < 0.05f, $"the float is where it is, to {off * 100:0} cm"); Note($"a captain takes {bare} bytes, and 7 more while they fish; the float is out by {off * 100:0} cm at most");

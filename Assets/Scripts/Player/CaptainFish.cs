@@ -136,7 +136,7 @@ namespace Ahoy
         void TellFish(ref Net.FishSight f)
         {
             if (_rod == RodState.Away) return;
-            f = new Net.FishSight { Rod = (byte)_rod, Phase = (byte)_line.Phase, Kind = (byte)_line.Kind, Afloat = _afloat, Looked = _line.Looked, Running = _line.Running, Left = _line.Side < 0, Pulls = Controls.UseHeld, Tension = _rod == RodState.Draw ? Mathf.Clamp01(_drawn / FishRules.DrawSeconds) : _line.Tension, Danger = _line.Danger, Off = _floatSeen - transform.position };
+            f = new Net.FishSight { Rod = (byte)_rod, Phase = (byte)_line.Phase, Kind = (byte)_line.Kind, Afloat = _afloat, Looked = _line.Looked, Running = _line.Running, Left = _line.Side < 0, Pulls = Controls.UseHeld, Tension = _rod == RodState.Draw ? Mathf.Clamp01(_drawn / FishRules.DrawSeconds) : _line.Tension, Danger = _line.Danger, Float = _floatSeen };
         }
     }
 }

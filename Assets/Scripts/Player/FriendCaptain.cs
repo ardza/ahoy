@@ -215,15 +215,15 @@ namespace Ahoy
 
         FishShow _fish; byte _rod, _bites; float _rodTime, _biteTime;
         /// They have a fish on the line, there.
-        internal bool Fights(out Vector3 at) { at = transform.position + _s.Fish.Off; return Shown && _s.Fish.On && _s.Fish.Phase == (byte)AtSea.FishPhase.Fight; }
+        internal bool Fights(out Vector3 at) { at = _s.Fish.Near(transform.position); return Shown && _s.Fish.On && _s.Fish.Phase == (byte)AtSea.FishPhase.Fight; }
 
         /// The pole, the line, the float and the fish, as their PC shows them.
         void Fishes(float dt)
         {
             var f = Shown ? _s.Fish : default; if (!f.On && _fish == null) return; _fish ??= new FishShow(_pivot, _body, _paddle.RestCarry);
             if (f.Rod != _rod) { _rod = f.Rod; _rodTime = 0f; } else _rodTime += dt; if (f.Phase != _bites) { _bites = f.Phase; _biteTime = 0f; } else _biteTime += dt;
-            var s = new FishShow.State { Rod = (Captain.RodState)f.Rod, Time = _rodTime, Drawn = f.Tension, Float = f.On ? transform.position + f.Off : _floatAt, Afloat = f.Afloat, Phase = (AtSea.FishPhase)f.Phase, Since = _biteTime, Kind = (AtSea.FishKind)f.Kind, Looked = f.Looked, Side = f.Left ? -1 : 1, Running = f.Running, Tension = f.Tension, Danger = f.Danger, Pulls = f.Pulls }; _fish.Tick(s, dt); _fishSound.Tick(s, _fish, transform.position, Shown);
-            if (f.On) _floatAt = transform.position + f.Off;
+            var s = new FishShow.State { Rod = (Captain.RodState)f.Rod, Time = _rodTime, Drawn = f.Tension, Float = f.On ? f.Near(transform.position) : _floatAt, Afloat = f.Afloat, Phase = (AtSea.FishPhase)f.Phase, Since = _biteTime, Kind = (AtSea.FishKind)f.Kind, Looked = f.Looked, Side = f.Left ? -1 : 1, Running = f.Running, Tension = f.Tension, Danger = f.Danger, Pulls = f.Pulls }; _fish.Tick(s, dt); _fishSound.Tick(s, _fish, transform.position, Shown);
+            if (f.On) _floatAt = f.Near(transform.position);
         }
         Vector3 _floatAt; readonly FishSound _fishSound = new FishSound(1);
 
