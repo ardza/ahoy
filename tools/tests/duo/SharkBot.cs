@@ -12,10 +12,10 @@ namespace Ahoy.Audio
 namespace Ahoy
 {
     public static class SharkWater { public static void Show(in SharkState s, float time, Vector3 at, float heading, float deep) { if (float.IsNaN(at.x + at.y + at.z + heading + deep)) Engine.Errors.Add("the shark is nowhere"); } public static void Clear() { } }
-    public static class Swing { public static System.Func<bool> Threat; public static System.Func<ItemObject, Vector3, Vector3, bool> Struck; }
     public sealed partial class Captain
     {
-        public static string SharkPlan = ""; public static string Weapon = "oar"; public int Downs, Swung, Landed, Knocked; int _swungAt = -1; ItemObject _arm;
+        public static string SharkPlan = ""; public static string Weapon = "oar"; public int Downs, Swung, Landed, Knocked; ItemObject _arm; readonly StrikeClock _blow = new StrikeClock(); int _hitAt = -1, _soon = -1; public static float SwingAt = 0.5f;
+        void TellBlow(ref CaptainState s) { if (!_blow.Busy || _blow.Time >= StrikeRules.Seconds) return; s.Act = (byte)BodyAct.Strike; s.ActTime = _blow.Time; s.ActLength = (int)StrikeRules.Kind(Weapon); }
         internal void CancelCargo() { }
         internal void KnockIn(Vector3 away)
         {
@@ -34,10 +34,12 @@ namespace Ahoy
             if (s.Phase == SharkPhase.Dead) { sea.HaulShark(); return true; }
             var o = SharkRules.Out(s.Edge); var h = ShipLayout.RaftSize * 0.5f; var at = new Vector3(o.x * (h.x - 0.5f), 0f, o.y * (h.y - 0.5f));
             if (s.Comes && SharkPlan != "sleep") p = raft.TransformPoint(at) - Vector3.up * 0.01f; else if (Vector3.Distance(p, home) > 0.3f) p = home;
-            if (SharkPlan == "fight" && Swing.Threat != null && Swing.Threat() && before < 0.35f && _swungAt != s.Go)
+            // The game's own clock: pressed now, landed 0.15 s later, Presses when the jaws are SwingAt seconds away; if that was too soon it ducks, and they wait for it the next time.
+            if (_blow.Tick(dt) && Swing.Struck != null) { bool hit = Swing.Struck(_arm, p, raft.TransformDirection(new Vector3(o.x, 0f, o.y))); _blow.Landed(hit); if (hit) { Landed++; _hitAt = s.Go; _soon = -1; } }
+            if (SharkPlan == "fight" && Swing.Here && Swing.Threat != null && Swing.Threat() && before < (_soon > 0 ? Mathf.Min(0.5f, SwingAt) : SwingAt) && _hitAt != s.Go && !s.Low)
             {
-                _swungAt = s.Go; Swung++; if (_arm == null) { _arm = new GameObject("arm").AddComponent<ItemObject>(); _arm.gameObject.SetActive(false); }
-                _arm.Def = ItemCatalog.All.First(d => d.Id == Weapon); if (Swing.Struck(_arm, p, raft.TransformDirection(new Vector3(o.x, 0f, o.y)))) Landed++;
+                if (_arm == null) { _arm = new GameObject("arm").AddComponent<ItemObject>(); _arm.gameObject.SetActive(false); }
+                _arm.Def = ItemCatalog.All.First(d => d.Id == Weapon); if (_blow.Begin(Weapon, true)) { Swung++; _soon = 1; }
             }
             return true;
         }

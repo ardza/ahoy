@@ -86,16 +86,25 @@ namespace Ahoy
         // ------------------------------------------------------------------ taking
 
         /// False if the friend has it.
-        public bool Take(ItemObject item)
+        public bool Take(ItemObject item) => Take(item, false);
+
+        /// Something made for these hands, and theirs already as far as both PCs go. With no hand free it goes down instead, or onto the raft: false.
+        internal bool Receive(ItemObject item, bool onRaft)
         {
-            if (!Net.Duo.Free(item)) return false;
+            if (!_load.WouldSwap(item.Def.Size) && Take(item, true)) return true;
+            Drop(item, Vector3.zero, onRaft); return false;
+        }
+
+        bool Take(ItemObject item, bool given)
+        {
+            if (!given && !Net.Duo.Free(item)) return false;
             _evicted.Clear();
             var spot = item.transform.position; bool stowed = item.Aboard;
             var slot = _load.Add(item, item.Def.Size, _evicted);
             if (slot == CarrySlot.None) return false;
             // What makes way goes down where the new thing was, so a bad swap is easy to undo.
             foreach (var old in _evicted) if (stowed) { Release(old, old.transform.position, Vector3.zero, true); if (Net.Duo.Stow(old)) Links.Raft.Take(old); } else { Release(old, spot + Vector3.up * 0.25f, Vector3.up * 1.2f + _t.right * 0.6f, true); Net.Duo.PutDown(old); }
-            if (!Net.Duo.Claim(item)) { _load.Remove(item); Recount(); return false; }
+            if (!given && !Net.Duo.Claim(item)) { _load.Remove(item); Recount(); return false; }
             if (stowed) { Raft.Current.GiveUp(item); foreach (var c in item.GetComponentsInChildren<Collider>(true)) c.enabled = true; item.Body.interpolation = RigidbodyInterpolation.Interpolate; item.Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; } // off the raft
 
             var g = new Grip { Item = item, Slot = slot, FromPos = item.transform.position, FromRot = item.transform.rotation };

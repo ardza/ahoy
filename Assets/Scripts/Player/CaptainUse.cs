@@ -25,6 +25,8 @@ namespace Ahoy
         /// A lantern in the hands is burning.
         bool LampLit { get { for (int i = 0; i < _hands.Count; i++) { var it = _hands.ItemAt(i); if (it != null && it.Def.Id == "lantern" && it.Lit) return true; } return false; } }
 
+        bool Hooks { get { foreach (var d in _hands.Held) if (d == ItemCatalog.Hooks) return true; return false; } }
+
         /// The thing a tap would act on: the one Throw would let go of first, then the other hand, then the pockets, newest first.
         UseKind Wanted(out ItemObject thing, out ItemObject weapon)
         {
@@ -35,8 +37,9 @@ namespace Ahoy
                 {
                     bool inHand = _hands.SlotAt(i) != CarrySlot.Pocket; if (inHand != (pass == 0)) continue;
                     thing = _hands.ItemAt(i); if (thing == null) continue;
+                    if (inHand && thing.Def.Id == "branch" && Fishing.Here && Hooks) return UseKind.Make;
                     if (inHand && Swing.Here && StrikeRules.Weapon(thing.Def.Id)) { weapon = thing; return UseKind.None; }
-                    var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None) return k;
+                    var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None) return k;
                 }
             thing = null; return UseKind.None;
         }
@@ -74,6 +77,8 @@ namespace Ahoy
                 thing.Lit = kind == UseKind.Light; Sfx.PlayAt(thing.Lit ? "lantern_on" : "lantern_off", thing.transform.position, 0.7f); Controls.Rumble(0.05f, 0.25f, 0.06f);
                 return;
             }
+            // Whoever leads takes the two away and puts the pole in the hand.
+            if (kind == UseKind.Make) { AtSea.LegSea.Current.Ask(AtSea.LegDeed.MakePole, thing.Number); Sfx.PlayAt("grab", thing.transform.position, 0.8f); Controls.Rumble(0.1f, 0.3f, 0.1f); return; }
             AtSea.LegSea.Current.Ask(AtSea.LegDeed.UseHeld, thing.Number);
             EatHeld(kind == UseKind.Eat ? BodyAct.Eat : BodyAct.Drink, thing);
         }

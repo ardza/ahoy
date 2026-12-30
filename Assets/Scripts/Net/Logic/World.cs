@@ -41,6 +41,8 @@ namespace Ahoy.Net
             if (Place == Place.Loose || Place == Place.Flying) w.Vel(Vel);
         }
 
+        internal int Bytes => 2 + (Place == Place.Aboard ? 1 : Place == Place.Lashed ? 13 : Place == Place.Loose || Place == Place.Flying ? 19 : 0);
+
         internal static Thing Read(Reader r)
         {
             byte b = r.Byte(); int place = b & 15, who = b >> 4;
@@ -85,8 +87,8 @@ namespace Ahoy.Net
     /// </summary>
     public sealed class World
     {
-        /// Things and crew this can hold: more than the ship has, and few enough that all of it fits one message.
-        public const int MostThings = 40, MostMates = 8;
+        /// Things and crew this can hold. All of it fits two messages with room to spare; a bit for each thing has to fit 64.
+        public const int MostThings = 62, MostMates = 8;
         /// Crew the raft takes, and what one captain can carry: two hands and three pockets.
         public const int MateSeats = 2, Hands = 5;
 
@@ -241,6 +243,8 @@ namespace Ahoy.Net
         internal bool HostSnatch(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Aboard) return false; t.Set(Place.Lashed, Thing.Nobody); return true; }
         /// Out of the hands and tied up here, until it is washed up again.
         internal bool HostHang(int i, Vector3 at, Quaternion rot) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held) return false; t.Set(Place.Lashed, Thing.Nobody); t.Pos = at; t.Rot = Pack.Sound(rot); return true; }
+        /// Into this captain's hands, out of nowhere: a fish off the hook, or something just made. Not out of anybody's hands, and not off the raft.
+        internal bool HostGive(int i, byte who) { ref var t = ref Things[i]; if (Stage != Stage.Sea || who > 1 || Fates[who] != Fate.Playing || t.Place != Place.Sunk && t.Place != Place.Lashed) return false; t.Set(Place.Held, who); return true; }
         /// Used up, straight out of the hands if need be.
         internal bool HostBurn(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held && t.Place != Place.Loose) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
         internal bool HostSink(int i) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
@@ -248,31 +252,46 @@ namespace Ahoy.Net
 
         // ------------------------------------------------------------------ on the wire
 
-        /// things: which to include, a bit each. The rest of the world is small and always goes.
-        internal void Write(Writer w, ulong things)
+        /// things: which to include, a bit each. The rest of the world is small and always goes. Gives back the things there was no
+        /// room for: those go in a second message, by WriteThings.
+        internal ulong Write(Writer w, ulong things)
         {
             w.Byte(Run); w.UInt(Revision); w.UShort(Attempt); w.Int(Seed); w.Byte(Variant); w.Byte((byte)Stage);
             w.Byte((byte)((int)Fates[0] | (int)Fates[1] << 4)); w.UInt(Hazards); w.Byte((byte)((RaftCloser ? 1 : 0) | (RaftAway ? 2 : 0))); w.Byte(NextOrder);
             foreach (var m in Mates) w.Byte((byte)((int)m.Phase | m.By << 4));
-            w.ULong(things);
-            for (int i = 0; i < Things.Length; i++) if ((things >> i & 1) != 0) Things[i].Write(w);
+            return WriteThings(w, things);
+        }
+
+        internal ulong WriteThings(Writer w, ulong things)
+        {
+            int room = w.Data.Length - w.Length - 8; ulong here = 0;
+            for (int i = 0; i < Things.Length; i++) if ((things >> i & 1) != 0) { int b = Things[i].Bytes; if (b > room) break; room -= b; here |= 1UL << i; }
+            w.ULong(here);
+            for (int i = 0; i < Things.Length; i++) if ((here >> i & 1) != 0) Things[i].Write(w);
+            return things & ~here;
         }
 
         /// Reads over the top of this copy, so read into a spare one and keep it only if the reader says all was well.
-        internal void Read(Reader r, bool whole)
+        /// Gives back which things it told of.
+        internal ulong Read(Reader r)
         {
             Run = r.Byte(); Revision = r.UInt(); Attempt = r.UShort(); Seed = r.Int(); Variant = r.Byte(); Stage = (Stage)r.Byte((int)Stage.Sea);
-            int f = r.Byte(); if ((f & 15) > (int)Fate.Lost || f >> 4 > (int)Fate.Lost) { r.Fail(); return; }
+            int f = r.Byte(); if ((f & 15) > (int)Fate.Lost || f >> 4 > (int)Fate.Lost) { r.Fail(); return 0; }
             Fates[0] = (Fate)(f & 15); Fates[1] = (Fate)(f >> 4);
             Hazards = r.UInt(); int raft = r.Byte(3); RaftCloser = (raft & 1) != 0; RaftAway = (raft & 2) != 0; NextOrder = r.Byte();
             for (int i = 0; i < Mates.Length; i++)
             {
-                int m = r.Byte(); if ((m & 15) > (int)MatePhase.Lost || m >> 4 > 1) { r.Fail(); return; }
+                int m = r.Byte(); if ((m & 15) > (int)MatePhase.Lost || m >> 4 > 1) { r.Fail(); return 0; }
                 Mates[i] = new Mate { Phase = (MatePhase)(m & 15), By = (byte)(m >> 4) };
             }
-            ulong things = r.ULong(), all = AllThings;
-            if ((things & ~all) != 0 || whole && things != all) { r.Fail(); return; }
+            return ReadThings(r);
+        }
+
+        internal ulong ReadThings(Reader r)
+        {
+            ulong things = r.ULong(); if ((things & ~AllThings) != 0) { r.Fail(); return 0; }
             for (int i = 0; i < Things.Length && r.Ok; i++) if ((things >> i & 1) != 0) Things[i] = Thing.Read(r);
+            return things;
         }
 
         public ulong AllThings => (1UL << Things.Length) - 1; // MostThings is well under 64

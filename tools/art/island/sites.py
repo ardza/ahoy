@@ -197,18 +197,3 @@ def palm_low(k):
     for p in NUTS:
         d = unit(V(p[0] - top[0], 0, p[2] - top[2])); r = math.hypot(p[0] - top[0], p[2] - top[2]); q = curve([top + d * .10 - Y * .02, top + d * r * .55 + Y * .07, top + d * r * .94 - Y * .10, p + Y * .150], 3); tube(k, q, np.interp(np.linspace(0, 1, len(q)), [0, .8, 1], [.036, .018, .024]), 5, 'drift', 'drift_end')
 ALL['isle_palm_low'] = (palm_low, 1024)
-def grassp():
-    root, mid, tip = lin('#3a4f1c'), lin('#647a27'), lin('#a2a13c')
-    def f(n, e): p, z, nz = world(n); a = n.noise(p, (9, 9, 3), 2); return dict(col=n.ramp(n.add(e.f, n.mul(n.m('SUBTRACT', a, .5), .2)), [(0, root), (.45, mid), (1., tip)], True), rough=.85, h=n.mul(a, .2), dist=.002)
-    return f
-paint.MATS['grass_blade'] = [grassp()]
-def grass(k):
-    """a tuft of tall meadow grass: few broad blades, close at the root, open at the top so one can look down between tufts"""
-    n = 13
-    for i in range(n):
-        inner = i < 4; a = i * TAU / 4 + .4 if inner else (i - 4) * TAU / 9 + k.r(-.12, .12); d = V(math.sin(a), 0, math.cos(a)); s = np.cross(Y, d); r0 = .05 if inner else .13; r1 = (.13 if inner else .355) * k.r(.92, 1.05); h = (.50 if inner else .41) * (k.r(.94, 1.0) if inner else k.r(.86, 1.08)); w = .072 if inner else .078; sw = k.r(-.05, .05)
-        A_ = d * r0 - Y * .10; M_ = d * (r0 + (r1 - r0) * .34) + Y * h * .62; T_ = d * r1 + Y * h + s * sw; P = [A_ - s * w * .8, A_ + s * w * .8]; F = []; U = [(0, -w * .8, 0), (0, w * .8, 0)]   # the two sides of a blade meet only under the ground
-        for q in (1, -1):
-            b = len(P); P += [M_ + s * w + d * .005 * q, M_ - s * w + d * .005 * q, T_]; U += [(.33, w, .62), (.33, -w, .62), (.56, 0, 1.)]; f = [(0, 1, b, b + 1), (b + 1, b, b + 2)]; F += f if q > 0 else [x[::-1] for x in f]
-        i0 = len(k.uv); k.add(P, F, [[U[j] for j in f] for f in F], 'grass_blade', tint=1., out=None); share(k, i0, 910 + i % 2)
-ALL['isle_grass'] = (grass, 512)

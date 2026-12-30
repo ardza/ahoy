@@ -19,6 +19,8 @@ namespace Ahoy
         Transform _paddle; bool _oar, _held; float _in, _phase, _still;
         /// 0 standing .. 1 kneeling.
         public float Weight => _in;
+        /// How the carry bone is turned at rest, for others who hang things on it and are made later.
+        internal Quaternion RestCarry => _restC;
 
         /// pivot: what the whole body hangs from, at the feet, +Z the way it faces.
         /// Make this while the body is still in its rest pose.

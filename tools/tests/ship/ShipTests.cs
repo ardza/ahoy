@@ -13,6 +13,9 @@ namespace Ahoy.Tests
 
         const float Body = 0.35f, Tall = 1.8f, Step = 0.35f;
 
+        /// What the ship carries. FISHING=1: with the hooks among it.
+        static readonly List<ItemDef> Things = ItemCatalog.Cargo(Environment.GetEnvironmentVariable("FISHING") == "1");
+
         static int Main()
         {
             if (!(Environment.GetEnvironmentVariable("HAULS") is "none" or "dance")) Hauls.Run(Check); if (Environment.GetEnvironmentVariable("HAULS") is "only" or "crew") return 0; if (Environment.GetEnvironmentVariable("HAULS") == "dance") { DanceTests.Run(Check); Console.WriteLine($"{_n - _bad}/{_n} checks passed"); return _bad == 0 ? 0 : 1; } if (Environment.GetEnvironmentVariable("CREW") == "only") { CrewTests.Run(Check); Console.WriteLine($"{_n - _bad}/{_n} checks passed"); return _bad == 0 ? 0 : 1; } CrewTests.Run(Check); DanceTests.Run(Check); Tosses(); Practising(); Garbage(); Schedule(); Rules(); Motion(); Solids(); Spawns(); Walking(); Loads(); Cargo(); Slides(); Routes(); Mast(); Timing(); Flooding(); Sinking(); Loose();
@@ -257,8 +260,8 @@ namespace Ahoy.Tests
             var visits = new Dictionary<string, HashSet<int>>(); var homes = new Dictionary<string, int>();
             for (int run = 0; run < 400; run++)
             {
-                var ps = plan.Next(ItemCatalog.All);
-                Check(ps.Count == ItemCatalog.All.Count, "everything spawns"); int moved = ps.Count(p => p.Zone != p.Item.Zone); Check(moved >= 2 && moved <= 6, moved + " things next door");
+                var ps = plan.Next(Things);
+                Check(ps.Count == Things.Count, "everything spawns"); int moved = ps.Count(p => p.Zone != p.Item.Zone); Check(moved >= 2 && moved <= 6, moved + " things next door");
                 foreach (var p in ps)
                 {
                     if (p.Item.Id != "bell") Check(Vector3.Distance(ShipLayout.SpawnPoints(p.Zone)[p.Index], p.Point) < .45f && SpawnPlan.Suits(p.Item, p.Zone, ShipLayout.SpawnPoints(p.Zone)[p.Index]), p.Item.Id + " where it belongs");
@@ -284,8 +287,8 @@ namespace Ahoy.Tests
                 for (int i = 0; i < ps.Count; i++) for (int j = i + 1; j < ps.Count; j++)
                     if (Mathf.Abs(ps[i].Point.y - ps[j].Point.y) < 1) Check(!Meets(ps[i], ps[j]), $"{ps[i].Item.Id} and {ps[j].Item.Id} apart");
             }
-            foreach (var d in ItemCatalog.All) if (d.Id != "bell") Check(homes.TryGetValue(d.Id, out int h) && h > 200, $"{d.Id} is mostly at home ({h} of 400)");
-            foreach (var d in ItemCatalog.All) if (d.Id != "bell") Check(visits[d.Id].Count == ShipLayout.SpawnPoints(d.Zone).Count(p => SpawnPlan.Suits(d, d.Zone, p)), $"{d.Id} visits every place ({visits[d.Id].Count}: {string.Join(' ', visits[d.Id])})");
+            foreach (var d in Things) if (d.Id != "bell") Check(homes.TryGetValue(d.Id, out int h) && h > 200, $"{d.Id} is mostly at home ({h} of 400)");
+            foreach (var d in Things) if (d.Id != "bell") Check(visits[d.Id].Count == ShipLayout.SpawnPoints(d.Zone).Count(p => SpawnPlan.Suits(d, d.Zone, p)), $"{d.Id} visits every place ({visits[d.Id].Count}: {string.Join(' ', visits[d.Id])})");
             foreach (var d in DeckCargo.All)
             {
                 Check(DeckPlan.Free(d.At.x, d.At.y, d.Radius - .02f), $"cargo at {d.At.x},{d.At.y} stands clear");
@@ -321,7 +324,7 @@ namespace Ahoy.Tests
             for (int run = 0; run < 1500; run++)
             {
                 bool all = run % 2 == 0; var grid = new CargoGrid(); var put = new List<(ItemDef d, CargoGrid.Slot s, float w, float l)>(); int up = 0;
-                foreach (var d in ItemCatalog.All.OrderBy(_ => rng.Next()).Take(all ? 99 : rng.Next(3, 15)))
+                foreach (var d in Things.OrderBy(_ => rng.Next()).Take(all ? 99 : rng.Next(3, 15)))
                 {
                     var s = grid.Add(d);
                     float w = (s.Turned ? d.Bounds.z : d.Bounds.x) / 2, l = (s.Turned ? d.Bounds.x : d.Bounds.z) / 2;
@@ -344,7 +347,7 @@ namespace Ahoy.Tests
                 }
                 if (all) { most = Math.Max(most, up); ups += up; full++; }
             }
-            Console.WriteLine($"all {ItemCatalog.All.Count} aboard: {ups / full:0.0} stacked on average, {most} at most, tallest {tallest:0.00} m, least of a base resting on something {worstRest:0.00}");
+            Console.WriteLine($"all {Things.Count} aboard: {ups / full:0.0} stacked on average, {most} at most, tallest {tallest:0.00} m, least of a base resting on something {worstRest:0.00}");
             Check(tallest < 2.1f, "no towers"); Check(poor * 200 < placed, $"hardly anything overhangs ({poor} of {placed} stacked)");
         }
 

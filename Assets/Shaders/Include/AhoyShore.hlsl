@@ -31,6 +31,13 @@ float AhoyShoreHeight(float2 xzSea)
     return max(e.x, e.y) < 0.495 ? AhoyShoreSoft(TEXTURE2D_ARGS(_AhoyShoreTex, sampler_AhoyShoreTex), uv, 0.9 * _AhoyShore.z) : -20.0;
 }
 
+// The same without the smoothing.
+float AhoyShoreRough(float2 xzSea)
+{
+    float2 uv = AhoyShoreUV(xzSea);
+    return _AhoyShore.w > 0.5 && max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.495 ? SAMPLE_TEXTURE2D_LOD(_AhoyShoreTex, sampler_AhoyShoreTex, uv, 0).r : -20.0;
+}
+
 // One wave after another: quickly up the sand, slowly back, each a little different, and not all along the beach at once.
 // x: how far up it is now 0..1. y: where in its turn 0..1.  z: this wave's own strength.
 float3 AhoySwash(float2 xzSea)

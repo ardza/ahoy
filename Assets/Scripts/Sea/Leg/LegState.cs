@@ -76,6 +76,13 @@ namespace Ahoy.AtSea
         /// What is left in the water cask, the hardtack tin, the net of limes and the rum jug, wherever they are. Never over 15.
         public byte Cask, Tin, Net, Jug;
         public int Left(string id) => id == "water" ? Cask : id == "hardtack" ? Tin : id == "limes" ? Net : id == "rum" ? Jug : 0;
+        /// The fish that are about, four bits for each place for one (ItemCatalog.FishSlot): helpings left, and 8 if it is cooked.
+        public uint Catch;
+        public int Helpings(int slot) => (int)(Catch >> slot * 4 & 7);
+        public bool Cooked(int slot) => (Catch >> slot * 4 & 8) != 0;
+        internal void SetFish(int slot, int helpings, bool cooked) => Catch = Catch & ~(15u << slot * 4) | (uint)(Mathf.Clamp(helpings, 0, 7) | (cooked ? 8 : 0)) << slot * 4;
+        /// The same for a thing with this number, a fish or not.
+        public int Left(int number, string id) { int f = ItemCatalog.FishSlot(number); return f >= 0 ? Helpings(f) : Left(id); }
 
         // ---- what is about. Only the first PieceCount and SpotCount mean anything.
         public byte PieceCount, SpotCount;
@@ -112,7 +119,7 @@ namespace Ahoy.AtSea
 
     /// Something asked for once. Which: the piece for Reach, the spot for Spot (and which fruit, from the fifth bit up), the thing's number for Stack (driftwood on the fire)
     /// and Weigh (on the end of the rope), the crab for Boot.
-    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten }
+    public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
     public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }
@@ -270,8 +277,18 @@ namespace Ahoy.AtSea
                     var l = Island.ToLocal(at + side * (x * ShipLayout.RaftSize.x * 0.5f) + bow * (z * ShipLayout.RaftSize.y * 0.5f));
                     high = Mathf.Max(high, Shape.Height(l.x, l.y));
                 }
+            // A rock in the shallows stops her as a bank of sand would: she never comes to lie over one.
+            if (rocks == null) { var l = new List<Vector4>(); foreach (var p in Shape.Props) { float t = LegShore.Thick(p); if (t > 0f && p.At.y < 1f) l.Add(new Vector4(p.At.x, p.At.y, p.At.z, t)); } rocks = l.ToArray(); }
+            var mid = Island.ToLocal(at); var fore = Island.ToLocal(at + bow) - mid; var over = Island.ToLocal(at + side) - mid;
+            for (int i = 0; i < rocks.Length; i++)
+            {
+                var r = rocks[i]; float dx = r.x - mid.x, dz = r.z - mid.y; if (dx * dx + dz * dz > 25f) continue;
+                float x = Mathf.Max(0f, Mathf.Abs(dx * over.x + dz * over.y) - ShipLayout.RaftSize.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(dx * fore.x + dz * fore.y) - ShipLayout.RaftSize.y * 0.5f);
+                float off = Mathf.Sqrt(x * x + z * z) - r.w; if (off < RockBank) high = Mathf.Max(high, Mathf.Lerp(0.6f, Mathf.Min(-0.6f, r.y), off / RockBank));
+            }
             return high;
         }
+        Vector4[] rocks; const float RockBank = 0.7f;
 
         /// In the island's own space to the chart.
         public Vector2 ToChart(Vector3 local) => Island.ToChart(new Vector2(local.x, local.z));

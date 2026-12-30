@@ -31,10 +31,12 @@ namespace Ahoy
         internal void Sail(Vector3 at, float yaw, bool aground, float ground, bool cut)
         {
             _sail = at; _sailYaw = yaw; _sailGround = ground; Beached = aground;
-            if (cut) { CastOff = ComeCloser = false; _bob = _bobV = _riseV = _dipV = 0f; _slopeV = Vector2.zero; _settled = aground ? 1f : 0f; Deck.Cut(); RideSea(0f, true); }
+            if (cut) { CastOff = ComeCloser = false; _bob = _bobV = _riseV = _dipV = 0f; _slopeV = Vector2.zero; _settled = aground ? 1f : 0f; Hangs = default; Deck.Cut(); RideSea(0f, true); }
         }
         /// Something hit her from below: she jumps, and heels over towards that side. x to starboard, y to the bow.
         internal void Knock(Vector2 towards) { _bobV += 0.9f; _slopeV -= towards * 1.1f; }
+        /// Something heavy hangs on that side of her: she dips there as long as this is set. How steeply, x to starboard, y to the bow.
+        internal Vector2 Hangs;
         /// Resting on the bottom.
         public bool Beached { get; private set; }
         Vector3 _sail; float _sailYaw, _sailGround, _settled;
@@ -49,7 +51,7 @@ namespace Ahoy
             _settled = snap ? _settled : Mathf.MoveTowards(_settled, Beached ? 1f : 0f, dt * 1.6f);
             float still = Mathf.SmoothStep(0f, 1f, _settled), heft = RaftRules.Heft(Load), board = RaftRules.Freeboard(Load, _crew.Count);
             float rise = (mid * 2f + e + w + n + s) / 6f * (1f - 0.85f * still);
-            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + _heavy * (1f - still);
+            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + (_heavy - Hangs) * (1f - still);
             if (snap) { _rise = rise; _slope = slope; _dip = board; }
             else
             {

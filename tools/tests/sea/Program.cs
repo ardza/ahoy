@@ -8,6 +8,7 @@ static class Program
         if (what == "export") { IslandTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5u); return 0; }
         if (what == "wild") { ok = WildTests.Check(a.Length > 1 ? int.Parse(a[1]) : 300); WildTests.Times(a.Length > 2 ? int.Parse(a[2]) : 40); Console.WriteLine(ok ? "ALL GOOD" : "PROBLEMS"); return ok ? 0 : 1; }
         if (what == "greens") { WildTests.Greens(a.Length > 1 ? int.Parse(a[1]) : 12); return 0; }
+        if (what == "cave") return CaveTests.Check(a.Length > 1 ? int.Parse(a[1]) : 20) ? 0 : 1; // the bigger island's, whatever the switch says
         if (what == "wildmap") { WildTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5000u); return 0; }
         if (what == "trace")
         {

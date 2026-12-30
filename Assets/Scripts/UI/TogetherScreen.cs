@@ -237,6 +237,7 @@ namespace Ahoy.UI
                 case Fault.NoInternet: return "Can't get online.\nCheck your internet connection and try again.";
                 case Fault.Full: return "That ship already has two captains.";
                 case Fault.Version: return "You have different versions of the game.\nYou both need the same one.";
+                case Fault.Trying: return "One of you is trying out something the other isn't.\nStart both games the same way.";
                 case Fault.NotSetUp: return "Online play isn't set up for this copy of the game.";
                 case Fault.ServiceTrouble: return "The online service isn't answering properly.\nTry again in a few minutes.";
                 case Fault.HostLeft: return Mate.First + " has stopped hosting.";

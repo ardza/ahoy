@@ -112,6 +112,16 @@ namespace Ahoy.Net
         /// Host: out of somebody's hands, and tied here.
         public static void Hang(int number, Vector3 pos, Quaternion rot) { if (Host) S.Hang(number, pos, rot); }
 
+        /// Host: made there and then in this captain's hands. Always true alone.
+        internal static bool Give(int number, int who) => !On || Host && S.Give(number, who);
+
+        /// Guest: the float is out, the line is in or the fish is. / The host's answer to that cast, once it is here.
+        internal static void AskFish(in FishAsk a) { if (Guest) S.AskFish(a); }
+        internal static bool FishTold(byte cast, out FishWord f) { f = default; return Guest && S.FishTold(cast, out f); }
+        /// Host: the next thing the friend says of their fishing, until it's false. / What will bite.
+        internal static bool FriendFish(out FishAsk a) { a = default; return Host && S.FriendFish(out a); }
+        internal static void TellFish(in FishWord f) { if (Host) S.TellFish(f); }
+
         /// Which captain has the other on their shoulders or is pulling them up, if either.
         public static LiftNow Lift => On ? S.Lift : default;
         /// The last one was ended by this PC, not the friend's.

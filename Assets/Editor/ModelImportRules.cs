@@ -18,7 +18,7 @@ namespace Ahoy.EditorTools
         static readonly HashSet<string> Loops = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         { "idle", "run", "sprint", "carry_idle", "carry_run", "aim", "fall", "swim", "slide", "cling", "wave", "sit", "work" };
 
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
         public override int GetPostprocessOrder() => 100;   // after URP's own material setup
 
         bool Ours => assetPath.StartsWith(Models, StringComparison.OrdinalIgnoreCase);
@@ -114,6 +114,12 @@ namespace Ahoy.EditorTools
                 material.SetFloat("_Wind", Sway(file));
                 material.SetFloat("_Through", 0.75f);
                 material.SetFloat("_Rim", 0.3f);
+                if (LeafCards(file))
+                {
+                    material.SetFloat("_Cutoff", LeafEdge);
+                    material.SetFloat("_Cull", 0f);
+                    material.SetFloat("_FlipBack", 0f);   // both sides carry the clump's outward normal, so a crown is lit as one mass
+                }
             }
             else if (file.StartsWith("isle_boulder", StringComparison.OrdinalIgnoreCase) || file.StartsWith("isle_ledge", StringComparison.OrdinalIgnoreCase) || file.StartsWith("isle_stones", StringComparison.OrdinalIgnoreCase)) material.SetFloat("_Stone", 1f);
             else if (kind.Contains("sail") || kind.Contains("cloth") || kind.Contains("flag") || kind.Contains("map") || kind.Contains("blanket"))
@@ -123,6 +129,11 @@ namespace Ahoy.EditorTools
                 material.SetFloat("_Cull", 0f);
             }
         }
+
+        /// Plants, by the start of their name, whose leaves are flat cards cut out by the alpha of their albedo. One without alpha reads as 1: nothing is cut.
+        const float LeafEdge = 0.45f;
+        static readonly string[] Cards = { "isle_jungle_tree", "isle_old_tree", "isle_vines", "isle_tallgrass", "isle_grass", "isle_bigleaf" };
+        static bool LeafCards(string file) => Array.Exists(Cards, c => file.StartsWith(c, StringComparison.OrdinalIgnoreCase));
 
         /// How far the island's plants move in the wind.
         static float Sway(string file)
@@ -202,6 +213,12 @@ namespace Ahoy.EditorTools
                 t.textureType = TextureImporterType.Default;
                 t.alphaIsTransparency = false;
                 t.sRGBTexture = !name.EndsWith("_mask", StringComparison.OrdinalIgnoreCase);
+                if (LeafCards(name) && name.EndsWith("_albedo", StringComparison.OrdinalIgnoreCase))
+                {
+                    t.alphaSource = TextureImporterAlphaSource.FromInput;
+                    t.mipMapsPreserveCoverage = true;     // or the crowns go thin with distance
+                    t.alphaTestReferenceValue = LeafEdge;
+                }
             }
         }
     }

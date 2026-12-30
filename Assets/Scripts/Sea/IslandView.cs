@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Threading.Tasks;
 using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -25,7 +26,7 @@ namespace Ahoy.AtSea
         readonly List<Object> made = new List<Object>(), madeNear = new List<Object>();
         readonly List<Baking> baking = new List<Baking>();
         readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
-        IslandMesher far, near; GameObject farGo, nearGo; GroundLook farLook, nearLook; int tile, prop, tree; Transform trees; bool nearWanted; IslandGreens greens;
+        IslandMesher far, near; GameObject farGo, nearGo; GroundLook farLook, nearLook; int tile, prop, tree; Transform trees; bool nearWanted; IslandGreens greens; Task<List<MeshData>> cave; int cut;
 
         public static IslandView Create(Find f, IslandShape shape, Transform parent)
         {
@@ -65,7 +66,14 @@ namespace Ahoy.AtSea
             if (!nearWanted || Solid && nearGo != null && nearGo.activeSelf) return false;
             if (near == null) { near = new IslandMesher(Shape); nearGo = Child("Near", transform); nearGo.SetActive(false); tile = prop = 0; return true; }
             if (near.Step()) return true;
-            if (nearLook == null) { nearLook = new GroundLook(nearGo.transform, Shape, near.Heights, near.Side, near.Cell); return true; }
+            if (nearLook == null) { nearLook = new GroundLook(nearGo.transform, Shape, near.Heights, near.Side, near.Cell); CaveLight.Create(Shape, nearGo.transform); return true; }
+            if (Shape.Under != null && cut >= 0)
+            {
+                if (cave == null) { var made = near; cave = Task.Run(() => CaveMesh.Build(Shape, made.Heights, made.Side, made.Cell)); } // sums only, so another core does them
+                if (!cave.IsCompleted) return false;
+                if (cut == cave.Result.Count) { cut = -1; return true; } // every piece: the rock, the hillside round both mouths, the slabs before them
+                var r = Solidify(cave.Result[cut], nearLook.Paint); if (cut++ == 0) CaveRoom.Create(Shape.Under, nearGo.transform, r); return true;
+            }
             if (tile < near.Tiles.Count) { Solidify(near.Tiles[tile++], nearLook.Paint); return true; }
             if (tile == near.Tiles.Count) { tile++; if (near.Roof != null) Solidify(near.Roof, nearLook.Paint); return true; }
             if (nearLook.Work()) return true;
@@ -81,10 +89,10 @@ namespace Ahoy.AtSea
             return false;
         }
 
-        void Solidify(MeshData d, Material paint)
+        Renderer Solidify(MeshData d, Material paint)
         {
             var go = Child("Ground", nearGo.transform); var m = ToMesh(d, madeNear); Damp(m, d); Show(go, m, paint, ShadowCastingMode.On);
-            baking.Add(new Baking { Go = go, Mesh = m, Job = new Bake { Mesh = m.GetEntityId() }.Schedule() }); JobHandle.ScheduleBatchedJobs();
+            baking.Add(new Baking { Go = go, Mesh = m, Job = new Bake { Mesh = m.GetEntityId() }.Schedule() }); JobHandle.ScheduleBatchedJobs(); return go.GetComponent<MeshRenderer>();
         }
 
         static bool IsPalm(IslandProp p) => p.Name == "isle_palm" || p.Name == "isle_palm_bent";
@@ -92,6 +100,7 @@ namespace Ahoy.AtSea
         void Stand(IslandProp p, Transform under)
         {
             if (p.Name == "isle_oldhut") { OldHut.Stand(p, under); return; }
+            if ((p.Name == "isle_vines" || p.Name == "isle_stones") && !Art.Has(p.Name)) return; // a box hanging there would be worse than nothing
             Look(p.Name, out var size, out var tint, out float solid);
             var go = Art.Spawn(p.Name, under, size, tint, new Vector3(0f, size.y * 0.5f, 0f));
             go.transform.localPosition = p.At; go.transform.localRotation = Quaternion.Euler(0f, p.Yaw, 0f); go.transform.localScale = Vector3.one * p.Scale;
@@ -142,8 +151,8 @@ namespace Ahoy.AtSea
         /// For the ground's paint: x how enclosed it is, y how wet from the stream.
         void Damp(Mesh m, MeshData d)
         {
-            if (Shape.Stream == null) return; var l = new Vector2[d.V.Length]; bool any = false;
-            for (int i = 0; i < l.Length; i++) { float wet = 1f - Chart2.Smooth01((Shape.FromStream(d.V[i].x, d.V[i].z, out _) - 0.7f) / 1.5f); l[i] = new Vector2(0f, wet); any |= wet > 0f; }
+            if (Shape.Stream == null) return; var l = d.Deep ?? new Vector2[d.V.Length]; bool any = d.Deep != null;
+            for (int i = 0; i < l.Length; i++) { float wet = 1f - Chart2.Smooth01((Shape.FromStream(d.V[i].x, d.V[i].z, out _) - 0.7f) / 1.5f); l[i] = new Vector2(l[i].x, Mathf.Max(l[i].y, wet)); any |= wet > 0f; }
             if (any) m.SetUVs(3, l);
         }
 
@@ -158,7 +167,7 @@ namespace Ahoy.AtSea
         {
             foreach (var b in baking) b.Job.Complete(); baking.Clear();
             if (nearGo != null) Destroy(nearGo); if (farGo != null) farGo.SetActive(true);
-            foreach (var o in madeNear) Destroy(o); madeNear.Clear(); nearLook?.Drop(); near = null; nearGo = null; nearLook = null; Solid = false;
+            foreach (var o in madeNear) Destroy(o); madeNear.Clear(); nearLook?.Drop(); near = null; nearGo = null; nearLook = null; cave = null; cut = 0; Solid = false;
         }
 
         void OnDestroy() { ForgetNear(); farLook?.Drop(); foreach (var o in made) if (o != null) Destroy(o); made.Clear(); }

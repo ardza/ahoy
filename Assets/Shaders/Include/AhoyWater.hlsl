@@ -2,6 +2,7 @@
 #define AHOY_WATER_INCLUDED
 #include "AhoyGlobals.hlsl"
 #include "AhoyShore.hlsl"
+#include "AhoyShark.hlsl"
 // Sea shading, in sea space (y is real up). Big smooth translucent rollers with ribbon foam.
 
 struct AhoySeaPoint
@@ -12,6 +13,8 @@ struct AhoySeaPoint
     float foam;        // hard-edged foam cover
     float soft;        // milky water under and around the foam
     float edge;         // 1 nearly everywhere .. 0 where it thins out to nothing on a beach
+    float2 shape;      // the shark's dark shape on this line of sight, set by the sea shader
+    float calm;        // how smooth it has gone where the shark went down
 };
 
 // Two crossing layers of rounded ripples. Never geometry, so the water stays where gameplay thinks it is.
@@ -25,22 +28,45 @@ float2 AhoyRipples(float2 xz, float dist)
     return s * lerp(0.75, 1.25, _AhoySea.z) * lerp(1.0, 0.35, saturate(dist / 260.0));
 }
 
-// Ribbon foam: thin, curved, clean-edged lines that thicken towards the crests.
-float AhoyRibbons(float2 xz, float4 wave, float crest, float dist)
+// Froth: how white a patch of foam is where there is "much" of it (0..1). Plenty is solid; less opens up into bubbles and
+// lets the water through, then nothing. So no foam ends in a clean drawn line. skin: the bubble walls (0..1).
+float AhoyFroth(float much, float skin, float blur)
+{
+    float need = 1.0 - much;
+    return smoothstep(need - 0.22 - blur, need + 0.24 + blur, 0.14 + skin * 0.72) * smoothstep(0.02, 0.50, much);
+}
+
+// Loose bubbles, a few centimetres across, each in its own place in a grid (0..1). They fade out before they get too small
+// to draw.
+float AhoyBubbles(float2 xz, float dist)
+{
+    float2 g = float2(xz.x * 0.88 + xz.y * 0.47, xz.y * 0.88 - xz.x * 0.47) / 0.13, id = floor(g);
+    float2 h = frac(sin(float2(dot(id, float2(127.1, 311.7)), dot(id, float2(269.5, 183.3)))) * 43758.5453);
+    float size = 0.07 + 0.24 * h.x * h.y;
+    float away = length(frac(g) - 0.5 - (h - 0.5) * 0.62);
+    float aa = 0.05 + dist * 0.016;
+    return (1.0 - smoothstep(size - aa, size + aa, away)) * step(0.45, frac(h.x * 7.3 + h.y * 3.1)) * saturate(1.3 - dist / 16.0);
+}
+
+// Ribbon foam: torn strings that thicken towards the crests. Their width swells and shrinks along the way, long pieces are
+// missing, and the ends go to bubbles. clot: noise of a metre or so, for the swelling.
+float AhoyRibbons(float2 xz, float4 wave, float crest, float dist, float skin, float clot)
 {
     float t = _AhoySea.w;
     // foam is dragged up the faces, which bends the lines along each roller
     float2 p = xz - wave.xy * 1.6 + float2(t * 0.42, t * 0.30);
     float3 big = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, p / 17.0).rgb;
     float fine = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, p / 19.0 + float2(0.31, 0.63) - t * 0.004).a;
-    float broken = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, p / 41.0 + t * 0.003).b;
+    float3 broken = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, p / 41.0 + t * 0.003).rgb;
     float w = saturate(crest * 1.25 - 0.18) * (0.35 + 0.65 * _AhoySea.z);
-    float aa = 0.024 + dist * 0.0012;
-    float lineA = 1.0 - lerp(0.022, 0.095, w) * smoothstep(0.38, 0.72, broken);
-    float lineB = 1.0 - lerp(0.0, 0.085, w) * smoothstep(0.52, 0.80, 1.0 - broken);
-    float f = smoothstep(lineA - aa * 0.5, lineA + aa * 0.5, big.r) * step(lineA, 0.999);
-    f = max(f, smoothstep(lineB - aa * 0.5, lineB + aa * 0.5, fine) * step(lineB, 0.999) * 0.85);
-    return f * smoothstep(0.02, 0.30, w) * saturate(1.15 - dist / 420.0);
+    float far = saturate(dist / 90.0);
+    float vary = smoothstep(0.40, 0.66, big.g * 0.65 + broken.g * 0.35) * lerp(0.15, 1.35, smoothstep(0.34, 0.66, clot));
+    float wideA = lerp(0.05, 0.20, w) * smoothstep(0.42, 0.72, broken.b) * vary;
+    float wideB = lerp(0.02, 0.17, w) * smoothstep(0.52, 0.80, 1.0 - broken.b) * vary;
+    float muchA = saturate(1.0 - (1.0 - big.r) / max(wideA, 0.001)) * smoothstep(0.0, 0.07, wideA);
+    float muchB = saturate(1.0 - (1.0 - fine) / max(wideB, 0.001)) * smoothstep(0.0, 0.07, wideB);
+    float f = AhoyFroth(max(muchA, muchB * 0.9) * lerp(0.70, 0.95, clot), skin, far * 0.25);
+    return f * smoothstep(0.02, 0.30, w) * saturate(1.15 - dist / 420.0) * 0.9;
 }
 
 AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
@@ -52,13 +78,17 @@ AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
     float crest = saturate(w.z / total * 0.62 + 0.5);
     o.swell = normalize(float3(-w.x, 1.0, -w.y));
     float2 r = AhoyRipples(xz, dist);
-    o.normal = normalize(float3(-w.x - r.x, 1.0, -w.y - r.y));
     o.crest = crest;
+    o.shape = 0.0;
 
     float t = _AhoySea.w;
     float3 n = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 9.0 + float2(t * 0.03, -t * 0.02)).rgb;
-    float foam = AhoyRibbons(xz, w, crest, dist);
+    float2 skins = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 1.7 + (n.gb - 0.5) * 0.16 + float2(-t * 0.012, t * 0.017)).ra;
+    float skin = max(skins.y, skins.x * 0.8);                    // walls of small bubbles, some big ones among them
+    float foam = AhoyRibbons(xz, w, crest, dist, skin, n.g);
     float soft = 0;
+    o.calm = _AhoySlick.w > 0.0 ? AhoyCalm(xz, n.b - 0.5) : 0.0;
+    r *= 1.0 - 0.85 * o.calm;
 
     // Rounded white lip where a big wave is about to topple.
     float lip = smoothstep(0.86, 0.98, crest + (n.b - 0.5) * 0.12) * (0.25 + 0.75 * _AhoySea.z);
@@ -83,23 +113,49 @@ AhoySeaPoint AhoySeaAt(float3 posSea, float hullDist, float touch, float dist)
         soft = max(soft * (1.0 - gale * 0.85), top * 0.25 * gale);
     }
 
-    // Around the hull and the raft: a solid scalloped edge, then rings that slide outwards.
+    foam *= 1.0 - 0.9 * o.calm;
+    [branch] if (_AhoyShark.w > 0.0)
+    {
+        float2 slope = 0.0;
+        float2 wake = AhoySharkWake(xz, n, SAMPLE_TEXTURE2D_LOD(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 3.1, 0).a, slope) * _AhoyShark.w;
+        r += slope * _AhoyShark.w;
+        o.swell = normalize(o.swell - float3(slope.x, 0.0, slope.y) * _AhoyShark.w);
+        foam = max(foam, wake.x); soft = max(soft, wake.y);
+    }
+    o.normal = normalize(float3(-w.x - r.x, 1.0, -w.y - r.y));
+
+    // Around the hull and the raft: a ragged brim of froth, and now and then a torn patch of it that drifts off and dissolves.
     // (water that has come over the rail counts its distance inwards, so the deck gets a foam edge, not a white sheet)
     float d = min(max(hullDist, -3.0 * (hullDist + 0.36)), AhoyRaftDistance(xz) + 0.1);
-    float wob = d + (n.b - 0.5) * 1.5 + (n.g - 0.5) * 0.45 + sin(t * 1.4 + xz.x * 0.5) * 0.12;
-    float edge = 1.0 - smoothstep(0.36, 0.48, wob);
+    // In a calm there is only a narrow lace about the raft, so that one can see down into the water beside it.
+    float rough = saturate(_AhoySea.z * 1.6 + _AhoyNight.x);
+    float wob = d + ((n.b - 0.5) * 1.5 + (n.g - 0.5) * 0.45) * lerp(0.5, 1.0, rough) + sin(t * 1.4 + xz.x * 0.5) * 0.12;
+    // Broad noise that says where along the side there is foam at all: about half of the way round has next to none.
+    float2 place = xz / 23.0 + float2(t * 0.006, t * 0.004);
+    float along = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, place).g;
+    float brim = lerp(0.10, 0.30, rough) + lerp(0.62, 0.45, rough) * smoothstep(0.42, 0.68, along);
+    float edge = AhoyFroth(saturate(1.05 - max(wob, 0.0) / brim) * lerp(0.74, 0.95, rough) * lerp(smoothstep(0.30, 0.52, along), 1.0, rough * 0.7), skin, 0.0);
     // water that has come aboard is mostly clear, with broken ribbons
     edge *= lerp(1.0, smoothstep(0.56, 0.68, n.g), step(hullDist, -0.05));
-    float ring = frac(t * 0.16);
-    float r0 = lerp(0.5, 2.6, ring), r1 = lerp(0.5, 2.6, frac(ring + 0.5));
-    float rings = (1.0 - smoothstep(0.04, 0.11, abs(wob - r0))) * (1.0 - ring) + (1.0 - smoothstep(0.04, 0.11, abs(wob - r1))) * (1.0 - frac(ring + 0.5));
-    foam = max(foam, max(edge, rings * step(n.g, 0.66)));
+    // One patch at a time drifts outwards: it is thrown off at another place each time, spreads, thins and falls to bubbles.
+    float turn = t * 0.11, ring = frac(turn);
+    float lot = SAMPLE_TEXTURE2D(_AhoyFoamTex, sampler_AhoyFoamTex, xz / 19.0 + floor(turn) * float2(0.37, 0.61)).b;
+    float gone = abs(d + (n.b - 0.5) * 2.2 + (n.g - 0.5) * 0.9 - lerp(0.4, 2.5, ring)) / (lerp(0.22, 0.60, ring) * (0.3 + 1.4 * n.g));
+    float shed = saturate(1.0 - gone) * smoothstep(0.53, 0.74, lot) * smoothstep(0.0, 0.12, ring) * (1.0 - ring) * 1.1;
+    foam = max(foam, max(edge, AhoyFroth(saturate(shed), skin, 0.05)));
+    [branch] if (d < 3.4 && dist < 21.0)
+    {
+        // bubbles that have come loose lie thickest just outside the froth
+        float strew = max(saturate(1.25 - max(wob, 0.0) / (brim * 1.9)) * smoothstep(0.34, 0.56, along), saturate(1.5 - gone * 0.8) * smoothstep(0.48, 0.66, lot) * smoothstep(0.0, 0.12, ring) * (1.0 - ring));
+        foam = max(foam, AhoyBubbles(xz + (n.gb - 0.5) * 0.9 + float2(-t * 0.05, t * 0.04), dist) * smoothstep(0.15, 0.55, strew * (0.5 + n.g)) * 0.55);
+    }
     soft = max(soft, 0.75 * (1.0 - smoothstep(0.2, 3.2, d + (n.b - 0.5))));
     o.edge = 1.0;
     // Anything else that breaks the surface gets a thin outline.
     float aboard = step(hullDist, -0.36);
     float outline = 1.0 - smoothstep(0.10, 0.22, touch + (n.g - 0.5) * 0.12 + aboard * 0.05);
     outline *= lerp(1.0, smoothstep(0.48, 0.60, n.g), aboard);
+    outline *= lerp(smoothstep(0.42, 0.78, skin * 0.45 + n.g * 0.75), 1.0, rough);     // in a calm it is broken too
     // The beach: no hard outline where the sea thins out over sand, because the ground shader draws the wash there. Instead
     // low rollers come in over the shallows, steepen, turn white and run out just as that wash starts up the sand.
     float bed = _AhoySea.x + w.z - AhoyShoreHeight(xz);          // metres of water here, by the island's map
@@ -162,6 +218,14 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
     body += AHOY_FLASH_COLOR * _AhoyFlash.w * (0.02 + 0.10 * up) * float3(0.3, 1.0, 1.0);
     body = AhoyDrain(body, 0.75);
 
+    // The shark: no light comes up out of the sea where it swims. And its cloud, once it is dead.
+    body = (body + thin * (s.shape.y * 0.13 * ambientL)) * (1.0 - 0.92 * s.shape.x);
+    [branch] if (_AhoySlickDark.y > 0.0)
+    {
+        float cloud = length(posSea.xz - _AhoySlick.xy - v.xz / max(v.y, 0.2) * 0.6) / max(_AhoySlickDark.x, 0.01) + (SAMPLE_TEXTURE2D_LOD(_AhoyFoamTex, sampler_AhoyFoamTex, posSea.xz / 7.0 + _AhoySea.w * 0.01, 0).b - 0.5) * 0.9;
+        body *= 1.0 - 0.75 * _AhoySlickDark.y * (1.0 - smoothstep(0.35, 1.05, cloud));
+    }
+
     // Looking down into it: things close under the surface show, tinted, then sink into the body colour.
     float3 trans = exp(-max(thick, 0.0) * float3(1.55, 0.36, 0.30) * (1.0 + s.soft * 2.0));
     float3 col = lerp(body, behind * lerp(lerp(float3(0.70, 0.98, 1.0), 0.88, _AhoyNight.z), 0.8, _AhoyNight.x), trans);
@@ -174,7 +238,7 @@ float3 AhoySeaShade(AhoySeaPoint s, float3 posSea, float3 v, float dist, float3 
     sky /= 1.0 + AhoyLuma(sky) * 0.45;                 // the sun's glow must not bleach a whole wave face
     // the sun itself comes from the highlight below, which stays smooth where the map would show its texels
     sky *= lerp(1.0, 0.22, smoothstep(0.90, 0.985, dot(normalize(r), sun)));
-    col = lerp(col, sky * lerp(float3(0.86, 0.97, 1.0), 1.0, _AhoyNight.x), f);
+    col = lerp(col, sky * lerp(float3(0.86, 0.97, 1.0), 1.0, _AhoyNight.x), f * (1.0 - 0.75 * s.shape.x));   // some of the mirror goes too, or a bright sky would hide the shape at a flat angle
 
     float3 h = normalize(sun + v);
     float rough = lerp(0.125, 0.32, saturate(dist / 120.0));

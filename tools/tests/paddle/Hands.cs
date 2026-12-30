@@ -18,12 +18,13 @@ static partial class Program
     static void Drop() { _dropOnce = true; Press(false); Rest(3); }
 
     static readonly string[] Useful = { "water", "hardtack", "limes", "rum", "lantern", "spyglass", "hammer", "cutlass", "saw" };
+    static LegMore _more = LegMore.None;
     static void Aboard(uint seed, params string[] haul)
     {
         if (Run.State != RunState.Title) { Run.RequestTitle(); Rest(2); }
         foreach (var id in haul) Raft.Current.Take(ItemSpawner.Live.First(x => x != null && x.Def.Id == id));
         var left = ItemCatalog.All.Select(d => d.Id).Where(i => !haul.Contains(i));
-        typeof(RunDirector).GetMethod("Cast", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(RunDirector.Current, new object[] { LegSea.Lead(seed, haul, left, new string[0], LegMore.None) });
+        typeof(RunDirector).GetMethod("Cast", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(RunDirector.Current, new object[] { LegSea.Lead(seed, haul, left, new string[0], _more) });
         Ground.Boards = Raft.Current.GetComponentInChildren<BoxCollider>(); Rest(40);
     }
 

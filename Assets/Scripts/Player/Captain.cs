@@ -85,7 +85,7 @@ namespace Ahoy
         void OnDestroy()
         {
             Run.StateChanged -= OnState; Run.Restarting -= OnRestart; Run.HazardFired -= OnHazard;
-            _aim?.Dispose(); _body?.Dispose();
+            _aim?.Dispose(); _fishShow?.Dispose(); _body?.Dispose();
             if (ReferenceEquals(Links.Player, this)) { Links.Player = null; Links.Camera = null; Links.Shake = (a, w) => { }; }
             if (Instance == this) Instance = null;
         }
@@ -104,7 +104,7 @@ namespace Ahoy
 
         void BackToStart()
         {
-            Aiming = Paddling = _waits = CargoOpen = CargoCancelled = false; _use.Cancel(); _blow.Reset(); _strikes = null; _cargo.Cancel(); _eats = BodyAct.Move; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
+            Aiming = Paddling = _waits = CargoOpen = CargoCancelled = false; _use.Cancel(); StowRod(); _blow.Reset(); _strikes = null; _cargo.Cancel(); _eats = BodyAct.Move; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
             Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
@@ -197,7 +197,9 @@ namespace Ahoy
             TickCargo(press && !busy);
             TickEmote(press && !CargoOpen, Aiming || _throwIn >= 0f || _holding != null, stick, dt);
             bool armful = TickLift(press, steer, dt, ref wish);
+            armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
             armful |= TickUse(press && !busy && !armful && !CargoOpen, dt, ref wish);
+            if (_fishWords.Length > 0) UseWords = _fishWords;
             TickEat(stick, busy || armful, dt);
             if (!TickPaddle(press && !busy && !armful && !CargoOpen, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy && !CargoOpen, steer, dt, ref wish);
             if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
@@ -208,6 +210,7 @@ namespace Ahoy
             if (_holding != null) face = Flat(_holding.PromptPoint - transform.position);
             if (_eats != BodyAct.Move) { face = Flat(_eatAt - transform.position); if (face.sqrMagnitude < 0.04f) face = Vector3.zero; if (_eatTime < EatPose.Taken) wish = face.sqrMagnitude > 0.3f ? face.normalized * 1.6f : Vector3.zero; } // a step nearer if it's far for an arm
             if (Paddling) face = outward;
+            if (_rod != RodState.Away) face = _fishWay;
             if (Pulling && _friend != null) face = Flat(_friend.transform.position - transform.position);
             _motor.Tick(new CaptainMotor.Order
             {
@@ -254,6 +257,7 @@ namespace Ahoy
             _hands.Follow(dt);
             if (_strikes != null && _hands.Has(_strikes)) _strikePose.Hold(_strikes.transform);
             if (_eatThing != null) _eatPose.Tip(_eatThing.transform);
+            ShowFish(dt);
             var raft = Links.Raft?.Transform;
             if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
             Rig.Tick(Run.Paused || Run.State == RunState.Title || Run.State == RunState.Haul ? Vector2.zero : Controls.Look, dt);
@@ -451,7 +455,7 @@ namespace Ahoy
             s.Act = _showing.Act == BodyAct.Emote ? EmoteTable.ToAct(_showing.Emote, Emote.Turn) : (byte)_showing.Act; s.ActTime = _showing.ActTime; s.ActLength = _showing.ActLength; s.Speed = _showing.Speed; s.Stride = _showing.Stride;
             s.Aiming = _showing.Aiming; s.OnRaft = _motor.OnRaft; s.InWater = _motor.Swimming;
             s.Hidden = Run.State == RunState.Drowned && _stateTime > 4f; // gone down out of sight
-            _hands.Tell(ref s); s.Lit = LampLit; s.Limps = Limps;
+            _hands.Tell(ref s); s.Lit = LampLit; s.Limps = Limps; TellFish(ref s.Fish);
         }
 
         void Footstep(Vector3 p, float pace, bool wet)

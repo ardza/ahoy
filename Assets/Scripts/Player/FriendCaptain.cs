@@ -79,7 +79,7 @@ namespace Ahoy
             get
             {
                 if (_pose.ActLength != EatPose.Held) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
-                var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
+                var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || !ItemCatalog.IsFish(d.Id) && d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
             }
         }
         /// What their hand goes to: the fruit that has just gone from the bush by them, or whatever is in front of them.
@@ -89,7 +89,7 @@ namespace Ahoy
             return p + transform.rotation * new Vector3(0.05f, _pose.ActLength == EatPose.Spring ? 0.2f : _pose.ActLength == EatPose.Fruit ? 0.85f : 0.55f, 0.6f);
         }
 
-        void OnDestroy() { _paddle?.Clear(); _eatPose?.Clear(); _body?.Dispose(); }
+        void OnDestroy() { _fish?.Dispose(); _paddle?.Clear(); _eatPose?.Clear(); _body?.Dispose(); }
 
         void Update()
         {
@@ -206,8 +206,23 @@ namespace Ahoy
                 _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
                 _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt);
             }
-            Carry(dt);
+            Fishes(dt); Carry(dt);
         }
+
+        FishShow _fish; byte _rod, _bites; float _rodTime, _biteTime;
+        /// They have a fish on the line, there.
+        internal bool Fights(out Vector3 at) { at = transform.position + _s.Fish.Off; return Shown && _s.Fish.On && _s.Fish.Phase == (byte)AtSea.FishPhase.Fight; }
+
+        /// The pole, the line, the float and the fish, as their PC shows them.
+        void Fishes(float dt)
+        {
+            var f = Shown ? _s.Fish : default; if (!f.On && _fish == null) return; _fish ??= new FishShow(_pivot, _body, _paddle.RestCarry);
+            if (f.Rod != _rod) { _rod = f.Rod; _rodTime = 0f; } else _rodTime += dt; if (f.Phase != _bites) { _bites = f.Phase; _biteTime = 0f; if (f.On) Heard((AtSea.FishPhase)f.Phase, transform.position + f.Off); } else _biteTime += dt;
+            _fish.Tick(new FishShow.State { Rod = (Captain.RodState)f.Rod, Time = _rodTime, Drawn = f.Tension, Float = f.On ? transform.position + f.Off : _floatAt, Afloat = f.Afloat, Phase = (AtSea.FishPhase)f.Phase, Since = _biteTime, Kind = (AtSea.FishKind)f.Kind, Looked = f.Looked, Side = f.Left ? -1 : 1, Running = f.Running, Tension = f.Tension, Danger = f.Danger, Pulls = f.Pulls }, dt);
+            if (f.On) _floatAt = transform.position + f.Off;
+        }
+        Vector3 _floatAt;
+        static void Heard(AtSea.FishPhase p, Vector3 at) { if (p == AtSea.FishPhase.Waiting) Sfx.PlayAt("splash_small", at, 0.3f); else if (p == AtSea.FishPhase.Bite || p == AtSea.FishPhase.Landed) { Sfx.PlayAt("splash_small", at, 0.6f); Fx.Splash(at, 0.35f); } }
 
         /// Whatever both have agreed is theirs, in the hands their PC says it's in.
         void Carry(float dt)
@@ -221,7 +236,7 @@ namespace Ahoy
                 if (!has)
                 {
                     if (g.Held && Shown && all[i].Place == Place.Flying && all[i].Who == them) { _body.Throw(0f); Sfx.PlayAt("throw", Eyeline, 0.7f); }
-                    g.Held = false;
+                    if (g.Held && it != null) FishShow.Veil(it, Captain.RodState.Away); g.Held = false;
                     continue;
                 }
                 _held.Add(it.Def);
@@ -238,6 +253,7 @@ namespace Ahoy
                 float k = Mathf.SmoothStep(0f, 1f, g.Blend);
                 it.transform.SetPositionAndRotation(Vector3.Lerp(g.From, pos, k), Quaternion.Slerp(g.Turn, rot, k));
                 it.transform.localScale = Vector3.one * (slot == CarrySlot.Pocket ? Mathf.Max(0.001f, 1f - g.Blend) : 1f);
+                FishShow.Veil(it, (Captain.RodState)(Shown ? _s.Fish.Rod : 0));
                 if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_act == BodyAct.Strike) { if (i + 1 == StrikesWith) _strike.Hold(it.transform); } else if (_pose.ActLength == EatPose.Held && (_act == BodyAct.Eat || _act == BodyAct.Drink) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
             }
         }

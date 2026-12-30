@@ -100,7 +100,7 @@ static class WildTests
             // The stream always runs down, and is nowhere deeper than a knee.
             var st = s.Stream.P; for (int i = 1; i < st.Length; i++) Is(st[i].y < st[i - 1].y + 1e-4f, "the stream runs down", at); Is(st[^1].y < 0.35f, "the stream reaches the sea", at + $" {st[^1].y:0.00}");
             // What stops one lies nowhere on a path.
-            foreach (var p in s.Props) if (p.Name == "isle_boulder" || p.Name == "isle_palm" || p.Name == "isle_palm_bent" || p.Name == "isle_jungle_tree" || p.Name == "isle_old_tree") Is(s.OnPath(p.At.x, p.At.z, out _) < 0.5f, "nothing stands on a path", at + " " + p.Name);
+            foreach (var p in s.Props) if (p.Name == "isle_boulder" || p.Name == "isle_palm" || p.Name == "isle_palm_bent" || IslandShape.JungleTree(p.Name) || p.Name == "isle_old_tree") Is(s.OnPath(p.At.x, p.At.z, out _) < 0.5f, "nothing stands on a path", at + " " + p.Name);
             Is(s.Props.Count(p => p.Name == "isle_fruit_bush") == s.Spots.Count(p => p.Kind == SpotKind.Fruit), "one bush to each fruit spot", at);
         }
         foreach (var b in bad.OrderByDescending(b => b.Value)) Console.WriteLine($"  {b.Value,5} x {b.Key}");
@@ -219,7 +219,7 @@ static class WildTests
     }
 
     // Triangles of the models, read from the files. Those still to be made: what was asked for.
-    static readonly Dictionary<string, int> Tri = new() { ["isle_palm"] = 1370, ["isle_palm_bent"] = 1398, ["isle_jungle_tree"] = 1200, ["isle_boulder"] = 450, ["isle_bush"] = 414, ["isle_fern"] = 288, ["isle_bigleaf"] = 250, ["isle_tallgrass"] = 60 };
+    static readonly Dictionary<string, int> Tri = new() { ["isle_palm"] = 1370, ["isle_palm_bent"] = 1398, ["isle_jungle_tree"] = 2000, ["isle_jungle_tree_b"] = 2000, ["isle_jungle_tree_c"] = 2000, ["isle_boulder"] = 450, ["isle_bush"] = 414, ["isle_fern"] = 288, ["isle_bigleaf"] = 250, ["isle_tallgrass"] = 48, ["isle_tallgrass_b"] = 48, ["isle_tallgrass_c"] = 48 };
 
     /// What a picture costs, from every stretch of path and from the hilltop, all round: as counted, not measured on a graphics card.
     public static void Greens(int seeds)

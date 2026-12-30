@@ -90,7 +90,7 @@ namespace Ahoy.AtSea
                 case "isle_boulder": return new Vector2(1.25f, 0.95f);
                 case "isle_palm": case "isle_palm_bent": case "isle_palm_low": return new Vector2(0.75f, 0.80f);
                 case "isle_bush": case "isle_fruit_bush": return new Vector2(1.05f, 0.85f);
-                case "isle_jungle_tree": return new Vector2(1.10f, 0.85f);
+                case "isle_jungle_tree": case "isle_jungle_tree_b": case "isle_jungle_tree_c": return new Vector2(1.10f, 0.85f);
                 case "isle_old_tree": return new Vector2(3.00f, 0.80f);
                 case "isle_bigleaf": return new Vector2(0.90f, 0.75f);
                 case "isle_stones": return new Vector2(0.80f, 0.80f);

@@ -9,7 +9,7 @@ namespace Ahoy
     /// </summary>
     static class LookAssets
     {
-        public static Shader Surface, Ground, Sea, Sky, SkyBake, Rain, Particle, Print, Stream;
+        public static Shader Surface, Ground, Sea, Sky, SkyBake, Rain, Particle, Print, Stream, Shaft;
         public static Texture2D Water, Foam, Cloud, Puff;
         static readonly Dictionary<Color32, Material> Paints = new Dictionary<Color32, Material>();
 
@@ -18,7 +18,7 @@ namespace Ahoy
 
         public static void Load()
         {
-            Surface = Find("Surface"); Ground = Find("Ground"); Sea = Find("Sea"); Sky = Find("Sky"); SkyBake = Find("SkyBake"); Rain = Find("Rain"); Particle = Find("Particle"); Print = Find("Print"); Stream = Find("Stream");
+            Surface = Find("Surface"); Ground = Find("Ground"); Sea = Find("Sea"); Sky = Find("Sky"); SkyBake = Find("SkyBake"); Rain = Find("Rain"); Particle = Find("Particle"); Print = Find("Print"); Stream = Find("Stream"); Shaft = Find("Shaft");
             Water = Noise("water"); Foam = Noise("foam"); Cloud = Noise("cloud"); Puff = Noise("puff");
             Shader.SetGlobalTexture("_AhoyWaterTex", Water);
             Shader.SetGlobalTexture("_AhoyFoamTex", Foam);
@@ -26,7 +26,7 @@ namespace Ahoy
             Shader.SetGlobalTexture("_AhoySandTex", Noise("ground_sand"));
             Shader.SetGlobalTexture("_AhoyTurfTex", Noise("ground_turf"));
             Shader.SetGlobalTexture("_AhoyRockTex", Noise("ground_rock"));
-            Shader.SetGlobalTexture("_AhoyShoreTex", Texture2D.blackTexture);
+            Shader.SetGlobalTexture("_AhoyShoreTex", Texture2D.blackTexture); Shader.SetGlobalTexture("_AhoyCaveTex", Texture2D.blackTexture);
         }
 
         static Shader Find(string name)

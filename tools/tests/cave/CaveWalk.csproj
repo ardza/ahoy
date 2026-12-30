@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Walks the cave of the bigger island with the game's own Captain, CameraRig, CameraModes and CaptainMotor, against the very triangles the island is made of.
+       BaseOut=<temp folder> dotnet run -c Release [islands] [first]
+       Not in it: Unity's own physics (Rock.cs does the casts and the pushing), light, sound, looks. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);GROUND</DefineConstants>
+    <NoWarn>CS8632;CS0649;CS0169;CS0414;CS0067</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../paddle/Missing.cs" />
+    <Compile Include="../duo/Engine.cs;../duo/EngineMaths.cs" />
+    <Compile Include="../../../Assets/Scripts/Core/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Items/**/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Ship/**/*.cs" Exclude="../../../Assets/Scripts/Ship/CrewBody.cs" />
+    <Compile Include="../../../Assets/Scripts/Net/*.cs" Exclude="../../../Assets/Scripts/Net/NetInfo.cs" />
+    <Compile Include="../../../Assets/Scripts/Net/Logic/*.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/**/*.cs" Exclude="../../../Assets/Scripts/Sea/IslandView.cs;../../../Assets/Scripts/Sea/Shown/**" />
+    <Compile Include="../../../Assets/Scripts/Player/**/*.cs" Exclude="../../../Assets/Scripts/Player/CaptainModel.cs;../../../Assets/Scripts/Player/InputReader.cs;../../../Assets/Scripts/Player/CaptainAim.cs;../../../Assets/Scripts/Player/FriendCoat.cs;../../../Assets/Scripts/Player/CaptainStandIn.cs;../../../Assets/Scripts/Player/PlayerEntry.cs" />
+  </ItemGroup>
+</Project>

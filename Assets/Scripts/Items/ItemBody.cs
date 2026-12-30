@@ -54,7 +54,7 @@ namespace Ahoy
         void FixedUpdate()
         {
             if (_item == null) return;
-            if (_item.Held || _item.Aboard) { _item.WetSince = -1f; return; }
+            if (_item.Held || _item.Aboard) { _item.WetSince = -1f; _away = 0f; return; }
             if (_body.isKinematic) { if (Net.Duo.Carried(_body)) { if (ShipMotion.AtSea) Fetch(Middle, ShipMotion.SeaDepth(Middle)); else Watch(); } return; }
 
             if (ShipMotion.AtSea) { OutHere(); return; }
@@ -79,7 +79,7 @@ namespace Ahoy
             var sea = AtSea.LegSea.Current; if (sea == null) return;
             var p = Middle; if (float.IsNaN(p.x + p.y + p.z)) { sea.LayAshore(_item); return; }
             float depth = ShipMotion.SeaDepth(p), wet = Mathf.Clamp01((depth + 0.1f) / 0.25f);
-            if (depth < -0.15f) _item.WetSince = -1f; else Wet(p, depth, false);
+            if (depth >= -0.15f) Wet(p, depth, false); else if (sea.Dry(p)) _item.WetSince = -1f; // not because it floats high
             if (wet > 0f)
             {
                 float dt = Time.fixedDeltaTime;
@@ -97,9 +97,12 @@ namespace Ahoy
         {
             var sea = AtSea.LegSea.Current; if (sea == null || (_check -= Time.fixedDeltaTime) >= 0f) return;
             _check = 0.5f;
-            if (_body.isKinematic) { if (depth < -0.15f) _item.WetSince = -1f; else if (_item.WetSince < 0f) _item.WetSince = Time.time; }
-            if (sea.Buried(p) || depth > 3f || _item.WetSince >= 0f && Time.time - _item.WetSince > AshoreAfter && !Near(p)) sea.LayAshore(_item);
+            if (_body.isKinematic) { if (depth < -0.15f) { if (sea.Dry(p)) _item.WetSince = -1f; } else if (_item.WetSince < 0f) _item.WetSince = Time.time; }
+            // In the shallows or on a rock at the water's edge, where nobody gets at it from the beach: a minute, or two with a captain about.
+            _away = sea.AtHand(p) ? 0f : _away + (Near(p) ? 0.25f : 0.5f);
+            if (sea.Buried(p) || _away > 60f || depth > 3f || _item.WetSince >= 0f && Time.time - _item.WetSince > AshoreAfter && !Near(p)) sea.LayAshore(_item);
         }
+        float _away;
         /// Seconds in the water before it's found on the beach instead.
         const float AshoreAfter = 45f;
         static bool Near(Vector3 p) => Links.Player != null && (Links.Player.Transform.position - p).sqrMagnitude < 36f;

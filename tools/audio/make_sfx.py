@@ -315,13 +315,21 @@ def shark_rush(r):
 
 
 def shark_bite(r):
-    """Jaws on the edge log: the clap, teeth going in, the timber dragged and complaining for as long as it holds on."""
-    y = np.zeros(int(1.5 * SR)); put(y, thump(1.6, r, .7, r.uniform(66, 78), .08), 0, 1.5); put(y, bp(noise(.03, r), 500, 6000) * np.exp(-T(.03) / .005), 0, 1.6)
+    """Jaws on the edge log, and then it hangs there. 0: the clap and teeth going in. To 1.25 s it shakes the timber, five times, tiring a little.
+    To 1.6 it slides back off with its teeth dragging and the sea takes it in. Any moment of it can be the last: a hit fades it out."""
+    X = 2.1; y = np.zeros(int(X * SR)); put(y, thump(1.6, r, .7, r.uniform(66, 78), .08), 0, 1.5); put(y, bp(noise(.03, r), 500, 6000) * np.exp(-T(.03) / .005), 0, 1.6)
     for a in (0, .018, .05, .09): put(y, splinter(r, .3, r.uniform(240, 480)), a + r.uniform(0, .01), 1.2 * np.exp(-a * 6))
-    put(y, creak(.62, r, 46, 120, 130, 1300, .4), .07, 1.5); put(y, creak(.45, r, 90, 40, 260, 1900, .4), .22, .8); put(y, water_slap(.6, r, 200, 3000, .16), .01, .9); put(y, lp(noise(.7, r), 260) * env(.7, [(0, 0), (.05, 1), (.7, 0)], 1.8), .02, 1.2)
-    for a in r.uniform(.1, 1.1, 170): w = r.uniform(.002, .007); put(y, sweep(noise(w, r), r.uniform(1100, 4800), 1.2) * np.hanning(int(w * SR)), a, .35 * r.uniform(.1, 1) ** 2)
-    for a in (.17, .33): put(y, thump(.7, r, .3, r.uniform(85, 110), .04), a + r.uniform(0, .03), .7)      # it shakes its head
-    return tidy(verb1(y, .12, **AIR)[:len(y)] * np.interp(T(1.5), [0, 1.1, 1.5], [1, 1, 0]), -13, .92, 26, lift=6)
+    put(y, water_slap(.6, r, 200, 3000, .16), .01, .9); put(y, creak(.42, r, 46, 110, 130, 1300, .4), .06, 1.4)
+    hang = [np.pi / 14 * k + r.uniform(-.008, .008) for k in range(1, 6)]      # where SharkRules.Shake is quickest
+    for k, a in enumerate(hang):
+        g = (1, .95, .85, .8, .6)[k] * r.uniform(.9, 1.1); put(y, thump(.9, r, .35, r.uniform(78, 104), .05), a, 1.2 * g); put(y, struck(np.r_[np.hanning(80), np.zeros(9000)], *plank(r, 150, 1300, 9, .05)), a + .004, .7 * g)
+        put(y, creak(.21, r, *((60, 130) if k % 2 else (120, 55)), r.uniform(150, 240), 1700, .4), a + .015, 1.6 * g); put(y, water_slap(.35, r, 240, r.uniform(2400, 4400), r.uniform(.05, .09)), a + r.uniform(.03, .07), .8 * g)
+    t = T(1.25); put(y, bp(noise(1.25, r), 260, 1500, 1) * (.5 + .5 * np.sin(2 * np.pi * 4.45 * t - 1.2) ** 2) * env(1.25, [(0, 0), (.08, 1), (1.05, .7), (1.25, 0)]), .05, .34)      # the water it stands in
+    for a in r.uniform(.1, 1.45, 230): w = r.uniform(.002, .007); put(y, sweep(noise(w, r), r.uniform(1100, 4800), 1.2) * np.hanning(int(w * SR)), a, .35 * r.uniform(.1, 1) ** 2)
+    pts = [(0, 1), (.13, .9)] + [q for a in hang for q in ((a - .035, .34), (a - .004, 1), (a + .10, .8))] + [(1.24, .4), (X, 1)]; y *= np.interp(T(X), *zip(*pts))      # it gathers itself between one pull and the next
+    e = env(.36, [(0, 0), (.05, 1), (.28, .8), (.36, 0)], 1.2); put(y, body(noise(.36, r) * e * (1 + 6 * lp(noise(.36, r), 40)), *plank(r, 170, 1900, 14, .02)), 1.24, 3.0); put(y, creak(.32, r, 130, 38, 200, 1700, .4), 1.25, 1.0)      # teeth down the log
+    put(y, lp(noise(.7, r), 330) * env(.7, [(0, 0), (.16, 1), (.7, 0)], 1.8), 1.38, 1.7); put(y, sweep(noise(.6, r), np.interp(T(.6), [0, .15, .6], [500, 1700, 500]), .7) * env(.6, [(0, 0), (.14, 1), (.6, 0)], 1.8), 1.40, .8); put(y, bubbles(.65, 90, 150, 900, r, [2, 5, 4, 2, 1]), 1.42, .5)
+    return tidy(verb1(y, .07, **AIR)[:len(y)] * np.interp(T(X), [0, 1.75, X], [1, 1, 0]), -13, .92, 26, lift=6)
 
 
 def shark_wood(r):

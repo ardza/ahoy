@@ -34,11 +34,12 @@ namespace Ahoy.AtSea
             age += dt; var v = sea.Leg.Voyage;
             if (crew == null) { Begin(); return; }
             if (!crew.Ready) { clock.Restart(); crew.Work(clock, 0.7); return; }
-            var s = crew.Scene; Look(ref s.Captains[0], Links.Player, one.Aboard); Look(ref s.Captains[1], Net.Duo.FriendAtSea ? Net.Duo.Friend : null, two.Aboard);
+            var s = crew.Scene; Look(0, Links.Player, one.Aboard); Look(1, Net.Duo.FriendAtSea ? Net.Duo.Friend : null, two.Aboard);
             s.Heavy.Clear(); var live = ItemSpawner.Live;
             for (int i = 0; i < live.Count; i++)
             {
                 var it = live[i]; if (it == null || it.Def == null || it.Def.Size != ItemSize.Heavy || it.Held || it.Aboard || !it.gameObject.activeInHierarchy) continue;
+                if (Under != null && Under.Holds(OnIsland(it.transform.position))) continue;
                 var p = Local(it.transform.position); if (s.Ground.Height(p) > ShoreGround.Deepest) s.Heavy.Add(p);
             }
             crew.Tick(sea.State, Pulls(one) || Pulls(two), dt); crew.Tell(v.CrewAshore); v.HoldFast = crew.Hold;
@@ -59,11 +60,19 @@ namespace Ahoy.AtSea
 
         Vector2 Local(Vector3 world) => sea.Plan.Island.ToLocal(sea.Plan.OnChart(world));
 
-        void Look(ref ShoreCaptain c, IPlayer p, bool aboard)
+        // She doesn't go into the cave: while a captain is in there she keeps to the mouth nearest them, and lets go of what they carry between them.
+        CavePlan Under => sea.Plan.Shape.Under; readonly bool[] within = new bool[2];
+        Vector3 OnIsland(Vector3 world) => sea.Island.transform.InverseTransformPoint(world);
+
+        void Look(int who, IPlayer p, bool aboard)
         {
+            ref var c = ref crew.Scene.Captains[who];
             c = default; if (p == null || p.Transform == null) return;
             c.Here = true; c.Aboard = aboard; c.Wet = p.InWater; c.At = Local(p.Transform.position); c.Heading = p.Transform.eulerAngles.y - sea.Plan.Island.Facing;
             var h = Heavy(p); if (h != null) { c.Laden = true; c.Reach = Reach(h); }
+            if (Under == null) return; var at = OnIsland(p.Transform.position); var ahead = Chart2.Dir(c.Heading) * c.Reach;
+            within[who] = Under.Holds(at, within[who] ? 0.8f : 0f); // a little slack, or she'd take hold and let go on the threshold
+            if (within[who]) { c.At = Under.Wait(at); c.Wet = c.Laden = false; } else if (c.Laden && Under.Holds(at + new Vector3(ahead.x, 0f, ahead.y), 0.5f)) c.Laden = false;
         }
 
         static ItemDef Heavy(IPlayer p) { var held = p.Held; for (int i = 0; i < held.Count; i++) if (held[i].Size == ItemSize.Heavy) return held[i]; return null; }

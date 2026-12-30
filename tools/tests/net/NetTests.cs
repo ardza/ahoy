@@ -19,7 +19,7 @@ static partial class NetTests
     static int Main(string[] args)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); int size = args.Length > 0 ? int.Parse(args[0]) : 2;
-        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("off the raft", OffTheRaft), ("the shark", SharkOnTheLine), ("hauled in", HauledIn), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
+        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("off the raft", OffTheRaft), ("the shark", SharkOnTheLine), ("hauled in", HauledIn), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("the world in halves", Halves), ("fishing for two", FishingForTwo), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
         for (int k = 0; k < 8; k++) { int n = k; parts.Add(("fuzz " + k, () => Fuzz(n, 250000 * size))); parts.Add(("hostile " + k, () => Hostile(n, 25 * size))); }
         for (int w = 0; w < Weather.All.Length; w++) for (int k = 0; k < 4; k++) { int a = w, b = k; parts.Add(("play", () => Play(a, b, 25 * size))); parts.Add(("cuts", () => Cuts(a, b, 25 * size))); }
         Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 2 }, p => { try { p.Item2(); } catch (Exception e) { Check(false, p.Item1 + " threw " + e); } });
@@ -242,6 +242,8 @@ static partial class NetTests
         var mute = new FakeNet(3, sky); var h2 = new Player(mute.Host, 6); mute.Join().Tick(); mute.Now = 1; var silent = mute.Join(); silent.Tick(); mute.Now = 2; silent.Tick(); Run(mute, 12, h2); Check(h2.S.Phase == SessionPhase.Waiting, "a guest who never speaks is shown out");
         // What an old copy says must be understood by every later one.
         var w = new Writer(64); w.Begin(Msg.Hello); w.UInt(Protocol.Mark); w.UShort(Protocol.Version + 1); w.UInt(1); w.UInt(2); w.UInt(3); var r = new Reader().Begin(w.Data, w.Length); r.Byte(); Check(Protocol.ReadHello(r, 1) == Fault.Version, "a later version with a longer hello is still a version, not nonsense");
+        for (byte a = 0; a < 16; a++) for (byte b = 0; b < 16; b++) { var h = new Writer(64); Protocol.Hello(h, Protocol.Rules(Player.Rules, a)); var q = new Reader().Begin(h.Data, h.Length); q.Byte(); Check(Protocol.ReadHello(q, Protocol.Rules(Player.Rules, b)) == (a == b ? Fault.None : Fault.Trying), $"trying {a} meets {b}"); }
+        Check(Protocol.Rules(Player.Rules, 0) == Player.Rules, "trying nothing changes the greeting"); var tn = new FakeNet(4, sky); var th = new Player(tn.Host, 7); var tg = new Player(tn.Join(), 8, Protocol.Rules(Player.Rules, 2)); Run(tn, 3, th, tg); Check(tg.S.Why == Fault.Trying && th.S.Phase == SessionPhase.Waiting, "somebody trying something else is told so: " + tg.S.Why);
         Check(Protocol.Rules("a", "bc") != Protocol.Rules("ab", "c"), "lists that run together alike still differ");
     }
     static void Run(FakeNet n, double seconds, params Player[] ps) { for (double e = n.Now + seconds; n.Now < e; n.Now += 1 / 60.0) foreach (var p in ps) p.Frame(n.Now, 1 / 60f); }
@@ -328,11 +330,39 @@ static partial class NetTests
         var net = new FakeNet(1, Weather.All[0]); var g = net.Join(); var a = new Session(net.Host, 1, World.MostThings, World.MostMates); var b = new Session(g, 1, World.MostThings, World.MostMates); var t = new Thing[World.MostThings];
         for (int i = 0; i < t.Length; i++) t[i] = Thing.At(new Vector3(i, 1, 1), Quaternion.identity, false); void Go(int n) { for (int i = 0; i < n; i++) { net.Now += 1 / 60.0; a.Tick(net.Now, 1 / 60f); b.Tick(net.Now, 1 / 60f); } }
         Go(60); a.Start(1, 1, 1, t); a.SetStage(Stage.Scramble); Go(60); for (int i = 0; i < Session.MostBodies; i++) a.SetBody(i, new BodyPose { Pos = Vector3.one * i, Rot = Quaternion.identity }); Go(30);
-        Check(b.World.Hash() == a.World.Hash() && b.World.Things[World.MostThings - 1].Place == Place.Loose, "the most there can be still fits in one message"); bool all = true; for (int i = 0; i < Session.MostBodies; i++) all &= b.Body(i, out var p) && (p.Pos - Vector3.one * i).magnitude < 0.02f || i == World.MostThings; Check(all, "and all of it can move at once");
-        // Movement fills one message after another right up to the limit, so its length says nothing. The whole world must go in one, and that is what grows with every new thing.
-        var whole = new Writer(4000); var full = new World(World.MostThings, World.MostMates); full.CopyFrom(a.World); for (int i = 0; i < full.Things.Length; i++) { full.Things[i].Place = Place.Flying; full.Things[i].Vel = Vector3.one; } whole.Begin(Msg.State); full.Write(whole, full.AllThings);
-        Check(whole.Length < Protocol.MaxMessage - 100, $"the whole world fits in one message with room to spare: {whole.Length} bytes"); Note($"the whole world at its largest: {whole.Length} bytes of {Protocol.MaxMessage}");
+        Check(b.World.Hash() == a.World.Hash() && b.World.Things[World.MostThings - 1].Place == Place.Loose, "the most there can be still gets there"); bool all = true; for (int i = 0; i < Session.MostBodies; i++) all &= b.Body(i, out var p) && (p.Pos - Vector3.one * i).magnitude < 0.02f || i == World.MostThings; Check(all, "and all of it can move at once");
+        // Movement fills one message after another right up to the limit, so its length says nothing. The whole world is what grows with every new thing.
+        var full = new World(World.MostThings, World.MostMates); full.CopyFrom(a.World); for (int i = 0; i < full.Things.Length; i++) { full.Things[i].Place = Place.Flying; full.Things[i].Who = 1; full.Things[i].Vel = Vector3.one; }
+        var one = new Writer(Protocol.MaxMessage); one.Begin(Msg.State); for (int i = 0; i < 1 + 4 + 1 + 4 * 32 + 8; i++) one.Byte(0); /* as many refusals as it may carry, and what stands before them */ ulong left = full.Write(one, full.AllThings); int first = one.Length; var two = new Writer(Protocol.MaxMessage); two.Begin(Msg.Rest); two.Byte(0); two.UInt(0); ulong none = full.WriteThings(two, left);
+        Check(one.Ok && two.Ok && left != 0 && none == 0, $"the whole world at its worst takes two messages and no more: {first} and {two.Length} bytes"); Check(Protocol.MaxMessage - two.Length > 15 * 21, "with room in the second for fifteen more things");
+        Note($"{World.MostThings} things at the worst: {first} and {two.Length} bytes of {Protocol.MaxMessage} each");
         Note($"everything at once: longest message {net.Longest} bytes of {Protocol.MaxMessage}");
+    }
+
+    /// As many things as there can be, all changing at once, in all weathers; the line cut between the two halves; a half gone missing; and the same half twice.
+    static void Halves()
+    {
+        foreach (var sky in Weather.All)
+        {
+            var net = new FakeNet(60, sky); int most = World.MostThings; var a = new Session(net.Host, 1, most, 8); Session b = null; var t = new Thing[most]; for (int i = 0; i < most; i++) t[i] = Thing.At(new Vector3(i, 1, 1), Quaternion.identity, false);
+            int rests = 0; bool torn = false; Func<byte[], bool> meddle = null; net.Meddle = m => { if (m[0] == (byte)Msg.Rest) rests++; return meddle == null || meddle(m); };
+            void Go(double s) { for (double e = net.Now + s; net.Now < e;) { net.Now += 1 / 60.0; a.Tick(net.Now, 1 / 60f); b?.Tick(net.Now, 1 / 60f); } }
+            bool Same() => b != null && b.Phase == SessionPhase.Together && b.World.Hash() == a.World.Hash(); double wait = 3 + sky.Delay * 6 + sky.Loss * 20;
+            // Things here change in pairs, all in one frame, so a guest who ever sees one without the other has been shown half of it.
+            void Watch(Session s) => s.Changed += (i, x, y) => { int with = i < most / 2 ? i + most / 2 : i - most / 2; if (s.World.Things[i].Place != s.World.Things[with].Place) torn = true; };
+            a.Start(1, 1, 1, t); a.SetStage(Stage.Scramble); a.SetStage(Stage.Leap); a.SetStage(Stage.Haul); a.SetSail(); for (int i = 0; i < most; i++) a.WashUp(i, new Vector3(i * 3f, 0.4f, -i), Quaternion.identity); Go(1);
+            b = new Session(net.Join(), 1, most, 8); Watch(b); Go(wait); Check(Same() && rests > 0, "someone who joins gets both halves, " + sky.Name); if (!Same()) continue;
+            for (int k = 0; k < 12; k++) { for (int i = 0; i < most; i++) if (k % 2 == 0) a.Haul(i); else a.Snatch(i); if (k % 2 == 1) for (int i = 0; i < most; i++) a.WashUp(i, Vector3.one * (i + k), Quaternion.identity); Go(k % 3 == 0 ? 0.02 : 0.4); }
+            Go(wait); Check(Same() && !torn, "everything changing at once, over and over, is never seen by halves, " + sky.Name); Check(rests >= 6, "it did take two messages: " + rests);
+            // Neither a missing first half nor a missing second one leaves them apart for long.
+            foreach (var lost in new[] { Msg.Rest, Msg.State }) { int gone = 0; meddle = m => m[0] != (byte)lost || gone++ > 0; for (int i = 0; i < most; i++) a.WashUp(i, Vector3.one * (i + (int)lost), Quaternion.identity); Go(wait + 4); Check(gone > 0 && Same() && !torn, $"a missing {lost} is made good, {sky.Name}"); }
+            byte[] kept = null; meddle = m => { if (m[0] == (byte)Msg.Rest) kept = m; return true; }; for (int i = 0; i < most; i++) a.WashUp(i, Vector3.one * i, Quaternion.identity); Go(wait); var end = net.Host.Other; end.Inject(kept); Go(1); Check(Same(), "the same half again changes nothing, " + sky.Name);
+            // The line goes just as the first half has left.
+            meddle = m => { if (m[0] != (byte)Msg.Rest) return true; net.Cut = true; return false; }; for (int i = 0; i < most; i++) a.WashUp(i, Vector3.one * (i + 100), Quaternion.identity); Go(20); Check(net.Cut && b.Phase == SessionPhase.Ended && !torn, "cut between the halves: the guest is out, and saw nothing of it, " + sky.Name); net.Cut = false; meddle = null; Go(1);
+            b = new Session(net.Join(), 1, most, 8); Watch(b); Go(wait + 2); Check(Same() && (b.World.Things[most - 1].Pos - Vector3.one * (most + 99)).magnitude < 0.1f, "and gets all of it on coming back, " + sky.Name);
+        }
+        var r = new System.Random(9); var na = new FakeNet(61, Weather.All[0]); var ha = new Session(na.Host, 1, World.MostThings, 8); var hb = new Session(na.Join(), 1, World.MostThings, 8); void On(int n) { for (int i = 0; i < n; i++) { na.Now += 1 / 60.0; ha.Tick(na.Now, 1 / 60f); hb.Tick(na.Now, 1 / 60f); } } On(60); uint was = hb.World.Hash();
+        for (int k = 0; k < 3; k++) { var junk = new byte[r.Next(1, 60)]; r.NextBytes(junk); junk[0] = (byte)Msg.Rest; na.Host.Other.Inject(junk); On(2); } Check(hb.World.Hash() == was, "a second half nobody asked for does nothing");
     }
 
     static Quaternion Facing(float a) => new Quaternion(0f, Mathf.Sin(a * Mathf.Deg2Rad / 2), 0f, Mathf.Cos(a * Mathf.Deg2Rad / 2));
@@ -395,7 +425,8 @@ static partial class NetTests
             {
                 case Msg.Captain: if (CaptainState.Read(r, Player.Things, out _, out _, out _, out _, out var c)) { taken++; if (!Pack.Sane(c.Pos) || !Pack.Sane(c.Vel) || c.Act > CaptainState.MostActs || c.Right > Player.Things) Check(false, "a mad captain got in"); } break;
                 case Msg.Op: if (Op.Read(r, out _, out var o)) { taken++; if (o.Kind > OpKind.Finish || !Pack.Sane(o.Pos)) Check(false, "a mad op got in"); } break;
-                case Msg.State: r.Bool(); r.UInt(); int no = r.Byte(32); for (int k = 0; k < no; k++) r.UInt(); r.UInt(); r.Int(); w.Read(r, false); if (r.Done) { taken++; if (w.Stage > Stage.Sea || w.Fates[0] > Fate.Lost) Check(false, "a mad world got in"); foreach (var t in w.Things) if (t.Place > Place.Sunk || !Pack.Sane(t.Pos)) { Check(false, "a mad thing got in"); break; } } break;
+                case Msg.State: r.Byte(3); r.UInt(); int no = r.Byte(32); for (int k = 0; k < no; k++) r.UInt(); r.UInt(); r.Int(); w.Read(r); if (r.Done) { taken++; if (w.Stage > Stage.Sea || w.Fates[0] > Fate.Lost) Check(false, "a mad world got in"); foreach (var t in w.Things) if (t.Place > Place.Sunk || !Pack.Sane(t.Pos)) { Check(false, "a mad thing got in"); break; } } break;
+                case Msg.Rest: r.Byte(); r.UInt(); w.ReadThings(r); break;
                 case Msg.Pulse: if (Pulse.Read(r, out _)) taken++; break;
                 case Msg.Shot: if (OneShot.Read(r, out _, out _, out _)) taken++; break;
                 case Msg.Hello: Protocol.ReadHello(r, 1); break;

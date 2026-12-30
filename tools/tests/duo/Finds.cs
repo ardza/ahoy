@@ -26,7 +26,7 @@ static partial class Program
         {
             string at = $"{line} go {go}"; Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(1.5 + slow); Both("again"); Both("gather 0"); Both("still 0"); w.A.Do("sail"); Check(w.For(4 + slow * 2, () => w.A["state"] == "Sea" && w.B["state"] == "Sea"), at + ": out at sea"); w.For(1 + slow);
             int logs = seed % 3 == 0 ? 0 : seed % 3 == 1 ? 2 : 8; w.For(Environment.GetEnvironmentVariable("BIGGER") == "1" ? 5 : 0); w.A.Do("driftwood " + logs); w.For(0.5 + slow);
-            string all = Numbers(w.A["about"]); int stowed = Words(w.A["about"]).Count(x => x.EndsWith("A")), lying = Words(w.A["about"]).Length - stowed; Check(lying >= 5 + logs && lying <= 7 + logs + (Environment.GetEnvironmentVariable("BIGGER") == "1" ? 3 : 0), $"{at}: things are washed up, {lying}: {w.A["about"]}");
+            string all = Numbers(w.A["about"]); int stowed = Words(w.A["about"]).Count(x => x.EndsWith("A")), lying = Words(w.A["about"]).Length - stowed; Check(lying >= 5 + logs && lying <= 7 + logs + (Environment.GetEnvironmentVariable("BIGGER") == "1" ? 3 : 0) + (Environment.GetEnvironmentVariable("CAVES") == "1" ? 2 : 0), $"{at}: things are washed up, {lying}: {w.A["about"]}");
             bool hauled = false; string twice = null, gone = null, low = null, hands = null, lost = null; double next = 0, since = -1, longest = 0, deepest = 0; int looks = 0; var under = new Dictionary<string, double>();
             w.Always = () =>
             {

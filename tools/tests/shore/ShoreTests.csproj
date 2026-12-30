@@ -12,7 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
-    <Compile Include="../duo/Engine.cs;../duo/EngineMaths.cs;../duo/Standins.cs;../duo/SeaBot.cs;../duo/FindsBot.cs;../duo/LiftBot.cs;../duo/SharkBot.cs" />
+    <Compile Include="../duo/Engine.cs;../duo/EngineMaths.cs;../duo/Standins.cs;../duo/SeaBot.cs;../duo/FindsBot.cs;../duo/LiftBot.cs;../duo/SharkBot.cs;../duo/FishBot.cs" />
     <Compile Include="../../../Assets/Scripts/Core/*.cs" />
     <Compile Include="../../../Assets/Scripts/Items/**/*.cs" />
     <Compile Include="../../../Assets/Scripts/Ship/**/*.cs" Exclude="../../../Assets/Scripts/Ship/CrewBody.cs" />
@@ -28,11 +28,15 @@
     <Compile Include="../../../Assets/Scripts/Player/Lifting.cs" />
     <Compile Include="../../../Assets/Scripts/Player/CarryPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/FriendCaptain.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/FishShow.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Fishing.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Trying.cs" />
     <Compile Include="../../../Assets/Scripts/Player/PaddlePose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/EatPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Using.cs" />
     <Compile Include="../../../Assets/Scripts/Player/SpyPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/StrikePose.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Swing.cs" />
     <Compile Include="../../../Assets/Scripts/Player/ShipProbe.cs" />
   </ItemGroup>
 </Project>

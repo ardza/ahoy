@@ -8,7 +8,7 @@ using UnityEngine;
 /// A captain on the raft or beside it, with human eyes and hands: sees the raft tip, runs to that side, and swings when they think it is time.
 sealed class Hand
 {
-    public SharkHit With; public double See, Late, Spread; public Vector2 At; public bool Water, Drowsy, Dives; public LegHurt Hurt = new LegHurt(); public int Bites, In, Down; double _sees = -1, _swing = -1, _again, _dark, _climb; int _go = -1, _early; public Random R; public bool Hammers;
+    public SharkHit With; public double See, Late, Spread; public Vector2 At; public bool Water, Drowsy, Dives; public LegHurt Hurt = new LegHurt(); public int Bites, In, Down; double _sees = -1, _swing = -1, _again, _dark, _climb; int _go = -1, _early; public Random R; public bool Hammers, Surprised;
     public double Norm() => Math.Sqrt(-2 * Math.Log(1 - R.NextDouble())) * Math.Cos(6.283185 * R.NextDouble());
     public Vector2 Chart; public bool Swam; double _wet; public double WetFor => _wet;
     /// line: seconds a word takes to the host.
@@ -25,20 +25,21 @@ sealed class Hand
         else if (!Water)
         {
             Chart = raft + d * At.y + side * At.x; _wet = 0; _climb = 0;
-            if (st.Phase == SharkPhase.Bump && st.Go != _go) { _go = st.Go; _early = 0; _sees = now + See * (0.75 + 0.5 * R.NextDouble()); _swing = Hammers ? 0 : st.BiteAt - Late + Norm() * Spread; }
+            if (st.Phase == SharkPhase.Bump && st.Go != _go) { _go = st.Go; _early = 0; _sees = Surprised ? st.BiteAt - SharkRules.RiseSeconds + 0.35 + 0.5 * R.NextDouble() : now + See * (0.75 + 0.5 * R.NextDouble()); _swing = Hammers ? 0 : Surprised ? _sees + 0.5 + 0.45 * R.NextDouble() : st.BiteAt - Late + Norm() * Spread; }
             bool on = st.Phase == SharkPhase.Bump || st.Phase == SharkPhase.Rush || st.Phase == SharkPhase.Hold;
             if (on && _go == st.Go && now >= _sees && !Drowsy)
             {
                 var to = SharkRules.Out(st.Edge) * (SharkRules.FromEdge(Vector2.zero, st.Edge) - Mathf.Min(0.85f, SharkRules.Reach(With) - 0.1f) * (With == SharkHit.Harpoon ? 1.6f : 1f)); var by = to - At; float far = by.magnitude; if (far > 0.02f) At += by * Mathf.Min(1f, 4f * dt / far);
                 if (now >= _swing && now >= _again)
                 {
-                    bool hit = SharkRules.Lands(With, st, st.BiteAt - (float)now, At, SharkRules.Out(st.Edge), _early); _again = now + (hit ? 0.5 : SharkRules.Again(With)); if (hit) { int go = st.Go; tell(line, () => s.Struck(With, go)); _swing = 1e9; } else { _early++; _swing = Hammers ? 0 : st.BiteAt - Late * 0.8 + Norm() * Spread * 0.7; }
+                    bool hit = SharkRules.Lands(With, st, st.BiteAt - (float)now, At, SharkRules.Out(st.Edge)); _again = now + StrikeRules.Wait(Id(With), hit, true); if (!hit && SharkRules.TooSoon(With, st, st.BiteAt - (float)now, At)) { int go = st.Go; tell(line, () => s.TooSoon(go)); } if (st.BiteAt < now) Late_++; if (hit) { int gone = st.Go; tell(line, () => s.Struck(With, gone)); _swing = 1e9; } else { _early++; _swing = Hammers ? 0 : st.BiteAt - Late * 0.8 + Norm() * Spread * 0.7; }
                 }
             }
             else if (!on) { var home = new Vector2(me == 0 ? 0.9f : -0.6f, 0f) - At; float far = home.magnitude; if (far > 0.02f) At += home * Mathf.Min(1f, 2f * dt / far); }
         }
         ref var c = ref s.Captain(me); c = new SharkCaptain { Here = true, Aboard = !Water, Swims = Water && !shallow, At = Chart, OnRaft = At, Hauls = st.Phase == SharkPhase.Dead && !Water };
     }
+    public int Late_; static string Id(SharkHit h) => h == SharkHit.Boot ? null : h == SharkHit.Thing ? "keg" : h.ToString().ToLower();
     int _bitGo = -1; public void Fall(Vector2 raft) { if (Water) return; Water = true; In++; _wet = _climb = 0; Chart = raft + new Vector2(2.6f, 0f); }
 }
 
@@ -51,10 +52,10 @@ static class Program
     static Tale Cross(int seed, SharkLife life, Hand[] hands, double metres, double speed, int legs, double line, bool cargo = true)
     {
         var s = new LegShark((uint)seed, life); var t = new Tale(); double now = 0; float dt = 1f / 60f, heading = 30f; var raft = Vector2.zero; bool aground = false; double sailed = 0, ashore = 0, began = -1; int leg = 0; byte go = 0, wounds = life.Wounds; var post = new List<(double, Action)>(); var was = SharkPhase.None;
-        var loot = new List<SharkLoot>(); if (cargo) for (int i = 0; i < 8; i++) loot.Add(new SharkLoot { Number = i, OnRaft = new Vector2(-1.4f + i % 4 * 0.5f, i < 4 ? 1.1f : -1.1f), Kept = i < 2 }); var gone = new HashSet<int>(); var lastAt = s.State.At; int inVisit = 0; bool seenBite = false;
+        var loot = new List<SharkLoot>(); if (cargo) for (int i = 0; i < 8; i++) loot.Add(new SharkLoot { Number = i, OnRaft = new Vector2(-1.4f + i % 4 * 0.5f, i < 4 ? 1.1f : -1.1f), Kept = i < 2 }); var gone = new HashSet<int>(); var lastAt = s.State.At; float lastWay = 0f; double dived = 0; bool chased = false; int inVisit = 0; bool seenBite = false;
         for (; leg < legs; now += dt)
         {
-            if (!aground) { sailed += speed * dt; raft += Chart2.Dir(heading) * (float)(speed * dt); } else if ((ashore += dt) > 100) { aground = false; ashore = 0; sailed = 0; leg++; s.PushedOff(); }
+            if (!aground) { heading = 30f + 40f * Mathf.Sin((float)now * 0.35f + seed); sailed += speed * dt; raft += Chart2.Dir(30f + seed % 360) * (float)(speed * dt); } else if ((ashore += dt) > 100) { aground = false; ashore = 0; sailed = 0; leg++; s.PushedOff(); }
             float beach = leg == 0 ? (float)(metres - sailed) : (float)Math.Min(sailed, 60); if (leg == 0 && beach <= 0 && !aground) { aground = true; ashore = 0; } if (leg > 0 && sailed > 150) { aground = true; ashore = 0; sailed = 0; }
             bool shallow = beach < 12; for (int i = 0; i < hands.Length; i++) { if (aground) { hands[i].Water = false; } if (hands[i].Dives && !hands[i].Water && !aground && s.State.Phase == SharkPhase.None && hands[i].R.NextDouble() < dt / 60) hands[i].Fall(raft); hands[i].Tick(now, dt, s, raft, heading, i, shallow, (d, a) => post.Add((now + d, a)), i == 0 ? 0 : line); }
             for (int k = 0; k < post.Count;) if (post[k].Item1 <= now) { var a = post[k].Item2; post.RemoveAt(k); a(); } else k++;
@@ -65,14 +66,23 @@ static class Program
             if (st.Phase == SharkPhase.Bump && was != SharkPhase.Bump) { t.Goes++; inVisit++; if (t.First < 0 && leg == 0) { t.First = now; t.FirstEnd = beach; } Check(inVisit <= 2, $"{seed}: more than two goes"); Check(Math.Abs(st.BiteAt - now - 2.3) < 0.05, $"{seed}: told {st.BiteAt - now:0.00} s ahead"); Check(beach >= 15, $"{seed}: at the beach, {beach:0}"); }
             if (st.Wounds > wounds) { t.Wounds += st.Wounds - wounds; Check(st.Wounds == wounds + 1, $"{seed}: one wound at a time"); } wounds = st.Wounds; Check(st.Wounds <= 3, "three at most");
             if (st.Phase == SharkPhase.Dead && was != SharkPhase.Dead) t.Kills++;
-            if (st.Phase != SharkPhase.None && was != SharkPhase.None && st.Phase != SharkPhase.Bump && was != SharkPhase.Bump && was != SharkPhase.Dead && st.Phase == was) Check((st.At - lastAt).magnitude < 0.6f, $"{seed}: it jumps {(st.At - lastAt).magnitude:0.0} m in {st.Phase}"); lastAt = st.At; was = st.Phase;
+            if (st.Phase != SharkPhase.None && was != SharkPhase.None)
+            {
+                float top = st.Phase == SharkPhase.Rush || st.Phase == SharkPhase.Hold ? SharkRules.Rushes : SharkRules.Swims; Check((st.At - lastAt).magnitude <= top * dt + 0.003f, $"{seed}: it jumps {(st.At - lastAt).magnitude:0.00} m from {was} to {st.Phase}"); Check(Math.Abs(Chart2.Turn(lastWay, st.Heading)) <= SharkRules.Turns * dt + 0.05f, $"{seed}: it spins {Chart2.Turn(lastWay, st.Heading):0} degrees from {was} to {st.Phase}");
+                if (st.Phase == SharkPhase.Under && was != SharkPhase.Under) dived = now; if (st.Phase == SharkPhase.Turn && was != SharkPhase.Turn) { chased = was == SharkPhase.Swimmer; if (!chased) dived = now; }
+                if (st.Phase == SharkPhase.Bump && was != SharkPhase.Bump) { var from = SharkRules.Start(st.Edge, raft, heading, out float faces); Check((st.At - from).magnitude < 1.2f && Math.Abs(Chart2.Turn(st.Heading, faces)) < 40f, $"{seed}: the knock comes before it is there, {(st.At - from).magnitude:0.0} m"); if (was == SharkPhase.Under) Dives.Add(now - dived); else if (chased) Check(now - dived >= 3.0, $"{seed}: {now - dived:0.0} s from one go to the next, a swimmer in between"); else Turns.Add(now - dived); }
+                if (st.Phase == SharkPhase.Hold && was != SharkPhase.Hold) Check((st.At - raft).magnitude < 2.3f, $"{seed}: the jaws close {(st.At - raft).magnitude:0.0} m from the middle of the raft");
+            }
+            if (st.Phase == SharkPhase.None && was == SharkPhase.Leaving) Gone = Math.Min(Gone, (st.At - raft).magnitude);
+            lastAt = st.At; lastWay = st.Heading; was = st.Phase;
             for (;;) { var did = s.Did(out int who); if (did == SharkDid.None) break; if (did == SharkDid.KnockedIn) { t.KnockedIn++; Check(SharkRules.FromEdge(hands[who].At, st.Edge) < 1.0f, $"{seed}: knocked in from the middle"); hands[who].Fall(raft); } else if (did == SharkDid.Took) { t.Took++; Check(who >= 2 && gone.Add(who), $"{seed}: took {who}"); } else if (did == SharkDid.Cracked) t.Cracks++; else t.Meals += who; }
         }
         t.Hits = 0; t.Visits = s.Visits; t.Bites = hands.Sum(h => h.Bites); t.Downs = hands.Sum(h => h.Down); t.After = s.Life; t.Longest = t.Lengths.Count == 0 ? 0 : t.Lengths.Max(); Check(s.Visits <= (s.Life.Wounds > 0 || t.Wounds > 0 ? 3 : 2), $"{seed}: {s.Visits} visits"); Check(s.Cracks <= 3, "three boards at most");
         for (int i = 1; i < t.Begins.Count; i++) Check(t.Begins[i] - t.Begins[i - 1] > 100, $"{seed}: visits {t.Begins[i] - t.Begins[i - 1]:0} s apart"); return t;
     }
 
-    static Hand Make(string kind, SharkHit w, int seed) => kind == "good" ? new Hand { With = w, See = 0.35, Late = 0.25, Spread = 0.08, R = new Random(seed) } : kind == "middling" ? new Hand { With = w, See = 0.6, Late = 0.36, Spread = 0.33, R = new Random(seed) } : kind == "hammers" ? new Hand { With = w, See = 0.4, Hammers = true, R = new Random(seed) } : kind == "hopeless" ? new Hand { With = w, See = 1.0, Late = 0.4, Spread = 0.8, R = new Random(seed) } : new Hand { With = w, Drowsy = true, R = new Random(seed), See = 9 };
+    static readonly List<double> Dives = new(), Turns = new(); static double Gone = 1e9;
+    static Hand Make(string kind, SharkHit w, int seed) => kind == "good" ? new Hand { With = w, See = 0.35, Late = 0.25, Spread = 0.08, R = new Random(seed) } : kind == "middling" ? new Hand { With = w, See = 0.6, Late = 0.36, Spread = 0.33, R = new Random(seed) } : kind == "surprised" ? new Hand { With = w, Surprised = true, R = new Random(seed) } : kind == "hammers" ? new Hand { With = w, See = 0.4, Hammers = true, R = new Random(seed) } : kind == "hopeless" ? new Hand { With = w, See = 1.0, Late = 0.4, Spread = 0.8, R = new Random(seed) } : new Hand { With = w, Drowsy = true, R = new Random(seed), See = 9 };
 
     /// How often a single go is beaten off.
     static double Rate(string kind, SharkHit w, int n)
@@ -81,7 +91,7 @@ static class Program
         for (int i = 0; i < n; i++)
         {
             var h = Make(kind, w, i * 7 + 1); var s = new LegShark((uint)i, new SharkLife { Crossings = 1, Without = 1 }); double now = 0; float dt = 1f / 60f; var was = SharkPhase.None; int landed = 0; bool done = false;
-            for (; now < 100 && !done; now += dt) { h.Tick(now, dt, s, Vector2.zero, 0f, 0, false, (d, a) => { landed++; a(); }, 0); s.Step((float)now, dt, Vector2.zero, 0f, false, 100f); if (s.State.Phase != was) { if (was == SharkPhase.Bump) goes++; if ((was == SharkPhase.Rush || was == SharkPhase.Hold) && s.State.Phase != SharkPhase.Hold) done = true; } was = s.State.Phase; s.Did(out _); }
+            for (; now < 100 && !done; now += dt) { h.Tick(now, dt, s, Vector2.zero, 0f, 0, false, (d, a) => a(), 0); s.Step((float)now, dt, Vector2.zero, 0f, false, 100f); if (s.State.Phase != was) { if (was == SharkPhase.None) goes++; } was = s.State.Phase; if (s.State.Wounds > 0 || s.State.Scrapes > 0) { landed = 1; done = true; } if (s.Did(out _) != SharkDid.None) done = true; }
             if (landed > 0) hit++;
         }
         return hit / (double)goes;
@@ -90,10 +100,11 @@ static class Program
     static int Main(string[] args)
     {
         int n = args.Length > 0 ? int.Parse(args[0]) : 1000; var met = new SharkLife { Crossings = 1, Without = 0 };
-        foreach (var w in (SharkHit[])Enum.GetValues(typeof(SharkHit))) Console.WriteLine($"a go beaten off with {w,-8} good {Rate("good", w, n):0%}  middling {Rate("middling", w, n):0%}  hopeless {Rate("hopeless", w, n):0%}  hammering {Rate("hammers", w, n):0%}");
+        foreach (var w in (SharkHit[])Enum.GetValues(typeof(SharkHit))) Console.WriteLine($"a go beaten off with {w,-8} good {Rate("good", w, n):0%}  middling {Rate("middling", w, n):0%}  hopeless {Rate("hopeless", w, n):0%}  surprised {Rate("surprised", w, n):0%}  hammering {Rate("hammers", w, n):0%}");
         double oar = Rate("middling", SharkHit.Oar, n), boot = Rate("middling", SharkHit.Boot, n), cut = Rate("middling", SharkHit.Cutlass, n), spear = Rate("middling", SharkHit.Harpoon, n);
         foreach (var w in (SharkHit[])Enum.GetValues(typeof(SharkHit))) Check(Rate("hammers", w, n) < Rate("middling", w, n), $"hammering away with {w} is worse than waiting: {Rate("hammers", w, n):0%}");
-        Check(oar > 0.58 && oar < 0.85, $"a middling captain with an oar: {oar:0%}"); Check(boot > 0.25 && boot < 0.55 && boot < oar - 0.2, $"with a boot: {boot:0%}"); Check(Math.Abs(cut - spear) < 0.16, $"harpoon {spear:0%} and cutlass {cut:0%} about alike");
+        // Easier on purpose: it hangs there for all to see. Whoever goes to that side and strikes once it is up has it; whoever only beats about at random does not.
+        Check(oar > 0.9, $"a middling captain with an oar: {oar:0%}"); Check(boot > 0.75 && boot < 0.95, $"with a boot: {boot:0%}"); foreach (var w in (SharkHit[])Enum.GetValues(typeof(SharkHit))) Check(Rate("hopeless", w, n) > 0.6 && Rate("hopeless", w, n) < (w == SharkHit.Oar ? 0.97 : 0.9), $"a hopeless one with {w}: {Rate("hopeless", w, n):0%}"); foreach (var w in (SharkHit[])Enum.GetValues(typeof(SharkHit))) { Check(Rate("surprised", w, n) > 0.75, $"surprised, turning round and striking once with {w}: {Rate("surprised", w, n):0%}"); Check(Rate("hammers", w, n) < (w == SharkHit.Harpoon ? 0.4 : 0.1), $"hammering away with {w}: {Rate("hammers", w, n):0%}"); } Check(Math.Abs(cut - spear) < 0.16, $"harpoon {spear:0%} and cutlass {cut:0%} about alike");
 
         // The very first crossing never; then two in three, and never two running without it.
         for (int i = 0; i < n; i++) { var t = Cross(i, default, new[] { Make("middling", SharkHit.Oar, i) }, 150, 1.1, 1, 0); Check(t.Visits == 0, "not on a player's first crossing"); }
@@ -113,6 +124,19 @@ static class Program
         // People who go swimming far out for the fun of it.
         { var all = new List<Tale>(); for (int i = 0; i < n / 2; i++) { var h = new[] { Make("middling", SharkHit.Oar, i), Make("middling", SharkHit.Boot, i + 3) }; h[1].Dives = true; all.Add(Cross(i, new SharkLife { Crossings = 1, Without = 1 }, h, 150, 0.9, 3, 0.1)); } Console.WriteLine($"a friend who likes swimming: bitten {all.Average(t => t.Bites):0.0} times in three legs, down {all.Average(t => t.Downs):0.00}, at most {all.Max(t => t.Bites)}"); Check(all.All(t => t.Bites <= t.Visits), "bitten once in a visit at most"); }
 
+        // A fish on the line: sooner, never by more than it fought, never at once, and never where none was to come.
+        {
+            double Comes(int seed, double from, double secs, SharkLife life) { var s = new LegShark((uint)seed, life); s.Captain(0) = new SharkCaptain { Here = true, Aboard = true }; float dt = 1f / 30f; for (double t = 0; t < 400; t += dt) { if (t >= from && t < from + secs) s.Lure(dt); s.Step((float)t, dt, Vector2.zero, 0f, false, 60f); if (s.State.Phase != SharkPhase.None) return t; } return -1; }
+            int sooner = 0, none = 0; double most = 0, least = 1e9; for (int i = 0; i < 400; i++)
+            {
+                double plain = Comes(i, 0, 0, met), from = i % 45, with = Comes(i, from, 18, met); if (plain < 0) { none++; Check(with < 0, $"{i}: a fish brings a visit that wasn't to be, at {with:0}"); continue; }
+                Check(with <= plain + 0.1 && plain - with < 18.2, $"{i}: {plain:0.0} and with a fish {with:0.0}"); if (with > from) Check(plain < from + SharkRules.LuredSoonest || with - from > SharkRules.LuredSoonest - 0.1, $"{i}: at once, {with - from:0.0} s after the bite"); if (with < plain - 0.5) sooner++; most = Math.Max(most, plain - with); least = Math.Min(least, with);
+            }
+            Check(sooner > 100 && none > 50, $"sooner in {sooner}, none in {none}"); Console.WriteLine($"a fish of 18 s on the line: the visit comes sooner in {sooner} of {400 - none}, by {most:0} s at most, never before {least:0} s; {none} crossings without one stay without");
+        }
+
+        Check(Turns.Min() >= 3.0 && Turns.Max() < 12 && Dives.Min() >= 3.0 && Dives.Max() < 8, $"time to get ready: {Dives.Min():0.0} to {Dives.Max():0.0} s, and {Turns.Min():0.0} to {Turns.Max():0.0} s");
+        Console.WriteLine($"from diving to the knock {Dives.Min():0.0} to {Dives.Max():0.0} s, {Dives.Average():0.0} on average; from one go to the next {Turns.Min():0.0} to {Turns.Max():0.0} s, {Turns.Average():0.0}; {Gone:0} m off at least when it vanishes");
         // Its marks and its end.
         { var s = new LegShark(5, new SharkLife { Crossings = 3, Without = 1, Wounds = 2, Scrapes = 5 }); Check(s.State.Wounds == 2 && s.State.Scrapes == 5 && s.State.Fresh == 0, "it brings its scars along"); }
         { var s = new LegShark(5, new SharkLife { Crossings = 4, Gone = 3, Before = 1 }); Check(s.Life.Gone == 2 && s.Life.Before == 1, "one island less to go"); }

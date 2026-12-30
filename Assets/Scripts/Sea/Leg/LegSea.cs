@@ -36,7 +36,7 @@ namespace Ahoy.AtSea
 
         /// While the haul is being counted: everything that will be seen out there.
         public static void Prepare() { PrepareMore(OpenSea.Alone | OpenSea.ForTwo); Art.Ahead("isle_palm", "isle_palm_bent", "isle_boulder", "isle_bush", "isle_fern", "isle_fruit_bush", "isle_fruit", "isle_fruit_bitten", "isle_spring", "isle_driftwood", "sea_cask", "sea_crate", "sea_plank", "item_oar"); }
-        static void PrepareMore(LegMore m) { if ((m & LegMore.Cairns) != 0) Art.Ahead("isle_cairn", "isle_cairn_dug", "isle_markstone", "isle_grass", "isle_chest", "isle_chest_open"); }
+        static void PrepareMore(LegMore m) { if (IslandShape.Bigger) Art.Ahead("isle_jungle_tree", "isle_jungle_tree_b", "isle_jungle_tree_c", "isle_old_tree", "isle_bigleaf", "isle_tallgrass", "isle_tallgrass_b", "isle_tallgrass_c", "isle_trunk", "isle_oldhut", "isle_palm_low", "isle_stones"); if (IslandShape.Caves) Art.Ahead("isle_vines"); if ((m & LegMore.Cairns) != 0) Art.Ahead("isle_cairn", "isle_cairn_dug", "isle_markstone", "isle_grass", "isle_chest", "isle_chest_open"); }
 
         static LegSea Open(Leg leg)
         {
@@ -48,6 +48,7 @@ namespace Ahoy.AtSea
             foreach (var i in ItemSpawner.Live) if (i != null && i.Aboard && i.Number >= 0 && i.Number < s.stowed.Length) s.stowed[i.Number] = true;
             if ((leg.State.More & LegMore.Crew) != 0) s.crew = new ShoreRig(s);
             if ((leg.State.More & LegMore.Shark) != 0) s.shark = new SharkRig(s);
+            if (Fishing.Enabled) s.Angling = new LegAngling(s);
             s.LayPrompts();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
@@ -88,7 +89,7 @@ namespace Ahoy.AtSea
                 // Pushing off waits until the crew are aboard.
                 if (!Kept(ask, 0)) { if (Leg.Do(ask, 0)) Emptied(ask); }
                 while (Net.Duo.FriendDeed(out var f)) if (!Kept(f, 1) && (f.Deed != LegDeed.UseHeld || Net.Duo.FriendHolds(f.Which)) && Leg.Do(f, 1)) Emptied(f);
-                Clear(dt);
+                Clear(dt); Angling?.Tick();
                 var row = Net.Duo.FriendRow; crew?.Think(ask, row, dt);
                 var pace = Leg.Voyage.DigPace; pace[0] = Shovel() ? ShovelDigs : 1f; pace[1] = Net.Duo.FriendHolds(ShovelNumber) ? ShovelDigs : 1f;
                 Leg.Step(dt, ask, row); shark?.Think(ask, row, dt);
@@ -109,10 +110,11 @@ namespace Ahoy.AtSea
         }
 
         /// Some asks are for whoever is about ashore, or for the shark.
-        bool Kept(in LegAsk a, int who) => crew != null && crew.Keeps(a, who) || shark != null && shark.Keeps(a, who);
+        bool Kept(in LegAsk a, int who) => Angling != null && Angling.Keeps(a, who) || crew != null && crew.Keeps(a, who) || shark != null && shark.Keeps(a, who);
 
         // ------------------------------------------------------------ being hurt
 
+        internal LegAngling Angling { get; private set; }
         SharkRig shark; float wakes, lastFood = 1f;
         /// How this PC's captain is.
         public readonly LegHurt Hurt = new LegHurt();
@@ -147,7 +149,7 @@ namespace Ahoy.AtSea
         readonly List<(int Number, float In)> empty = new List<(int, float)>();
         void Emptied(in LegAsk a)
         {
-            var d = a.Deed == LegDeed.UseHeld ? ItemCatalog.Numbered(a.Which) : null; if (d != null && (d.Id == "hardtack" || d.Id == "limes") && State.Left(d.Id) == 0) empty.Add((a.Which, EatPose.Seconds));
+            var d = a.Deed == LegDeed.UseHeld ? ItemCatalog.Numbered(a.Which) : null; if (d != null && (d.Id == "hardtack" || d.Id == "limes" || ItemCatalog.IsFish(d.Id)) && State.Left(a.Which, d.Id) == 0) empty.Add((a.Which, EatPose.Seconds));
         }
         void Clear(float dt)
         {
@@ -280,7 +282,7 @@ namespace Ahoy.AtSea
 
         // ------------------------------------------------------------ what is washed up
 
-        int laid; LegHut hut; readonly bool[] stowed = new bool[ItemCatalog.Numbers];
+        int laid; LegHut hut; LegCave cave; readonly bool[] stowed = new bool[ItemCatalog.Numbers];
 
         /// The things from the ship, as soon as there is ground to lie on.
         void LayOut()
@@ -288,10 +290,11 @@ namespace Ahoy.AtSea
             if (!Leg.Shore.Ready) { clock.Restart(); Leg.Shore.Work(clock, age < 0.35f ? HiddenMs : 1.0); return; } // most of it while the picture is still dark
             // One a frame, so that no frame is long.
             if (Island.Solid && laid < Leg.Shore.Washed.Count) { var a = Leg.Shore.Washed[laid++]; Lay(a.Number, a.At, a.Yaw); }
-            else if (Island.Solid && Plan.Shape.Kind == IslandKind.Wild) (hut ??= new LegHut(this)).Tick();
+            else if (Island.Solid && Angling != null && !Angling.Laid) Angling.Lay();
+            else if (Island.Solid && Plan.Shape.Kind == IslandKind.Wild) { if (!(hut ??= new LegHut(this)).Tick()) (cave ??= new LegCave(this)).Tick(); }
         }
 
-        void Lay(int number, Vector3 local, float yaw)
+        internal void Lay(int number, Vector3 local, float yaw)
         {
             var at = Island.transform.TransformPoint(local); var up = Island.transform.TransformDirection(Plan.Shape.Normal(local.x, local.z));
             ItemSpawner.Lie(ItemCatalog.Numbered(number), at, up, yaw, out var pos, out var rot);
@@ -305,15 +308,29 @@ namespace Ahoy.AtSea
             for (int k = 0; k < live.Count; k++)
             {
                 var i = live[k]; if (i == null || i.Number < 0 || i.Number >= stowed.Length || i.Aboard == stowed[i.Number]) continue;
-                stowed[i.Number] = i.Aboard; if (i.Aboard) Leg.Voyage.Stow(i.Def.Id); else Leg.Voyage.Unstow(i.Def.Id);
+                stowed[i.Number] = i.Aboard; if (i.Aboard) Leg.Voyage.Stow(i.Def.Id); else if (!Another(i)) Leg.Voyage.Unstow(i.Def.Id);
             }
         }
+
+        /// A second one of the kind is still aboard, as with a blanket from the old hut.
+        static bool Another(ItemObject i) { foreach (var o in ItemSpawner.Live) if (o != null && o != i && o.Aboard && o.Number >= 0 && o.Def.Id == i.Def.Id) return true; return false; }
 
         /// The way to the island from here, along the water.
         internal Vector3 Shoreward(Vector3 world) { var d = Plan.Island.At - Plan.OnChart(world); float l = d.magnitude; return l < 1f ? Vector3.zero : new Vector3(d.x / l, 0f, d.y / l); }
 
+        /// Over sand that the sea hardly reaches.
+        internal bool Dry(Vector3 world) { var l = Island.transform.InverseTransformPoint(world); return l.x * l.x + l.z * l.z < Plan.Island.Radius * Plan.Island.Radius && Plan.Shape.Height(l.x, l.z) > -0.1f; }
+
+        /// Somebody on their feet can get at it, or it isn't by the water at all.
+        internal bool AtHand(Vector3 world)
+        {
+            var l = Island.transform.InverseTransformPoint(world); if (Leg.Shore == null || !Leg.Shore.Ready || l.y > 1.3f || Plan.Shape.Under != null && Plan.Shape.Under.Holds(l, 1.5f) || Raft.Current != null && Raft.Current.Contains(world, 0f)) return true;
+            for (int z = -2; z <= 2; z++) for (int x = -2; x <= 2; x++) if (x * x + z * z <= 4 && Leg.Shore.Reached(l.x + x, l.z + z)) return true;
+            return false;
+        }
+
         /// Under the sand.
-        internal bool Buried(Vector3 world) { var l = Island.transform.InverseTransformPoint(world); return l.x * l.x + l.z * l.z < Plan.Island.Radius * Plan.Island.Radius && l.y < Plan.Shape.Height(l.x, l.z) - 0.7f; }
+        internal bool Buried(Vector3 world) { var l = Island.transform.InverseTransformPoint(world); return l.x * l.x + l.z * l.z < Plan.Island.Radius * Plan.Island.Radius && l.y < Plan.Shape.Height(l.x, l.z) - 0.7f && (Plan.Shape.Under == null || !Plan.Shape.Under.Holds(l, 1.5f)); }
 
         /// Nothing is lost out here: it's lying on the sand, at the nearest place to walk to. The host's PC, or a lone captain's, says where.
         internal void LayAshore(ItemObject i)

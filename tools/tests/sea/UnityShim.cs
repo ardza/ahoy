@@ -4,6 +4,7 @@ namespace UnityEngine
 {
     public struct Vector2
     {
+        public static Vector2 ClampMagnitude(Vector2 v, float most) { float m = (float)System.Math.Sqrt(v.x * v.x + v.y * v.y); return m <= most ? v : new Vector2(v.x * most / m, v.y * most / m); }
         public float x, y;
         public Vector2(float a, float b) { x = a; y = b; }
         public static Vector2 zero => default;
@@ -43,6 +44,10 @@ namespace UnityEngine
     public struct Rect { public float xMin, yMin, xMax, yMax; public static Rect MinMaxRect(float a, float b, float c, float d) => new Rect { xMin = a, yMin = b, xMax = c, yMax = d }; }
     public static class Mathf
     {
+        public static float SmoothStep(float a, float b, float t) { t = Clamp01(t); return a + (b - a) * (t * t * (3f - 2f * t)); }
+        public static float Asin(float v) => System.MathF.Asin(v);
+        public static float Repeat(float t, float l) { float r = t - (float)System.Math.Floor(t / l) * l; return r < 0f ? 0f : r > l ? l : r; }
+        public static float Round(float v) => System.MathF.Round(v);
         public const float PI = MathF.PI, Deg2Rad = PI / 180f, Rad2Deg = 180f / PI, Infinity = float.PositiveInfinity;
         public static float Clamp(float v, float a, float b) => v < a ? a : v > b ? b : v;
         public static int Clamp(int v, int a, int b) => v < a ? a : v > b ? b : v;

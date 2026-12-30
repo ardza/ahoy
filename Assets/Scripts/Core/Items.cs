@@ -38,10 +38,32 @@ namespace Ahoy
             I("pot", "Dented pot", ItemSize.Small, Zone.Galley, true, 0.48f, 0.34f, 0.42f, "3f4347", ""), I("blanket", "Threadbare blanket", ItemSize.Small, Zone.Berth, false, 0.5f, 0.2f, 0.4f, "7d8a5c", ""),
             I("rum", "Rum jug", ItemSize.Small, Zone.Galley, false, 0.3f, 0.4f, 0.3f, "a8692f", ""),
         };
+        // For fishing: docs/fishing.md. Their numbers follow on from the old things, and none of them is about unless Fishing is on. The hooks lie on
+        // the ship or the beach, the branches under the trees; the pole and the fish are made as they are wanted, so many of each kind at a time.
+        public static readonly ItemDef Hooks = I("hooks", "Hooks and line", ItemSize.Pocket, Zone.Deck, false, 0.16f, 0.08f, 0.16f, "c8bfa2", "Half a fishing pole");
+        static readonly ItemDef Branch = I("branch", "Long branch", ItemSize.Small, Zone.Deck, false, 0.12f, 0.1f, 1.9f, "7a5a3c", ""), PoleDef = I("pole", "Fishing pole", ItemSize.Small, Zone.Deck, false, 0.08f, 0.08f, 2.1f, "73502f", ""),
+            Silver = I("fish_silver", "Silver fish", ItemSize.Small, Zone.Deck, false, 0.08f, 0.12f, 0.32f, "9eadb8", ""), Snapper = I("fish_snapper", "Red snapper", ItemSize.Small, Zone.Deck, false, 0.13f, 0.24f, 0.5f, "b84d3d", ""),
+            Tunny = I("fish_tunny", "Tunny", ItemSize.Big, Zone.Deck, false, 0.3f, 0.4f, 1.3f, "293a4d", "");
+        public static readonly ItemDef[] Tackle = { Hooks, Branch, Branch, Branch, PoleDef, Silver, Silver, Silver, Snapper, Snapper, Tunny };
+        static int FirstTackle => All.Count + Driftwood + Old.Length;
+        public static int HooksNumber => FirstTackle;
+        public static int FirstBranch => FirstTackle + 1;
+        public const int Branches = 3, Fishes = 6;
+        public static int PoleNumber => FirstBranch + Branches;
+        public static int FirstFish => PoleNumber + 1;
+        /// Which of the places for fish this number is, or -1 if it isn't one.
+        public static int FishSlot(int number) => number >= FirstFish && number < FirstFish + Fishes ? number - FirstFish : -1;
+        public static bool IsFish(string id) => id != null && id.StartsWith("fish_", System.StringComparison.Ordinal);
+
         /// How many numbers there are.
-        public static int Numbers => All.Count + Driftwood + Old.Length;
+        public static int Numbers => FirstTackle + Tackle.Length;
         /// What a number stands for, for every number two PCs can speak of.
-        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : Old[n - All.Count - Driftwood];
+        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : n < FirstTackle ? Old[n - All.Count - Driftwood] : Tackle[n - FirstTackle];
+        /// Of something that lies on the ship.
+        public static int NumberOf(ItemDef d) => d == Hooks ? HooksNumber : All.IndexOf(d);
+        static List<ItemDef> _withHooks;
+        /// What this run's ship carries.
+        public static List<ItemDef> Cargo(bool fishing) { if (!fishing) return All; return _withHooks ??= new List<ItemDef>(All) { Hooks }; }
 
         public static readonly List<ItemDef> All = new List<ItemDef>
         {
@@ -74,7 +96,7 @@ namespace Ahoy
             I("shovel", "Shovel", ItemSize.Small, Zone.Hold, true, 0.25f, 0.1f, 1.15f, "8b6a48", "Digs, and drives off sharks"),
         };
 
-        public static ItemDef Get(string id) => All.Find(d => d.Id == id);
+        public static ItemDef Get(string id) => All.Find(d => d.Id == id) ?? System.Array.Find(Tackle, d => d.Id == id);
 
         static ItemDef I(string id, string name, ItemSize s, Zone z, bool sinks, float x, float y, float d, string hex, string use)
         {

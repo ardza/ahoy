@@ -1,5 +1,5 @@
 """python make.py [--geo] [names]   builds the island and flotsam models into Assets/Resources/Models. No names = all."""
-import sys, os, time, models, sites, items, green, hut; import bpy, bmesh, numpy as np
+import sys, os, time, models, sites, items, green, hut, shore; import bpy, bmesh, numpy as np
 from models import paint, Kit
 def pack(ob, margin=.006):
     me = ob.data; me.uv_layers['pack'].name = 'UVMap'; me.uv_layers.active = me.uv_layers['UVMap']; bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
@@ -16,7 +16,7 @@ def make(name, geo):
         if b is not ob: bpy.data.objects.remove(b); ob.hide_render = False
     obs = [ob]
     if 1 in k.grp:   # what can be picked is a child of its own, on the same paint
-        o2 = ob.copy(); o2.data = ob.data.copy(); o2.name = 'fruit'; bpy.context.scene.collection.objects.link(o2); obs.append(o2)
+        o2 = ob.copy(); o2.data = ob.data.copy(); o2.name = getattr(k, 'child', 'fruit'); bpy.context.scene.collection.objects.link(o2); obs.append(o2)
         for o, keep in ((ob, 0), (o2, 1)): bm = bmesh.new(); bm.from_mesh(o.data); lay = bm.faces.layers.int['grp']; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[lay] != keep], context='FACES'); bm.to_mesh(o.data); bm.free()
     [o.data.attributes.remove(o.data.attributes['spare']) for o in obs]; paint.export(obs, name, tint=False); print('  done', round(time.time() - t, 1), 's', flush=True)
 if __name__ == '__main__':

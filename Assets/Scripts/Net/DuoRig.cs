@@ -32,7 +32,7 @@ namespace Ahoy.Net
         Collider[][] _solid;
         Transform[] _look;
         Vector3[] _lookAt;
-        bool[] _remote, _bumped, _shifted;
+        bool[] _remote, _bumped, _shifted, _given = new bool[World.MostThings];
         float[] _air;
 
         internal bool Watching => _lostFor > WatchAfter && Friend != null && Friend.Shown && S.World.Fates[S.Them] != Fate.Lost;
@@ -45,7 +45,7 @@ namespace Ahoy.Net
             DontDestroyOnLoad(go);
             var me = Duo.Rig = go.AddComponent<DuoRig>();
             me.S = s;
-            s.RunBegan += me.OnRun; s.StageChanged += me.OnStage; s.Heard += me.OnHeard; s.FriendLeft += me.OnLeft;
+            s.RunBegan += me.OnRun; s.Changed += me.OnChanged; s.StageChanged += me.OnStage; s.Heard += me.OnHeard; s.FriendLeft += me.OnLeft;
             Together.Closed += me.OnClosed;
         }
 
@@ -70,6 +70,9 @@ namespace Ahoy.Net
         }
 
         void OnLeft(Fault why) { if (InRun) LeftFor = 0f; }
+
+        /// Put into these hands by the host, rather than taken: they have yet to close on it.
+        void OnChanged(int i, Thing before, Thing after) => _given[i] = after.Place == Place.Held && after.Who == S.Me && !S.IsHost && (before.Place != Place.Held || before.Who != S.Me);
 
         void OnRun()
         {
@@ -269,6 +272,7 @@ namespace Ahoy.Net
             if (it.Aboard || t.Place == Place.Lashed) return;
             if (t.Place == Place.Held && mine)
             {
+                if (_given[i] && hands != null && !hands.Has(it)) { _given[i] = false; Thaw(i); it.transform.SetPositionAndRotation(Links.Player.Transform.position + Vector3.up * 0.9f + Links.Player.Transform.forward * 0.5f, Links.Player.Transform.rotation); hands.Receive(it, LegSea.OnRaft); return; }
                 // Agreed to be in these hands, but it slipped out of them some other way.
                 if (hands == null || !hands.Has(it)) S.PutDown(i, it.transform.position, it.transform.rotation, Vector3.zero);
                 return;

@@ -54,7 +54,7 @@ Shader "Ahoy/Sea"
                     p.xz += _AhoySeaCentre.xy;
                     float4 len = float4(length(_AhoyWaves[0].xy), length(_AhoyWaves[1].xy), length(_AhoyWaves[2].xy), length(_AhoyWaves[3].xy));
                     float4 perWave = 2.0 * AHOY_PI / max(len * cell, 1e-5);
-                    p.y = _AhoySea.x + AhoyWaveHeight(p.xz, saturate((perWave - 2.0) * 0.5));
+                    p.y = _AhoySea.x + AhoyWaveHeight(p.xz, saturate((perWave - 2.0) * 0.5)) + AhoySharkLift(p.xz) * _AhoyShark.w;
                 }
                 o.posSea = p;
                 o.positionCS = TransformWorldToHClip(AhoyToShip(p));
@@ -95,7 +95,12 @@ Shader "Ahoy/Sea"
                     float hatch = max(AhoyInRect(posWS.xz, _AhoyHatch), AhoyInRect(posWS.xz, _AhoyAftHatch)) - 0.5;
                     clip(max(room, min(hatch, min(posWS.y + 0.3, 0.12 - posWS.y))));
                 }
-                else clip(0.5 - inside);
+                else
+                {
+                    clip(0.5 - inside);
+                    // well inland the ground hides it, except from someone in the cave underneath, who has a pool of his own
+                    clip(_AhoySea.x + 1.0 - AhoyShoreRough(posSea.xz));
+                }
 
                 float3 toEye = GetCameraPositionWS() - posWS;
                 float dist = length(toEye);
@@ -110,7 +115,11 @@ Shader "Ahoy/Sea"
 
                 AhoySeaPoint s = (AhoySeaPoint)0;
                 if (_Flood > 0.5) s.normal = AhoyFloodNormal(posSea.xz);
-                else s = AhoySeaAt(posSea, hull, touch, dist);
+                else
+                {
+                    s = AhoySeaAt(posSea, hull, touch, dist);
+                    [branch] if (_AhoyShark.w * _AhoySharkDo.z > 0.0 && v.y > 0.0) s.shape = AhoySharkShape(posSea.xz, v, s.normal.xz, thick) * _AhoyShark.w;
+                }
 
                 float3 nView = TransformWorldToViewDir(AhoyToShip(s.normal - float3(0, 1, 0) * dot(s.normal, float3(0, 1, 0))), false);
                 float2 bend = nView.xy * float2(0.16, 0.22) * saturate(thick * 0.7) / (1.0 + eyeHere * 0.09);

@@ -648,7 +648,7 @@ namespace Ahoy
         public void ClimbAboard()
         {
             var raft = Links.Raft;
-            if (OnRaft || Hauling || _stumble > 0f || raft == null || raft.Transform == null || !raft.Contains(_t.position, 1.6f)) return;
+            if (OnRaft || Hauling && _haulRaft || _stumble > 0f || raft == null || raft.Transform == null || !raft.Contains(_t.position, 1.6f)) return;
             StartHaul(ClampToRaft(Flatten(raft.Transform, _t.position), 0.55f), true, 0.6f);
         }
 

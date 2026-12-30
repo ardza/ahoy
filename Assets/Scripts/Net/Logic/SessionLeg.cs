@@ -21,8 +21,8 @@ namespace Ahoy.Net
         float _legDue, _rowDue, _trip = -1f;
         readonly LegAhead _ahead = new LegAhead();
 
-        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; }
-        void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = 0; }
+        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; }
+        void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; }
 
         // ------------------------------------------------------------------ what the game says and asks
 
@@ -145,7 +145,7 @@ namespace Ahoy.Net
 
         const int Kept = 128;
         const double Grain = 0.015, Furthest = 1.5;
-        const float Ease = 7f, TooFar = 8f, SlowEase = 0.1f, SharkCatchesUp = 14f; // m/s, half as fast again as it ever swims
+        const float Ease = 7f, TooFar = 8f, SlowEase = 0.1f;
 
         readonly Doing[] _did = new Doing[Kept]; int _count;
         LegState _told = LegState.New(), _now = LegState.New();
@@ -231,8 +231,8 @@ namespace Ahoy.Net
             }
             // Coming at the raft it is reckoned from the raft as it is shown here and from the moment of the bite, so nothing need be waited for.
             ref var h = ref _now.Shark; if (h.Phase == SharkPhase.None) { _shark = false; return; }
-            if (h.Comes) SharkRules.Place(ref h, _now.Time, _now.At, _now.Heading);
-            else if (_shark && (h.At - _sharkAt).sqrMagnitude < 100f) { h.At = _sharkAt + Vector2.ClampMagnitude((h.At - _sharkAt) * k, SharkCatchesUp * dt); h.Heading = Pack.Wrap(_sharkHeading + Pack.Between(_sharkHeading, h.Heading) * k, 360f); }
+            if (h.Comes && !_shark) SharkRules.Place(ref h, _now.Time, _now.At, _now.Heading); else if (h.Comes) SharkRules.Swum(ref h, _now.Time, _now.At, _now.Heading, _sharkAt, _sharkHeading, dt, SharkRules.CatchUp);
+            else if (_shark && (h.At - _sharkAt).sqrMagnitude < SharkRules.OutOfSight * SharkRules.OutOfSight) { h.At = _sharkAt + Vector2.ClampMagnitude((h.At - _sharkAt) * k, SharkRules.Swims * SharkRules.CatchUp * dt); h.Heading = Pack.Wrap(_sharkHeading + Pack.Between(_sharkHeading, h.Heading) * k, 360f); }
             _sharkAt = h.At; _sharkHeading = h.Heading; _shark = true;
         }
     }
@@ -242,7 +242,7 @@ namespace Ahoy.Net
     {
         /// Further than anyone paddles.
         const float FarOff = 20000f;
-        public const LegDeed LastDeed = LegDeed.Bitten;
+        public const LegDeed LastDeed = LegDeed.MakePole;
         const int LastHold = (int)LegHold.Haul, AllMore = 127, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)
@@ -264,14 +264,14 @@ namespace Ahoy.Net
             w.UInt(s.Seed); w.Real(s.Time); w.Real(s.At.x); w.Real(s.At.y); w.Real(s.Velocity.x); w.Real(s.Velocity.y); w.Real(s.Heading); w.Real(s.Turning); w.Real(s.Drift.x); w.Real(s.Drift.y);
             w.Byte((byte)((s.Aground ? 1 : 0) | (s.Oar ? 2 : 0) | (s.FireLit ? 4 : 0))); w.Real(s.Ride);
             w.Fine(s.Stroke0); w.Fine(s.Stroke1); w.Fine(s.Effort0); w.Fine(s.Effort1); w.Fine(s.Food); w.Fine(s.Water);
-            w.Byte(s.Drinks); w.Byte(s.Meals); w.Byte(s.Planks); w.Byte(s.Wood); w.Byte((byte)(s.Cask | s.Tin << 4)); w.Byte((byte)(s.Net | s.Jug << 4)); w.Byte(s.PieceCount); w.Byte(s.SpotCount);
+            w.Byte(s.Drinks); w.Byte(s.Meals); w.Byte(s.Planks); w.Byte(s.Wood); w.Byte((byte)(s.Cask | s.Tin << 4)); w.Byte((byte)(s.Net | s.Jug << 4)); w.UInt(s.Catch); w.Byte(s.PieceCount); w.Byte(s.SpotCount);
             for (int i = 0; i < s.PieceCount; i++) { var p = s.Pieces[i]; w.Byte(p.Kind); w.Byte((byte)((int)p.Bit | p.By << 4)); }
             for (int i = 0; i < s.SpotCount; i++) w.Byte(s.Spots[i]);
             w.Byte((byte)s.More); w.Byte(s.RopeBy); w.Byte(s.RopeThing); w.Fine(s.Hatch); w.Byte(s.FireWood);
             for (int i = 0; i < LegState.CairnCount; i++) w.Byte(s.Cairns[i]);
             for (int i = 0; i < LegState.CrabCount; i++) { var c = s.Crabs[i]; w.Byte((byte)c.Phase); w.Byte(c.Carries); w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); }
             for (int i = 0; i < LegState.CrewCount; i++) { var c = s.Crew[i]; w.Byte((byte)((int)c.Phase | c.With << 4)); if (c.Phase == AshorePhase.Seated) continue; w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); w.Real(c.Speed); }
-            var h = s.Shark; w.Byte((byte)((int)h.Phase | h.Edge << 4 | h.Prey << 6)); w.Byte((byte)(h.Wounds | h.Cracks << 2 | (int)h.Did << 4)); w.Byte(h.Whom); w.Byte(h.Scrapes); w.Byte(h.Fresh); w.Byte(h.Go);
+            var h = s.Shark; w.Byte((byte)((int)h.Phase | h.Edge << 4 | h.Prey << 6)); w.Byte((byte)(h.Wounds | h.Cracks << 2 | (int)h.Did << 4 | (h.Low ? 128 : 0))); w.Byte(h.Whom); w.Byte(h.Scrapes); w.Byte(h.Fresh); w.Byte(h.Go);
             if (h.Phase != SharkPhase.None) { w.Real(h.At.x); w.Real(h.At.y); w.Turn(h.Heading); w.Real(h.BiteAt); w.Fine(h.Hauled); }
         }
 
@@ -281,7 +281,7 @@ namespace Ahoy.Net
             s.Seed = r.UInt(); s.Time = r.Real(1e7f); s.At.x = r.Real(FarOff); s.At.y = r.Real(FarOff); s.Velocity.x = r.Real(50f); s.Velocity.y = r.Real(50f); s.Heading = r.Real(1e6f); s.Turning = r.Real(1000f); s.Drift.x = r.Real(50f); s.Drift.y = r.Real(50f);
             int f = r.Byte(7); s.Aground = (f & 1) != 0; s.Oar = (f & 2) != 0; s.FireLit = (f & 4) != 0; s.Ride = r.Real(1000f);
             s.Stroke0 = r.Fine(); s.Stroke1 = r.Fine(); s.Effort0 = r.Fine(); s.Effort1 = r.Fine(); s.Food = r.Fine(); s.Water = r.Fine();
-            s.Drinks = r.Byte(); s.Meals = r.Byte(); s.Planks = r.Byte(); s.Wood = r.Byte(); int l = r.Byte(); s.Cask = (byte)(l & 15); s.Tin = (byte)(l >> 4); l = r.Byte(); s.Net = (byte)(l & 15); s.Jug = (byte)(l >> 4); s.PieceCount = r.Byte(LegState.MostPieces); s.SpotCount = r.Byte(LegState.MostSpots);
+            s.Drinks = r.Byte(); s.Meals = r.Byte(); s.Planks = r.Byte(); s.Wood = r.Byte(); int l = r.Byte(); s.Cask = (byte)(l & 15); s.Tin = (byte)(l >> 4); l = r.Byte(); s.Net = (byte)(l & 15); s.Jug = (byte)(l >> 4); s.Catch = r.UInt(); s.PieceCount = r.Byte(LegState.MostPieces); s.SpotCount = r.Byte(LegState.MostSpots);
             for (int i = 0; i < LegState.MostPieces; i++)
             {
                 if (i >= s.PieceCount) { s.Pieces[i] = default; continue; }
@@ -297,8 +297,8 @@ namespace Ahoy.Net
                 int b = r.Byte(), what = b & 15, with = b >> 4; if (what > LastAshore || with > 3) { r.Fail(); s.Crew[i] = default; continue; }
                 s.Crew[i] = what == 0 ? default : new LegMate { Phase = (AshorePhase)what, With = (byte)with, At = new Vector2(r.Real(FarOff), r.Real(FarOff)), Heading = r.Turn(), Speed = r.Real(50f) };
             }
-            int p1 = r.Byte(), p2 = r.Byte(); if ((p1 & 15) > LastShark || p1 >> 6 > 2 || p2 >> 4 > LastDid) r.Fail();
-            s.Shark = new SharkState { Phase = (SharkPhase)(p1 & 15), Edge = (byte)(p1 >> 4 & 3), Prey = (byte)(p1 >> 6), Wounds = (byte)(p2 & 3), Cracks = (byte)(p2 >> 2 & 3), Did = (SharkDid)(p2 >> 4), Whom = r.Byte(), Scrapes = r.Byte((1 << SharkRules.MostScrapes) - 1), Fresh = r.Byte(), Go = r.Byte() };
+            int p1 = r.Byte(), p2 = r.Byte(); if ((p1 & 15) > LastShark || p1 >> 6 > 2 || (p2 >> 4 & 7) > LastDid) r.Fail();
+            s.Shark = new SharkState { Phase = (SharkPhase)(p1 & 15), Edge = (byte)(p1 >> 4 & 3), Prey = (byte)(p1 >> 6), Wounds = (byte)(p2 & 3), Cracks = (byte)(p2 >> 2 & 3), Did = (SharkDid)(p2 >> 4 & 7), Low = p2 > 127, Whom = r.Byte(), Scrapes = r.Byte((1 << SharkRules.MostScrapes) - 1), Fresh = r.Byte(), Go = r.Byte() };
             if (s.Shark.Phase != SharkPhase.None) { s.Shark.At = new Vector2(r.Real(FarOff), r.Real(FarOff)); s.Shark.Heading = r.Turn(); s.Shark.BiteAt = r.Real(1e7f); s.Shark.Hauled = r.Fine(); }
         }
     }

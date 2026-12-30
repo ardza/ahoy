@@ -37,8 +37,18 @@ namespace Ahoy
     /// Nobody touches anything unless the test says so.
     public sealed class InputReader { public static bool JumpHeld, ThrowHeld, DebugViewDown; public static float LookFriction = 1f; }
     public static class FriendCoat { public static void PutOn(GameObject g) { } }
-    public sealed class CaptainStandIn : ICaptainBody
+    public sealed class CaptainStandIn : ICaptainBody, IAngler
     {
+        /// With clips for fishing: the hands and the carry bone go where the finished clips have them, roughly.
+        public static bool Clips; public bool Fishes => Clips; public FishClip Now = FishClip.None; public float At, Pulls;
+        public void Fish(FishClip clip, float time, float pulls) { Now = clip; At = time; Pulls = pulls; }
+        void Pose()
+        {
+            if (!Clips || Now == FishClip.None) { Carry.localPosition = new Vector3(0f, 0.86f, 0.34f); Carry.localRotation = Quaternion.identity; return; }
+            float up = Now == FishClip.Draw ? Mathf.Lerp(40f, 125f, At / 0.8f) : Now == FishClip.Hold ? 125f : Now == FishClip.Cast ? Mathf.Lerp(125f, 25f, (At - 0.1f) / 0.43f) : Now == FishClip.Strike ? 70f : Now == FishClip.Pull ? Mathf.Lerp(40f, 62f, Pulls) : Now == FishClip.Show ? 80f : 28f;
+            Carry.localPosition = new Vector3(0.06f, 0.82f, 0.26f); Carry.localRotation = Quaternion.Euler(-up, 0f, 0f); if (Now == FishClip.ShowBig) Carry.localRotation = Quaternion.identity;
+            HandR.position = Carry.position; HandL.position = Now == FishClip.Show && At > 0.1f && At < 1.8f ? Root.TransformPoint(new Vector3(-0.12f, 0.95f, 0.34f)) : Carry.position - Carry.forward * 0.18f;
+        }
         /// Bones where the real model has them, so that a reach can be measured.
         public CaptainStandIn(Transform p, bool friend = false)
         {
@@ -51,7 +61,7 @@ namespace Ahoy
         }
         static Transform Make(Transform p, Vector3 at, string name = "joint") { var t = new GameObject(name).transform; t.SetParent(p, false); t.localPosition = at; return t; }
         public Transform Root { get; } public Transform HandL { get; } public Transform HandR { get; } public Transform Carry { get; } public Transform Head { get; }
-        public void Tick(in CaptainPose p, float dt) { foreach (var a in arms) a.localRotation = Quaternion.identity; } public void Throw(float r) { } public void Grab() { } public void Snap() { } public void Dispose() { }
+        public void Tick(in CaptainPose p, float dt) { foreach (var a in arms) a.localRotation = Quaternion.identity; for (int i = 0; i < arms.Count; i++) if (i == at.Count) at.Add(arms[i].localPosition); else arms[i].localPosition = at[i]; Pose(); } readonly System.Collections.Generic.List<Vector3> at = new System.Collections.Generic.List<Vector3>(); public void Throw(float r) { } public void Grab() { } public void Snap() { } public void Dispose() { }
     }
     /// Throwing isn't what is tried here.
     public sealed class CaptainAim

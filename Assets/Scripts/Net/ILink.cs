@@ -6,7 +6,7 @@ namespace Ahoy.Net
     public enum LinkState : byte { Opening, Waiting, Joined, Closed }
 
     /// <summary>Why something ended or never began. The screens turn each into one plain sentence.</summary>
-    public enum Fault : byte { None, WrongCode, NoInternet, Full, Version, NotSetUp, ServiceTrouble, HostLeft, GuestLeft, LostTouch, NoAnswer, PortInUse, BadData, Cancelled, Unknown }
+    public enum Fault : byte { None, WrongCode, NoInternet, Full, Version, NotSetUp, ServiceTrouble, HostLeft, GuestLeft, LostTouch, NoAnswer, PortInUse, BadData, Cancelled, Unknown, /* the two are trying out different things: Trying */ Trying }
 
     /// <summary>
     /// A line to one other person. Two ways to send: reliable (all of it, in order) and latest (quick, may be lost, doubled or

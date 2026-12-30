@@ -49,6 +49,30 @@ namespace Ahoy
             }
         }
 
+        /// Something big and heavy breaks out of the sea or falls into it: a crown of heavy drops, thrown up and outwards, with torn
+        /// water at its foot. No cloud of mist hangs about afterwards. push: which way the whole of it leans.
+        internal static void Heave(Vector3 pos, float size, Vector3 push)
+        {
+            if (!_ready) return;
+            float share = LookSettings.SprayShare, wide = Mathf.Sqrt(size); var up = ShipMotion.WorldUp;
+            for (int i = Count(8f + 12f * size, share); i > 0; i--)
+            {
+                var o = Vector3.ProjectOnPlane(Random.onUnitSphere, up); float high = Random.value;
+                Emit(_mist, pos + o * (0.45f * wide), (o * Random.Range(0.5f, 1.4f) + up * (1f + 3.2f * high) + push) * wide, Random.Range(0.16f, 0.38f) * wide, Random.Range(0.35f, 0.7f), new Color(0.95f, 1f, 1f, Random.Range(0.35f, 0.7f)));
+            }
+            for (int i = Count(40f + 60f * size, share); i > 0; i--)
+            {
+                var o = Vector3.ProjectOnPlane(Random.onUnitSphere, up); float high = Random.value;
+                Emit(_drops, pos + o * (0.5f * wide), (o * Random.Range(0.6f, 2.2f) + up * (1.2f + 5f * high * high) + push * Random.Range(0.6f, 1.4f)) * wide, Mathf.Lerp(0.03f, 0.13f, Random.value * Random.value), Random.Range(0.5f, 1f), new Color(0.95f, 1f, 1f, Random.Range(0.6f, 0.95f)));
+            }
+        }
+
+        /// One bead of water running off something wet.
+        internal static void Drip(Vector3 pos, Vector3 vel)
+        {
+            if (_ready && Random.value < LookSettings.SprayShare) Emit(_drops, pos, vel, Random.Range(0.025f, 0.07f), Random.Range(0.4f, 0.8f), new Color(0.95f, 1f, 1f, Random.Range(0.5f, 0.85f)));
+        }
+
         /// Something heavy landed or slid: a low ring of dust and wet grit.
         public static void Dust(Vector3 pos, float size)
         {

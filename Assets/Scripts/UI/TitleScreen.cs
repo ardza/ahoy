@@ -54,7 +54,7 @@ namespace Ahoy.UI
         void Arrange(bool friends)
         {
             _friends.On = friends; _friends.Rect.gameObject.SetActive(friends);
-            _version.text = "Version " + Release.Number + (friends ? "" : "  -  online not set up");
+            _version.text = "Version " + Release.Number + (friends ? "" : "  -  online not set up") + (Trying.Words.Length > 0 ? "  -  " + Trying.Words : "");
             float y = Layout.MenuTop + (friends ? Layout.MenuRow : 0f);
             foreach (var r in _rows) { if (!r.On) continue; r.Y = y; r.Rect.anchoredPosition = new Vector2(0f, y); y -= Layout.MenuRow; }
         }

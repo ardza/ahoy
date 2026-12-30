@@ -21,15 +21,15 @@ namespace UnityEngine
             if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 90f * 90f) h = Mathf.Max(sea.Plan.Shape.Height(l.x, l.z), Stands(sea.Plan.Shape, l.x, l.z, 0f)); }
             if (h < Floor) h = Floor; if (Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f && h < Block.y) h = Block.y; float b = Top(x, z); if (b > h) { h = b; what = Boards; } return h;
         }
-        // What stands on the bigger island, as tall ground: walls and trunks (IslandShape.Corners), trees and rocks as thick as the game makes them, and the hut's floor.
+        // What stands on an island, as tall ground: walls and trunks (IslandShape.Corners), trees and rocks as thick as the game makes them, and the hut's floor.
         static IslandShape _of; static System.Collections.Generic.Dictionary<(int, int), System.Collections.Generic.List<Vector4>> _round; static Vector3 _hut;
         /// How high the top of it is here, or -100. room: counted as that much thicker.
         public static float Stands(IslandShape s, float x, float z, float room)
         {
-            if (s.Kind != IslandKind.Wild) return -100f; float h = -100f;
+            float h = -100f;
             if (_of != s)
             {
-                _of = s; _round = new(); foreach (var p in s.Spots) if (p.Kind == SpotKind.OldHut) _hut = p.At;
+                _of = s; _round = new(); _hut = new Vector3(0f, -200f, 0f); foreach (var p in s.Spots) if (p.Kind == SpotKind.OldHut) _hut = p.At;
                 foreach (var p in s.Props) { float t = p.Name == "isle_boulder" ? 0.7f * p.Scale : p.Name == "isle_palm" || p.Name == "isle_palm_bent" ? 0.3f * p.Scale : IslandShape.Post(p); if (t <= 0f) continue; var k = ((int)MathF.Floor(p.At.x / 4f), (int)MathF.Floor(p.At.z / 4f)); if (!_round.TryGetValue(k, out var l)) _round[k] = l = new(); l.Add(new Vector4(p.At.x, p.At.y + (p.Name == "isle_boulder" ? 1.4f * p.Scale : 5f), p.At.z, t)); }
             }
             int cx = (int)MathF.Floor(x / 4f), cz = (int)MathF.Floor(z / 4f);
@@ -93,7 +93,10 @@ namespace UnityEngine
             for (int i = 0; i < n; i++)
             {
                 var s = new Vector3(d.x / n, 0f, d.z / n);
-                if (!Go(ref p, s)) { f |= CollisionFlags.Sides; if (!Go(ref p, new Vector3(s.x, 0f, 0f))) Go(ref p, new Vector3(0f, 0f, s.z)); }
+                if (!Go(ref p, s)) {
+                    // Along whatever it met, as the real one slides: the least turn that lets it through.
+                    f |= CollisionFlags.Sides; bool past = false; for (int k = 1; k <= 5 && !past; k++) for (int side = -1; side <= 1 && !past; side += 2) { float t = side * k * 15f * MathF.PI / 180f, c = MathF.Cos(t), e = MathF.Sin(t); past = Go(ref p, new Vector3(s.x * c + s.z * e, 0f, s.z * c - s.x * e) * c); }
+                }
             }
             p.y += d.y; float up = Support(p); isGrounded = p.y <= up + 0.001f; if (p.y < up) { p.y = up; f |= CollisionFlags.Below; }
             transform.position = p; return f;

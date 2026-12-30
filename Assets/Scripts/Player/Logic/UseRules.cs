@@ -1,7 +1,7 @@
 namespace Ahoy
 {
     /// What a tap of Use does with a thing.
-    public enum UseKind { None, Eat, Drink, Light, PutOut }
+    public enum UseKind { None, Eat, Drink, Light, PutOut, /* a branch and the hooks into a pole */ Make }
 
     /// <summary>
     /// Which of the things a captain carries Use acts on, and what it does. In the hand, a thing does what anybody would expect of it. Out
@@ -18,7 +18,7 @@ namespace Ahoy
             float room = inHand ? Full : Wanting;
             switch (id)
             {
-                case "hardtack": case "limes": return left > 0 && food < room ? UseKind.Eat : UseKind.None;
+                case "hardtack": case "limes": case "fish_silver": case "fish_snapper": case "fish_tunny": return left > 0 && food < room ? UseKind.Eat : UseKind.None;
                 case "water": case "rum": return left > 0 && water < room ? UseKind.Drink : UseKind.None;
                 case "lantern": return !inHand ? UseKind.None : lit ? UseKind.PutOut : UseKind.Light;
                 default: return UseKind.None;
@@ -27,7 +27,7 @@ namespace Ahoy
 
         public static string Words(UseKind k)
         {
-            switch (k) { case UseKind.Eat: return "Eat"; case UseKind.Drink: return "Drink"; case UseKind.Light: return "Light"; case UseKind.PutOut: return "Put out"; default: return ""; }
+            switch (k) { case UseKind.Eat: return "Eat"; case UseKind.Drink: return "Drink"; case UseKind.Light: return "Light"; case UseKind.PutOut: return "Put out"; case UseKind.Make: return "Make a pole"; default: return ""; }
         }
     }
 

@@ -121,7 +121,8 @@ Shader "Ahoy/Surface"
                 s.metallic = mask.r;
                 s.rough = 1.0 - mask.a;
                 s.occlusion = lerp(1.0, mask.g * i.tint.a, _OcclusionStrength);
-                s.skin = _Skin; s.cloth = _Cloth; s.through = _Through * (_Wind > 0.0 ? saturate((base.g - base.r) * 6.0 + 0.1) : 1.0);   // on a plant only the green lets light through s.rim = _Rim;
+                s.skin = _Skin; s.cloth = _Cloth; s.through = _Through * (_Wind > 0.0 ? saturate((base.g - base.r) * 6.0 + 0.1) : 1.0);   // on a plant only the green lets light through
+                s.rim = _Rim;
                 s.indoors = AhoyIndoors(s.pos + s.geoNormal * 0.12);   // which side of the wall is this face on?
 
                 // Broad brushy variation in value and warmth, along the longest streaks of the object.
@@ -149,6 +150,7 @@ Shader "Ahoy/Surface"
                 }
                 float3 v = toEye / dist;
                 s.albedo = lerp(s.albedo, AhoyLuma(s.albedo).xxx, 0.72 * _AhoyNight.x);   // paint loses its colour at night
+                s.cave = AhoyCaveDeep(s.pos);
                 AhoyWeather(s, _Porous, _WetResponse, dist);
                 AhoyCalmSparkle(s);
 
@@ -165,7 +167,7 @@ Shader "Ahoy/Surface"
 
                 Light sun = GetMainLight(inputData, shadowMask, ao);
                 [branch] if (_AhoyState.z > 0.0 && _AhoyState.x < 0.5) sun.color *= AhoyCaustics(s.pos);
-                float3 col = AhoyDirect(s, v, sun.direction, sun.color, sun.distanceAttenuation * sun.shadowAttenuation);
+                float3 col = AhoySunlight(s, v, sun.direction, sun.color, sun.distanceAttenuation * sun.shadowAttenuation);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();

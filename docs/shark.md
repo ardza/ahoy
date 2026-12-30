@@ -4,21 +4,25 @@ Design accepted and playable in code, behind its switch, with a plain stand-in s
 
 Less a fight than a wait. A fin, then nothing, then you know which side and have a moment. No blood, health bars, markers, or music that warns you.
 
-## One visit, about 30 seconds
+## One visit, 30 to 40 seconds
 
 | | Seconds | Seen and heard |
 |---|---|---|
 | Fin | 8-12 | 25 m off, then round the raft, closer each time. Crew aboard look after it. Time to stop paddling and take something in hand |
-| Under | 3-5 | It goes down, and the sea's sounds drop back. Once, a long dark shape passes beneath the boards |
+| Under | 4-6 | It goes down, and the sea's sounds drop back. A long dark shape passes beneath the boards, out on the far side, turns out there and faces the raft |
 | Bump | 1.5 | A knock from below, and the raft tips towards the edge it will come at. A bump never lies |
 | Rush | 0.8 | A bulge of water runs straight at that edge, louder and louder |
-| Bite | 0.4 | Its head over the boards, jaws on the edge |
+| Bite | 1.6 | In the last 0.3 s of the rush its head comes up out of the water. The jaws close on the edge log, and it hangs there and shakes for 1.25 s, out of the water to behind the fin, its head as high as a captain's waist. The raft dips on that side. Then it slides back in 0.35 s with whatever it takes |
 
-Then it turns under for 5 to 7 s and comes once more, or leaves. Two goes at most. Beaten off, it often leaves; beaten off twice, or missed twice, always. **With two captains** the second go can be at the opposite edge after only 3 s, so each has to hold a side.
+The first go comes at the side where it came out from under the raft, so whoever keeps an eye on it knows. It is one animal in one place: on both PCs it moves no faster than it can swim (9 m/s, 24 in the rush) and can't turn on the spot. The knock only comes once it is in place.
+
+Then it swims round for 3 to 10 s and comes once more, or leaves. Two goes at most. Beaten off, it often leaves; beaten off twice, or missed twice, always. **With two captains** the second go is at the opposite edge, sometimes after only 3 s, so each has to hold a side.
 
 ## Hitting it
 
 Face that edge and press Use. The raft is only 3.6 by 3 m, so any edge is a second away: what is hard is which, and when.
+
+**From the moment its head comes up until it slides back, about 1.5 s, every blow that reaches it lands**, with anything, and from 0.45 m further off than the table says, because its head is in over the boards. Whoever looks at the head hits it, from beside it too. Before that, the better weapons already count as it rushes in:
 
 | In hand | Does | From the edge | Counts, before the bite | Ready again after a miss |
 |---|---|---|---|---|
@@ -29,11 +33,13 @@ Face that edge and press Use. The raft is only 3.6 by 3 m, so any edge is a seco
 | Harpoon | **wounds** | 1.6 m | 0.6 s | 1.8 s |
 | Cutlass | **wounds** | 0.9 m | 0.6 s | 0.35 s |
 
-**Harpoon or cutlass:** the harpoon strikes from where nobody can be knocked in, but too early and that go is lost. The cutlass needs you right at the edge, where you can be, and gives you a second try.
+**Harpoon or cutlass:** the harpoon strikes from where nobody can be knocked in, but after a miss it takes 1.8 s to draw back in. The cutlass needs you right at the edge, where you can be, and gives you a second try.
 
-**Hammering the button doesn't help.** Every swing too early in a go leaves less of the moment for the next one (0.4 of it): it has seen you coming.
+**Hammering the button doesn't help.** A blow that only hits the water, 0.6 s or more before the bite (with the shovel and the oar a little earlier still), makes it duck: it stays down this time and bites from below, with nothing to hit. A swing only a little too soon costs nothing but the wait, and with the light weapons there is time for one more.
 
-**Two at one edge:** if a friend's oar lands first, a blade still wounds if it lands before the bite. But the oar sends it off, so whoever holds one does well to let the blade have it.
+**A hit throws it back** off the boards, 2 m with a shove and 3.5 m with a wound, with a splash, and the raft swings up again.
+
+**Two at one edge:** if a friend's oar lands first, a blade still wounds if it lands before it would have slid back. But the oar sends it off, so whoever holds one does well to let the blade have it.
 
 **Shoving** drives it off for now. It always comes back another time.
 
@@ -79,7 +85,7 @@ Whoever swims in water deeper than 1.6 m is what it wants. The fin turns to them
 ## Two PCs
 
 - The host decides, and says with the bump which edge and the exact time of the bite, 2.3 s ahead. Both PCs show the same rush at the same moment, on a slow line too.
-- A hit is judged on the PC of whoever swings. Nothing is taken until the jaws have held for 0.4 s, so a guest's hit has time to arrive. If the line is slower than that, the bite stands.
+- A hit is judged on the PC of whoever swings. Nothing is taken until it has slid back, 0.35 s after the last moment to hit it, so a guest's hit has time to arrive. On a slower line the hit still counts for up to 0.7 s more, but what it took stays taken.
 - Whether a swimmer is bitten is judged on the swimmer's PC, as with barrels now.
 - Wounds and scrapes are the host's to count, and belong to the voyage, not to the visit. A guest who comes back is told them.
 - About 22 bytes more in `LegState`, two new deeds (Strike, Bitten), and a new protocol version.

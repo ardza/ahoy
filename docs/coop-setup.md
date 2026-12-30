@@ -53,7 +53,7 @@ So the steps above are the least work overall: ten minutes, once, by one person.
 
 ## Trying it with no setup
 
-Two copies on one PC, or two PCs in one house. Start one game with `-host` and the other with `-join 127.0.0.1` (the same PC) or
+Two copies on one PC, or two PCs in one house. (Trying out what isn't finished: add `-try fishing,shark,island,cave`, any of them, the same on both sides; in the editor, tick them under **Ahoy > Try** before Play.) Start one game with `-host` and the other with `-join 127.0.0.1` (the same PC) or
 `-join` and the address the first one shows. In the Unity editor, press Play and use the menu *Ahoy > Play together*.
 
 For two windows side by side on one PC, start the game twice from a command window in its folder:

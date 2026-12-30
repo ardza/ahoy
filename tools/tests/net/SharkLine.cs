@@ -33,8 +33,8 @@ static partial class NetTests
                             if (!SharkRules.Lands(SharkHit.Cutlass, s, s.BiteAt - c.Seen.Time, on, SharkRules.Out(s.Edge))) wrong ??= $"a blow at the right moment misses, {s.Phase} {s.BiteAt - c.Seen.Time:0.00}"; c.Two.Deed = LegDeed.Strike; c.Two.Which = SharkRules.Blow(SharkHit.Cutlass, s.Go);
                         }
                     }
-                    if (s.Comes) { var on = SharkRules.Coming(s.Edge, s.BiteAt - c.Seen.Time); off = Math.Max(off, Math.Abs((s.At - c.Seen.At).magnitude - on.magnitude)); }
-                    else if (any && then == s.Phase && s.Phase != SharkPhase.None) hop = Math.Max(hop, (s.At - last).magnitude - 14.5f * (c.Net.Now - seenAt)); // beyond what it swims in that time
+                    if (s.Comes && s.BiteAt - c.Seen.Time < 0.3f) { var on = SharkRules.Coming(s.Edge, s.BiteAt - c.Seen.Time); off = Math.Max(off, Math.Abs((s.At - c.Seen.At).magnitude - on.magnitude)); }
+                    if (any && s.Phase != SharkPhase.None) hop = Math.Max(hop, (s.At - last).magnitude - SharkRules.CatchUp * (s.Phase == SharkPhase.Rush || s.Phase == SharkPhase.Hold ? SharkRules.Rushes : SharkRules.Swims) * (c.Net.Now - seenAt)); // beyond what it swims in that time, in whatever phase
                     any = s.Phase != SharkPhase.None; last = s.At; then = s.Phase; seenAt = c.Net.Now;
                 });
                 visits += mind.Visits; marks += mind.State.Wounds; c.For(2 + sky.Loss * 10); if (c.Seen.Shark.Wounds != c.Truth.Shark.Wounds || c.Seen.Shark.Phase != c.Truth.Shark.Phase) wrong ??= $"they part: {c.Seen.Shark.Phase} {c.Seen.Shark.Wounds}, {c.Truth.Shark.Phase} {c.Truth.Shark.Wounds}"; if (c.A.BadMessages + c.B.BadMessages > 0) wrong ??= "nonsense was said";

@@ -66,7 +66,7 @@ namespace Ahoy
         public void Tick(float dt, Camera cam, LookGlobals g)
         {
             _bloom.highQualityFiltering.value = LookSettings.FancyBloom;
-            _color.postExposure.value = BaseExposure + LookSettings.Brightness * 0.8f;
+            _color.postExposure.value = BaseExposure + LookSettings.Brightness * 0.8f + 0.6f * AtSea.CaveLight.Eye;   // eyes grow used to the dark
             _color.colorFilter.value = Color.Lerp(Color.white, new Color(0.80f, 0.97f, 1f), g.Under);
             _vignette.intensity.value = Mathf.Lerp(Mathf.Lerp(0.26f, 0.42f, g.Under), 0.40f, g.Night);
             var mood = LookMood.Now;

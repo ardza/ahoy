@@ -21,8 +21,10 @@ namespace Ahoy.AtSea
         public static readonly Kind[] Kinds =
         {
             new Kind("isle_palm", null, Always, 0f, 42f, 24f, 8f), new Kind("isle_palm_bent", null, Always, 0f, 42f, 24f, 8f), new Kind("isle_jungle_tree", "isle_palm", Always, 0f, 42f, 24f, 9.5f),
+            new Kind("isle_jungle_tree_b", "isle_jungle_tree", Always, 0f, 42f, 24f, 12.5f), new Kind("isle_jungle_tree_c", "isle_jungle_tree", Always, 0f, 42f, 24f, 9.5f),
             new Kind("isle_boulder", null, 170f, 20f, 36f, 32f, 1.2f), new Kind("isle_bush", null, 62f, 12f, 20f, 16f, 1.3f), new Kind("isle_fern", null, 54f, 12f, 14f, 16f, 1.2f),
-            new Kind("isle_bigleaf", "isle_fern", 62f, 12f, 20f, 16f, 1.6f), new Kind("isle_tallgrass", "isle_grass", 36f, 10f, 0f, 12f, 1.1f),
+            new Kind("isle_bigleaf", "isle_fern", 62f, 12f, 20f, 16f, 2f), new Kind("isle_tallgrass", "isle_grass", 36f, 10f, 0f, 18f, 1.7f),
+            new Kind("isle_tallgrass_b", "isle_tallgrass", 36f, 10f, 0f, 18f, 1.7f), new Kind("isle_tallgrass_c", "isle_tallgrass", 36f, 10f, 0f, 18f, 1.7f),
         };
         public static int KindOf(string model) { for (int i = 0; i < Kinds.Length; i++) if (Kinds[i].Model == model) return i; return -1; }
 

@@ -92,10 +92,26 @@ namespace Ahoy.AtSea
         /// Whoever asks has it in their hands or a pocket; that has been seen to.
         bool UseHeld(int number, int who)
         {
+            int fish = ItemCatalog.FishSlot(number); if (fish >= 0) return EatFish(fish, who);
             var id = ItemCatalog.Numbered(number)?.Id; if (id == null || !kept.ContainsKey(id)) return false;
             Unstow(id); // taken up this very moment, before anyone counted
             bool food = id == "hardtack" || id == "limes"; if (kept[id] <= 0 || (food ? Body.Food : Body.Water) > 0.98f) return false;
             kept[id]--; Swallow(who, food ? 0.7f : 0f, food ? 0f : id == "rum" ? RumWets : 0.8f); return true;
+        }
+
+        /// Landed: this thing is that fish now, raw and whole.
+        internal void Caught(int number, FishKind kind) => sea.SetFish(ItemCatalog.FishSlot(number), FishRules.Helpings(kind, false), false);
+        /// Done on the fire. Half of it eaten raw leaves half of it to cook. False: it isn't a raw fish.
+        internal bool Cook(int number)
+        {
+            int f = ItemCatalog.FishSlot(number); if (f < 0 || sea.Helpings(f) == 0 || sea.Cooked(f)) return false; var kind = KindIn(f);
+            sea.SetFish(f, Mathf.CeilToInt(FishRules.Helpings(kind, true) * sea.Helpings(f) / (float)FishRules.Helpings(kind, false)), true); return true;
+        }
+        static FishKind KindIn(int slot) => slot < 3 ? FishKind.Silver : slot < 5 ? FishKind.Snapper : FishKind.Tunny;
+        bool EatFish(int slot, int who)
+        {
+            int left = sea.Helpings(slot); if (left <= 0 || Body.Food > 0.98f) return false; bool cooked = sea.Cooked(slot);
+            sea.SetFish(slot, left - 1, cooked); Swallow(who, FishRules.Feeds(KindIn(slot), cooked), 0f); return true;
         }
 
         // ------------------------------------------------------------ time

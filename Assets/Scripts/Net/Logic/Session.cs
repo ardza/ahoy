@@ -222,7 +222,8 @@ namespace Ahoy.Net
                 case Msg.Welcome: _r.UShort(); if (!_r.Ok) return false; FriendName = Names.Read(_r); return true;
                 // The first whole state is what says we're in.
                 case Msg.State:
-                    if (!ReadState(true)) return false;
+                case Msg.Rest:
+                    if (!(type == Msg.State ? ReadState(true) : ReadRest(true))) return false;
                     if (_have) { Go(SessionPhase.Together); StartSpeaking(); FriendCame?.Invoke(); if (_truth.Stage != Stage.Lobby) RunBegan?.Invoke(); }
                     return true;
                 default: return true;
@@ -255,9 +256,11 @@ namespace Ahoy.Net
                 case Msg.Op: return IsHost && ReadOp();
                 case Msg.Again: if (!IsHost || !_r.Done) return false; _askedAgain = true; return true;
                 case Msg.State: return !IsHost && ReadState(false);
+                case Msg.Rest: return !IsHost && ReadRest(false);
                 case Msg.Leg: return !IsHost && ReadLeg();
                 case Msg.Row: return IsHost && ReadRow();
                 case Msg.Deed: return IsHost && ReadDeed();
+                case Msg.Fish: return IsHost ? ReadFishAsk() : ReadFishWord();
                 case Msg.Lift: return !IsHost && ReadLift();
                 case Msg.Hand: return IsHost && ReadHand();
                 case Msg.Pulse: return !IsHost && ReadPulse();

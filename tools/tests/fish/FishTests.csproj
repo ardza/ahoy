@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- One cast after another, without Unity, for each kind of angler. From this folder:
+       BaseOut=/tmp/ahoy-fish dotnet run -c Release [casts] -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../sea/UnityShim.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/SeaRandom.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegFishing.cs" />
+  </ItemGroup>
+</Project>

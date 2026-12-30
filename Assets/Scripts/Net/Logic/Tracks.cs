@@ -163,6 +163,7 @@ namespace Ahoy.Net
                 s.Yaw = Pack.Wrap(s.Yaw + Pack.Between(s.Yaw, b.S.Yaw + from) * t, 360f); s.LookYaw = Pack.Wrap(s.LookYaw + Pack.Between(s.LookYaw, b.S.LookYaw + from) * t, 360f);
                 s.LookPitch = Mathf.Lerp(s.LookPitch, b.S.LookPitch, t); s.Speed = Mathf.Lerp(s.Speed, b.S.Speed, t); s.Vel = Vector3.LerpUnclamped(s.Vel, b.S.Vel, t);
                 s.Stride = Pack.Wrap(s.Stride + Pack.Between(s.Stride * 360f, b.S.Stride * 360f) / 360f * t, 1f);
+                if (s.Fish.On && b.S.Fish.Rod == s.Fish.Rod) { s.Fish.Off = Vector3.LerpUnclamped(s.Fish.Off, b.S.Fish.Off, t); s.Fish.Tension = Mathf.Lerp(s.Fish.Tension, b.S.Fish.Tension, t); s.Fish.Danger = Mathf.Lerp(s.Fish.Danger, b.S.Fish.Danger, t); }
             }
             if (s.Act != _act || _actSince == 0) { _act = s.Act; _actSince = time; }
             s.ActTime = Mathf.Max(0f, (float)(time - _actSince));

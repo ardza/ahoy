@@ -67,10 +67,13 @@ Shader "Ahoy/Stream"
                 float fresnel = 0.05 + 0.95 * pow(1.0 - saturate(dot(n, v)), 5.0);
                 float3 r = AhoyToSea(reflect(-v, n));
                 r.y = max(r.y, 0.03);
-                float shadow = MainLightRealtimeShadow(TransformWorldToShadowCoord(i.pos));
+                float cave = AhoyCaveDeep(i.pos), day = AhoyCaveDay(cave);
+                float shadow = AhoyCaveSun(cave) * MainLightRealtimeShadow(TransformWorldToShadowCoord(i.pos));
                 float3 h = normalize(_AhoySun.xyz + v);
                 float glint = min(AhoyGGX(saturate(dot(n, h)), 0.13) * 0.05, 9.0) * shadow;
-                float3 light = _AhoySunColor.rgb * shadow * saturate(_AhoySun.y + 0.25) * 0.55 + AhoySkyReflect(float3(0, 1, 0), 1.0) * 0.9;
+                float3 light = _AhoySunColor.rgb * shadow * saturate(_AhoySun.y + 0.25) * 0.55 + AhoySkyReflect(float3(0, 1, 0), 1.0) * 0.9 * day;
+                float3 rest = 0.0;
+                [branch] if (cave > 0.0) { rest = AhoyCaveRest(i.pos, n, cave); light += rest * 1.5 + AhoyCrackColour() * (AhoyCrackFalls(i.pos) * 0.5 * step(0.01, _AhoyCaveCrack.w)); }
 
                 float deep = Behind(i.positionCS, i.pos) * max(v.y, 0.15);                       // the ribbon runs on under the banks, so its edge is where it gets shallow
                 float edge = 1.0 - smoothstep(0.02, 0.10, deep + (f.b - 0.5) * 0.08);
@@ -79,7 +82,7 @@ Shader "Ahoy/Stream"
                 float tint = 0.42 * smoothstep(0.0, 0.35, deep);                                                       // only a breath of green in the deep middle
                 float soft = smoothstep(0.0, 0.03, deep) * smoothstep(1.0, 0.96, abs(across));                                 // no hard line on the bank
 
-                float3 col = AhoySkyReflect(r, 0.15) * fresnel + _AhoySunColor.rgb * glint + float3(0.030, 0.075, 0.060) * light * tint * 4.0;
+                float3 col = (AhoySkyReflect(r, 0.15) * day + rest) * fresnel + _AhoySunColor.rgb * glint + float3(0.030, 0.075, 0.060) * light * tint * 4.0;
                 float alpha = saturate(fresnel + tint);
                 col = lerp(col, float3(0.72, 0.78, 0.76) * light, white);
                 alpha = lerp(alpha, 0.85, white);

@@ -171,6 +171,7 @@ namespace Ahoy.Net
         public bool Snatch(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostSnatch(i));
         public bool Hang(int i, Vector3 at, Quaternion rot) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostHang(i, at, rot));
         public bool Burn(int i) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && _truth.HostBurn(i));
+        public bool Give(int i, int who) => ByHost(i, HostOnly && i >= 0 && i < _truth.Things.Length && who >= 0 && _truth.HostGive(i, (byte)who));
         bool ByHost(int i, bool done) { if (done) { _dirty |= 1UL << i; NoteTurns(1UL << i); } return done; }
 
         /// What the guest had in the air or in hand is the host's now.
@@ -234,16 +235,35 @@ namespace Ahoy.Net
             if (_dirty != 0 || _headDirty || _ackDue || _refusedCount > 0) SendState(false);
         }
 
+        /// Whoever hears all of it is new here: a loose thing is where it lies now, not where it was let go of.
+        void SayWhereThingsLie()
+        {
+            for (int i = 0; i < _truth.Things.Length && i < _mine.Length; i++)
+            {
+                ref var t = ref _truth.Things[i]; ref var m = ref _mine[i];
+                if (t.Place == Place.Loose && m.Set >= 0 && _now - m.Set < 0.5) { t.Pos = m.Pose.Pos; t.Rot = m.Pose.Rot; if (m.Pose.Resting) t.Vel = Vector3.zero; }
+            }
+        }
+
+        /// Many things at once don't fit one message. The rest follows straight after, under the same revision, and the guest uses
+        /// neither before it has both.
         void SendState(bool whole)
         {
+            if (whole) SayWhereThingsLie();
             _truth.Revision++;
             if (FriendHere)
             {
-                _w.Begin(Msg.State); _w.Bool(whole); _w.UInt(_acked); _w.Byte((byte)_refusedCount);
+                ulong things = whole ? _truth.AllThings : _dirty;
+                _w.Begin(Msg.State); int flags = _w.Length; _w.Byte((byte)(whole ? 1 : 0)); _w.UInt(_acked); _w.Byte((byte)_refusedCount);
                 for (int i = 0; i < _refusedCount; i++) _w.UInt(_refused[i]);
                 _w.UInt(Stamp); _w.Int(ClockMs);
-                _truth.Write(_w, whole ? _truth.AllThings : _dirty);
-                SendReliable();
+                things = _truth.Write(_w, things); if (things != 0) _w.Data[flags] |= 2;
+                if (SendReliable() && things != 0)
+                {
+                    _w.Begin(Msg.Rest); _w.Byte(_truth.Run); _w.UInt(_truth.Revision);
+                    if (_truth.WriteThings(_w, things) != 0) throw new InvalidOperationException("The world is too big for two messages.");
+                    SendReliable();
+                }
             }
             _hash = _truth.Hash();
             _dirty = 0; _headDirty = _ackDue = false; _refusedCount = 0;
@@ -260,22 +280,44 @@ namespace Ahoy.Net
 
         // ------------------------------------------------------------------ the guest hears of it
 
+        /// What the first of two messages said, kept in _spare and here until the second comes.
+        bool _half, _halfWhole; uint _halfAck, _halfTime; int _halfNo, _halfClock; ulong _halfThings; double _halfAt;
+
         bool ReadState(bool first)
         {
-            bool whole = _r.Bool(); uint ack = _r.UInt(); int no = _r.Byte(MostRefused);
-            for (int i = 0; i < no; i++) _refused[i] = _r.UInt();
-            uint time = _r.UInt(); int clock = _r.Int();
+            _half = false;
+            int flags = _r.Byte(3); _halfWhole = (flags & 1) != 0; _halfAck = _r.UInt(); _halfNo = _r.Byte(MostRefused);
+            for (int i = 0; i < _halfNo; i++) _refused[i] = _r.UInt();
+            _halfTime = _r.UInt(); _halfClock = _r.Int(); _halfAt = _now;
             _spare.CopyFrom(_truth);
-            _spare.Read(_r, whole);
-            if (!_r.Done || clock < -Pulse.MostClock || clock > Pulse.MostClock) return false;
+            _halfThings = _spare.Read(_r);
+            if (!_r.Done || _halfClock < -Pulse.MostClock || _halfClock > Pulse.MostClock) return false;
+            if ((flags & 2) != 0) { _half = true; return true; }
+            return TakeState(first);
+        }
+
+        bool ReadRest(bool first)
+        {
+            byte run = _r.Byte(); uint revision = _r.UInt();
+            // Without its first part, or with another's, it says nothing: the next change shows that one is missing, and all of it is asked for.
+            if (!_half || run != _spare.Run || revision != _spare.Revision) { _half = false; return _r.Ok; }
+            _half = false; ulong things = _spare.ReadThings(_r);
+            if (!_r.Done || (things & _halfThings) != 0) return false;
+            _halfThings |= things; return TakeState(first);
+        }
+
+        bool TakeState(bool first)
+        {
+            bool whole = _halfWhole; uint ack = _halfAck, time = _halfTime; int no = _halfNo, clock = _halfClock; double heard = _halfAt;
+            if (whole && _halfThings != _spare.AllThings) return false;
             if (!whole && (first || !_have || _spare.Run != _truth.Run || _spare.Revision != _truth.Revision + 1)) { AskAgain(); return true; }
 
             bool newRun = !_have || _spare.Run != _truth.Run;
             var t = _truth; _truth = _spare; _spare = t;
             _have = true; _hash = _truth.Hash(); _behind = 0f;
-            _shared.Observe(time / 1000.0, _now);
+            _shared.Observe(time / 1000.0, heard);
             if (newRun) _clock.Reset();
-            _clock.Observe(clock / 1000.0, _now);
+            _clock.Observe(clock / 1000.0, heard);
             double oneWay = RoundTrip * 0.5;
             if (!_clock.Ready) _clock.Advance(_now, 0, oneWay);
             if (!_shared.Ready) _shared.Advance(_now, 0, oneWay);

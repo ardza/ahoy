@@ -1,6 +1,7 @@
 #ifndef AHOY_LIGHT_INCLUDED
 #define AHOY_LIGHT_INCLUDED
 #include "AhoyWater.hlsl"
+#include "AhoyCave.hlsl"
 // The painted-film look for everything solid: soft wrapped light, warm bounce, clean rim, rain-wet surfaces.
 
 struct AhoySurf
@@ -18,6 +19,7 @@ struct AhoySurf
     float rim;
     float indoors;
     float wet;
+    float cave;         // 0 in the open .. 1 no daylight .. 2 none at all
 };
 
 // Rings from raindrops on a flat wet surface: returns a slope.
@@ -44,7 +46,7 @@ void AhoyWeather(inout AhoySurf s, float porous, float response, float dist)
     float3 up = _AhoyUp.xyz;
     float facing = dot(s.geoNormal, up);
     float level = smoothstep(0.55, 0.9, facing);
-    float open = 1.0 - s.indoors;
+    float open = (1.0 - s.indoors) * saturate(1.0 - s.cave * 3.0);
     float rain = _AhoyUp.w * open * lerp(0.45, 1.0, saturate(facing * 0.6 + 0.4));
     float under = AhoyDepthUnder(s.pos);
     float dry = saturate(1.0 - under * 6.0);      // no rain rings or running water on what is already under
@@ -130,6 +132,19 @@ float3 AhoyDirect(AhoySurf s, float3 v, float3 l, float3 color, float atten)
     return (dif + spec) * color * atten;
 }
 
+// The sun, which stays outside a cave, and the daylight that falls down its crack instead.
+float3 AhoySunlight(AhoySurf s, float3 v, float3 l, float3 color, float atten)
+{
+    [branch] if (s.cave <= 0.0) return AhoyDirect(s, v, l, color, atten);
+    float3 col = AhoyDirect(s, v, l, color, atten * AhoyCaveSun(s.cave));
+    [branch] if (_AhoyCaveCrack.w > 0.0 && s.cave > 0.3)
+    {
+        float falls = AhoyCrackFalls(s.pos);
+        [branch] if (falls > 0.0) col += AhoyDirect(s, v, -_AhoyCaveBeam.xyz, AhoyCrackColour(), falls);
+    }
+    return col;
+}
+
 // Light from everywhere else: the storm sky, the sea below it, warm bounce, and lamplit rooms.
 float3 AhoyAmbient(AhoySurf s, float3 v, float ao)
 {
@@ -147,6 +162,8 @@ float3 AhoyAmbient(AhoySurf s, float3 v, float ao)
     float lamp = AhoyLampLevel(s.pos);
     float3 room = lerp(lerp(AhoyGrey(float3(0.014, 0.040, 0.052)) * (1.0 + 1.0 * _AhoyNight.z), 0.018, _AhoyNight.x), float3(0.160, 0.082, 0.032), lamp) * (0.7 + 0.5 * top);
     float3 amb = lerp(outside, room, s.indoors);
+    float day = 1.0;
+    [branch] if (s.cave > 0.0) { day = AhoyCaveDay(s.cave); amb = amb * day + AhoyCaveRest(s.pos, s.normal, s.cave); }
     // creases go warm and dark, not grey
     float o = saturate(ao);
     float3 aoTint = pow(float3(o, o, o), float3(0.85, 1.0, 1.08));
@@ -157,6 +174,7 @@ float3 AhoyAmbient(AhoySurf s, float3 v, float ao)
     float ndv = saturate(dot(s.normal, v));
     float3 env = rs.y < 0 ? lerp(AhoySkyReflect(float3(rs.x, 0.02, rs.z), 0.6), sea * 1.5, saturate(-rs.y * 2.5)) : AhoySkyReflect(rs, saturate(s.rough * 1.1));
     env = lerp(env, room * 1.5, s.indoors);
+    env = env * day + (1.0 - day) * amb * 0.8;                       // wet rock in the dark mirrors only what there is
     float3 f0 = AhoyF0(s);
     float gloss = 1.0 - s.rough;
     float3 fr = f0 + (max(gloss.xxx, f0) - f0) * pow(1.0 - ndv, 5.0);
@@ -164,7 +182,7 @@ float3 AhoyAmbient(AhoySurf s, float3 v, float ao)
 
     // Rim: a clean teal edge from the sky behind, so figures pop off the background.
     float rim = pow(1.0 - ndv, 3.5) * s.rim * smoothstep(-0.3, 0.5, n.y) * o;
-    col += rim * lerp(sky * 1.7 + _AhoySunColor.rgb * 0.05, room, s.indoors) * lerp(0.35, 1.0, 1.0 - s.metallic);
+    col += rim * lerp(sky * 1.7 + _AhoySunColor.rgb * 0.05, room, s.indoors) * (0.03 + 0.97 * day) * lerp(0.35, 1.0, 1.0 - s.metallic);
     return col;
 }
 

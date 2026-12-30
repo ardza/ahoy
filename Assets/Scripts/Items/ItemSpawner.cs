@@ -43,7 +43,7 @@ namespace Ahoy
             _lashed.Clear();
             Sunk.Clear();
             if (Net.Duo.Guest) { AsTold(); return; }
-            foreach (var place in _plan.Next(ItemCatalog.All)) { var i = Make(place); _live.Add(i); Lashing.Tie(i, transform); }
+            foreach (var place in _plan.Next(ItemCatalog.Cargo(Fishing.Enabled))) { var i = Make(place); _live.Add(i); Lashing.Tie(i, transform); }
         }
 
         /// The guest's things go where the host's are.
@@ -156,7 +156,7 @@ namespace Ahoy
 
             var item = go.AddComponent<ItemObject>();
             item.Def = d;
-            item.Number = ItemCatalog.All.IndexOf(d);
+            item.Number = ItemCatalog.NumberOf(d);
             item.Body = body;
             go.AddComponent<ItemBody>().Begin(item);
             return item;

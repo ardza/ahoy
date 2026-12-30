@@ -91,7 +91,7 @@ static class LegTests
                 g.Voyage.PutLeg(from_, a * 1.7f); float t = Go(g, () => isle, 0, 120, 1 + a / 30 % 2, beat, () => g.State.Aground); Is(t >= 0, "can't land from here");
                 for (int i = 0; i < 240; i++) g.Step(beat, Towards(g.State, isle, 1), default); // hard on
                 float shoreAt = Chart2.Dist(g.State.At, isle); Is(shoreAt > 14f, "driven too far up the land");
-                var bow = g.State.At + (isle - g.State.At).normalized * 1.9f; var l = g.Plan.Island.ToLocal(bow); Is(g.Plan.Shape.Height(l.x, l.y) > -0.75f, "stepping off into deep water");
+                var bow = g.State.At + (isle - g.State.At).normalized * 1.9f; var l = g.Plan.Island.ToLocal(bow); Is(g.Plan.Shape.Height(l.x, l.y) > -0.95f, "stepping off into deep water") /* to the waist at most: a rock may stop her a little further out */;
                 bool shoved = a % 60 == 30; if (shoved) Is(g.Do(new LegAsk { Deed = LegDeed.PushOff }, 0), "can't push off");
                 float u = 0; var away = isle + Chart2.Dir(Chart2.Heading(g.State.At - isle)) * 90f;
                 while (u < 60 && Chart2.Dist(g.State.At, isle) < shoreAt + 6f) { g.Step(beat, shoved && u < 3f ? new LegAsk { Aboard = true } : Towards(g.State, away, -1), default); u += beat; }

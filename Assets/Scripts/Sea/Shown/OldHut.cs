@@ -17,6 +17,8 @@ namespace Ahoy.AtSea
             var l = IslandShape.HutParts; for (int i = 0; i < l.Length; i += 2) Solid(hut, l[i], l[i + 1], !there);
             Solid(hut, Shelf + new Vector3(0.13f, -0.02f, 0f), new Vector3(0.13f, 0.02f, 0.5f), false);
             Piece("isle_oldhut_shelf", hut, Shelf, 90f, new Vector3(1f, 0.04f, 0.25f));
+            // The loose board lies beside the hole it covered.
+            if (there) { Piece("isle_oldhut_hollow", hut, new Vector3(0.9f, 0.1f, 0.425f), 0f, Vector3.one); Piece("isle_oldhut_board", hut, new Vector3(0.98f, 0.15f, 0.84f), 13f, Vector3.one); }
             Piece("isle_chest_open", hut, Chest, 90f, new Vector3(0.64f, 0.35f, 0.42f));
         }
 

@@ -80,7 +80,7 @@ Shader "Ahoy/Ground"
                 float3 v = toEye / dist;
 
                 AhoyGroundIn g;
-                g.local = i.local; g.normal = i.normalOS; g.cover = i.cover; g.growth = i.extra.x; g.enclosed = saturate(i.extra.y); g.damp = saturate(i.extra.z); g.dist = dist; g.per = _IslePer;
+                g.local = i.local; g.normal = i.normalOS; g.cover = i.cover; g.growth = i.extra.x; g.enclosed = i.extra.y; g.damp = saturate(i.extra.z); g.dist = dist; g.per = _IslePer;
                 float3 nLocal;
                 AhoyGround(s, g, nLocal);
                 s.normal = TransformObjectToWorldNormal(nLocal);
@@ -100,7 +100,7 @@ Shader "Ahoy/Ground"
 
                 Light sun = GetMainLight(inputData, shadowMask, ao);
                 [branch] if (_AhoyState.z > 0.0) sun.color *= AhoyCaustics(s.pos);
-                float3 col = AhoyDirect(s, v, sun.direction, sun.color, sun.distanceAttenuation * sun.shadowAttenuation);
+                float3 col = AhoySunlight(s, v, sun.direction, sun.color, sun.distanceAttenuation * sun.shadowAttenuation);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                 uint pixelLightCount = GetAdditionalLightsCount();

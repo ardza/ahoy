@@ -18,7 +18,7 @@ struct AhoyGroundIn
     float3 normal;      // the same
     float4 cover;       // sand, turf, rock, path
     float growth;       // 0 open .. 1 floor of thick growth
-    float enclosed;     // 0 open sky .. 1 deep in a cave
+    float enclosed;     // 0 open sky .. 1 deep in a cave .. 2 where no light comes at all
     float damp;         // 0 .. 1 soaked by a stream
     float dist;
     float per;          // 1 / width of the island's map in metres, or 0 when it has none
@@ -30,6 +30,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
     float2 p = g.local.xz;
     float3 n0 = normalize(g.normal);
     g.enclosed = max(g.enclosed, 0.6 * smoothstep(0.1, -0.4, n0.y));     // the underside of a cave's roof
+    float shut = saturate(g.enclosed);
     float near = saturate(1.35 - g.dist / 26.0), mid = saturate(1.4 - g.dist / 75.0);
 
     // Broad patches: 27, 9 and 3 metres.
@@ -37,7 +38,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
     float3 patchy = SAMPLE_TEXTURE2D(_AhoyCloudTex, sampler_AhoyCloudTex, p.yx / 8.3 + 0.37).rgb - 0.5;
 
     float shade = 0.0;
-    if (g.per > 0.0) shade = SAMPLE_TEXTURE2D(_IsleTex, sampler_IsleTex, p * g.per + 0.5).g;
+    if (g.per > 0.0) shade = SAMPLE_TEXTURE2D(_IsleTex, sampler_IsleTex, p * g.per + 0.5).g * saturate(1.0 - shut * 4.0);   // what grows on the hill doesn't shade the cave under it
 
     // ---- how much of each, with edges broken up at three sizes
     float4 sand = SAMPLE_TEXTURE2D(_AhoySandTex, sampler_AhoyCloudTex, p / 2.6);
@@ -91,7 +92,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
         rockCol = r.colour;
         // moss on what faces up and in the shade, never by the sea
         float facing = n0.y + rockSlope.y * 0.5;
-        float moss = smoothstep(0.42, 0.72, facing + patchy.y * 0.7 + (0.5 - r.height) * 0.35) * smoothstep(1.0, 2.6, level) * 0.85;
+        float moss = smoothstep(0.42, 0.72, facing + patchy.y * 0.7 + (0.5 - r.height) * 0.35) * smoothstep(1.0, 2.6, level) * 0.85 * (1.0 - smoothstep(0.25, 0.8, shut));
         rockCol = lerp(rockCol, lerp(AhoyRgb(0x3E5426), AhoyRgb(0x76803A), turf.a) * (0.5 + 0.7 * turf.b), moss);
         // green slime and a dark band where the tide stands
         rockCol = lerp(rockCol, AhoyRgb(0x34382A) * (0.6 + 0.6 * r.height), smoothstep(0.95, 0.35, level + patchy.x * 0.3) * 0.8);
@@ -110,7 +111,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
 
     // ---- the sea on the sand
     float film = 0.0, foam = 0.0;
-    [branch] if (level < 1.35)
+    [branch] if (level < 1.35 && shut < 0.1)
     {
         float2 xz = AhoyToSea(s.pos).xz;
         float3 wash = AhoySwash(xz);
@@ -168,7 +169,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
     nLocal = normalize(n0 - lerp(float3(slope.x, 0, slope.y), rockSlope * float3(1.5, 1.5, 1.5), rocky) * (1.0 - film * 0.85));
 
     // Close shade under plants and stones, softer than a shadow and always there.
-    s.occlusion = (1.0 - 0.78 * shade) * (1.0 - 0.30 * cover * (1.0 - turf.b) * mid) * lerp(1.0, 0.55 + 0.45 * rockHeight, rocky) * (1.0 - 0.35 * g.growth) * (1.0 - 0.9 * g.enclosed);
+    s.occlusion = (1.0 - 0.78 * shade) * (1.0 - 0.30 * cover * (1.0 - turf.b) * mid) * lerp(1.0, 0.55 + 0.45 * rockHeight, rocky) * (1.0 - 0.35 * g.growth) * (1.0 - 0.25 * shut);
     col *= 1.0 - 0.30 * shade - 0.18 * g.growth;
 
     // Beside a stream: dark mud and wet stones, with a broken edge.
@@ -182,8 +183,20 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
     col *= lerp(1.0, 0.52, soak);
     rough = lerp(rough, 0.38, soak);
 
+    // Rock that never dries: a dark skin that catches the lantern, in tongues where it seeps down the walls, and puddles on the floor.
+    [branch] if (shut > 0.05)
+    {
+        float3 q = g.local;
+        float seep = SAMPLE_TEXTURE2D(_AhoyCloudTex, sampler_AhoyCloudTex, float2((q.x + q.z * 0.8) / 3.4, q.y / 13.0 + 0.2)).r;
+        float lies = smoothstep(0.80, 0.97, n0.y), pud = smoothstep(0.54, 0.66, patchy.x * 0.6 + 0.5 + (0.5 - rockHeight) * 0.5) * lies;
+        float moist = shut * max(max(smoothstep(0.42, 0.62, seep) * (1.0 - lies), pud), 0.35 * lies + 0.25);
+        col *= lerp(1.0, 0.50, moist);
+        rough = lerp(rough, lerp(0.52, 0.10, pud), saturate(moist * 1.15));
+        nLocal = normalize(lerp(nLocal, n0, pud * 0.9));
+    }
+
     // Rain, when there is any: dark all over and dimpled.
-    float rain = _AhoyUp.w * (1.0 - g.enclosed);
+    float rain = _AhoyUp.w * (1.0 - shut);
     [branch] if (rain > 0.01)
     {
         col *= lerp(1.0, 0.62, rain * (1.0 - film));
@@ -199,6 +212,7 @@ void AhoyGround(inout AhoySurf s, AhoyGroundIn g, out float3 nLocal)
     s.rough = lerp(lerp(rough, 0.07, film), 0.7, foam);
     s.metallic = 0;
     s.wet = film;
+    s.cave = g.enclosed;
     s.rim = 0.12 * cover;
     s.indoors = 0;
     s.cloth = 0;

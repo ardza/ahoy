@@ -14,7 +14,7 @@ namespace Ahoy.AtSea
     public sealed partial class IslandShape
     {
         /// The switch: the first leg goes to the bigger island. Off until everything on it works.
-        public static bool Bigger = false;
+        public static bool Bigger = true;
         /// How much further out its landing beach lies than the green one's, metres.
         public const float WiderBy = 21f;
 
@@ -58,11 +58,12 @@ namespace Ahoy.AtSea
 
             foreach (var p in Level1) Shelf(p.x, p.y, p.z);                       // where two meet, the later one counts
             foreach (var c in Nuts) Level(c.x, c.y, 1.9f, -1.9f, 3.1f, Mathf.Clamp(RawHeight(c.x * M, c.y + 1.5f), 0.8f, 2.6f), 2.6f);
-            Level(WildStoreX, WildStoreZ, 1.7f, -1.6f, 3.3f, 2.4f); Level(WildRopeX, WildRopeZ, 1.1f, -2.2f, 0.6f, 2.4f);
+            Level(WildStoreX, WildStoreZ, 1.7f, -1.6f, 3.3f, 2.4f); Level(WildRopeX, WildRopeZ, 1.1f, -2.2f, 0.6f, Mathf.Clamp(RawHeight(WildRopeX * M, WildRopeZ - 3.5f), 2.4f, 3.6f), 1.7f);
             Level(37.5f, -11, 3.6f, -3.6f, 3.6f, 2.6f);                           // for the big flat rock
             // Room to build: a shelter in the jungle by the water or behind the cove, and a raft by the landing, above the tide, with sand down to the sea.
             Level(-22.8f, -26, 2.7f, -2.7f, 2.7f, 2.5f); Level(-12, 31, 2.7f, -2.7f, 2.7f, 2.3f); Level(8, -43.5f, 2.8f, -2.8f, 2.8f, 1f, 3.4f);
             Level(12, 3.4f, 1.5f, -1.3f, 1.6f, 0.93f * top, 1.4f);                // the edge one looks down from
+            Undermine();
             Beach(0);
 
             // From the beach, and the fork.
@@ -174,6 +175,7 @@ namespace Ahoy.AtSea
             foreach (var p in Props)
                 if (p.Name == "isle_oldhut") for (int i = 0; i < HutParts.Length; i += 2) l.Add(new Block { At = p.At + HutParts[i], Half = HutParts[i + 1], Yaw = p.Yaw });
                 else if (p.Name == "isle_trunk") l.Add(new Block { At = p.At + Vector3.up * 0.4f, Half = new Vector3(4f, 0.36f, 0.36f), Yaw = p.Yaw });
+            if (Under != null) l.AddRange(Under.Feet());
             return blocks = l;
         }
         /// True where nobody can stand for something with corners, within room of it. Nothing of the kind on the other islands.
@@ -187,8 +189,11 @@ namespace Ahoy.AtSea
             }
             return false;
         }
+        /// The broad trees of the jungle: broad, tall and leaning, low and forked.
+        public static readonly string[] JungleTrees = { "isle_jungle_tree", "isle_jungle_tree_b", "isle_jungle_tree_c" };
+        public static bool JungleTree(string name) => name.StartsWith("isle_jungle_tree", System.StringComparison.Ordinal);
         /// How thick the round things of the bigger island are, where one walks into them.
-        public static float Post(IslandProp p) => p.Name == "isle_palm_low" ? 0.3f * p.Scale : p.Name == "isle_jungle_tree" ? 0.32f * p.Scale : p.Name == "isle_old_tree" ? 1.05f * p.Scale : 0f;
+        public static float Post(IslandProp p) => p.Name == "isle_palm_low" ? 0.3f * p.Scale : JungleTree(p.Name) ? 0.36f * p.Scale : p.Name == "isle_old_tree" ? 1.05f * p.Scale : 0f;
 
         /// Fresh water: the nearest place to drink from here, on the surface. The spring, and all of the stream down to where the sea comes in.
         public Vector3 WaterBy(float x, float z)
@@ -296,6 +301,7 @@ namespace Ahoy.AtSea
         void Grow(ref Rng r)
         {
             standing = new List<Vector2>[places * places]; counted = 0;
+            if (Under != null) Overgrow();
             // Palms: thick in the jungle, in twos and threes along the sand, one alone on the point.
             Tree(ref r, new Vector2(42.5f * M, 30f), 1.25f, false);
             for (int i = 0, n = 0, broad = 0; i < 6000 && n < 140; i++)
@@ -303,7 +309,7 @@ namespace Ahoy.AtSea
                 var p = Somewhere(ref r); float roll = r.Value; if (InMeadow(p, 2.5f) || Hides(p)) continue; float g = Wants(p.x, p.y); bool sand = Noise.Smooth(Seed + 43u, p.x / 9f, p.y / 9f) > 0.12f && Shore(p.x, p.y) < 9f;
                 if (!sand && roll > g * 0.8f || !Free(p, g > 0.5f ? 2f : 2.9f)) continue;
                 float h = Height(p.x, p.y); if (h < 0.8f || !(sand && h < 2f) && roll > 0.8f * Grown(g, h) || Steeper(p.x, p.y, h, 26f)) continue;
-                if (g > 0.55f && h > 2f && broad < 34 && r.Chance(0.4f) && Free(p, 3f)) { broad++; n++; Props.Add(new IslandProp { Name = "isle_jungle_tree", At = new Vector3(p.x, h - 0.1f, p.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.85f, 1.2f) }); continue; }
+                if (g > 0.55f && h > 2f && broad < 34 && r.Chance(0.4f) && Free(p, 3f)) { broad++; n++; Props.Add(new IslandProp { Name = JungleTrees[(int)(Hash.Mix(Seed, (uint)(700 + broad)) % 3u)], At = new Vector3(p.x, h - 0.1f, p.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.85f, 1.2f) }); continue; }
                 Tree(ref r, p, r.Range(0.85f, 1.3f), true, h); n++;
             }
             for (int i = 0, n = 0; i < 16000 && n < 560; i++)
@@ -322,18 +328,19 @@ namespace Ahoy.AtSea
             standing = null;
         }
 
+        static readonly string[] Tufts = { "isle_tallgrass", "isle_tallgrass_b", "isle_tallgrass_c" };
         /// Tall grass: only to look at, so it isn't among the props. Along the edges of the growth and in the clearings, never on a path.
         public List<IslandProp> TallGrass()
         {
             var l = new List<IslandProp>(); if (Kind != IslandKind.Wild) return l; var r = new Rng(Hash.Mix(Seed, 0x67A55u));
-            for (int i = 0; i < 5200 && l.Count < 900; i++)
+            for (int i = 0; i < 5200 && l.Count < 500; i++)
             {
                 var c = Somewhere(ref r); float g = Wants(c.x, c.y); if (g > 0.75f || r.Value > 0.15f + 1.2f * g || Noise.Smooth(Seed + 47u, c.x / 5f, c.y / 5f) < -0.05f) continue;
                 for (int k = 0; k < 4; k++)
                 {
                     var p = c + Chart2.Dir(r.Range(0f, 360f)) * r.Range(0f, 1.3f); if (InMeadow(p, 0.6f) || OnPath(p.x, p.y, out _) > 0.3f || FromStream(p.x, p.y, out _) < 1.3f || Blocks(p.x, p.y, 0.3f)) continue;
                     float h = Height(p.x, p.y); if (h < 1.7f || h > 14f || Steeper(p.x, p.y, h, 32f)) continue; bool on = false; foreach (var s in Spots) if (s.Kind != SpotKind.Trunk && Chart2.Dist(V(s.At.x, s.At.z), p) < 1.6f) { on = true; break; }
-                    if (!on) l.Add(new IslandProp { Name = "isle_tallgrass", At = new Vector3(p.x, h - 0.04f, p.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.75f, 1.25f) });
+                    if (!on) l.Add(new IslandProp { Name = Tufts[l.Count % 3], At = new Vector3(p.x, h - 0.04f, p.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.75f, 1f) });
                 }
             }
             return l;

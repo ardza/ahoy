@@ -7,6 +7,8 @@ namespace Ahoy.AtSea
     public sealed class MeshData
     {
         public Vector3[] V, N; public Color[] C; public Vector4[] Mask; public Vector2[] Uv; public int[] T;
+        /// In a cave: how far from the daylight, and how wet. Null elsewhere.
+        public Vector2[] Deep;
     }
 
     /// <summary>
@@ -88,6 +90,7 @@ namespace Ahoy.AtSea
             for (int y = y0; y < y0 + size; y++)
                 for (int x = x0; x < x0 + size; x++)
                 {
+                    if (!far && Shape.Under != null && CaveMesh.Patched(Shape.Under, At(x) + Cell * 0.5f, At(y) + Cell * 0.5f)) continue; // cut finer, with the way in: CaveMesh
                     int a = y * Side + x, b = a + 1, d = a + Side, e = d + 1;
                     if (h[a] < cutBelow && h[b] < cutBelow && h[d] < cutBelow && h[e] < cutBelow) continue;
                     // Split each square the way that follows the ground, so ridges stay clean.

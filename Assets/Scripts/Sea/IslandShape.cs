@@ -471,6 +471,7 @@ namespace Ahoy.AtSea
             if (Mathf.Abs(p.x - Landing.x) < 4.5f && p.y < Landing.y + 9f) return false;
             // The dark mouth of a cave has to show from the beach.
             if (Hollow.Any) { CavePoint(p.x, p.y, out float al, out float sd); if (al > -14f && al < Hollow.Length + 1f && Mathf.Abs(sd) < Hollow.Half + 1.8f) return false; }
+            if (Under != null && Under.Before(p.x, p.y, 1.1f)) return false;
             foreach (var s in Spots) { float room = s.Kind == SpotKind.Store ? 4.2f : s.Kind == SpotKind.RopePost ? 2.6f : s.Kind == SpotKind.Beacon ? 2.6f : s.Kind == SpotKind.View && (Kind == IslandKind.Green || Kind == IslandKind.Wild) ? 4f : s.Kind == SpotKind.Rock ? 4.6f : s.Kind == SpotKind.Coconut ? 3.6f : Kind == IslandKind.Wild && (s.Kind == SpotKind.Camp || s.Kind == SpotKind.Slip) ? 4.4f : s.Kind == SpotKind.OldHut ? 4f : s.Kind == SpotKind.OldTree ? 4.2f : s.Kind == SpotKind.Trunk ? 4.6f : 0f; if (Chart2.Dist(V(s.At.x, s.At.z), p) < room) return false; }
             if (standing != null) return Roomy(p, gap);
             foreach (var o in Props) if (Mathf.Abs(o.At.x - p.x) < gap && Mathf.Abs(o.At.z - p.y) < gap) return false;

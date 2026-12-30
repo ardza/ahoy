@@ -11,7 +11,7 @@ static partial class Program
         string what = new[] { "guest", "host", "both", "sleep", "edge", "swim" }[seed % 6]; var w = new Pair(seed + 3300, "early", "early", delay, jitter, loss); string at = $"shark {seed}, {what} ({delay * 1000:0}+{jitter * 1000:0} ms, {loss * 100:0}% lost)"; double slow = 0.3 + delay * 4 + jitter * 3 + loss * 12;
         void Both(string s) { w.A.Do(s); w.B.Do(s); }
         w.For(1); Both("sea"); Both("shark"); w.Connect(); if (!Check(w.For(20, () => w.A["phase"] == "Together" && w.B["phase"] == "Together"), at + ": they meet")) return; w.For(1); w.A.Do("begin");
-        Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(1.5 + slow); Both("again"); Both("using 1");
+        Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(1.5 + slow); Both("again"); Both("using 1"); Both("swings"); if (seed % 12 == 6 || seed % 12 == 7) Both("swingat 1.1");
         w.A.Do("plan " + (what == "guest" ? "sleep" : what == "both" || what == "host" ? "fight" : what)); w.B.Do("plan " + (what == "host" ? "sleep" : what == "both" || what == "guest" ? "fight" : what)); w.A.Do("weapon " + (what == "both" ? "oar" : "cutlass")); w.B.Do("weapon " + (what == "both" ? "harpoon" : "cutlass"));
         w.A.Do("sail"); if (!Check(w.For(4 + slow * 2, () => w.A["state"] == "Sea" && w.B["state"] == "Sea"), at + ": at sea")) return; w.For(1 + slow);
         if (seed % 12 == 11)
@@ -27,6 +27,7 @@ static partial class Program
             Check(back, at + ": and swims back and climbs up"); Check(w.For(2, () => w.A["friendon"].StartsWith("1")), at + ": seen aboard by the friend"); Clean(w.A, at); Clean(w.B, at); if (talk) Console.WriteLine($"{at}: up again {w.Now - from:0.0} s after"); return;
         }
         string all = Numbers(w.A["about"]), twice = null, gone = null; double next = 0, apart = 0, worst = 0, rush = 0, wet = 0, wettest = 0; var seenA = new HashSet<string>(); var seenB = new HashSet<string>(); string lastA = "", lastB = ""; int limped = 0; var rushA = new Dictionary<string, double>(); var rushB = new Dictionary<string, double>(); int most = 0;
+        string blow = (int)Ahoy.BodyAct.Strike + "", la = "", lb = ""; int sawA = 0, sawB = 0;
         w.Always = () =>
         {
             if (w.Now < next) return; double dt = 0.02; next = w.Now + dt; if (w.A["state"] != "Sea" || w.B["state"] != "Sea") return; string a = w.A["shark"], b = w.B["shark"]; var x = Words(a); var y = Words(b);
@@ -34,14 +35,19 @@ static partial class Program
             if (x[0] != lastA) { seenA.Add(x[1] + x[0]); lastA = x[0]; } if (y[0] != lastB) { seenB.Add(y[1] + y[0]); lastB = y[0]; } most = Math.Max(most, int.Parse(x[2]));
             apart = x[2] != y[2] || x[3] != y[3] ? apart + dt : 0; worst = Math.Max(worst, apart); wet = w.A["swims"] == "True" || w.B["swims"] == "True" ? wet + dt : 0; if (what != "swim") wettest = Math.Max(wettest, wet);
             if (Words(w.A["sharkdid"])[3] == "True") limped |= 1; if (Words(w.B["sharkdid"])[3] == "True") limped |= 2;
+            string fa = w.A["friendact"], fb = w.B["friendact"]; if (fa == blow && la != fa) sawB++; if (fb == blow && lb != fb) sawA++; la = fa; lb = fb;
             foreach (var p in new[] { w.A, w.B }) { var n = Words(Numbers(p["about"])); if (n.Distinct().Count() != n.Length) twice ??= $"{p.Name} {p["about"]}"; } if (Numbers(w.A["about"]) != all) gone ??= $"was {all}, is {w.A["about"]}";
         };
         bool blade = what == "guest" || what == "host" || what == "both"; if (blade) for (int k = 0; k < 3 && Words(w.A["sharkdid"])[4] == "0"; k++) { if (k > 0) w.A.Do("sharkagain"); int had = rushA.Count; w.For(75, () => rushA.Count > had); w.For(30, () => { var s = Words(w.A["shark"])[0]; return s == "None" || s == "Dead"; }); } else w.For(130);
         w.For(10 + slow * 2, () => Words(w.A["shark"])[0] == "None"); w.For(4 + slow * 2); string did = w.A["sharkdid"], same = w.B["sharkdid"]; var h = Words(did); var g = Words(same);
         if (talk && what == "swim") Console.WriteLine($"{at}: limped {limped}");
         foreach (var k in rushA.Keys) if (rushB.ContainsKey(k)) rush = Math.Max(rush, Math.Abs(rushA[k] - rushB[k]));
+        // Beaten too soon it stays down for that go: the swings come in pairs, one for nothing and one that lands the next time.
+        bool ducks = seed % 12 == 6 || seed % 12 == 7;
         Check((rushA.Count > 0 || what == "swim") && rushA.Count == rushB.Count, $"{at}: both see every rush, {rushA.Count} {rushB.Count}"); Check(rush < 0.1 + delay * 2.5 + jitter * 3 + loss * 1.5, $"{at}: at the same moment, {rush * 1000:0} ms"); Check(worst < 0.3 + delay * 3 + jitter * 3 + loss * 12, $"{at}: the same wounds and scars, {worst:0.00} s apart at most"); Check(w.A["shark"] == w.B["shark"] || Words(w.A["shark"])[0] != "None", $"{at}: the same at the end\n   {w.A["shark"]}\n   {w.B["shark"]}");
         Check(h[0] == rushA.Count + "" && g[0] == rushB.Count + "", $"{at}: one knock for each go, {h[0]} {g[0]} of {rushA.Count}"); Check(h[1] == g[1] || loss > 0.1, $"{at}: every blow that counted is heard on both, {h[1]} {g[1]}");
+        string swA = did.Split(' ').Last(), swB = same.Split(' ').Last(); int Swung(string x) => int.Parse(x.Split('/')[1]); if (loss < 0.1) Check(sawA >= Swung(swA) && sawB >= Swung(swB), $"{at}: every swing is seen by the friend, {sawA} of {swA}, {sawB} of {swB}"); if (talk) Console.WriteLine($"{at}: swings seen {sawA} of {swA}, {sawB} of {swB}");
+        if (ducks) Check(Swung(swA) + Swung(swB) >= 6, $"{at}: too soon the first time, and then once more, {swA} {swB}");
         if (blade) { Check(most >= 2 && h[4] == "1", $"{at}: three wounds and it is dead, {most} wounds, killed {h[4]}"); Check(double.Parse(h[5]) >= 6, $"{at}: and there is meat, {h[5]}"); }
         if (what == "sleep") Check(h[2] == "0" && g[2] == "0" && h[3] == "False" && g[3] == "False", $"{at}: nobody asleep in the middle goes in or is hurt, {did} / {same}");
         if (what == "edge") { Check(int.Parse(h[2]) + int.Parse(g[2]) > 0, $"{at}: somebody at the edge is knocked in, {h[2]} {g[2]}"); Check(h[3] == "False" && g[3] == "False" && limped == 0, $"{at}: but not bitten"); Check(wettest < 8, $"{at}: and is soon out again, {wettest:0.0} s"); }

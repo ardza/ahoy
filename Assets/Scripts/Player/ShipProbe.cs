@@ -13,9 +13,11 @@ namespace Ahoy
 
         /// The captain; their own colliders never count.
         public static Transform Self;
+        /// How far inside a cave ashore somebody is, 0 .. 1, while there is one to be in.
+        public static System.Func<Vector3, float> Cave;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() => Self = null;
+        static void Reset() { Self = null; Cave = null; }
 
         // ------------------------------------------------------------------ water
 
@@ -64,7 +66,7 @@ namespace Ahoy
         /// 0 in the open, 1 well inside the cabin, galley or hold. Eases across the doorway.
         public static float Indoors(Vector3 p)
         {
-            if (ShipMotion.AtSea) return 0f; // the rooms went down with the ship
+            if (ShipMotion.AtSea) return Cave != null ? Cave(p) : 0f; // the rooms went down with the ship
             if (p.y < -0.6f && OverHold(p))
             {
                 // Under the open hatch there is headroom.

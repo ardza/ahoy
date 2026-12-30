@@ -8,7 +8,8 @@ namespace Ahoy.AtSea
     /// </summary>
     public static class SharkMemory
     {
-        const string Key = "ahoy.shark";
+        /// While it is only being tried out it is another shark: its scars don't stay on the real one.
+        static string Key => Always ? "ahoy.shark.try" : "ahoy.shark";
         /// It comes in every crossing, the first too. For trying it out; never on in a build that is given away.
         public static bool Always;
 

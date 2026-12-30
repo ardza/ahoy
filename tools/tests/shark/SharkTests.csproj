@@ -13,5 +13,6 @@
     <Compile Include="../../../Assets/Scripts/Sea/SeaRandom.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegHurt.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/Logic/StrikeRules.cs" />
   </ItemGroup>
 </Project>
