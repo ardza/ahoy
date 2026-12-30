@@ -19,7 +19,7 @@ namespace Ahoy.AtSea
 
         sealed class Part { public Mesh Mesh; public Material Paint; public Matrix4x4 At; public int Sub, Triangles; }
         IslandShape shape; Task<GreensPlan> work; GreensPlan plan; Part[][] parts, low; Matrix4x4[][] places; int kind, patch, post; bool ready;
-        Matrix4x4[] full; readonly Vector4[] sides = new Vector4[4]; readonly List<Object> made = new List<Object>(); Camera eye; GameObject posts;
+        Matrix4x4[] full, many; readonly List<GreensPlan.Call> calls = new List<GreensPlan.Call>(64); readonly Vector4[] sides = new Vector4[4]; readonly List<Object> made = new List<Object>(); Camera eye; GameObject posts;
 
         /// Whether this kind of thing is drawn here rather than stood up as an object of its own.
         public static bool Draws(string model) => GreensPlan.KindOf(model) >= 0;
@@ -95,17 +95,18 @@ namespace Ahoy.AtSea
             if (eye == null || !eye.isActiveAndEnabled) eye = Camera.main; if (eye == null) return;
             var t = eye.transform; var at = transform.InverseTransformPoint(t.position); float tall = Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad) * 1.06f; // a little more than is seen: the camera may still turn this frame
             GreensPlan.Sides(at, transform.InverseTransformDirection(t.forward), transform.InverseTransformDirection(t.up), transform.InverseTransformDirection(t.right), tall, tall * eye.aspect, sides);
-            for (int i = 0; i < places.Length; i++)
+            plan.Picture(at, sides, calls); if (many == null) { many = new Matrix4x4[GreensPlan.Most]; full = new Matrix4x4[GreensPlan.Most]; }
+            foreach (var c in calls)
             {
-                var p = plan.Patches[i]; int shows = GreensPlan.Shows(p, at, sides); if (shows == 0) continue;
-                var bounds = new Bounds(transform.TransformPoint((p.Low + p.High) * 0.5f), Vector3.one * (p.High - p.Low).magnitude);
-                foreach (var part in (GreensPlan.Off(p, at) > GreensPlan.LowAt ? low : parts)[p.Kind])
+                var lo = new Vector3(1e6f, 1e6f, 1e6f); var hi = lo * -1f; int n = 0;
+                for (int i = c.First; i < c.First + c.Patches; i++) { int k = plan.Which[i]; var p = plan.Patches[k]; lo = Vector3.Min(lo, p.Low); hi = Vector3.Max(hi, p.High); System.Array.Copy(places[k], 0, many, n, p.Count); n += p.Count; }
+                var bounds = new Bounds(transform.TransformPoint((lo + hi) * 0.5f), Vector3.one * (hi - lo).magnitude);
+                foreach (var part in (c.Light ? low : parts)[c.Kind])
                 {
-                    var q = new RenderParams(part.Paint) { worldBounds = bounds, receiveShadows = true, shadowCastingMode = shows == 2 ? ShadowCastingMode.On : ShadowCastingMode.Off, layer = gameObject.layer };
-                    var many = places[i];
-                    if (!part.At.isIdentity) { if (full == null) full = new Matrix4x4[GreensPlan.Most]; for (int n = 0; n < many.Length; n++) full[n] = many[n] * part.At; many = full; }
-                    Graphics.RenderMeshInstanced(q, part.Mesh, part.Sub, many, p.Count);
-                    Calls++; if (shows == 2) ShadowCalls++; Triangles += part.Triangles * p.Count;
+                    var q = new RenderParams(part.Paint) { worldBounds = bounds, receiveShadows = true, shadowCastingMode = c.Shade ? ShadowCastingMode.On : ShadowCastingMode.Off, layer = gameObject.layer };
+                    var at_ = many; if (!part.At.isIdentity) { for (int i = 0; i < n; i++) full[i] = many[i] * part.At; at_ = full; }
+                    Graphics.RenderMeshInstanced(q, part.Mesh, part.Sub, at_, n);
+                    Calls++; if (c.Shade) ShadowCalls++; Triangles += part.Triangles * n;
                 }
             }
         }

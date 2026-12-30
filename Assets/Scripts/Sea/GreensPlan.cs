@@ -76,6 +76,34 @@ namespace Ahoy.AtSea
             return 1;
         }
 
+        /// What one call draws: patches of one kind that are to be shown the same way, however far apart. First and Patches: where they are in Which. Count: plants in all of them.
+        public struct Call { public int Kind, First, Patches, Count; public bool Light, Shade; }
+        /// For Calls: which patches, call by call.
+        public readonly List<int> Which = new List<int>();
+        byte[] looks;
+
+        /// The picture from here, in as few calls as it takes. Which plants are drawn, how and with what shadow is as Shows and LowAt say for each patch by itself.
+        public void Picture(Vector3 eye, Vector4[] sides, List<Call> calls)
+        {
+            calls.Clear(); Which.Clear(); looks ??= new byte[Patches.Count];
+            for (int i = 0; i < looks.Length; i++) { int s = Shows(Patches[i], eye, sides); looks[i] = (byte)(s == 0 ? 0 : s + (Off(Patches[i], eye) > LowAt ? 2 : 0)); } // 1 .. 4
+            for (int from = 0, to; from < looks.Length; from = to) // they lie kind by kind
+            {
+                int kind = Patches[from].Kind; for (to = from; to < looks.Length && Patches[to].Kind == kind;) to++;
+                for (int look = 1; look <= 4; look++)
+                {
+                    var c = new Call { Kind = kind, First = Which.Count, Light = look > 2, Shade = (look & 1) == 0 };
+                    for (int i = from; i < to; i++)
+                    {
+                        if (looks[i] != look) continue; int n = Patches[i].Count;
+                        if (c.Count + n > Most) { calls.Add(c); c.First = Which.Count; c.Patches = c.Count = 0; }
+                        Which.Add(i); c.Patches++; c.Count += n;
+                    }
+                    if (c.Count > 0) calls.Add(c);
+                }
+            }
+        }
+
         /// The four sides of what an eye sees. forward, up and right are unit; tall and wide: half the picture at one metre.
         public static void Sides(Vector3 eye, Vector3 forward, Vector3 up, Vector3 right, float tall, float wide, Vector4[] into)
         {
