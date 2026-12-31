@@ -117,6 +117,8 @@ All in `captain.fbx`, 30 frames a second, all for the whole body (the `Full` lay
 | `pee_start` | F | 18 | 0.6 | no | From `idle`: feet apart, hands in front. Stream may start at 16 |
 | `pee` | F | 120 | 4.0 | yes | Looks up at 30 to 58, glances right at 72, left at 92. May be left at any frame |
 | `pee_end` | F | 36 | 1.2 | no | Stream stops at 4. Shakes at 8, 12 and 16, shrugs at 25, ends in `idle` |
+| `collapse` | L | 36 | 1.2 | no | From `idle`: knees give at 5, sits down hard at 16, back lands at 25, head at 27. The hat leaves his head at 17, lands at 26 and rolls to its place. Ends on frame 0 of `knocked_out` |
+| `collapse_hard` | L | 30 | 1.0 | no | After `fall`, a fall from high up. Frame 0 is the moment the boots touch: folds up by 4, on his back at 9, one bounce at 12, lies still from 22. The hat flies off at once and lands at 15. Ends on frame 0 of `knocked_out` |
 | `knocked_out` | L | 120 | 4.0 | yes | On his back, one breath in 4 s, hat beside him. Not called `down`, because the crew have a `down` that plays once |
 | `wake_wet` | L | 78 | 2.6 | no | Splutters and turns away to 27, sees who it is at 38, wipes his face 49 to 60, hand up at 70 |
 | `shake_slap` | F | 150 | 5.0 | no | Steps up, kneels astride, shakes 34 to 58, slaps at 71 and 82, back on her spot at 114 |
@@ -159,4 +161,24 @@ All in `captain.fbx`, 30 frames a second, all for the whole body (the `Full` lay
 
 **The stream** starts 0.58 m up and 0.29 m in front of F, between her hands, going forwards and a little up. In the preview it is in the air for 0.3 s and ends on L's face; nothing of it is in the model.
 
-Previews, rendered from the rig on a plain background: `art/previews/revive_pee.mp4`, `wake_alone.mp4`, `make.mp4`, `revive_slap.mp4`.
+**Going down.** `collapse` and `collapse_hard` end on exactly the pose `knocked_out` begins with, cloth, hair and hat included, so `knocked_out` can start on the next frame with no fade. Fade into `collapse` over about 0.15 s from whatever he was doing; into `collapse_hard` over no more than 0.05 s, on the frame he touches the ground. He falls backwards and stays on his spot, so he needs 1.2 m of ground behind him. Neither may be stopped halfway.
+
+**The right eyelids.** Until now the captain's right eye never quite shut: its lids turned about the wrong axis. Put right in every clip; in the clips that were there before, only the keys of `lid_up_R` and `lid_lo_R` are new. The crew's clips from before still have the old axis. `rig.py` is right now, so a crew member who is built again gets it too, unless `keepold.py` keeps the old keys.
+
+Previews, rendered from the rig on a plain background: `art/previews/revive_pee.mp4`, `wake_alone.mp4`, `make.mp4`, `revive_slap.mp4`, `collapse.mp4`. The right eye before (above) and after: `art/previews/captain_eyelid.png`.
+
+## Pip, sad on the raft
+
+In `pip.fbx`, whole body, 30 frames a second, made in `tools/art/characters/sad.py`. For when his pillow is in a leak. Sitting on the same spot as `sit`; no sound or words in them.
+
+| Clip | Frames | Seconds | Loop | What, and when |
+|---|---|---|---|---|
+| `sad_start` | 24 | 0.8 | no | From `sit`, frame 0: pulls his knees up and puts his arms round them |
+| `sad` | 120 | 4.0 | yes | Looks back over his right shoulder and down at the leak from 30 to 70, sniffs once at 84 to 90. For a sniffing sound: 84 |
+| `sad_end` | 24 | 0.8 | no | Lets go of his knees, ends on `sit`, frame 0 |
+
+- He looks over his right shoulder in every loop, at a spot 1.0 m straight behind him. From the front seat that is the leak at (0.50, 0.72), to within 2 degrees sideways. The leaks at x -0.95 are 2 to 43 degrees off, depending on his seat. It is wrong for a near leak on the other side: from the front seat the one at (0.78, -0.71) is 85 degrees off, from the back seat the one at (0.50, 0.72) 59. A mirrored `sad` would mend part of that; there isn't one yet.
+- Leave `sad` at its end or near its beginning (frames 96 to 120 or 0 to 14), when he looks ahead. At any other frame fade over 0.3 s.
+- `sad_start` begins in the pose of `sit`, frame 0, but his hair is up to 2 cm off: fade over 0.15 s.
+
+Preview: `art/previews/pip_sad.mp4`, with a plain white shape for the pillow.

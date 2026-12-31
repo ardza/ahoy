@@ -1,5 +1,6 @@
-"""keepold.py old.fbx new.fbx out.fbx : new.fbx, with every clip old.fbx has already taken over from it, number for number.
-The cloth in some clips (the coat in ride and slide) comes out differently on another kind of processor, so building again changes clips nobody touched."""
+"""keepold.py old.fbx new.fbx out.fbx [bone,bone..] : new.fbx, with every clip old.fbx has already taken over from it, number for number.
+The cloth in some clips (the coat in ride and slide) comes out differently on another kind of processor, so building again changes clips nobody touched.
+Bones named at the end keep what new.fbx has (used once, for the captain's right eyelids)."""
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bpy
 import io_scene_fbx.parse_fbx as pf, io_scene_fbx.encode_bin as eb, io_scene_fbx.data_types as dt
 nm = lambda e: e.props[1].split(b'\x00')[0].decode()
@@ -28,8 +29,8 @@ def enc(e):
     o = eb.FBXElem(e.id)
     for v, t in zip(e.props, e.props_type): getattr(o, 'add_' + ADD[t])(v)
     o.elems = [enc(c) for c in e.elems]; return o
-old, new, out = sys.argv[1:4]; a, _ = pf.parse(old); b, ver = pf.parse(new); ca, na = curves(a); cb, nb = curves(b)
-miss = [k for k in ca if k not in cb]; assert not miss, ('curves the new file lacks', miss[:5]); changed = set()
+old, new, out = sys.argv[1:4]; free = set(','.join(sys.argv[4:]).split(',')) - {''}; a, _ = pf.parse(old); b, ver = pf.parse(new); ca, na = curves(a); cb, nb = curves(b)
+miss = [k for k in ca if k not in cb]; assert not miss, ('curves the new file lacks', miss[:5]); changed = set(); ca, na = ({k: e for k, e in d.items() if k[1] not in free} for d in (ca, na))
 for k, e in ca.items():
     for x, y in zip(e.elems, cb[k].elems):
         if x.id == b'KeyValueFloat' and list(x.props[0]) != list(y.props[0]): changed.add(k[0])
