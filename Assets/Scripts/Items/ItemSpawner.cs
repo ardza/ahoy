@@ -155,7 +155,7 @@ namespace Ahoy
             body.interpolation = RigidbodyInterpolation.Interpolate;
 
             var item = go.AddComponent<ItemObject>();
-            item.Def = d;
+            item.Def = d; item.Lit = d.Id != "torch"; // that wants lighting first
             item.Number = ItemCatalog.NumberOf(d);
             item.Body = body;
             go.AddComponent<ItemBody>().Begin(item);
