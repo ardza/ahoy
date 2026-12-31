@@ -16,10 +16,13 @@ namespace UnityEngine
         /// Something solid overhead, above the same square as the block: how high its underside is.
         public static float Roof = 1000f; public static bool Under(float x, float z) => Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f;
         public static Collider Land, Boards; const float Thick = 0.32f;
+        /// Down in the island's cave, for whoever is there: its floor counts, and the hill over it doesn't. Its walls are as high as the hill.
+        public static bool Below;
         /// The top of whatever is highest at x, z.
         public static float At(float x, float z, out Collider what)
         {
             what = Land; float h = -100f; var sea = LegSea.Current;
+            if (Below && sea != null && sea.Plan.Shape.Under is CavePlan u) { var c = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); c.y = u.Floor(c.x, c.z); if (u.Holds(c)) return c.y; }
             if (sea != null) { var l = sea.Island.transform.InverseTransformPoint(new Vector3(x, 0f, z)); if (l.x * l.x + l.z * l.z < 122f * 122f) h = Mathf.Max(sea.Plan.Shape.Height(l.x, l.z), Stands(sea.Plan.Shape, l.x, l.z, 0f)); }
             if (h < Floor) h = Floor; if (Mathf.Abs(x - Block.x) < 1.5f && Mathf.Abs(z - Block.z) < 1.5f && h < Block.y) h = Block.y; float b = Top(x, z); if (b > h) { h = b; what = Boards; } return h;
         }

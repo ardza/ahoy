@@ -21,7 +21,7 @@ namespace Ahoy.AtSea
         {
             sea = s; thief = new LegThief(s);
             Self = s.Thing("Get up", () => Here(Me) + Vector3.up * 0.75f, 0f, p => MayWake, null); Self.Hold(() => { }, () => 0f);
-            Friend = s.Thing("Pee on them", () => Here(1 - Me) + Vector3.up * 0.7f, BodyRules.Reach - 0.4f, p => CanHelp(p) && BodyRules.CanPee(Mine.Water), null); Friend.Hold(() => { }, () => 0f); Friend.By = Act.Pee;
+            Friend = s.Thing("Pee on them", () => Here(1 - Me) + Vector3.up * 0.7f, BodyRules.Reach - 0.2f, p => CanHelp(p) && BodyRules.CanPee(Mine.Water), null); Friend.Hold(() => { }, () => 0f); Friend.By = Act.Pee;
         }
 
         internal void End() => thief.End();
@@ -48,7 +48,8 @@ namespace Ahoy.AtSea
 
         /// They may get up by themselves now.
         public bool MayWake => Mine.Phase == DownPhase.Down && !Mine.Last && !Over && shut <= 0f && Mine.How == HowUp.None && time[Me] >= BodyRules.LiesFirst && !(Net.Duo.FriendAtSea && Now(1 - Me).Phase == DownPhase.Down);
-        /// This PC's captain is near enough to the friend who lies there to do something about it. / How far they have got.
+        /// The friend lies there. / This PC's captain is near enough to them to do something about it. / How far they have got.
+        internal bool FriendLies => Net.Duo.FriendAtSea && Now(1 - Me).Phase == DownPhase.Down;
         internal bool Beside => CanHelp(Links.Player);
         internal float Got => Mathf.Clamp01(got[1 - Me]);
         bool CanHelp(IPlayer p) => p != null && !Felled && !p.InWater && Net.Duo.FriendAtSea && Now(1 - Me).Phase == DownPhase.Down && Now(1 - Me).How != HowUp.Doc && Flat(Here(1 - Me) - p.Transform.position) < BodyRules.Reach - 0.2f;

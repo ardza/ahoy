@@ -245,7 +245,7 @@ namespace Ahoy
         /// Everything that steers the captain.
         static void LetGo()
         {
-            Controls.Move = Controls.Look = Controls.PointMouse = Controls.PointStick = Vector2.zero; Controls.EmoteHeld = Controls.CargoHeld = Controls.UseDown = Controls.UseHeld = Controls.BookDown = Controls.PeeDown = false;
+            Controls.Move = Controls.Look = Controls.PointMouse = Controls.PointStick = Vector2.zero; Controls.EmoteHeld = Controls.CargoHeld = Controls.UseDown = Controls.UseHeld = Controls.BookDown = Controls.PeeDown = Controls.PeeHeld = false;
             Controls.JumpDown = Controls.SprintHeld = Controls.GrabDown = Controls.GrabHeld = Controls.DropDown = Controls.AimHeld = false;
             Controls.ThrowDown = Controls.BraceHeld = Controls.WhistleDown = false;
             JumpHeld = ThrowHeld = DebugViewDown = false;
