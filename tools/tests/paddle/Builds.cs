@@ -166,15 +166,15 @@ static partial class Program
     /// From wherever they come round, on many islands: how far to the nearest place where logs can lie, and is it a way one can walk.
     static void Where(int from, int to)
     {
-        var far = new List<float>(); int none = 0; for (int s = from; s < to; s++)
+        var far = new List<float>(); int none = 0, spots = 0, dead = 0; for (int s = from; s < to; s++)
         {
             var plan = new LegPlan((uint)s); var shore = new LegShore(plan, null).Finish(); for (int a = 0; a < 360; a += 45)
             {
                 var out_ = plan.Island.At + Chart2.Dir(a) * (plan.Island.Radius + 25f); var here = plan.Island.ToChart(shore.BeachBy(plan.Island.ToLocal(out_), new Vector2(1e5f, 0f))); float best = 999f;
-                for (float r = 0f; r < 80f && best > 900f; r += 1f) for (int k = 0; k < 24; k++) if (plan.BuildAt(here + Chart2.Dir(k * 15f) * r, out var on, out _)) { best = Chart2.Dist(on, here); break; }
+                for (float r = 0f; r < 80f && best > 900f; r += 1f) for (int k = 0; k < 24; k++) if (plan.BuildAt(here + Chart2.Dir(k * 15f) * r, out var on, out _)) { best = Chart2.Dist(on, here); var s_ = new LegState { Frame = RaftFrame.Lost }; bool Offered(Vector2 p) => Ahoy.AtSea.Voyage.CanLay(plan, s_, p, out _, out _, out _); spots++; if (!Offered(on)) { dead++; bool by = false; for (int q = 0; q < 8 && !by; q++) by = Offered(on + Chart2.Dir(q * 45f)); Check(by, $"island {s}, {a}: offered from a step beside it"); } break; }
                 if (best > 900f) none++; else far.Add(best); Check(best < 60f, $"island {s}, washed up from {a}: {best:0} m to where a raft can be laid");
             }
         }
-        far.Sort(); Console.WriteLine($"{to - from} islands, {far.Count + none} places to wake: {none} with nowhere to build; the nearest place is {far[far.Count / 2]:0.0} m off in the middle, {far[(int)(far.Count * 0.95f)]:0.0} m for 95 of 100, {far[^1]:0.0} m at most");
+        far.Sort(); Console.WriteLine($"{to - from} islands, {far.Count + none} places to wake: {none} with nowhere to build; the nearest place is {far[far.Count / 2]:0.0} m off in the middle, {far[(int)(far.Count * 0.95f)]:0.0} m for 95 of 100, {far[^1]:0.0} m at most; on {dead} of {spots} of those spots the log is only offered from a step to one side");
     }
 }
