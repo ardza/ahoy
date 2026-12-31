@@ -9,6 +9,9 @@ On only together with making things by hand (`LegMore.Making`). Nothing about it
 | Log, twelve places | scratched, cracked, a piece out | shark, rocks, a parted lashing | opens a leak at that corner; she lies lower |
 | Leak, four | weeps, then wells up | a cracked or missing log | fills her |
 
+## The logs grow old
+Seconds afloat until a log is grey, dark and soft, and mossy: about 420, 840 and 1260, some sooner than others; after 1700 it gets no worse. On a raft of nothing but the oldest logs things go three times as often (`RaftMind.Tired`). A log that is dark or older, or has a leak open beside it, can be changed on the sand: stand aboard with driftwood and hold Use, five seconds, half that with Oda. What was broken on the old log goes with it, and so do the leaks beside it. A raft whose logs have all been changed is as good as new.
+
 Full of water she lies awash, lists, and answers the paddle at about a third of her best. A weeping leak alone never gets her more than a third full. On the sand the water runs out in a minute and nothing gets worse; with nobody aboard she waits. Sand never hurts her. A rock does from 0.7 m/s: a scrape, a crack from 1.25, a piece out of her from 2.3.
 
 ## Mending
@@ -27,10 +30,10 @@ Hold Use at the damaged place with the thing in hand. Alone or two at once, aflo
 With Oda sitting aboard it takes half as long and holds as well as nailed work. The book learns each way once it has been done.
 
 ## Bailing
-Hold Use while there is water on the boards: a potful at a time with the pot in hand, cupped hands with nothing in them. The pot gets ahead of two leaks, hands do not quite hold one. A pull at it lasts under two seconds and goes on for as long as the button is held.
+Hold Use while there is water on the boards: a potful at a time with the pot in hand, cupped hands with nothing in them. A scoop takes a share of what stands in her, so the deeper the water, the more goes out. With somebody at it she comes to rest at some depth instead of filling. A pull at it lasts under two seconds and goes on for as long as the button is held.
 
 ## Losing her
-From a running leak that nobody touches it takes five and a half minutes at the least; from four at once, three minutes and a bit. Awash she holds for another 90 s. Then she is gone, and all her cargo and stores with her. It goes dark, and both captains wake on the nearest beach with what was in their hands, hungry, thirsty and limping. The crew come ashore too. What is in the notebook stays.
+From a running leak that nobody touches it takes five and a half minutes at the least; from four at once, three minutes and a bit. Awash she holds for another 90 s. Then she is gone, and all her cargo and stores with her. It goes dark, and both captains wake on the nearest beach with what was in their hands. What was in their pockets is lost like the cargo, and may wash up. They are hungry, thirsty and limping. The crew come ashore too. What is in the notebook stays.
 
 Three to five of the lost things wash up around there, the first after 45 s, then one about every 80 s; never the Bell. Two pieces of driftwood come in within the first 35 s.
 
@@ -52,7 +55,7 @@ A raft of logs rows at 65 to 84 % of the ship's raft, fills when she has too muc
 
 Two captains tie two knots at once. With Oda beside her each knot takes half as long; she kneels at the next one by herself.
 
-Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 72 to 132 s with Oda on the same islands. A person will need longer. On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`), and breaking up on any side, at any distance and pointing any way always ends on a beach (`PaddleTests build wake`).
+Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 72 to 132 s with Oda on the same islands. A person will need longer. BUILDTIMES On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`), and breaking up on any side, at any distance and pointing any way always ends on a beach (`PaddleTests build wake`).
 
 `RaftFrame` is made so that the raft of a captain left behind, two rafts lashed into one, and a wider ship's raft can use it later (`docs/later.md`). None of that is there yet.
 
