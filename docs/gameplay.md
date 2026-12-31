@@ -326,7 +326,7 @@ The island has two projects, **beacon** and **raft**. No prompt ever offers a ch
 
 ## 7. Reading the body, not the bars
 
-Hunger empties over about 13 minutes, thirst over 9. Three stages each: fine, worn, desperate. All numbers are in `BodyRules` (`Sea/Leg/BodyState.cs`), the rules in `BodyMind.cs`. Try switch: "nohurt".
+Hunger empties over about 21 minutes, thirst over 14; from the start of a voyage thirst is first felt after about five. Three stages each: fine, worn, desperate. All numbers are in `BodyRules` (`Sea/Leg/BodyState.cs`), the rules in `BodyMind.cs`. Try switch: "nohurt".
 
 | State | Third person | First person (if ever used) | Felt in play |
 |---|---|---|---|

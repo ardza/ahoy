@@ -53,8 +53,8 @@ namespace Ahoy.AtSea
     /// <summary>What it takes, in numbers. Everything to be tuned about hunger, thirst, falls and lying there is here.</summary>
     public static class BodyRules
     {
-        /// Seconds from full to nothing. They were tuned for the way to the island and keep that pace, but now they go all the way down.
-        public const float WaterLasts = 540f, FoodLasts = 800f;
+        /// Seconds from full to nothing. Whoever sets out and touches nothing first feels it after about five minutes: the ship and the first crossing come first.
+        public const float WaterLasts = 840f, FoodLasts = 1250f;
         /// Both at their worst for so long, and they go down. After the last time they get longer to find something.
         public const float FaintSeconds = 20f, Reprieve = 150f;
         /// Until there are nights nobody gets cold. Set to true to let Chill count: how fast warmth goes, whole bodies a second.

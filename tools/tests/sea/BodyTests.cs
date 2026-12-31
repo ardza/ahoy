@@ -59,7 +59,7 @@ static class BodyTests
     static void Needs()
     {
         var g = new Two(false); float t = 0f; float worn = 0f, bad = 0f; while (g.M.Phase(0) == DownPhase.Up && t < 2000f) { g.For(1f); t++; if (worn == 0f && g.M.Now(0).Need > 0) worn = t; if (bad == 0f && !BodyRules.Sprints(g.M.Now(0))) bad = t; }
-        Console.WriteLine($"  nothing to eat or drink from the start: first weaker at {worn:0} s, no more sprinting at {bad:0}, down at {t:0}"); Is(worn > 150f && worn < 240f && t > 480f && t < 720f, "how soon"); g.For(5f); g.M.Wake(0); g.For(8f); float again = 0f; while (g.M.Phase(0) == DownPhase.Up && again < 400f) { g.For(1f); again++; }
+        Console.WriteLine($"  nothing to eat or drink from the start: first weaker at {worn:0} s, no more sprinting at {bad:0}, down at {t:0}"); Is(worn > 240f && worn < 305f && t > 600f && t < 960f, "how soon"); g.For(5f); g.M.Wake(0); g.For(8f); float again = 0f; while (g.M.Phase(0) == DownPhase.Up && again < 400f) { g.For(1f); again++; }
         Is(again > 120f && again < 200f, "and again after " + again); g = new Two(false); g.A.Water = 0f; g.A.Food = 0.9f; g.For(120f); Is(g.M.Phase(0) == DownPhase.Up, "one of them alone brings nobody down");
         g = new Two(true); g.A.Water = 0.3f; g.M.Fed(0, 0f, 0.8f); Is(g.A.Water > 0.6f && Math.Abs(g.B.Water - 0.85f) < 0.01f, "each their own"); Is(g.M.Now(0).Full > g.M.Now(1).Full, "it goes through them"); Is(BodyRules.Runs(1f) > 2f * BodyRules.Runs(0.3f), "longer after much drinking");
     }
