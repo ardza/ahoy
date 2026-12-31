@@ -105,8 +105,8 @@ namespace Ahoy.Net
         public static void WashUp(int number, Vector3 pos, Quaternion rot) { if (Host) S.WashUp(number, pos, rot); }
         /// Host, at sea: hauled in over the side and stowed, from wherever it was. The host has it on its own raft in the same frame. False: somebody has hold of it. Always true alone.
         public static bool Haul(int number) => !On || Host && S.Haul(number);
-        /// Host: off the raft and out of everyone's reach until it is washed up again.
-        public static void Snatch(int number) { if (Host) S.Snatch(number); }
+        /// Host: off the raft and out of everyone's reach until it is washed up again. False: the friend has just taken it off the raft, though it still lies there on this PC. Always true alone.
+        public static bool Snatch(int number) => !On || Host && S.Snatch(number);
         /// Host: used up, straight out of the hands if need be.
         public static void Burn(int number) { if (Host) S.Burn(number); }
         /// Host: out of somebody's hands, and out of reach until it is given, washed up or hauled aboard. False: nobody has hold of it. Always true alone.

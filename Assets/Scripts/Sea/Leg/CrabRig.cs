@@ -127,8 +127,8 @@ namespace Ahoy.AtSea
         static bool Take(int number)
         {
             ItemObject it = null; var live = ItemSpawner.Live; for (int i = 0; i < live.Count; i++) if (live[i] != null && live[i].Number == number && live[i].Aboard) it = live[i];
-            if (it == null || Raft.Current == null) return false;
-            Raft.Current.GiveUp(it); Net.Duo.Snatch(number); it.gameObject.SetActive(false); return true;
+            if (it == null || Raft.Current == null || !Net.Duo.Snatch(number)) return false;
+            Raft.Current.GiveUp(it); it.gameObject.SetActive(false); return true;
         }
 
         // ------------------------------------------------------------ every PC, every frame

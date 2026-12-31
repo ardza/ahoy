@@ -83,7 +83,7 @@ namespace Ahoy.AtSea
 
         void Gone(ItemObject it)
         {
-            if (it.Aboard) { Raft.Current.GiveUp(it); Net.Duo.Snatch(it.Number); } else { CaptainHands.Own?.Slip(it); Net.Duo.Burn(it.Number); }
+            if (it.Aboard) { Raft.Current.GiveUp(it); if (!Net.Duo.Snatch(it.Number)) Net.Duo.Burn(it.Number); } else { CaptainHands.Own?.Slip(it); Net.Duo.Burn(it.Number); }
             it.Held = false; ItemSpawner.Sink(it);
         }
 

@@ -398,7 +398,7 @@ namespace Ahoy.AtSea
         {
             if (it.Aboard)
             {
-                Raft.Current.GiveUp(it); Net.Duo.Snatch(it.Number); it.Aboard = false;
+                Raft.Current.GiveUp(it); if (!Net.Duo.Snatch(it.Number)) Net.Duo.Burn(it.Number); it.Aboard = false;
                 if (it.Number >= 0 && it.Number < stowed.Length && stowed[it.Number]) { stowed[it.Number] = false; if (!Another(it)) Leg.Voyage.Unstow(it.Def.Id); }
             }
             else { CaptainHands.Own?.Slip(it); Net.Duo.Burn(it.Number); if (it.Number >= 0 && it.Number < stowed.Length && stowed[it.Number]) { stowed[it.Number] = false; if (!Another(it)) Leg.Voyage.Unstow(it.Def.Id); } }
