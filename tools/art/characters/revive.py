@@ -84,7 +84,7 @@ END_WAKE = dict(pos=A(.02, -.455, -.410), hips=A(-30, 3, -4), spine=A(9, 0, -1),
     jaw=-5., smileL=-.45, smileR=-.60, browL=-.35, browR=-.10, browa=-4., blinkL=0., blinkR=0., squintL=.7, squintR=.45, look=A(0, -10), inheadR=0.)
 def add(C, Clip, pchip, blinks):
     from clips import osc
-    mk = lambda name, n, loop, ch, note, hook=None, sig=1., soft=1.: (lambda c: (soften(c.poses, loop, sig), C.append(c), c)[2])(Clip(name, n, loop, soft=soft, note=note, hook=hook, **{**ch, 'lids': 1.}))
+    mk = lambda name, n, loop, ch, note, hook=None, sig=1., soft=1.: (lambda c: (soften(c.poses, loop, sig), C.append(c), c)[2])(Clip(name, n, loop, soft=soft, note=note, hook=hook, **ch))
     f = lambda **k: k
     # ---- peeing
     c = mk('pee_start', 18, False, keyed(ID, PE, 18, pos={8: (.012, -.028, .012)}, inworldL={2: 0., 13: 1.}, inworldR={2: 0., 14: 1.}, orientL={2: 0., 13: 1.}, orientR={2: 0., 14: 1.}, head={8: (13, -2, 2), 18: PE['head']}, neck={8: (5, 0, 0)}, look={7: (0, 14)}, blinkL=blinks(18, 5), blinkR=blinks(18, 5)), 'from idle; the stream may start at frame 16'); Feet(18, dict(L=(.132, .085, 12), R=(-.128, .045, -20)), [('R', 3, 9, (-.215, .035, -24), .025, 12), ('L', 9, 15, (.215, .055, 20), .022, 12)]).put(c.poses, loop=False)
@@ -111,7 +111,7 @@ def add(C, Clip, pchip, blinks):
     PL = keyed(ID, ID, n, pos={0: ID['pos'], 9: (-.085, -.255, .0), 18: (-.02, -.06, -.02), 25: (.01, -.115, .02), 30: (.0, -.125, .0), 38: (.0, -.095, -.055), 46: (.0, -.045, -.030), 58: (-.01, -.025, .02), 70: (-.012, -.010, .0)}, hips={9: (18, -16, 13), 18: (4, -6, 5), 25: (22, 8, 0), 30: (12, 8, 0), 38: (-7, 6, 0), 46: (-2, 0, 0), 58: (3, -8, 0), 70: (0, 2, 2)}, spine={9: (8, -8, 10), 18: (3, 0, 4), 25: (12, 8, 0), 38: (-6, 2, 0), 48: (2, 0, 0), 58: (3, -6, 0)}, chest={9: (6, -8, 9), 18: (0, 0, 2), 25: (12, 14, 0), 38: (-4, 6, 0), 58: (3, -8, 0)}, neck={9: (2, -8, 0), 25: (-12, -6, 0), 38: (6, 0, 0)}, head={9: (10, -18, -4), 18: (6, 2, 0), 25: (-16, -8, 0), 32: (2, 0, 0), 38: (8, 0, 0), 48: (0, 0, 0), 58: (4, -16, 2), 66: (0, -4, 2), 80: (-3, 0, 5)}, look={7: (-12, 10), 18: (0, 12), 30: (0, 10), 46: (0, 0), 57: (-8, 6), 68: (0, 2)}, handL={14: (.05, -.25, .15), 58: (.06, -.25, .22)}, handR={66: (.08, -.24, .22), 76: (.05, -.35, .08)}, elbowL={24: (.9, -.7, -.1), 46: (.9, -.5, -.3)}, elbowR={9: (.9, .1, -.6), 46: (.9, -.5, -.4), 62: (.9, -.5, -.3)}, curlL={12: .15, 23: .2, 27: .75, 46: .75, 53: .25}, thumbL={12: .1, 27: .5, 53: .2}, curlR={5: .1, 9: .6, 58: .6, 63: .2}, thumbR={5: 0., 9: .6, 58: .6, 63: .2}, shrugL={14: 0., 30: 8., 50: 2.}, shrugR={9: -4., 30: 4., 58: 2.}, reachL={24: 14., 44: 10., 54: 0.}, reachR={9: 12., 30: 0., 58: 12., 66: 0.}, jaw={30: -7., 40: -4.}, smileL={34: -.2, 48: .1, 74: .35}, smileR={34: -.3, 48: .0, 74: .2}, browL={34: -.2, 50: .15}, browR={34: -.25, 50: .1}, squintL={30: .3, 38: .6, 48: 0.}, squintR={30: .3, 38: .6, 48: 0.}, blinkL=blinks(n, 11, 51, 82), blinkR=blinks(n, 11, 51, 82))
     c = mk('pull_up', n, False, PL, 'the friend: picks up the hat at 9, backs off, hands meet at 25, pulls, hands over the hat at 61; move her back by ROOT. MAY BE LEFT from 56, like pulled_up', pull_hook, sig=.8)
     a = -REV; steps(c.poses, dict(L=(.132, .085, 12), R=(-.128, .045, -20)), [('R', 12, 18, (-.190, -.12, -26), .045, 18), ('L', 17, 23, (.190, -.20, 18), .04, 16), ('R', 25, 33, (-.165, -.42, -30), .045, 18), ('L', 40, 47, (.160, -.44, 16), .035, 14), ('R', 47, 54, (-.140, -.56, -24), .035, 14), ('L', 57, 64, (.132, .085 - (END - a), 12), .035, 14), ('R', 63, 70, (-.128, .045 - (END - a), -20), .03, 12)], a)
-    dry(mk, f, blinks); alone(mk, blinks); making(mk, blinks)
+    dry(mk, f, blinks); alone(mk, blinks); making(mk, blinks); going_down(mk, blinks, C)
 
 # ---- nothing to drink: a shake and a slap
 ROOTS = key({0: -REV, 5: -REV, 25: -.33, 90: -.33, 111: -REV, 150: -REV})      # she steps up over him and back again
@@ -188,3 +188,52 @@ def making(mk, blinks):
             chest=g('chest', lambda t: A(-3.5, 0, 0) * pull(t) + A(.5, 1.2, .6) * tw(t)), spine=g('spine', osc(n, (.8, 0, .8), .1)), hips=g('hips', osc(n, (.6, 0, 1.), 0.)), pos=g('pos', osc(n, (.006, 0, .002), .05), osc(n, (0, .003, 0), 0., 2)), head=g('head', lambda t: A(2, 0, 7) * sm((t % n - 20) / 14.) * (1 - sm((t % n - 66) / 14.)) + A(-3, 0, 0) * pull(t)), browL=lambda t: -.10 - .35 * pull(t), browR=lambda t: .10 - .5 * pull(t), browa=-3., squintL=lambda t: .25 + .4 * pull(t), squintR=lambda t: .25 + .4 * pull(t), jaw=lambda t: -5 + 0 * t, smileL=lambda t: -.1 - .3 * pull(t), smileR=lambda t: -.05 - .35 * pull(t), blinkL=blinks(n, 24, 78), blinkR=blinks(n, 24, 78)); mk(name, n, True, b, note, hook)
     one('make', dict(pos=A(0, -.022, .0), hips=A(3, 0, 0), spine=A(5, 0, 0), chest=A(5, 0, 0), neck=A(8, 0, 0), head=A(16, 2, 0), look=A(0, 12), footL=A(.150, 0, .085), footR=A(.150, 0, .035), fyawL=14., fyawR=20.), A(.098, .700, .270), A(.100, .728, .285), .036, 'both hands at something in front of the belly: three turns round it, then drawn tight at 6 and again after 96')
     one('make_low', dict(hips=A(24, 0, 0), spine=A(15, 0, 0), chest=A(10, 0, 0), neck=A(-4, 0, 0), head=A(8, 2, 0), look=A(0, 12)), A(.098, .175, .455), A(.100, .203, .470), .034, 'the same on his knees, bent over the ground in front of him', low_hook)
+
+# ---- going down
+def ends_on(c, ref, last, hair=None):
+    """The clip's last frame is exactly the first of ref, cloth and all: over its last frames what swings is led there.
+    hair: {frame: 0..1}, how far the back hair already lies as it will at the end, so that it isn't swung through the ground."""
+    from rig import part_of; own = c.solve
+    def solve(S):
+        fr, info = own(S); end = ref.solve(S)[0][0]; n = len(fr) - 1
+        if hair:
+            He, he = end['head']; k = key({**hair, n: 0.})
+            for i in range(n):
+                w = float(np.clip(k(i), 0, 1)); Rh, ph = fr[i]['head']
+                if w > 0:
+                    for b in ('hair_B_1', 'hair_B_2'): R, p_ = fr[i][b]; Q, q = end[b]; fr[i][b] = (part_of(R, Rh @ He.T @ Q, w), p_ * (1 - w) + (ph + Rh @ He.T @ (q - he)) * w)
+        for i in range(n - last, n + 1):
+            w = float(sm((i - n + last) / last))
+            for b in fr[i]: R, p = fr[i][b]; Q, q = end[b]; fr[i][b] = (part_of(R, Q, w), p * (1 - w) + q * w) if i < n else (Q.copy(), q.copy())
+        return fr, info
+    c.solve = solve
+def hat_off(leave, path, turn):
+    """The hat stays on until `leave`, then goes its own way through the world to where it lies."""
+    P, Q = key(path), key(turn)
+    def hook(S, poses):
+        for t, c in enumerate(poses):
+            if t <= leave: continue
+            D = S.pose(c); Rh, ph = D['head']; on = ph + Rh @ (S.J['hat'] - S.J['head']); w = sm((t - leave) / 4.); hat_world(S, c, D, on * (1 - w) + P(t) * w, part(Rh, E(Q(t)), w))
+    return hook
+def going_down(mk, blinks, C):
+    ko = next(c for c in C if c.name == 'knocked_out'); zero = both(dict(DN)); n = 36
+    arms = dict(inworldL={0: 0., 15: 0., 27: 1.}, inworldR={0: 0., 14: 0., 25: 1.}, orientL={0: 0., 15: 0., 27: 1.}, orientR={0: 0., 14: 0., 25: 1.}, handwL={0: (.30, .30, -.40), 16: (.32, .45, -.45), 23: (.26, .47, -.52), 29: DN['handwL']}, handwR={0: (.42, .40, -.60), 14: (.42, .52, -.55), 20: (.52, .42, -.78), 25: (.50, .080, -.90), 28: (.495, .100, -.892), 31: DN['handwR']}, faceL=DN['faceL'], faceR=DN['faceR'])
+    # The knees go first and he sits down hard; the rest follows, head last.
+    c = mk('collapse', n, False, keyed(ID, zero, n, **arms,
+        pos={3: (.012, -.030, .012), 7: (.010, -.150, .010), 12: (.0, -.330, -.110), 16: (.0, -.440, -.235), 18: (0, -.430, -.265), 24: (0, -.444, -.372), 27: (0, -.428, -.404), 31: (0, -.437, -.414)}, hips={3: (5, 2, 3), 7: (13, 0, 2), 12: (6, 0, 0), 16: (-14, 0, 0), 20: (-42, 0, 1), 25: (-85, 0, 3), 28: (-89, 0, 3), 32: (-87.5, 0, 3)}, spine={3: (5, 0, 2), 8: (8, 0, 2), 13: (10, 0, 0), 17: (22, 0, -2), 22: (14, 0, -3), 27: (3, 0, -3)}, chest={3: (4, 0, 1), 9: (8, 0, 2), 14: (8, 0, 0), 18: (18, 0, -2), 23: (12, 2, -3), 28: (2, 4, -3)},
+        neck={4: (6, 0, 2), 10: (0, 0, 4), 15: (4, 0, 2), 19: (22, 0, 0), 24: (22, 4, -2), 27: (12, 8, -3), 30: (19, 8, -3)}, head={4: (6, 0, 4), 10: (-6, 0, 8), 15: (2, 0, 4), 19: (22, 0, 0), 24: (16, 6, -2), 27: (2, 14, -4), 30: (13, 18, -5)},
+        footL={13: ID['footL'], 18: (.150, .018, .120), 23: (.166, .150, .150), 27: (.165, .110, .167)}, footR={14: ID['footR'], 19: (.140, .015, .080), 24: (.152, .130, .100), 28: (.150, .100, .112)}, pitchL={4: 0., 9: 14., 13: 0., 18: -16., 24: -64.}, pitchR={4: 0., 9: 18., 14: 0., 19: -14., 25: -56.}, fyawL={13: 12., 26: 34.}, fyawR={14: 20., 27: 46.}, toeL=0., toeR=0., kneeL={0: ID['kneeL'], 8: .30, 26: DN['kneeL']}, kneeR={0: ID['kneeR'], 8: .30, 26: DN['kneeR']},
+        handL={5: (.10, -.33, .10), 12: (.20, -.10, .10), 17: (.22, -.12, .10), n: (.2, -.1, .2)}, handR={5: (.10, -.34, .08), 12: (.22, -.04, .06), 17: (.24, -.02, .04), n: (.24, 0, .1)}, elbowL={12: (.7, -.4, -.7), 28: DN['elbowL']}, elbowR={12: (.7, -.4, -.7), 25: DN['elbowR']}, shrugL={4: -4., 12: 6., 17: 14.}, shrugR={4: -4., 12: 6., 17: 14.},
+        blinkL={0: 0., 3: .55, 5: .35, 9: .8, 14: 1.}, blinkR={0: 0., 3: .6, 5: .45, 9: .9, 13: 1.}, jaw={4: 2., 10: 8., 17: 13., 20: 4., 26: 12., 30: 6.}, look={3: (0, -4), 9: (0, -20), 20: (0, -20), 30: (0, 0)}, smileL={8: -.2}, smileR={8: -.3}, browL={5: .4, 14: .1}, browR={5: .4, 14: .05}),
+        'from idle: knees give at 5, sits at 16, back down at 25, head at 27. The hat leaves his head at 17, lands at 26 and rolls to its place by 35. Its last frame is frame 0 of knocked_out',
+        hat_off(16, {0: (.05, 1.0, -.1), 17: (.04, .90, -.06), 21: (.32, .76, .16), 25: (.60, .30, .27), 26: (.635, .37, .28), 28: (.68, .355, .28), 30: (.71, .285, .26), 33: (.735, .14, .22), n: HATG[0]}, {0: (0, 0, 0), 17: (10, 0, 0), 21: (30, 40, -20), 25: (16, 95, -52), 27: (10, 120, -58), 30: (4, 158, -40), 33: (0, 186, -9), 34.5: (0, 193, 3), n: (0, HATG[1], 0)}), sig=.6)
+    ends_on(c, ko, 9)
+    # From high up: nothing is broken by the legs. Frame 0 is the moment the boots touch.
+    n = 30; F0 = {**ID, **both(dict(pos=A(0, -.050, -.02), hips=A(-6, 2, 0), spine=A(-6, 0, 0), chest=A(-8, 0, 0), neck=A(8, 0, 0), head=A(16, 0, 0), footL=A(.150, 0, .100), footR=A(.150, 0, .040), pitch=14., knee=.25, handL=A(.32, .20, .04), handR=A(.31, .14, .06), elbow=A(.5, -.7, -.6), curl=.0, spread=1., thumb=-.3, shrug=20., jaw=16., wide=1., brow=1., browa=-14., smile=-.5, look=A(0, -12)))}
+    c = mk('collapse_hard', n, False, keyed(F0, zero, n, inworldL={0: 0., 6: 0., 13: 1.}, inworldR={0: 0., 5: 0., 11: 1.}, orientL={0: 0., 6: 0., 13: 1.}, orientR={0: 0., 5: 0., 11: 1.}, handwL={0: (.40, .55, -.45), 7: (.44, .50, -.55), 11: (.36, .52, -.60), 16: (.07, .365, -.565), 18: (.055, .372, -.56), 22: DN['handwL']}, handwR={0: (.45, .60, -.60), 6: (.48, .50, -.70), 10: (.50, .085, -.89), 13: (.50, .150, -.885), 17: (.49, .080, -.89), 20: DN['handwR']}, faceL=DN['faceL'], faceR=DN['faceR'],
+        pos={2: (0, -.210, -.05), 4: (0, -.385, -.130), 6: (0, -.445, -.240), 9: (0, -.446, -.385), 12: (0, -.395, -.420), 16: (0, -.440, -.416), 19: (0, -.431, -.415), 22: DN['pos']}, hips={2: (14, 0, 0), 4: (8, 0, 0), 6: (-32, 0, 0), 9: (-86, 0, 2), 12: (-93, 0, 4), 16: (-87, 0, 3), 20: DN['hips']}, spine={2: (18, 0, 0), 4: (30, 0, 0), 7: (18, 0, -2), 10: (0, 0, -3), 13: (10, 0, -3), 17: (4, 0, -3), 21: DN['spine']}, chest={2: (16, 0, 0), 4: (26, 0, 0), 7: (16, 0, -2), 10: (-4, 3, -3), 13: (8, 4, -3), 18: DN['chest']},
+        neck={2: (20, 0, 0), 5: (28, 0, 0), 8: (24, 0, 0), 10.5: (8, 4, 0), 13: (24, 8, -3), 17: (14, 8, -3), 21: DN['neck']}, head={2: (18, 0, 0), 5: (30, 0, 0), 8: (20, 0, 0), 10.5: (6, 4, 0), 13: (18, 12, -3), 17: (8, 21, -5), 21: DN['head']}, footL={3: (.150, 0, .100), 6: (.160, .03, .150), 9: (.172, .270, .100), 14: (.168, .130, .165), 17: (.165, .108, .166), 20: DN['footL']}, footR={3: (.150, 0, .040), 6: (.155, .02, .100), 9.5: (.168, .230, .060), 14.5: (.150, .118, .108), 17.5: (.150, .100, .110), 21: DN['footR']}, pitchL={2: 0., 4: 0., 9: -50., 14: -64., 18: -60.}, pitchR={2: 0., 4: 0., 9: -44., 14: -56., 18: -52.}, fyawL={4: 12., 13: 34.}, fyawR={4: 20., 13: 46.}, toeL=0., toeR=0., kneeL={3: .45, 12: DN['kneeL']}, kneeR={3: .45, 12: DN['kneeR']},
+        handL={3: (.24, -.08, .20), n: (.2, 0, .1)}, handR={3: (.24, -.12, .20), n: (.2, 0, .1)}, elbowL={9: (.8, -.3, -.4), 16: DN['elbowL']}, elbowR={9: (.6, -.6, -.2), 14: DN['elbowR']}, curlL={9: .1, 16: .30}, curlR={9: .1, 16: .42}, spreadL={10: .6, 16: .1}, spreadR={10: .6, 16: .1}, thumbL={14: .2}, thumbR={14: .25}, shrugL={3: 16., 14: 2.}, shrugR={3: 16., 14: 6.}, wideL={2: 0.}, wideR={2: 0.}, blinkL={1: 0., 3: 1.}, blinkR={1: 0., 3: 1.}, squintL={2: 0., 4: 1., 11: 1., 16: 0.}, squintR={2: 0., 4: 1., 11: 1., 16: 0.}, jaw={3: -4., 9: 17., 13: 9., 18: 6.}, browL={4: -.7, 11: -.5, 18: .05}, browR={4: -.7, 11: -.5, 18: 0.}, browa={4: -10., 18: -2.}, smileL={4: -.9, 18: -.15}, smileR={4: -.9, 18: -.25}, look={4: (0, 0)}),
+        'frame 0 is the moment the boots touch, after the clip fall: folds up by 4, on his back at 9, bounces once at 12, still from 22. The hat jumps off at once, lands at 15 and lies still at 26. Its last frame is frame 0 of knocked_out',
+        hat_off(0, {0: (.0, 1.40, -.02), 2: (.02, 1.33, .05), 6: (.22, 1.22, .14), 11: (.50, .72, .30), 15: (.62, .255, .30), 17: (.66, .30, .28), 21: (.72, .150, .22), 23: (.735, .108, .20), 26: HATG[0], n: HATG[0]}, {0: (0, 0, 0), 6: (-28, 40, 20), 11: (-20, 110, 48), 15: (6, 150, 48), 17: (6, 166, 34), 21: (0, 190, 9), 23: (0, 197, -5), 26: (0, HATG[1], 0), n: (0, HATG[1], 0)}), sig=.45, soft=1.2)
+    ends_on(c, ko, 9, {0: 0., 6: 0., 8.5: 1., 13: 1., 18: 0.})
