@@ -33,8 +33,8 @@ namespace Ahoy.EditorTools
         [MenuItem(W + "Making things, the map and wear", true)] static bool IsOutMaking() => Show(W + "Making things, the map and wear", Trying.Off(Trial.Making));
         [MenuItem(W + "The map", priority = 47)] static void OutMap() => Flip(Trying.Off(Trial.Map));
         [MenuItem(W + "The map", true)] static bool IsOutMap() => Show(W + "The map", Trying.Off(Trial.Map));
-        [MenuItem(W + "Wear and mending of the raft", priority = 48)] static void OutWear() => Flip(Trying.Off(Trial.Wear));
-        [MenuItem(W + "Wear and mending of the raft", true)] static bool IsOutWear() => Show(W + "Wear and mending of the raft", Trying.Off(Trial.Wear));
+        [MenuItem(W + "Wear, mending, losing and building the raft", priority = 48)] static void OutWear() => Flip(Trying.Off(Trial.Wear));
+        [MenuItem(W + "Wear, mending, losing and building the raft", true)] static bool IsOutWear() => Show(W + "Wear and mending of the raft", Trying.Off(Trial.Wear));
         [MenuItem(W + "The second island", priority = 49)] static void OutSailOn() => Flip(Trying.Off(Trial.SailOn));
         [MenuItem(W + "The second island", true)] static bool IsOutSailOn() => Show(W + "The second island", Trying.Off(Trial.SailOn));
         [MenuItem(W + "Hunger, falls and going down", priority = 50)] static void OutHurt() => Flip(Trying.Off(Trial.Hurt));

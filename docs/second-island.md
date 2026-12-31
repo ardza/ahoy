@@ -1,6 +1,6 @@
 # The second island
 
-The plan, as agreed with the owner. Step 1 is built and off by default (`-try sailon`); the rest is not.
+The plan, as agreed with the owner. Step 1 is built and on by default (`-try nosailon` leaves it out); the rest is not.
 
 ## Today
 
