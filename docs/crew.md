@@ -107,3 +107,56 @@ The switch is `AtStart` in `Assets/Scripts/Ship/CrewDance.cs`.
 - Set sail and Again end it at once, behind the dark between the two.
 
 Clips: `emote_jig` and `emote_smooth` in each of the three models, loops, starting on a beat. If the number of beats changes, change `Beats` and `Tempo` in `DanceRules`.
+
+## Captains' clips: a leak, reviving a friend, waking alone, making
+
+All in `captain.fbx`, 30 frames a second, all for the whole body (the `Full` layer: face, hat and legs are in them). Made in `tools/art/characters/revive.py`. After building the captain again, run `keepold.py old.fbx new.fbx out.fbx`: the coat in `ride` and `slide` comes out differently on another processor, and this keeps every clip that was there as it was. "L" is the one lying down, "F" the friend.
+
+| Clip | Who | Frames | Seconds | Loop | What, and when |
+|---|---|---|---|---|---|
+| `pee_start` | F | 18 | 0.6 | no | From `idle`: feet apart, hands in front. Stream may start at 16 |
+| `pee` | F | 120 | 4.0 | yes | Looks up at 30 to 58, glances right at 72, left at 92. May be left at any frame |
+| `pee_end` | F | 36 | 1.2 | no | Stream stops at 4. Shakes at 8, 12 and 16, shrugs at 25, ends in `idle` |
+| `knocked_out` | L | 120 | 4.0 | yes | On his back, one breath in 4 s, hat beside him. Not called `down`, because the crew have a `down` that plays once |
+| `wake_wet` | L | 78 | 2.6 | no | Splutters and turns away to 27, sees who it is at 38, wipes his face 49 to 60, hand up at 70 |
+| `shake_slap` | F | 150 | 5.0 | no | Steps up, kneels astride, shakes 34 to 58, slaps at 71 and 82, back on her spot at 114 |
+| `wake_dry` | L | 150 | 5.0 | no | Together with `shake_slap`, same frame. Eyes open at 103, rubs his cheek 115 to 131, hand up at 143 |
+| `pull_up` | F | 96 | 3.2 | no | Hat picked up at 9, hands meet at 25, hat handed over at 61, ends in `idle` |
+| `pulled_up` | L | 96 | 3.2 | no | Together with `pull_up`, same frame. On his feet at 46, takes the hat at 61, on his head at 80, ends in `idle` |
+| `wake_alone` | L | 168 | 5.6 | no | Rolls over to 29, coughs at 32, 38 and 46, feels about from 53, has the hat at 75, stands at 114, hat on at 133, ends in `idle` |
+| `make` | any | 96 | 3.2 | yes | Standing, both hands at something in front of the belly, drawn tight at 5 |
+| `make_low` | any | 96 | 3.2 | yes | The same on both knees, hands about 0.2 m up and 0.5 m ahead |
+
+**Holding and breaking off**
+
+- With a drink: `pee_start`, `pee` for as long as wanted, and from there `wake_wet` for L. `pee_end` starts at frame 24 of `wake_wet`, so the stream stops at 28.
+- Without: `shake_slap` and `wake_dry` start together.
+- The button is held until L holds up his hand: frame 70 of `wake_wet`, 143 of `wake_dry`. Let go before that and it is off: F fades to `idle`, L to `knocked_out`.
+- After it `wake_wet` or `wake_dry` plays to its end and `pulled_up` with `pull_up` follows by itself. If F is still in `pee_end`, start the pull when L's clip ends and fade over.
+- From frame 56 of the pull (hands apart, L on his own feet) either of them may move and end it. Fade to the ordinary clip over about 0.2 s; the hat goes back onto L's head in that fade.
+
+**Where the two stand.** Everything is measured from L's own transform. It is the spot where he will stand again, and he doesn't move from it in any of these clips. He lies *behind* it: hips 0.42 m, head 0.9 m back, feet at the spot.
+
+- F stands on L's forward line, 0.36 m in front of him, and faces him (turned 180 degrees), no sideways offset. Bring her there before the clip starts.
+- The clips are in place, so the code must move F along that line. The feet and hands only fit with these distances (metres in front of L; straight lines between them are close enough):
+
+`pull_up`, by frame:
+
+| 0 to 8 | 12 | 16 | 20 | 24 to 32 | 36 | 40 | 44 | 48 | 52 | 56 | 60 | 64 | 68 | 72 to 96 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.36 | 0.37 | 0.45 | 0.55 | 0.60 | 0.61 | 0.65 | 0.71 | 0.79 | 0.85 | 0.91 | 0.98 | 1.07 | 1.16 | 1.20 |
+
+`shake_slap`, by frame (minus is behind his spot, over him):
+
+| 0 to 5 | 10 | 15 | 20 | 25 to 90 | 95 | 100 | 105 | 110 to 150 |
+|---|---|---|---|---|---|---|---|---|
+| 0.36 | 0.25 | 0.01 | -0.22 | -0.33 | -0.23 | -0.01 | 0.22 | 0.36 |
+
+- The hands: F's left takes L's right, frames 25 to 48. F's right hands the hat to L's left.
+- They need flat, free ground from 1.2 m behind the spot to 1.7 m in front, and about 1.2 m on L's left for the hat. On two PCs, run both clips from the same start time.
+
+**The hat** is the `hat` bone of L's own model in every one of these clips, on the ground and in F's hand too: no second hat, nothing to attach or hide. It lies 0.74 m to L's left and 0.20 m in front of his spot. That is why the distances above matter: F's hand goes to where L's hat bone is. F's own hat stays on her head.
+
+**The stream** starts 0.58 m up and 0.29 m in front of F, between her hands, going forwards and a little up. In the preview it is in the air for 0.3 s and ends on L's face; nothing of it is in the model.
+
+Previews, rendered from the rig on a plain background: `art/previews/revive_pee.mp4`, `wake_alone.mp4`, `make.mp4`, `revive_slap.mp4`.
