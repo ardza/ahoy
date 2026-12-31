@@ -21,7 +21,7 @@ namespace Ahoy.Net
         float _legDue, _rowDue, _trip = -1f;
         readonly LegAhead _ahead = new LegAhead();
 
-        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; ForgetRaft(); ForgetChart(); }
+        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; ForgetRaft(); ForgetBody(); ForgetChart(); }
         void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; ForgetChart(); }
 
         // ------------------------------------------------------------------ what the game says and asks
@@ -33,7 +33,7 @@ namespace Ahoy.Net
         public bool Leg(ref LegState into)
         {
             if (IsHost || !_legSet || !_ahead.Any || _shown.Stage != Stage.Sea) return false;
-            into.CopyFrom(_ahead.Now);
+            into.CopyFrom(_ahead.Now); TakeBody(ref into);
             // The rope is in this captain's hands the moment they take it, if nobody else has it, and out of them when they let go.
             bool leaning = _row.Hold == LegHold.Rope;
             if (leaning && into.RopeBy == 0) into.RopeBy = 2; else if (!leaning && into.RopeBy == 2) into.RopeBy = 0;
@@ -84,7 +84,7 @@ namespace Ahoy.Net
             if (_shown.Stage != Stage.Sea) return;
             if (IsHost)
             {
-                SpeakOfRaft(dt); if (!Due(ref _legDue, dt, LegEvery) || !_legSet) return;
+                SpeakOfRaft(dt); SpeakOfBody(dt); if (!Due(ref _legDue, dt, LegEvery) || !_legSet) return;
                 _w.Begin(Msg.Leg); _w.Byte(_truth.Run); _w.UInt(_legAt); LegWire.Write(_w, _row); LegWire.Write(_w, _leg); SendLatest();
                 return;
             }
@@ -104,7 +104,7 @@ namespace Ahoy.Net
             if (!_r.Done) return false;
             if (run != _shown.Run || _shown.Stage != Stage.Sea || _legSet && time <= _legTime) return true;
             _legSet = true; _legTime = time;
-            _legIn.Raft = _raftWord; _ahead.Told(_legIn, host, time / 1000.0);
+            _legIn.Raft = _raftWord; TakeBody(ref _legIn); _ahead.Told(_legIn, host, time / 1000.0);
             return true;
         }
 
@@ -242,8 +242,8 @@ namespace Ahoy.Net
     {
         /// Further than anyone paddles.
         const float FarOff = 20000f;
-        public const LegDeed LastDeed = LegDeed.Chart;
-        const int LastHold = (int)LegHold.Haul, AllMore = 1023, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
+        public const LegDeed LastDeed = LegDeed.Body;
+        const int LastHold = (int)LegHold.Wake, AllMore = 2047, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)
         {

@@ -68,7 +68,7 @@ namespace Ahoy.UI
             // If the captain went under there is nothing to count.
             _survived = HaulResult.Survived;
             if (_survived) Gather();
-            else { _done = true; _leftText.text = LeftWithout(HaulResult.Items.Count, HaulResult.Crew); }
+            else { _done = true; _leftText.text = HaulResult.AtSea ? Net.Duo.FriendAtSea ? "Neither of you got up again." : "You didn't get up again." : LeftWithout(HaulResult.Items.Count, HaulResult.Crew); }
             var them = Net.Duo.On ? Net.Duo.World.Fates[1 - Net.Duo.Me] : Net.Fate.Absent;
             _behindText.text = !_survived ? "" : HaulResult.LeftBehind ? "You went down with the ship. " + Mate.First + " got away." : them == Net.Fate.Lost ? Mate.First + " went down with the ship." : "";
             _waitText.text = Net.Duo.Guest ? AtSea.OpenSea.Enabled ? "Waiting for " + Mate.Then : "Waiting for " + Mate.Then + " to go again" : "";

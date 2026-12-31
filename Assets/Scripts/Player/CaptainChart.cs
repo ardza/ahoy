@@ -21,7 +21,7 @@ namespace Ahoy
         bool TickChart(bool may, bool tap, ref Vector3 wish)
         {
             bool was = _reads; may &= CanRead && !Reads && !Eating && !Striking && !_use.Looking && Emote.Now == null;
-            if (!may || _reads && (Controls.GrabDown || Controls.ThrowDown || Controls.DropDown || Controls.JumpDown || Controls.AimHeld)) _reads = false; else if (tap) _reads = !_reads;
+            if (!may || _reads && (Controls.GrabDown || Controls.ThrowDown || Controls.DropDown || Controls.JumpDown || Controls.PeeDown || Controls.AimHeld)) _reads = false; else if (tap) _reads = !_reads;
             if (_reads != was) { if (_reads) EndEmote(); Sfx.PlayAt("grab", Eyeline, 0.4f); Controls.Rumble(0.05f, 0.2f, 0.06f); }
             if (_reads) wish *= ReadingPace; return _reads;
         }

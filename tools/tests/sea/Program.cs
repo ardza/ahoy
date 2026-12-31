@@ -26,6 +26,7 @@ static class Program
         }
         if (what == "map") { for (int i = 2; i < a.Length; i++) MapExport.Write(a[1], uint.Parse(a[i])); return 0; }
         if (what == "all" || what == "fire") ok &= FireTests.Run(what == "fire" && a.Length > 1 ? int.Parse(a[1]) : 12);
+        if (what == "all" || what == "body") ok &= BodyTests.Run(what == "body" && a.Length > 1 ? int.Parse(a[1]) : 300);
         if (what == "all" || what == "islands") ok &= IslandTests.Run();
         if (what == "all" || what == "logic") ok &= LogicTests.Run();
         if (what == "all" || what == "washed") { bool was = Ahoy.AtSea.IslandShape.Bigger; ok &= WashedAshore.Run(what == "washed" && a.Length > 1 ? int.Parse(a[1]) : 12); Ahoy.AtSea.IslandShape.Bigger = was; }

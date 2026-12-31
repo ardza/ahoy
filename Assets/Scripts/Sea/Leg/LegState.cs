@@ -19,7 +19,8 @@ namespace Ahoy.AtSea
 
     /// Which of the later parts of the island are switched on. The guest goes by the host's.
     [System.Flags] public enum LegMore : ushort { None, WashedUp = 1, Cairns = 2, Store = 4, Fire = 8, Crabs = 16, Crew = 32, Shark = 64, Making = 128,
-        /* left out of Making, for playing without: the map one draws, and the raft's wear */ NoMap = 256, NoWear = 512 }
+        /* left out of Making, for playing without: the map one draws, and the raft's wear */ NoMap = 256, NoWear = 512,
+        /* a body for each captain: hunger and thirst that matter, falls, lying there and being got up */ Body = 1024 }
 
     public enum LegCrabPhase : byte { Buried, Stirring, Coming, Carrying, Fleeing }
 
@@ -122,9 +123,11 @@ namespace Ahoy.AtSea
 
         /// How the raft is holding. Means nothing unless More has Making: what wears can be mended. Goes on the wire by itself (RaftWire), not with the rest.
         public RaftState Raft;
+        /// How the captains are. Means nothing unless More has Body. On the wire by itself as well (BodyWire). There, Food and Water are the host's; every PC goes by its own captain's.
+        public BodiesNow Bodies;
         public bool Wears => (More & (LegMore.Making | LegMore.NoWear)) == LegMore.Making;
 
-        public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
+        public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f, Bodies = BodiesNow.New };
 
         public void CopyFrom(in LegState s)
         {
@@ -139,10 +142,10 @@ namespace Ahoy.AtSea
     public enum LegDeed : byte { None, Reach, Spot, Eat, Drink, PushOff, Stack, Light, Boot, Weigh, /* a mouthful of the thing with this number, in the hands or a pocket of whoever asks */ UseHeld, /* a blow at the shark that landed, SharkRules.Blow */ Strike, /* it has me: which go that was */ Bitten, /* a fishing pole of the branch with this number and the hooks, both carried by whoever asks */ MakePole,
         /* the thing with this number, into the arms of one of the crew ashore */ Hand, /* and out of them again */ TakeBack,
         /* hold these together: the place in Crafts.All */ Make, /* what is rigged up on the raft is two things again: a RigKind */ TakeDown,
-        /* charcoal, bark, or the map out of the other's hands: LegChart */ Chart }
+        /* charcoal, bark, or the map out of the other's hands: LegChart */ Chart, /* about their own body: BodyRules.Say */ Body }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
-    public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul }
+    public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul, /* at the friend who lies there */ Wake }
 
     /// <summary>What one captain is doing and asking for this frame.</summary>
     public struct LegAsk

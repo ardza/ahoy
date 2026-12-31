@@ -118,7 +118,9 @@ namespace Ahoy
             transform.SetPositionAndRotation(riding ? raft.TransformPoint(rig.RaftThen.In(_s.Pos)) : _s.Pos, Quaternion.Euler(0f, _s.Yaw + turned, 0f));
 
             var emote = Emotes.Enabled ? EmoteTable.FromAct(_s.Act) : null;
-            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.Read);
+            var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.PullUp);
+            // Lying there and being got up go by what both PCs know, so that the two of them keep the same time.
+            var flesh = AtSea.LegSea.Current?.Body; int them = 1 - Duo.Me; if (flesh != null) { if (flesh.Lying(them, out var lies, out float at) || flesh.AtHelp(them, transform.position, out lies, out at)) { emote = null; act = lies; _s.ActTime = at; } else if (act >= BodyAct.Down && act <= BodyAct.PullUp && act != BodyAct.Pee && act != BodyAct.PeeEnd) act = BodyAct.Move; }
             OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
             // Off the raft the same kneeling is digging, at the pace their own PC shows it.
@@ -213,9 +215,17 @@ namespace Ahoy
                 var mouthful = ItemCatalog.Numbered((EatsLeft ? _s.Left : _s.Right) - 1); _eatPose.Of = mouthful != null ? mouthful.Id : null;
                 _eatPose.OtherFree = (EatsLeft ? _s.Right : _s.Left) == 0; _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
                 _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
-                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt); _make.Tick(_pose, transform.position + transform.forward * 0.8f + Vector3.up * (_pose.ActLength > 0.5f ? 0.3f : 1f), false, dt); _chart.Tick(Reads, dt);
+                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt); _make.Tick(_pose, transform.position + transform.forward * 0.8f + Vector3.up * (_pose.ActLength > 0.5f ? 0.3f : 1f), false, dt); _chart.Tick(Reads, dt); ShowFlesh(dt);
             }
             Fishes(dt); Carry(dt);
+        }
+
+        BodyPose _flesh; PeeStream _stream;
+        void ShowFlesh(float dt)
+        {
+            var f = AtSea.LegSea.Current?.Body; if (f == null) { _stream?.Off(); return; } int them = 1 - Duo.Me; _flesh ??= new BodyPose(_pivot, _body); _flesh.Tick(_pose, f.Now(them), _s.Right == 0 && _s.Left == 0, dt);
+            bool face = f.OnFace(them, out var at) && _act >= BodyAct.Pee && _act <= BodyAct.PullUp, own = !face && (_act == BodyAct.Pee && _s.ActTime > 0.53f || _act == BodyAct.PeeEnd && _s.ActTime < 0.13f) && !f.Helping(them, out _, out _, out _);
+            if (!face && !own) { _stream?.Off(); return; } _stream ??= new PeeStream(_pivot); _stream.Tick(face ? at : (Vector3?)null, dt);
         }
 
         FishShow _fish; byte _rod, _bites; float _rodTime, _biteTime;

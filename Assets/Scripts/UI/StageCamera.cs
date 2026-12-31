@@ -104,11 +104,11 @@ namespace Ahoy.UI
         void Lost(float dt)
         {
             var raft = Links.Raft?.Transform;
-            var c = raft != null ? raft.position : ShipLayout.RaftEnd;
+            var c = raft != null ? raft.position : ShipLayout.RaftEnd; bool sea = HaulResult.AtSea && Links.Player != null; if (sea) c = Links.Player.Transform.position; // out there it is over the one who lies there, and higher, for the trees
             _centre = _fresh ? c : Vector3.Lerp(_centre, c, 1f - Mathf.Exp(-1.5f * dt));
             float back = 15f + 13f * (1f - Mathf.Exp(-_time / 9f));
             var flat = new Vector3(Mathf.Sin(-62f * Mathf.Deg2Rad), 0f, Mathf.Cos(-62f * Mathf.Deg2Rad));
-            Place(_centre + flat * back + _up * (back * 0.36f), _centre + _up * 1.5f, 42f);
+            Place(_centre + flat * back + _up * (back * (sea ? 1.05f : 0.36f)), _centre + _up * (sea ? 0.3f : 1.5f), 42f);
         }
 
         void Place(Vector3 pos, Vector3 look, float fov)

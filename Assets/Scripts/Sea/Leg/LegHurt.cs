@@ -34,6 +34,8 @@ namespace Ahoy.AtSea
 
         /// fed: neither hungry nor thirsty. rests: sitting or standing still.
         public void Step(float dt, bool fed, bool rests) { if (Left <= 0f) return; Left = Mathf.Max(0f, Left - dt * (fed ? 2f : 1f) * (rests ? 2f : 1f) * Treated); if (Left <= 0f) Treated = 1f; }
+        /// With a body of their own (LegBody) this only says what that one says.
+        internal void Follow(float left) { Left = left; }
         public void Forget() { Left = 0f; Treated = 1f; }
     }
 }

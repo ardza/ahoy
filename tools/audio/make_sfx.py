@@ -462,6 +462,29 @@ def sizzle(r):
     y += bubbles(X, 40, 900, 3000, r) * .12; e = np.interp(T(X), [0, .16, X - .28, X], [0, 1, 1, 0]); return tidy(y * np.sin(e * np.pi / 2), -31)
 
 
+def pee(r):
+    """A thin stream on the ground: a soft even patter with small drops in it. Played one after another, so it fades in and out."""
+    X = 1.05; y = bp(noise(X, r), 900, 4200, 1) * (1 + .7 * lp(noise(X, r), 14)) * .30
+    for a in r.uniform(0, X - .03, 70): w = r.uniform(.003, .009); put(y, bp(noise(w, r), 700, 3800, 1) * np.hanning(int(w * SR)), a, r.uniform(.2, .8))
+    y += bubbles(X, 45, 500, 1700, r) * .10; e = np.interp(T(X), [0, .18, X - .2, X], [0, 1, 1, 0]); return tidy(y * np.sin(e * np.pi / 2), -33)
+
+
+def cough(r):
+    """Two coughs from the chest, the second smaller: the throat bursts open, and a rough bit of voice under it."""
+    y = np.zeros(int(.62 * SR))
+    for a, v in ((.01, 1.), (.30 + r.uniform(-.02, .02), .6)):
+        s = .22; t = T(s); e = np.minimum(t / .006, 1) * np.exp(-t / .055); f = r.uniform(130, 155) * (1 - .35 * t / s); tone = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * (1 + .5 * lp(noise(s, r), 60))
+        put(y, bp(noise(s, r), 500, 2600) * e, a, 1.1 * v); put(y, bp(noise(s, r), 250, 900) * e, a, .9 * v); put(y, bp(tone, 180, 1400) * e * np.minimum(t / .02, 1), a + .008, .30 * v)
+    return tidy(verb1(y, .05, **DECK)[:int(.62 * SR)] * np.interp(T(.62), [0, .54, .62], [1, 1, 0]), -25)
+
+
+def breath_dry(r):
+    """In through a dry throat with a catch in it, and out again."""
+    X = 1.25; y = np.zeros(int(X * SR)); crack = 1 + .8 * np.maximum(0, np.sin(2 * np.pi * np.cumsum(np.interp(T(X), [0, X], [34, 27]) * (1 + .3 * lp(noise(X, r), 9))) / SR)) ** 3
+    air = bp(noise(X, r), 1100, 4200, 1) * np.interp(T(X), [0, .16, .40, .50, .62, .80, X], [0, .8, 1, 0, .7, .5, 0]); rough = bp(noise(X, r), 600, 1500, 1) * np.interp(T(X), [0, .12, .44, .50, .60, .75, X], [0, .3, .8, 0, .45, .2, 0]) * crack
+    y += air * .7 + rough * .6; return tidy(y, -33)
+
+
 def leaves(r, sec, n, dens, lo=1100, hi=4600):
     """Broad wet leaves dragging over each other: many soft brushes, each a little different, none of them a click."""
     y = np.zeros(int(sec * SR)); k = len(dens)
@@ -519,7 +542,7 @@ def craft_done(r):
 
 
 ONE = dict(step_wood=(step_wood, 8), step_wet=(step_wet, 6), land=(land, 4), jump=(jump, 4), grab=(grab, 5), drop=(drop, 4), throw=(throw, 4), splash_small=(splash_small, 5), splash_big=(splash_big, 4), land_raft=(land_raft, 5), wood_creak=(wood_creak, 7), wood_crack=(wood_crack, 5),
-           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), bite=(bite, 4), gulp=(gulp, 3), crunch=(crunch, 4), swig=(swig, 3), lantern_on=(lantern_on, 3), lantern_off=(lantern_off, 3), glass_open=(glass_open, 3), glass_shut=(glass_shut, 3), lift=(lift, 5), fan_open=(fan_open, 3), fan_take=(fan_take, 3), shark_knock=(shark_knock, 3), shark_rush=(shark_rush, 2), shark_bite=(shark_bite, 3), shark_wood=(shark_wood, 4), shark_blade=(shark_blade, 3), shark_tail=(shark_tail, 3), shark_roll=(shark_roll, 1), float_land=(float_land, 3), float_dip=(float_dip, 4), float_under=(float_under, 3), fish_out=(fish_out, 3), fish_flap=(fish_flap, 4), line_snap=(line_snap, 2), drip_pool=(drip_pool, 6), drip_rock=(drip_rock, 5), step_rock=(step_rock, 8), fire_strike=(fire_strike, 4), fire_catch=(fire_catch, 2), fire_burn=(fire_burn, 7), sizzle=(sizzle, 4), vine_cut=(vine_cut, 4), vine_fall=(vine_fall, 2), pencil=(pencil, 3), page=(page, 3), craft_work=(craft_work, 4), craft_done=(craft_done, 2), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
+           mast_fall=(mast_fall, 1), mast_groan=(mast_groan, 1), cannon_roll=(cannon_roll, 2), door_jam=(door_jam, 2), pump=(pump, 4), glass=(glass, 4), bell_toll=(bell_toll, 1), thunder=(thunder, 4), wave_hit=(wave_hit, 4), whistle=(whistle, 3), clap=(clap, 4), bite=(bite, 4), gulp=(gulp, 3), crunch=(crunch, 4), swig=(swig, 3), lantern_on=(lantern_on, 3), lantern_off=(lantern_off, 3), glass_open=(glass_open, 3), glass_shut=(glass_shut, 3), lift=(lift, 5), fan_open=(fan_open, 3), fan_take=(fan_take, 3), shark_knock=(shark_knock, 3), shark_rush=(shark_rush, 2), shark_bite=(shark_bite, 3), shark_wood=(shark_wood, 4), shark_blade=(shark_blade, 3), shark_tail=(shark_tail, 3), shark_roll=(shark_roll, 1), float_land=(float_land, 3), float_dip=(float_dip, 4), float_under=(float_under, 3), fish_out=(fish_out, 3), fish_flap=(fish_flap, 4), line_snap=(line_snap, 2), drip_pool=(drip_pool, 6), drip_rock=(drip_rock, 5), step_rock=(step_rock, 8), fire_strike=(fire_strike, 4), fire_catch=(fire_catch, 2), fire_burn=(fire_burn, 7), sizzle=(sizzle, 4), pee=(pee, 3), cough=(cough, 3), breath_dry=(breath_dry, 3), vine_cut=(vine_cut, 4), vine_fall=(vine_fall, 2), pencil=(pencil, 3), page=(page, 3), craft_work=(craft_work, 4), craft_done=(craft_done, 2), ui_move=(ui_move, 3), ui_select=(ui_select, 2), ui_start=(ui_start, 1), tick=(tick, 4))
 
 
 # ---------- loops

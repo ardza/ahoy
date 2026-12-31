@@ -8,17 +8,18 @@ namespace Ahoy
     [Flags] public enum Trial : uint { None, Fishing = 1, Shark = 2, Island = 4, /* the bigger island with a cave in it, which seven in ten have */ Cave = 8, Fire = 16, /* with the fire, or nobody would want one */ Crabs = 32,
         /* not new things but a quicker way there: from Play straight out to sea, or to a beach, with a good haul and two of the crew */ AtSea = 64, Ashore = 128,
         /* things made by hand, their book, and showers to fill the rain catcher */ Making = 256, /* the map one draws; with making and fire */ Map = 512, /* the raft wears and is mended by hand; with making */ Wear = 1024,
-        /* a second island to sail on to from the first */ SailOn = 2048 }
+        /* a second island to sail on to from the first */ SailOn = 2048,
+        /* hunger and thirst that matter, falls, going down and being got up */ Hurt = 4096 }
 
     /// <summary>
-    /// Switches for one run only: "Ahoy.exe -try shark,atsea,ashore" switches on, and "-try nofishing,noshark,noisland,nocave,nofire,nocrabs,nomaking,nomap,nowear,nosailon" leaves out,
+    /// Switches for one run only: "Ahoy.exe -try shark,atsea,ashore" switches on, and "-try nofishing,noshark,noisland,nocave,nofire,nocrabs,nomaking,nomap,nowear,nosailon,nohurt" leaves out,
     /// any of them in any order; what is left out stays out. In the editor: the ticks under Ahoy > Try. Without either, this changes nothing at all. Online both must have the same game.
     /// </summary>
     public static class Trying
     {
         /// Where the editor's ticks are kept, until Unity is closed.
         public const string Ticks = "ahoy.try";
-        static readonly Trial[] Each = { Trial.Fishing, Trial.Shark, Trial.Island, Trial.Cave, Trial.Fire, Trial.Crabs, Trial.AtSea, Trial.Ashore, Trial.Making, Trial.Map, Trial.Wear, Trial.SailOn };
+        static readonly Trial[] Each = { Trial.Fishing, Trial.Shark, Trial.Island, Trial.Cave, Trial.Fire, Trial.Crabs, Trial.AtSea, Trial.Ashore, Trial.Making, Trial.Map, Trial.Wear, Trial.SailOn, Trial.Hurt };
         /// These are only a way to begin: nothing to leave out.
         const Trial Ways = Trial.AtSea | Trial.Ashore;
         static string _unknown = ""; static bool? _wide, _dug;
@@ -84,6 +85,9 @@ namespace Ahoy
             if ((t & (Trial.Island | Trial.Cave)) != 0) Widen(true);
             if ((t & Trial.Cave) != 0) Dig(true);
 
+            if ((t & Trial.Hurt) != 0) In(LegMore.Body);
+
+            if (Out(Trial.Hurt)) Without(LegMore.Body);
             if (Out(Trial.Fishing)) Fishing.Enabled = false;
             if (Out(Trial.Shark)) { Without(LegMore.Shark); SharkMemory.Always = false; }
             if (Out(Trial.Fire)) Without(LegMore.Fire | LegMore.Crabs);

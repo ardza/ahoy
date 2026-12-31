@@ -53,7 +53,7 @@ public static class Peer
             // Host: driftwood beside what is washed up already, laid out the way the island does it.
             case "driftwood": { var near = ItemSpawner.Live.First(i => i != null && i.Number >= 0 && !i.Aboard && !i.Held && i.gameObject.activeInHierarchy).transform.position; for (int k = 0; k < (int)N(1); k++) { int n = ItemCatalog.All.Count + k; var at = near + new Vector3(1f + k, 0f, 0f); at.y = Ground.At(at.x, at.z, out _) + 0.2f; if (ItemSpawner.Bring(n, at, Quaternion.identity, Ahoy.AtSea.LegSea.Current.transform) != null) Duo.WashUp(n, at, Quaternion.identity); } return; }
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
-            case "hand": HandBot.Do(a); return;
+            case "hand": HandBot.Do(a); return; case "body": BodyBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
             case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
             case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
@@ -87,6 +87,7 @@ public static class Peer
     public static string Get(string what)
     {
         var c = Captain.Instance; var s = Together.Session;
+        if (what.StartsWith("body ")) return BodyBot.Ask(what.Substring(5));
         if (what.StartsWith("hand ")) return HandBot.Ask(what.Substring(5));
         if (what.StartsWith("number ")) return ItemCatalog.All.FindIndex(d => d.Id == what.Substring(7)) + "";
         switch (what)
