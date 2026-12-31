@@ -60,7 +60,7 @@ namespace Ahoy.Net
             if (!Simulates(id)) { if (!_tracks[id].Any) _tracks[id].Reset(pose.Pos, pose.Rot); return; }
             ref var m = ref _mine[id];
             if (moved) m.Cut++;
-            if (m.Set < 0 || moved || !pose.Resting || !m.Pose.Resting) m.Moved = _now;
+            if (m.Set < 0 || moved || !pose.Resting || !m.Pose.Resting || (pose.Pos - m.Pose.Pos).sqrMagnitude > 0.0004f) m.Moved = _now; // at rest, but put somewhere else
             m.Pose = pose; m.Set = _now;
         }
 

@@ -29,9 +29,22 @@ static partial class Program
             // Exactly what the game means to lie there, by number: the ship's things, logs, tackle, vines, and what is in the hut, the cave and the hidden places.
             string Lies() => string.Join(" ", Words(w.A["about"]).Where(x => !x.EndsWith("A")).Select(x => x.TrimEnd('M', 'F', 'L'))); bool Right() { var here = Words(Lies()); var meant = Words(w.A["meant"]); var some = Words(Numbers(w.A["about"])); return here.All(meant.Contains) && meant.All(some.Contains) && some.Distinct().Count() == some.Length; } /* the hooks may have come along on the raft */ w.For(10, Right); w.For(0.5 + slow); string all = Numbers(w.A["about"]); Check(Words(w.A["meant"]).Length >= 5 && Right(), $"{at}: things are washed up: {Lies()}\n   meant: {w.A["meant"]}"); if (talk) Console.WriteLine($"{at}: {Words(w.A["meant"]).Length} things lie about");
             bool hauled = false; string twice = null, gone = null, low = null, hands = null, lost = null; double next = 0, since = -1, longest = 0, deepest = 0; int looks = 0; var under = new Dictionary<string, double>();
+            // The same thing lying in two places: right while word of it is under way, and no longer.
+            var apart = new Dictionary<string, (double From, float Far, string How)>(); var lay = new Dictionary<string, float[]>(); double longApart = 0; string stays = null, last = null; float bound = (float)(0.6 + delay * 3 + jitter * 3 + (loss > 0 ? loss * 12 : 0));
+            void Places()
+            {
+                if (w.A["state"] != "Sea" || w.B["state"] != "Sea" || w.B["live"] != "True" || !w.Up) { apart.Clear(); return; }
+                Dictionary<string, float[]> Of(Pc p) => Words(p["places"]).Select(x => x.Split(':')).ToDictionary(x => x[0], x => x.Skip(1).Select(float.Parse).ToArray()); var x = Of(w.A); var y = Of(w.B);
+                foreach (var k in apart.Keys.Where(k => !x.ContainsKey(k) || !y.ContainsKey(k)).ToList()) apart.Remove(k);
+                foreach (var (k, p) in x)
+                {
+                    if (!y.TryGetValue(k, out var q)) continue; float far = Far(p, q); bool moves = !lay.TryGetValue(k, out var o) || Far(o, p) > 0.02f; lay[k] = p; if (moves) apart.Remove(k); /* in the air or adrift: the friend sees that a moment later */ if (moves || far < 0.5f) { if (apart.Remove(k, out var was)) { double took = w.Now - was.From; if (took > longApart) { longApart = took; last = $"{k} at {was.From:0.00}, {was.Far:0.0} m: {was.How}"; } } continue; }
+                    if (!apart.TryGetValue(k, out var e)) apart[k] = e = (w.Now, far, $"host {string.Join(",", p.Select(v => v.ToString("0.0")))} guest {string.Join(",", q.Select(v => v.ToString("0.0")))}"); if (w.Now - e.From > bound) stays ??= $"{k} from {e.From:0.00} to {w.Now:0.00} and on: {e.How}, now {far:0.0} m";
+                }
+            }
             w.Always = () =>
             {
-                if (w.Now < next) return; next = w.Now + 0.05; bool a = w.A["state"] == "Sea", b = w.B["state"] == "Sea"; looks++;
+                if (w.Now < next) return; next = w.Now + 0.05; Places(); bool a = w.A["state"] == "Sea", b = w.B["state"] == "Sea"; looks++;
                 foreach (var p in new[] { w.A, w.B }) { if (p["state"] != "Sea") continue; var n = Words(Numbers(p["about"])); if (n.Distinct().Count() != n.Length) twice ??= $"{p.Name} at {w.Now:0.0}: {p["about"]}"; // Going into the side of a rock and up onto it is a moment; staying there would be a thing lost.
                     var l = Words(p["low"]).Where((_, k) => k % 2 == 0).Select(x => p.Name + x).ToHashSet(); foreach (var k in under.Keys.Where(k => k.StartsWith(p.Name) && !l.Contains(k)).ToList()) under.Remove(k); foreach (var k in l) { if (!under.ContainsKey(k)) under[k] = w.Now; deepest = Math.Max(deepest, w.Now - under[k]); if (w.Now - under[k] > 0.3) low ??= $"{k} at {w.Now:0.0}: {p["low"]}"; }
                 }
@@ -50,7 +63,7 @@ static partial class Program
                 if (a != Swapped(b)) { Console.WriteLine($"{at} {when}: not alike yet\n   host  {a}\n   guest {b}"); w.For(slow); a = w.A["about"]; b = w.B["about"]; }
                 Check(a == Swapped(b), $"{at} {when}: the same things in the same hands\n   host  {a}\n   guest {b}"); Check(a == NoCrabs(w.A["agreed"]) && b == NoCrabs(w.B["agreed"]), $"{at} {when}: as agreed\n   host  {a} / {w.A["agreed"]}\n   guest {b} / {w.B["agreed"]}");
                 Check(Sorted(w.A["cargo"]) == Sorted(w.B["cargo"]), $"{at} {when}: the raft holds the same\n   {w.A["cargo"]}\n   {w.B["cargo"]}"); Check(w.A["holds"] == w.B["friendholds"] && w.B["holds"] == w.A["friendholds"] || Sorted(w.A["holds"]) == w.B["friendholds"] && Sorted(w.B["holds"]) == w.A["friendholds"], $"{at} {when}: seen in their hands\n   {w.A["holds"]} / {w.B["friendholds"]}\n   {w.B["holds"]} / {w.A["friendholds"]}");
-                var off = new List<float>(); Strewn(w, off); Check(off.Count == 0 || off.Max() < 0.5f, $"{at} {when}: lying in the same place, {(off.Count == 0 ? 0 : off.Max()):0.00} m\n   {w.A["places"]}\n   {w.B["places"]}"); Clean(w.A, at + " " + when); Clean(w.B, at + " " + when); Both("still 0");
+                var off = new List<float>(); Strewn(w, off); if (off.Count > 0 && off.Max() >= 0.5f) { w.For(slow); off.Clear(); Strewn(w, off); } /* laid ashore by the sea in this very moment: Places() sees to it that it lasts no longer */ Check(off.Count == 0 || off.Max() < 0.5f, $"{at} {when}: lying in the same place, {(off.Count == 0 ? 0 : off.Max()):0.00} m\n   {w.A["places"]}\n   {w.B["places"]}"); Clean(w.A, at + " " + when); Clean(w.B, at + " " + when); Both("still 0");
             }
             Check(w.For(420, () => w.A["part"] == "1" && w.B["part"] == "1"), at + ": they land"); Settled("on landing");
             // Both reach for the same thing in the same moment, or nearly. One gets it, and the other finds out.
@@ -73,6 +86,7 @@ static partial class Program
             }
             Both("astray 0"); w.For(45); Settled("in the end");
             Check(twice == null, $"{at}: nothing is there twice: {twice}"); Check(gone == null, $"{at}: nothing is lost and nothing added: {gone}"); Check(low == null, $"{at}: nothing under the ground: {low}"); Check(hands == null, $"{at}: never held against the agreement: {hands}"); Check(longest < 0.25 + delay * 2.5 + jitter * 2 + (loss > 0 ? loss * 10 : 0), $"{at}: one pair of hands, {longest:0.00} s at most before the other hears no");
+            Check(stays == null, $"{at}: a thing lies in one place, {bound:0.00} s at most before the other hears of it: number {stays}"); if (talk) Console.WriteLine($"{at}: in two places for {longApart:0.00} s at most ({bound:0.00} allowed): {last}");
             if (talk) Console.WriteLine($"{at}: {looks} looks, {Words(w.A["meant"]).Length} washed up, {guests} of {tries} snatched by the guest, now {Words(w.A["about"]).Count(x => x.EndsWith("A"))} of them aboard; host {w.A["gathered"]}, guest {w.B["gathered"]}; in two hands for {longest * 1000:0} ms at most while asking; under the ground {deepest * 1000:0} ms at most; {w.B["netinfo"]}");
             w.Always = () => { }; Both("gather 0"); w.A.Do(go == 0 ? "restart" : "title");
             if (go == 0) { Check(w.For(1 + slow * 2, () => w.B["state"] != "Sea" && w.A["state"] != "Sea"), at + ": back to the ship"); foreach (var p in new[] { w.A, w.B }) Check(Words(p["items"]).Length + Words(p["sunk"]).Length >= 26, $"{at}: the ship has all its things again: {p["items"]} / {p["sunk"]}"); }

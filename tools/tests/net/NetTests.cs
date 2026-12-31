@@ -323,6 +323,14 @@ static partial class NetTests
             var there = old + new Vector3(5, 0, 0); g.Do(g.S.Claim(1)); g.Do(g.S.PutDown(1, there, Quaternion.identity, Vector3.zero)); float nearest = 9; q.For(2, () => { if (g.S.Body(1, out var b)) nearest = Math.Min(nearest, (b.Pos - old).magnitude); });
             Check(nearest > 4.9f, $"a thing put down doesn't flick back to where it was: {nearest:0.0}");
         }
+        // Fast asleep, and then put somewhere else: the friend hears at once, not with the next word on things at rest.
+        double slowest = 0;
+        for (int k = 0; k < 20; k++)
+        {
+            var q = new Pair(1750 + k, Weather.All[0]); q.Quiet(false); q.For(4); q.Host.StartRun(k); q.For(6 + k * 0.05); var to = q.Host.Where[1] += new Vector3(0, 1, 0); double took = 0; bool there = false;
+            q.For(3, () => { if (there) return; took += 1 / 60d; there = q.Guest.S.Body(1, out var b) && (b.Pos - to).magnitude < 0.1f; }); slowest = Math.Max(slowest, there ? took : 9);
+        }
+        Check(slowest < 0.6, $"a sleeping thing put elsewhere is there for the friend {slowest:0.00} s later at most");
     }
 
     static void Biggest()
