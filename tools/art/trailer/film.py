@@ -2,6 +2,7 @@
 Each builds its scene once and returns at(t), t in seconds from the cut; what flies, falls or flows is made again for every frame."""
 from moving import *
 import moving
+from wreck import Wreck, beam
 from shots import bare, morning, open_bow
 rng = np.random.default_rng
 EV = {}      # moments that the sound and the cut need, in frames of the shot
@@ -59,13 +60,22 @@ def s02(film):
     return at
 def eyeball(m, name='iris'):
     """an eye that can be looked at from a hand's breadth: a round ball, fibres in the iris, a wet skin over it"""
-    m = bpy.data.materials.new(name); m.use_nodes = True; n = N(m); p = n.n('ShaderNodeTexCoord').outputs['Object']; s = n.n('ShaderNodeSeparateXYZ', {0: p}); x, y, z = s.outputs[0], s.outputs[2], s.outputs[1]; r = n.m('SQRT', n.add(n.mul(x, x), n.mul(y, y))); an = n.m('ARCTAN2', y, x); sp = n.n('ShaderNodeCombineXYZ', {0: n.mul(n.m('COSINE', an), 9.), 1: n.mul(n.m('SINE', an), 9.), 2: n.mul(r, 2.2)}).outputs[0]; fib = n.noise(sp, (1.2, 1.2, 1.2), 5, .65); c = n.ramp(n.add(n.mul(fib, .8), n.mul(r, .25)), [(.30, lin('#2c1a0e')), (.47, lin('#6b431f')), (.62, lin('#b07a3a')), (.75, lin('#d9a95e'))]); c = n.mix(n.step(r, .36, .43), c, lin('#1d120b')); vein = n.m('ABSOLUTE', n.m('SUBTRACT', n.noise(p, (4, 4, 4), 5, .6), .5)); w = n.mix(n.mul(n.step(vein, .022, .0), n.step(r, .55, .95)), lin('#d8d2c6'), lin('#a8574a')); w = n.mix(n.step(r, .5, 1.), w, lin('#b9a596')); c = n.mix(n.step(r, .425, .45), c, w); pu = n.n('ShaderNodeValue'); pu.outputs[0].default_value = .19; k = n.m('SUBTRACT', r, pu.outputs[0]); c = n.mix(n.step(k, .0, .018), lin('#020202'), c)
+    m = bpy.data.materials.new(name); m.use_nodes = True; n = N(m); p = n.n('ShaderNodeTexCoord').outputs['Object']; s = n.n('ShaderNodeSeparateXYZ', {0: p}); x, y, z = s.outputs[0], s.outputs[2], s.outputs[1]; r = n.m('SQRT', n.add(n.mul(x, x), n.mul(y, y))); an = n.m('ARCTAN2', y, x); sp = n.n('ShaderNodeCombineXYZ', {0: n.mul(n.m('COSINE', an), 9.), 1: n.mul(n.m('SINE', an), 9.), 2: n.mul(r, 2.2)}).outputs[0]; fib = n.noise(sp, (1.2, 1.2, 1.2), 5, .65); c = n.ramp(n.add(n.mul(fib, .8), n.mul(r, .25)), [(.30, lin('#0d3f3b')), (.47, lin('#1c8577')), (.62, lin('#35bfab')), (.75, lin('#9fe6d2'))]); c = n.mix(n.step(r, .36, .43), c, lin('#0b1d1c')); vein = n.m('ABSOLUTE', n.m('SUBTRACT', n.noise(p, (4, 4, 4), 5, .6), .5)); w = n.mix(n.mul(n.step(vein, .022, .0), n.step(r, .55, .95)), lin('#d8d2c6'), lin('#a8574a')); w = n.mix(n.step(r, .5, 1.), w, lin('#b9a596')); c = n.mix(n.step(r, .425, .45), c, w); pu = n.n('ShaderNodeValue'); pu.outputs[0].default_value = .19; k = n.m('SUBTRACT', r, pu.outputs[0]); c = n.mix(n.step(k, .0, .018), lin('#020202'), c)
     b = n.n('ShaderNodeBsdfPrincipled', {'Base Color': c, 'Roughness': .30, 'Coat Weight': 1., 'Coat Roughness': .012, 'Coat IOR': 1.45, 'Subsurface Weight': .06, 'Subsurface Scale': .01}); n.n('ShaderNodeOutputMaterial', {0: b.outputs[0]}); return m, pu.outputs[0]
+def isle(v):
+    """all that hangs together with a vertex, or enough of it to know that it is a lot"""
+    I = {v}; st = [v]
+    while st and len(I) < 40:
+        for e in st.pop().link_edges:
+            for w in e.verts:
+                if w not in I: I.add(w); st.append(w)
+    return I
 def eyes(f):
     """takes the modelled eyes out of the figure's copy and gives it round ones. Returns set(), to be called after each pose"""
     m, pupil = eyeball(None); o = [x for x in f.m if any(g.name == 'eye_L' for g in x.vertex_groups)][0]; me = o.data.copy(); o.data = me; b = bmesh.new(); b.from_mesh(me); dl = b.verts.layers.deform.active; L = []
     for sd in 'LR':
-        gi = o.vertex_groups['eye_' + sd].index; vs = [v for v in b.verts if v[dl].get(gi, 0) > .5]; P = np.array([(o.matrix_world @ v.co)[:] for v in vs]) if 0 else np.array([v.co[:] for v in vs]); mi, ma = P.min(0), P.max(0); c, h = (mi + ma) / 2, (ma - mi) / 2; bmesh.ops.delete(b, geom=vs, context='VERTS'); L.append((sd, c, h))
+        gi = o.vertex_groups['eye_' + sd].index; vs = [v for v in b.verts if v[dl].get(gi, 0) > .5]; P = np.array([v.co[:] for v in vs]); q = np.linalg.lstsq(np.c_[2 * P, np.ones(len(P))], (P ** 2).sum(1), rcond=None)[0]; c = q[:3]; h = np.full(3, math.sqrt(q[3] + c @ c))      # the true ball, not its box: only then do the lids lie on it
+        hd = o.vertex_groups['head'].index; glint = [v for v in b.verts if v[dl].get(hd, 0) > .5 and .995 < np.linalg.norm(np.array(v.co) - c) / h[0] < 1.04 and v.co.z > c[2] + .5 * h[0] and len(isle(v)) < 14]; bmesh.ops.delete(b, geom=vs + glint, context='VERTS'); L.append((sd, c, h))
     b.to_mesh(me); b.free(); out_ = []; rig = f.arm.data.bones; toarm = f.arm.matrix_world.inverted() @ o.matrix_world
     for sd, c, h in L:
         bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=64, radius=1.); q = bpy.data.meshes.new('eye'); bm.to_mesh(q); bm.free(); q.materials.append(m); q.shade_smooth(); e = link(bpy.data.objects.new('eye_' + sd, q)); C = toarm @ Vector(c); H = toarm.to_3x3() @ Vector(h); e['c'] = C; out_.append((e, 'eye_' + sd, Matrix.Translation(C), Vector([abs(v) for v in H]), rig['eye_' + sd].matrix_local.inverted()))
@@ -77,7 +87,7 @@ def s_axes(f, H):
     r = f.arm.data.bones; rest = f.arm.matrix_world.to_3x3().normalized().inverted(); F = rest @ Vector((0, -1, 0)); U = rest @ Vector((0, 0, 1)); X = F.cross(U); R = Matrix((X, F, U)).transposed(); size = [abs(v.dot(Vector([abs(q) for q in H]))) if 0 else sum(abs(a) * b for a, b in zip(v, H)) for v in (X, F, U)]; return (R @ Matrix.Diagonal(size)).to_4x4()
 def s03(film):
     """An eye opens. The lantern swings in it."""
-    sky(0); root = empty(); ship(root, lamps=0, door=0); f = Fig('captain', (0, 0, -15.3), 0, root); f.pose('idle', 0); f.up(); cam = camera(root); e = f.head('eye_L'); e = np.array([-e.x, e.z, -e.y]); lamp = empty(root); L = light('POINT', (0, -1., 0), 5.4, (1, .50, .17), .035, par=lamp); light('AREA', (e[0] - 1.0, e[1] + .5, e[2] + .5), 1.6, (.55, .75, 1), .5, tuple(e), root); seye, pupil = eyes(f); printer(.3, None, .3); EV['03'] = dict(open=8)
+    sky(0); root = empty(); ship(root, lamps=0, door=0); f = Fig('captain', (0, 0, -15.3), 0, root); f.pose('idle', 0); f.up(); cam = camera(root); e = f.head('eye_L'); e = np.array([-e.x, e.z, -e.y]); lamp = empty(root); L = light('POINT', (0, -1., 0), 5.4, (1, .50, .17), .035, par=lamp); light('AREA', (e[0] - 1.0, e[1] + .5, e[2] + .5), 3.4, (.55, .75, 1), .5, tuple(e), root); seye, pupil = eyes(f); printer(.3, None, .3); EV['03'] = dict(open=8)
     for o in f.m: s = o.modifiers.new('fine', 'SUBSURF'); s.levels = 0; s.render_levels = 1
     def at(t):
         T = film.T0 + t; q = t * FPS; root.matrix_local = mat(rot=(0, 0, roll(T) * .5)); bpy.context.view_layer.update(); lamp.matrix_local = mat((e[0] + .50, e[1] + 1.28, e[2] + .72), (0, 0, lampswing(T))); f.pose('idle', 0); op = out(q, 7.5, 10.5) * (1 + .12 * math.exp(-max(q - 10.5, 0) * .5) * (q > 10.5)); bl = max(0, 1 - abs(q - 34.) / 1.8); shut = max(1 - op, bl * .9); f.face(lids=0, wide=1.1 * op * (1 - bl), brow=-.25 + 1.0 * op, browa=8 * op); f.lids(shut); f.turn(head=(0, 0, 1.2 * math.sin(2 * T)))
@@ -119,11 +129,11 @@ def s06(film):
     fl = Flash((30 / 24, 1.), (61 / 24, .55), floor=.012).sky((.06, .24, 1), 9, gain=7., seed=5); root = empty(); ship(root, lamps=3.2); cam = camera(); fl.lamp(light('POINT', (0, 12.2, -3), 9000, (.72, .85, 1), .5, par=root)); fl.lamp(light('SUN', (4, 12, 40), 3.0, (.70, .83, 1), .03), .10); light('SUN', (-20, 30, -30), .10, (.6, .75, 1), .3); wet(); printer(.40, (30, 260, '#1b2832', .55), .7); EV['06'] = dict(strike=30, flash=61); tilt0 = (-6, -4)
     root.matrix_local = mat((0, heave(film.T0 + 1.25), 0), (tilt0[1] + pitch(film.T0 + 1.25), 0, tilt0[0] + roll(film.T0 + 1.25))); bpy.context.view_layer.update(); tipw = local_np(root, (0, 10.95, -3)); B = Bolt(film, (13, 70, 30), tuple(tipw), 11, .16, None, 90, 26000); B2 = Bolt(film, (-60, 90, 150), (-46, -2, 170), 21, .3, None, 70, 0); fly = plain('spark', '#ff8a3a', glow=30); sea_ = Sea(-2.7, 1.25, (0, -20), None, 360, 640, True, foam=1.2, gather=1.8); em = light('POINT', (0, 11., -3), 0, (1, .42, .12), .12, par=root)
     def at(t):
-        T = film.T0 + t; q = t * FPS; set_ship(root, T, *tilt0); v = fl.at(t); B.at(v if q < 58 else 0); B2.at(max(v, 0) if q >= 58 else 0); u = t - 30 / 24; em.data.energy = 0 if u < 0 else 260 * math.exp(-u * .9) * (.8 + .2 * math.sin(23 * t)); aim(cam, (9.5, 1.4 + .8 * swellat(9.5, -56, T), -56 + .3 * t), (1.2, 8.1, -3), 56, -2.5 + 1.2 * math.sin(.9 * T), None)
+        T = film.T0 + t; q = t * FPS; set_ship(root, T, *tilt0); v = fl.at(t); B.at(v if q < 58 and v > .22 else 0); B2.at(v if q >= 58 and v > .12 else 0); u = t - 30 / 24; em.data.energy = 0 if u < 0 else 260 * math.exp(-u * .9) * (.8 + .2 * math.sin(23 * t)); aim(cam, (9.5, 1.4 + .8 * swellat(9.5, -56, T), -56 + .3 * t), (1.2, 8.1, -3), 56, -2.5 + 1.2 * math.sin(.9 * T), None)
         if not film.on: return
         sea_.at(T); rain_at(film, cam, T, 3600, (.30, 0), 1.5, 60, glow=.12 + .2 * min(v, 1), length=1.6, thick=.8)
         if u > 0:
-            R = rng(9); n = 260; w = R.normal(size=(n, 3)) * [3.2, 2.6, 3.2] + [0, 2.5, 0]; P = tipw + (w * (1 - np.exp(-1.2 * u)) / 1.2); P[:, 1] -= 3.6 * u * u; life = R.uniform(.4, 1.7, n); ok = life > u; P = P[ok]; W = w[ok] * math.exp(-1.2 * u) - [0, 7.2 * u, 0]; r = .022 * (1 - u / life[ok])[:, None] + .005; side = np.cross(W, (0, 0, 1.)); side /= np.linalg.norm(side, axis=1)[:, None] + 1e-6; d = W / 40; film.dyn(quads('sparks', np.stack([P - side * r, P + side * r, P + d + side * r * .3, P + d - side * r * .3], 1), np.arange(4 * len(P)).reshape(-1, 4), fly, None, False)); smoke(film, cam, u, tipw, 40, (2.2, 1.0, .4), .5, (.35, 1.9), 1.9, .30, rate=26, col='#56626b')
+            R = rng(9); n = 260; w = R.normal(size=(n, 3)) * [3.2, 2.6, 3.2] + [0, 2.5, 0]; P = tipw + (w * (1 - np.exp(-1.2 * u)) / 1.2); P[:, 1] -= 3.6 * u * u; life = R.uniform(.4, 1.7, n); ok = life > u; P = P[ok]; W = w[ok] * math.exp(-1.2 * u) - [0, 7.2 * u, 0]; r = .022 * (1 - u / life[ok])[:, None] + .005; side = np.cross(W, (0, 0, 1.)); side /= np.linalg.norm(side, axis=1)[:, None] + 1e-6; d = W / 40; film.dyn(quads('sparks', np.stack([P - side * r, P + side * r, P + d + side * r * .3, P + d - side * r * .3], 1), np.arange(4 * len(P)).reshape(-1, 4), fly, None, False)); smoke(film, cam, u, tipw, 40, (2.2, 1.0, .4), .5, (.35, 1.9), 2.4, .13, rate=20, col='#2c343a')
     return at
 def swellat(x, z, T): return float(swell(np.array([float(x)]), np.array([float(z)]), T, 1.)[0])
 class Crack:
@@ -259,13 +269,69 @@ def s11(film):
         for i, sd in enumerate((6.6, 8.2, 9.6)): p = local_np(root, tuple(leaning(END, sd))); p[1] = -1.6; w = u - .125 + .02 * i; burst(film, w, tuple(p), 2600, 1.5, 9.5, .020, 40 + i, None, (.6, 1.0, 0), -2.6, spread=(1, .3, 1), late=.18); smoke(film, cam, w, p, 16, (.3, 4.6, 0), 1.2, (.5, 2.1), 1.7, .22, seed=50 + i, col='#c3d2da')
         for j, s in enumerate(falls(12, pc, ph, 2.5)): 0 < t - s < .6 and burst(film, t - s, (X, .03, Z + 7 * pc * s + .1), 220, .9, 1.7, .006, 90 + j, root, (0, 0, .8))
     return at
+def dim(name):
+    """a knob on what glows in one of the ship's materials"""
+    m = bpy.data.materials[name]; t = m.node_tree; i = [x for x in t.nodes if x.type == 'BSDF_PRINCIPLED'][0].inputs['Emission Strength']; k = t.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY'; k.inputs[1].default_value = 1.
+    if i.links: t.links.new(i.links[0].from_socket, k.inputs[0])
+    else: k.inputs[0].default_value = i.default_value
+    t.links.new(k.outputs[0], i); return k.inputs[1]
 def s12(film):
-    """No sound at all. One small figure between the ship and the sea, and the mast lying across the rail behind."""
-    SL = .255; fl = Flash((58 / 24, 1.), floor=.42).sky((-.16, .16, -1), 4.5, gain=8., seed=15); root = empty(); ship(root, lamps=3., mast=False); cam = camera(); fl.lamp(light('SUN', (7, 7, -30), 4.4, (.72, .85, 1), .03), .55); light('SUN', (-20, 14, 26), .55, (.55, .7, .95), .2); fl.lamp(light('AREA', (-9.5, 4.0, 9.), 560, (.72, .85, 1), 1., (-5.0, 0, .6)), .10); e = broken_mast(root, sailkw=None); e.matrix_local = mat((-.25, CUT - .55, -2.8), (96.5, PORT, 5)); cl = Cloth(e, drop=5.0, rip=1.2); f = Fig('captain'); B = Bolt(film, (-46, 66, -120), (-38, -1, -150), 21, .26, None, 70); sea_ = Sea(-2.7, .85, (-7, 2), None, 380, 600, True, foam=1.1, gather=1.8); ra = put('raft'); light('POINT', (0, 1.0, 0), 30, (1, .47, .15), .05, par=ra); wet(); printer(.40, (14, 220, '#24343f', .5), .6); T1 = film.T0; EV['12'] = dict(leap=2, flash=58, white=88); p0 = np.array([-4.35, 1.05, 6.6]); v0 = np.array([-5.0, 2.7, .1]); LT = 2 / 24
+    """The last two steps, the planks going under them; then the leap, and in the same moment her back breaks and the great wave comes down on her."""
+    CUTF, QB = 26, 31; rate = lambda q: .55 if q < QB else .20 + .38 * math.exp(-(q - QB) / 4.5); tab = np.cumsum([0] + [rate(i / 8) / 8 / FPS for i in range(140 * 8)]); tau_ = lambda q: float(np.interp(q, np.arange(len(tab)) / 8, tab)) if q >= 0 else q * .55 / FPS; TB = tau_(QB); T1 = film.T0
+    fl = Flash((QB / 24, 1.2), (78 / 24, .9), floor=.40).sky((.16, .14, -1), 4.0, gain=8., seed=15); root = empty(); W = Wreck(root); aft, fore = W.N['aft'], W.N['fore']; ca = W.C['aft']; cam = camera(); glow = dim('m_ship_cabin'); warm = (1, .50, .17); lamps = [(light('POINT', tuple(np.array(q) - ca), e, warm, .10, par=aft), e, k) for q, e, k in (((-1.12, 1.62, -8.3), 110, 20), ((1.12, 1.62, -8.3), 110, 13), ((0, 1.7, -11.), 160, 27), ((-1.6, -1.2, -5.4), 130, 34), ((1.2, -1.6, -6.4), 90, 17))]
+    for q in ((-1.12, 1.95, -8.82), (1.12, 1.95, -8.82)): put('prop_lantern', tuple(np.array(q) - ca), par=aft)
+    fl.lamp(light('SUN', (-9, 8, -30), 5.0, (.72, .85, 1), .03), .45); light('SUN', (-20, 14, 26), .60, (.55, .7, .95), .2); fl.lamp(light('AREA', (-13., 5.0, 6.), 700, (.72, .85, 1), 2., (-3.0, 0, -3.)), .12); mst = broken_mast(aft, base=tuple(np.array((0, 0, -3.)) - ca), sailkw=None, lines=False); cl = Cloth(mst, drop=5.0, rip=1.2); f = Fig('captain'); B = Bolt(film, (28, 70, -130), (20, -1, -140), 21, .34, None, 80); B2 = Bolt(film, (4, 70, -130), (11, -1, -145), 33, .30, None, 80); toplight = light('AREA', (-1., 4.2, 1.5), 170, (.6, .75, 1), 1.6, (-2.4, 0, 4.6), root)
+    ra = put('raft'); light('POINT', (0, 1.0, 0), 34, (1, .47, .15), .05, par=ra); crew = [Fig(k, p, a, ra) for k, p, a in (('pip', (.90, .13, .02), 60), ('oda', (-1.0, .13, -.2), 70), ('doc', (-.5, .13, .9), 100))]; box = put('prop_crate', par=fore); cf = W.C['fore']; wet(); printer(.40, (14, 220, '#24343f', .5), .6); EV['12'] = {}
+    R = rng(4); throw = {}
+    for n, c in W.C.items():
+        k = n.rstrip('0123456789'); u = R.normal(size=3)
+        if k == 'mid': big = 1.5 if abs(c[0]) > 2.6 else 1.; throw[n] = (TB + R.uniform(0, .05), np.array([c[0] * .35 + .8 * u[0], R.uniform(2.6, 6.4) / big, .8 + 1.4 * u[1]]), u[[2, 0, 1]] * 75 / big)
+        if k == 'rail': throw[n] = (TB + .035 + .035 * abs(c[2] - 5.6) + .02 * R.uniform(), np.array([-.5 - .9 * R.uniform(), R.uniform(.6, 2.6), .7 * u[1] + .5]), np.array([u[2] * 60, u[0] * 40, 90 + 60 * R.uniform()]))
+        if k == 'deck': d = math.hypot(c[0] + 3.2, c[2] - 5.2); throw[n] = (tau_(21 - 5. * d) if d > .8 else tau_(23), np.array([.35 * u[0], R.uniform(1.4, 3.0), .35 * u[1]]), np.array([u[2] * 60, u[0] * 20, u[1] * 60]))
+        if k == 'front': throw[n] = (TB + .10 + .16 * R.uniform(), np.array([.5 * c[0] + .6 * u[0], R.uniform(1., 4.4), R.uniform(2.2, 5.)]), u[[1, 2, 0]] * 120)
+    loose = [(beam(root, L, w, h, 40 + i), np.array(p, float), np.array(v, float), np.array(sp, float), d) for i, (L, w, h, p, v, sp, d) in enumerate((
+        (2.6, .11, .10, (-1.2, .4, 3.8), (.2, 3.2, 9.6), (60, 25, 20), .02), (1.7, .16, .03, (-2.6, .3, 4.6), (-1.2, 1.5, 9.4), (150, 60, 80), .05), (3.4, .13, .12, (.6, .2, -1.2), (-.4, 6.6, 6.4), (45, 20, 35), 0.), (1.3, .15, .03, (-3.2, .2, 3.6), (-2.6, .4, 9.8), (210, 90, 40), .06),
+        (2.2, .15, .035, (-1.5, .2, -2.4), (-.2, 6.0, 3.), (100, 40, 90), .02), (4.2, .15, .14, (1.6, -.4, -2.8), (.8, 7.4, 2.2), (30, 14, 40), 0.), (1.9, .14, .03, (-3.4, .6, -.4), (-.3, 3.4, 4.4), (130, 80, 60), .04), (1.5, .15, .03, (2.2, .4, 1.6), (.4, 5.6, 5.4), (160, 50, 100), .03), (2.8, .10, .09, (-3.0, -1.4, -2.8), (-1.2, 5.0, 1.4), (55, 45, 30), .02)))]
+    loose += [(put('prop_barrel', par=root), np.array(p, float), np.array(v, float), np.array(sp, float), d) for p, v, sp, d in (((-2.4, .1, 1.4), (-1.0, 4.2, 4.6), (150, 30, 70), .04), ((1.4, .1, 0.), (.6, 5.4, 4.0), (100, 60, 90), .03), ((2.6, .1, -4.6), (.4, 5.2, 2.), (80, 20, 120), .06))]
+    def crest(z, t): return 16.5 - 2.9 * t + .5 * np.sin(z * .13), (8.0 + 3.2 * ease(t, -.6, 2.6)) * np.where(z > -4, np.exp(-((z + 4) / 21) ** 2), np.exp(-((z + 4) / 48) ** 2)) * (1 + .04 * np.sin(z * .19 + .6 * t) + .012 * np.sin(z * .53 + 1)), 2.6 + 5.2 * into(t, .2, 3.8, 1.5)
+    def wave(x, z, y, T):
+        t = s12.u; c, A, over = crest(z, t); d = x - c; p = np.where(d < 0, np.exp(-(np.maximum(-d, 0) / 7.6) ** 1.1), np.exp(-(np.maximum(d, 0) / 15) ** 2)); u = smooth(p, .55, 1.) * (d < 3); h = y * (1 - .6 * p) + A * p; top = smooth(p, .72, .98) * (d < 10); br = fbm(x * 1.3, z, .23, 3, .5 * t + 2); h = h + top * .16 * br; q = z + .8 * np.sin(z * .2 + .3) + .22 * h; st = np.maximum(np.sin(q * 2.1 + 2.2 * np.sin(q * .53)) * .5 + .5, 0) ** 5 * (.5 + .5 * np.sin(q * .37 + 1)) * smooth(p, .30, .75)
+        g = np.exp(-((z + 3) / (1.2 + s12.g)) ** 2) * smooth(-abs(x), -7.5, -4.) * (1 - smooth(p, .05, .3)) * min(s12.g, 1); return x - over * (1 + .16 * np.sin(z * .21 + 2) + .07 * np.sin(z * .55 + .6 * t)) * u ** 2.2, h - 1.1 * smooth(p, .55, 1.) ** 4 + g * (.55 * br + .35), s12.v * smooth(p, .10, .85) * (d < 2) * (1 - .55 * top), 1.2 * smooth(p, .84, .99) * (d < 10) * (.85 + .25 * br) + .9 * st * (d < 1) - .30 + 2.4 * g
+    sea_ = Sea(-2.7, .85, (-3, 2), wave, 420, 640, True, foam=1.1, gather=1.8); LP = [np.array(p) for p in ((-1.35, 0., 4.05), (-2.25, 0., 4.62), (-3.12, .56, 5.12), (-3.95, .86, 5.62))]; TF = [tau_(4) - .24, tau_(4), tau_(15), tau_(27)]; YAW = -60.; v0 = np.array([-4.9, 3.75, .5]); PZ = np.array((.0, -.30, 0))
+    def stand(T): root.matrix_local = mat((0, -.3, 0), (3 + pitch(T), 0, 6 + .4 * roll(T))); bpy.context.view_layer.update()
+    stand(T1 + TB); pB = local_np(root, tuple(LP[3] + [-.10, 0, .05]))
     def at(t):
-        tau = SL * t; T = T1 + tau; q = t * FPS; root.matrix_local = mat((0, -.3, 0), (3 + pitch(T), 0, 8 + .4 * roll(T))); v = fl.at(t); B.at(v if q >= 58 else 0); cl.at(T, 5.0, .7, 72, .35); a = tau - SL * LT; y = a if a > 0 else 0; p = p0 + v0 * (a if a > 0 else a * .9); p[1] -= 4.9 * y * y; spin = -16 + 26 * ease(tau, 0, 1.05); k = ease(tau, .30, .95); f.place(tuple(p), 0, (spin, -90, 0)); f.pose('sprint', 5.2 + 3.2 * tau, 'fall', 4 + 6 * tau, .75 * k); f.turn(chest=(-10 + 12 * k, 0, 0), head=(4 - 14 * k, 0, 0)); f.fear(.7, 10); w = .10 * math.sin(6 * tau + 1); r = lambda *o: BL(p + np.array(o)); f.reach('L', r(-.42, 1.30 + .25 * k + w * .4, -.30), (0, -.4, -1)); f.reach('R', r(.30, 1.15 + .38 * k + w, .34), (0, -.5, 1)); ra.matrix_local = mat((-13.8, -2.35 + .5 * swellat(-13.8, 5, T), 5.), (6 + 3 * math.sin(T * 1.2), 20, -8 + 4 * math.sin(T * 1.5))); aim(cam, (-10.2, -.9 + .10 * t, 18.7 - .10 * t), (-8.1, 1.25 - .16 * t, 4.4), 56, -3 + .5 * t, None)
+        q = t * FPS; tau = tau_(q); T = T1 + tau; stand(T); v = fl.at(t); B.at(v if QB <= q < 60 and v > .5 else 0); B2.at(v if q >= 78 and v > .5 else 0); u = (q - QB) / FPS; s12.u = u; s12.v = .06 + .16 * min(v, 1.2); s12.g = 0 if u <= 0 else 2.6 * out(u, 0, 2.6, 2.); sea_.gap = s12.g + 15 * ease(u, 1.0, 3.4)
+        k = out(u, 0, .55, 2.6) if u > 0 else 0; s = ease(u, .5, 4.6); W.turn('aft', (-7.5 * k + 13 * s, -5 * k - 9 * s, -4 * k - 13 * s), (.5 * s, .35 * k - .9 * s, -.7 * k - 2.4 * s), (0, -1.5, -13)); W.turn('fore', (5.0 * k - 9 * s, 2 * k + 5 * s, -3 * k - 9 * s), (.3 * k + .9 * s, .15 * k - .7 * s, .25 * k + .4 * s), (0, -1.5, 9))
+        for n, (t0, vel, spin) in throw.items(): W.fly(n, tau - t0, vel, spin); W.bite(n, tau > t0)
+        toplight.data.energy = 170 * (.5 + v) if q < CUTF - .5 else 0; W.bite('aft', u > 0); W.bite('fore', q > 4); W.bite('fore', u > 0, 'gums')
+        for o, p, vel, spin, d in loose: a = max(tau - TB - d, 0); o.matrix_local = mat(tuple(p + vel * a - [0, 4.9 * a * a, 0]), tuple(spin * a + np.array([11, 40, 5]))) if a > 0 else mat((0, -40, 0))
+        mst.matrix_local = mat(tuple(np.array((-.25 - 1.0 * s, CUT - .55 - .3 * k - 2.6 * s, -2.8)) - ca), (96.5 + 9 * k + 14 * s, PORT, 5 + 25 * s)); cl.at(T, 5.0, .7, 72, .35)
+        for o, e, k_ in lamps: x = q - QB - k_; o.data.energy = e * (1 if x < -8 else 0 if x > 0 else .5 + .5 * math.sin(2.3 * x * x))
+        x = q - QB - 14; glow.default_value = 1 if x < -8 else 0 if x > 3 else max(0, .5 + .5 * math.sin(1.9 * x * x)); box.matrix_local = mat(tuple(np.array((-3.12, .0, 5.12)) - cf), (0, 24, 0))
+        # the captain: two steps and a push
+        a = tau - TB
+        if a <= 0:
+            i = 0 if tau < TF[1] else 1 if tau < TF[2] else 2; b = min(max((tau - TF[i]) / ((TF[i + 1] if i < 3 else TB) - TF[i]), 0), 1); hop = (.10, .16, .16)[i]; lp = LP[i] * (1 - b) + LP[i + 1] * b; lp[1] = LP[i][1] + (LP[i + 1][1] - LP[i][1]) * ease(b, 0, .8) + hop * 4 * b * (1 - b); sit = 0
+            if tau >= TF[3]: b = (tau - TF[3]) / (TB - TF[3]); lp = LP[3] + np.array([-.10, 0, .05]) * b; sit = math.sin(math.pi * b)
+            p = local_np(root, tuple(lp - [0, .13 * sit, 0])); f.place(tuple(p), 0, (14 + 12 * sit, YAW - 8 * ease(tau, TF[2], TB), 0)); f.pose('sprint', 1 + (6 * (i + b) + 3) % 12 if tau < TF[3] else 5.2); f.fear(.8, 8)
+            if tau >= TF[2] - .06: g = local(root, tuple((LP[2] if tau < TF[2] + .09 else LP[3]) + np.array([0, .07, 0]))); f.leg('L' if tau < TF[2] + .09 else 'R', g) if tau < TF[2] + .09 or tau >= TF[3] - .02 else None
+        else:
+            p = pB + v0 * a; p[1] -= 4.9 * a * a; k = ease(a, .16, .75); spin = 24 - 44 * ease(a, 0, .22) + 26 * ease(a, .15, 1.0); f.place(tuple(p), 0, (spin, YAW - 8 - 22 * ease(a, 0, .5), 0)); f.pose('sprint', 5.2 + 3.2 * a, 'fall', 4 + 6 * a, .75 * k); f.turn(chest=(-10 + 12 * k, 0, 0), head=(4 - 14 * k, 0, 0)); f.fear(.7, 10); w = .10 * math.sin(6 * a + 1); r = lambda *o: BL(p + np.array(o)); f.reach('L', r(-.42, 1.30 + .25 * k + w * .4, -.30), (0, -.4, -1)); f.reach('R', r(.30, 1.15 + .38 * k + w, .34), (0, -.5, 1))
+        ra.matrix_local = mat((-8.7, -2.2 + .8 * swellat(-8.7, -11., T), -11.), (6 + 3 * math.sin(T * 1.2), 20, -8 + 4 * math.sin(T * 1.5)))
+        for i, g in enumerate(crew): g.pose('sit', (10, 5, 20)[i]); g.look(BL((-5, 1.5, 3)), .3, .5); g.fear(.8)
+        if q < CUTF - .5: x = t * .55; c = local_np(root, (-.25 - .9 * x, 1.62 + .05 * x, 2.05 + .8 * x)); aim(cam, c + jolt(tau - tau_(8), .03, 9, 5) + jolt(tau - tau_(20), .05, 9, 5), local_np(root, (-3.0 - .4 * x, .66 + .62 * x, 5.0)), 20, 5 + 3 * x, None)
+        else:
+            x = (q - CUTF) / FPS; y = pB + v0 * max(a, 0); y[1] -= 4.9 * max(a, 0) ** 2; tx = keys(x, (0, pB[0]), (.2, pB[0])) if a <= 0 else y[0]; aim(cam, (-10.4 + .45 * (tx - pB[0]), -.95 + .06 * x, 13.4 - .16 * x) + jolt(u, .16, 8, 4.5), (-2.9 + .62 * (tx - pB[0]), 1.55 + .28 * (y[1] - pB[1]), 3.), 37, -3 + .6 * x, None)
         if not film.on: return
-        sea_.at(T); rain_at(film, cam, T, 1700, (-.26, 0), 2., 60, glow=.30, length=.55); smoke(film, cam, tau + .9, (-7.4, -2.2, 2.6), 20, (-.3, 1.6, 0), 1.0, (.6, 2.4), 2.4, .08, seed=5); burst(film, tau + .42, (-8.2, -2.4, 3.0), 700, 1.4, 5.0, .020, 6, None, (-.4, 0, 0), -2.6, spread=(1, .4, 1.4), late=.35); burst(film, a + .02, tuple(p0 + [.2, .05, 0]), 160, .9, 1.0, .006, 7, None, (-2.4, 1.6, 0), late=.02); splinters(film, tau + .25, (-3.8, .9, .2), 40, 1.6, 3.4, .20, 8, None, (-1.6, 1.0, .6), -2.8, chunk=2.)
+        sea_.at(T); rain_at(film, cam, T, 1700, (-.26, 0), 2., 60, glow=.30, length=.55)
+        for i, (n, t0) in enumerate(sorted((n, x[0]) for n, x in throw.items() if n[:4] == 'deck')): c = W.C[n]; splinters(film, tau - t0, tuple(c), 14, .7, 2.4, .10, 100 + i, root, (0, 0, .4), 3.); burst(film, tau - t0 - .04, tuple(c - [0, .5, 0]), 160, .6, 3.6, .008, 120 + i, root)
+        if a > 0:
+            splinters(film, a, tuple(LP[3]), 70, 1.3, 2.0, .13, 8, root, (-.6, .2, .3), 3.5, chunk=1.6); burst(film, a, tuple(LP[3]), 200, .9, 1.4, .006, 7, root)
+            for i, x in enumerate((-3.4, -1.7, 0, 1.8, 3.4)): burst(film, 2.2 * a + .06 - .012 * i, (x, -1.5, -3. - .4 * a), 1700, 1.2, 11., .050, 30 + i, root, (0, 1.5, .6), -2.9, spread=(1, .3, .7), late=.45); splinters(film, a - .01 * i, (x, .2, -3), 60, 2.0, 5.5, .22, 60 + i, root, (0, .6, 1.4), 3.4, chunk=2.4); smoke(film, cam, 2. * a - .01 * i, local_np(root, (x, -1.8, -3.2)), 26, (0, 6.6, .6), 1.5, (.6, 2.6), 2.2, .45, seed=50 + i, col='#c3d2da')
+            splinters(film, a - .10, (0, 1.3, -8.8), 90, 2.4, 3., .16, 70, root, (0, .4, 3.), 3.4, chunk=1.8)
+        if u > -.5:      # spray torn off the lip, and the lip coming down on her
+            n = 1500; Rz = rng(15); zz = Rz.uniform(-34, 5, n); bo = Rz.uniform(-.8, 4.4, n); ag = u - bo; ok = (ag > 0) & (ag < 1.7); c, A, over = crest(zz, u - ag); P = np.stack([c - over * .95 - 1.6 * ag, A - 3.5 + .8 * ag - .9 * ag * ag, zz + .5 * ag], -1); mist(film, cam, P[ok], (.6 + 1.3 * ag)[ok], (.50 * np.minimum(ag / .2, 1) * (1 - ag / 1.7) ** 1.2)[ok], '#b4c8d4', 0, 16)
     return at
 class Calm:
     """the sea of the morning, fine where the camera looks; a fin draws its two lines on it"""
@@ -293,7 +359,10 @@ class Crew:
         b = lambda i, w=3.4: math.sin(2 * np.pi * T / w + i * 1.9); W = lambda p: local(root, tuple(p)); F['captain'].pose('kneel', 40, fingers=('fish_hold', 0)); F['pip'].pose('sit', 10); F['oda'].pose('sit', 5); F['doc'].pose('sit', 20)
         for i, (k, f) in enumerate(F.items()): f.turn(spine=(.5 * b(i), TW[k][2] * .4, -1.2 * math.sin(1.1 * T - .4)), chest=(-1.1 * b(i), TW[k][2] * .6, 0))
         p = s.p + [0, .006 * b(0), 0]; o_ = np.array(s.home['captain'][0]); v_ = ease(TW['captain'][1], 0, 1) if s.hero else 0; g_ = math.radians(TW['captain'][3] + (.8 + .7 * v_) * TW['captain'][2]); w_ = p - o_; w_ = w_ * [1 - 1.0 * v_, 1 - .74 * v_, 1 + .45 * v_]; p = o_ + [w_[0] * math.cos(g_) + w_[2] * math.sin(g_), w_[1], -w_[0] * math.sin(g_) + w_[2] * math.cos(g_)]; Y = lambda x, z: way(root, (x * math.cos(g_) + z * math.sin(g_), 0, -x * math.sin(g_) + z * math.cos(g_))); al = way(root, (.02, 1, .03 + .01 * b(0))); hand = W(p); c = F['captain']; 
-        if s.hero: c.turn(chest=(0, -10, -3)); c.fist('L', hand, al, Y(.6, .8), (.3, -1, 0)); c.reach('R', W(np.array(s.home['captain'][0]) + [-.24, .34, -.26] if not g_ else o_ + [-.24 * math.cos(g_) - .26 * math.sin(g_), .34, .24 * math.sin(g_) - .26 * math.cos(g_)]), (-.8, -.5, 0)); stick(s.sp, grip(c, 'L')[0], al, Y(-.15, -1), .06 * s.k, s.k)
+        if s.hero: c.turn(chest=(0, -10, -3))
+        if s.hero and v_ > 0:      # turned round: the hand sinks before the belly, the spoon leans out to the side, clear of the face
+            sh, d = c.head('upper_arm_L').copy(), c.fwd('chest', c.R()); d.z = 0; d.normalize(); o = sh - c.head('chest'); o.z = 0; o = (o - d * o.dot(d)).normalized(); hand = hand.lerp(sh + d * .20 - o * .12 + Vector((0, 0, -.30)), v_); al = (al - o * 1.5 * v_).normalized()
+        if s.hero: c.fist('L', hand, al, Y(.6 - .2 * v_, .8 - 1.8 * v_), (.3, -1, 0)); c.reach('R', W(np.array(s.home['captain'][0]) + [-.24, .34, -.26] if not g_ else o_ + [-.24 * math.cos(g_) - .26 * math.sin(g_), .34, .24 * math.sin(g_) - .26 * math.cos(g_)]), (-.8, -.5, 0)); stick(s.sp, grip(c, 'L')[0], al, Y(-.15, -1), .06 * s.k, s.k)
         else: c.fist('R', hand, al, Y(.25, -1), (.8, -1, 0)); c.fist('L', W(p - [0, .085, 0]), al, Y(-.25, -1), (-.8, -1, 0)); stick(s.sp, grip(c, 'R')[0], al, Y(0, -1), .075)
         eye = W(p + [0, .24 * s.k, 0]); g = ease(t, 1.15, 1.5) * (1 - ease(t, 2.35, 2.7)) * glance; g2 = ease(t, 1.6, 1.95) * (1 - ease(t, 3.0, 3.3)) * glance
         for k, f in F.items():

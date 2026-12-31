@@ -133,6 +133,20 @@ def rope_shot(r):
     f = r.uniform(150, 190); s = .5; put(y, body(noise(s, r) * np.exp(-T(s) / .08), (f, f * 2.02, f * 3.05), (.10, .07, .04), (1, .5, .3)), 0, 3); w = .42; put(y, sweep(noise(w, r), np.interp(T(w), [0, .1, w], [700, 2100, 420]), 2.2) * env(w, [(0, 0), (.12, 1), (w, 0)], 1.7), .04, .55); return y
 
 
+def wreck(r, sec):
+    """The ship's back breaking: the keel goes in one crack, then hull and sea tear at each other, thicker and thicker until the cut."""
+    n = int(sec * SR); t = T(sec); u = t / sec; ch = []; hit = np.zeros(n); wood = np.zeros(n)
+    for a, g, lo in ((0, 1.8, 40), (.012, 1.4, 58), (.055, 1.0, 74)): put(hit, thump(g, r, .9, lo, .13), a, 1.3)
+    for a in (0, .008, .022, .045, .08): put(hit, fx.splinter(r, .5, r.uniform(150, 380)), a, 2.2 * np.exp(-a * 6))
+    put(hit, bp(noise(.5, r), 350, 7500, 1) * np.exp(-T(.5) / .06), 0, 2.4); put(hit, lp(noise(sec, r), 75) * np.exp(-t / .5), 0, 4)
+    for a in np.sort(r.uniform(.12, 1, int(46 * sec)) ** .7) * sec: put(wood, fx.splinter(r, .25, r.uniform(130, 700)), a, r.uniform(.5, 1.5))
+    for a in r.uniform(.15, .95, 7) * sec: put(wood, struck(np.r_[np.hanning(80), np.zeros(12000)], *plank(r, 90, 1500, 10, .08)), a, r.uniform(1, 2.2))
+    for a in r.uniform(.2, .9, 3) * sec: put(wood, fx.clank(r, .5, r.uniform(150, 260)), a, .9)
+    wood += fx.creak(sec, r, 38, 150, 55, 800, .45)[:n] * 2.2 + fx.creak(sec, r, 70, 24, 140, 1700, .4)[:n] * 1.2
+    for _ in (0, 1): ch.append(np.tanh((hit * 2.2 + wood * .7 * np.interp(t, [0, .25, .5], [.3, .5, 1]) + (sweep(noise(sec, r), 260 + 1500 * u, .5) * 1.5 + lp(noise(sec, r), 130) * 2.4 + bp(noise(sec, r), 1800, 8000, 1) * .35 * (1 + 4 * lp(noise(sec, r), 20))) * (.15 + .75 * u)) * .6))
+    return np.stack(ch)
+
+
 def tear(r, sec):
     """Wet sailcloth going, thread by thread."""
     t = T(sec); rate = np.interp(t, [0, sec * .7, sec], [70, 210, 120]); ph = np.cumsum(rate * (1 + .5 * lp(noise(sec, r), 20) * 5)) / SR; grain = np.exp(-(ph % 1) * 4); return bp(noise(sec, r), 600, 5200, 1) * grain * env(sec, [(0, 0), (.06, .7), (sec * .7, 1), (sec, 0)]) + fx.cloth(sec, r, 90, 700, int(sec * 9)) * .9
@@ -166,8 +180,10 @@ def ticks(f, first, marks, end):
 
 def build(path, seed=48):
     f = Film(path); f.split('s05', 'door', 's05 deck'); r = rng(seed); t = f.t; add = f.add; first = lambda s: (f.of(s) or [None])[0]; start = lambda s, d: first(s)['start'] if first(s) else d
-    leapc = first('s12'); leap = f.ev(leapc, 'leap', 0.0)[0]; morning = start('s13', leapc['end']); storm = start('s02', 7); strike = f.ev(first('s06'), 'strike', .4)[0]; crash = f.ev(first('s11'), 'crash', .12)[0]
+    leapc = first('s12'); off = f.ev(leapc, 'leap', 0.0)[0]; leap = (f.ev(leapc, 'silence') or [off])[0]; back = (f.ev(leapc, 'break') or [None])[0]      # leap: where the sound cuts dead; off: the push-off; back: the hull breaking
+    morning = start('s13', leapc['end']); storm = start('s02', 7); strike = f.ev(first('s06'), 'strike', .4)[0]; crash = f.ev(first('s11'), 'crash', .12)[0]
     lean = f.ev(first('s10'), 'lean', .05, 1.0); black = (f.ev(first('s15'), 'black') if first('s15') else []) or [start('s16', f.length)]; black = black[0]
+    big = -4 if back else 0      # the mast steps back when the hull is still to come
     # --- air: one storm, heard from outside and from the cabin, switched on the cut
     loop_ = lambda n, sp=1.0: (lambda x: np.tile(x, (1, int(np.ceil(f.n / x.shape[1])) + 1))[:, :f.n])(rec(n, sp, True))
     grow = np.interp(t, [storm, start('s02', 7) + 3.2, start('s02', 7) + 3.3, strike, crash, leap], [.42, .75, .75, .9, 1.1, 1.15]); swell = .75 + .45 * np.sin(2 * np.pi * (t - storm) / 5.3 - 1.2) * np.sin(2 * np.pi * t / 8.9 + .4)
@@ -237,12 +253,19 @@ def build(path, seed=48):
             for q, at in enumerate(np.arange(rn[0] + .12, b, .30) if rn else []): add('effects', rec(f'step_wet_{(q + 2) % 6 + 1}', .85), at, -19, -.1, .08, cut=leap)
             if dk: add('effects', fx.cloth(1.1, r, 70, 1500, 12), dk[0] - .7, -14.5, 0, .1, cut=b)      # the sail, right over us
         elif s == 's11':
-            add('effects', rec('mast_fall_1', .82), crash, -6.5, 0, .22, cut=leap, top=TOP); add('effects', rec('mast_fall_1', .5), crash + .02, -10.5, 0, .2, cut=leap); add('effects', lp(noise(1.8, r), 62) * np.exp(-T(1.8) / .4) * np.clip(T(1.8) / .01, 0, 1), crash, -17, cut=leap)
+            add('effects', rec('mast_fall_1', .82), crash, -6.5 + big, 0, .22, cut=leap, top=TOP); add('effects', rec('mast_fall_1', .5), crash + .02, -10.5 + big, 0, .2, cut=leap); add('effects', lp(noise(1.8, r), 62) * np.exp(-T(1.8) / .4) * np.clip(T(1.8) / .01, 0, 1), crash, -17 + big / 2, cut=leap)
             for at in f.ev(c, 'splash'):      # its top in the sea, over the side: the slap, the column, and the column coming down again
-                add('effects', rec('splash_big_2', .55), at, -10, .5, .2, cut=leap, top=TOP); add('effects', rec('wave_hit_3', .7), at, -11.5, .35, .15, cut=leap); w = 1.5; n = T(w) / w
-                add('effects', np.stack([(bp(noise(w, r), 700, 6500, 1) + .8 * lp(noise(w, r), 300)) * np.clip(1 + 5 * lp(noise(w, r), 16), .2, 3) * np.interp(n, [0, .3, .62, .85, 1], [0, .25, 1, .6, 0]) for _ in (0, 1)]), at + .1, -14, .45, .1, cut=leap)
+                add('effects', rec('splash_big_2', .55), at, -10 + big * .6, .5, .2, cut=leap, top=TOP); add('effects', rec('wave_hit_3', .7), at, -11.5 + big, .35, .15, cut=leap); w = 1.5; n = T(w) / w
+                add('effects', np.stack([(bp(noise(w, r), 700, 6500, 1) + .8 * lp(noise(w, r), 300)) * np.clip(1 + 5 * lp(noise(w, r), 16), .2, 3) * np.interp(n, [0, .3, .62, .85, 1], [0, .25, 1, .6, 0]) for _ in (0, 1)]), at + .1, -14 + big / 2, .45, .1, cut=leap)
             for k, at in enumerate(sorted(r.uniform(crash + .3, max(crash + .5, leap - .1), 5))): add('effects', rec(f'wood_crack_{k + 1}', .75), at, -16 - k * .4, r.uniform(-.8, .8), .2, cut=leap)
             for k, at in enumerate(f.ev(c, 'steps') or np.arange(a + .1, leap - .05, .25)): add('effects', rec(f'step_wet_{k % 6 + 1}', .85), at, -16.5, .1, .06, cut=leap)
+        elif s == 's12' and back:
+            for k, at in enumerate(x for x in f.ev(c, 'steps') if x < leap): add('effects', rec(f'step_wood_{k + 2}', (.85, .68, .95)[k % 3]), at, -15 + k, .0, .08); add('effects', struck(np.r_[np.hanning(70), np.zeros(7000)], *plank(r, (150, 210, 320)[k % 3], 1500, 9, .04)), at, -18, 0, .08)      # deck, crate, rail
+            for k, at in enumerate(f.ev(c, 'split')):      # the deck coming up behind him, nearer each time
+                y = np.zeros(int(1.1 * SR)); put(y, thump(1.2, r, .5, 70 - 8 * k, .08), 0, 1.0)
+                for q in np.r_[0, np.cumsum(r.uniform(.02, .06, 7))]: put(y, fx.splinter(r, .35, r.uniform(180, 420)), q, r.uniform(.7, 1.4))
+                put(y, fx.creak(.6, r, 30, 130, 120, 1500, .35), .05, 1.2); add('effects', y, at, -15.5 + 2.5 * k, (-.3, .15)[k % 2], .12, cut=back, top=.5)
+            w = wreck(r, leap - back + .05); add('effects', w, back, -3.0, 0, .08, cut=leap, top=.98); add('effects', bolt(r), back - .05, -8, .1, .1, cut=leap, top=.8); add('effects', rec('wave_hit_4', .55), back + .12, -9, .1, cut=leap, top=TOP)
         elif s == 's15':
             fin = f.ev(c, 'fin', .3)[0]; stare = (f.ev(c, 'stare') or [0])[0]; near = 0 if not stare else (f.ev(c, 'turn') or [stare - .8])[-1] - fin + .1; stare = max(0, stare - fin + .1); x = rec('fin', .7, True); m = int(max(.5, black - fin + .6) * SR); x = np.tile(x, (1, 3))[:, :m]; e = np.interp(np.arange(m) / SR, *(([0, 1.0, near, stare], [0, 1, .5, .10]) if stare else ([0, 1.3, m / SR], [0, 1, 1]))); add('effects', x * e, fin - .6 if fin - .6 > a else a, -29, .4, cut=black)
             for at in f.ev(c, 'creak'): add('effects', lp(rec('wood_creak_3', .6), 1600), at, -28, -.2, .15, dict(sec=.9, bright=1500, pre=.01, seed=36), cut=min(black, at + 1.3))
@@ -250,9 +273,9 @@ def build(path, seed=48):
             lg = f.ev(c, 'logo', .18)[0]; add('effects', ship_bell(r, min(6.0, max(2.0, f.length - lg))), lg, -21, 0, .4, dict(sec=3.4, bright=1500, pre=.03, seed=35))
         prev = s
     # --- everything draws in just before the two blows
-    for q, w, g in ((strike, .30, .30), (crash, .24, .25)): j, n = int(q * SR), int(w * SR); f.bus['effects'][:, j - n:j] *= np.interp(np.arange(n) / n, [0, .5, 1], [1, g, g])
+    for q, w, g in ((strike, .30, .30), (crash, .24, .25)) + (((back, .11, .30),) if back else ()): j, n = int(q * SR), int(w * SR); f.bus['effects'][:, j - n:j] *= np.interp(np.arange(n) / n, [0, .5, 1], [1, g, g])
     # --- the leap: nothing, one breath, nothing
-    br = f.ev(leapc, 'breath') or [leap + .30 * (morning - leap)]; blen = .75; bat = br[0]; quiet = [(leap, morning)]
+    br = f.ev(leapc, 'breath') or [leap + 1.2]; blen = .75; bat = br[0]; quiet = [(leap, morning)]
     if morning - leap > 2.2: add('effects', fade(breath(r, blen), .01, .02), bat, -31, 0); quiet = [(leap, bat), (bat + blen, morning)]
     # --- morning
     m = black - morning; w = level(lapping(r, m), -30); fin = f.ev(first('s15'), 'fin', .3)[0] - morning if first('s15') else m
@@ -263,7 +286,7 @@ def build(path, seed=48):
         for d, g in ((0, 0), (.31, -7)): add('effects', lp(struck(np.r_[np.hanning(90), np.zeros(9000)], *plank(rng(77), 210, 1300, 8, .035)), 1800), at + d, -28.5 + g + r.uniform(-1, 1), -.3, .12, dict(sec=.9, bright=1500, pre=.01, seed=36), cut=black)
         k += 1; at += (2.35, 1.9, 2.7)[k % 3]
     # --- the tick: the lantern and the timbers falling into step
-    marks = [strike] + ([crash] if crash < leap else []); own = f.ev(s1, 'lantern'); tk = np.r_[own[:-1], ticks(f, own[-1], marks, leap)] if own else ticks(f, s1['start'] + min(1.9, .3 * s1['end']), marks, leap)
+    marks = [strike] + ([crash] if crash < off else []); own = f.ev(s1, 'lantern'); tk = np.r_[own[:-1], ticks(f, own[-1], marks, off)] if own else ticks(f, s1['start'] + min(1.9, .3 * s1['end']), marks, off)
     for k, at in enumerate(own or [x for x in tk if x < s1['end']]): add('effects', chain(r), at, -37, .45 * (-1) ** k * .6 + .25, .2, CABIN)
     for k, at in enumerate(tk):
         l = np.interp(at, [tk[0], s1['end'], storm + .01, strike, leap], [-45, -33, -27, -22, -17]); add('tick', tock(r, k), at, l, .0, .12, CABIN, top=.6)
