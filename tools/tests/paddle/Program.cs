@@ -48,6 +48,7 @@ static partial class Program
         if (a.Length > 0 && a[0] == "edge") { FullEdges(); Console.WriteLine($"edge: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "make") { Makings(); Console.WriteLine($"make: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "buttons") { Buttons(); Console.WriteLine($"buttons: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "map") { Reads(); Console.WriteLine($"map: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }

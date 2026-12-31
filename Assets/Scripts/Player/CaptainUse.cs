@@ -63,7 +63,7 @@ namespace Ahoy
             if (work && TickMake(here, _use.Working, dt, ref wish)) { UseWords = MakeWords; _wasLooking = false; return true; }
 
             var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking && !_reads) kind = Wanted(out thing, out weapon);
-            UseWords = kind != UseKind.None ? UseRules.Words(kind) + (_fits >= 0 && kind != UseKind.Make ? ". " + MakeWords : "") : weapon != null && !work ? "Swing" : work ? MakeWords : _reads ? "Put the map away" : here && !_use.Looking && CanRead ? "Look at the map" : glass && !_use.Looking ? "Hold to look" : "";
+            UseWords = kind != UseKind.None ? UseRules.Words(kind) + (_fits >= 0 && kind != UseKind.Make ? ". " + MakeWords : "") : weapon != null && !work ? "Swing" : work ? MakeWords : _reads ? "Put the map away" : here && !_use.Looking && CanRead ? "Look at the map" + (glass ? ". Hold: spyglass" : "") : glass && !_use.Looking ? "Hold to look" : "";
             if (tap && kind != UseKind.None && !Eating && !Striking) Use(kind, thing);
             if (tap && weapon != null && !Eating) Strike(weapon, false);
             TickChart(here, tap && kind == UseKind.None && weapon == null, ref wish);

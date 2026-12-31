@@ -1,5 +1,6 @@
 // One copy of the game, driven from outside with nothing but numbers, strings and bytes, since the two copies share no types.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Ahoy;
 using Ahoy.Net;
@@ -93,6 +94,14 @@ public static class Peer
             case "fates": return Duo.On ? string.Join(",", Duo.World.Fates) : ""; case "did": return $"took {c.Took} missed {c.Lost} threw {c.Threw}"; case "objects": return Resources_Count() + ""; case "mates": return Duo.On ? string.Join(",", Duo.World.Mates.Select(m => m.Phase)) : ""; case "spot": return V(c.transform.position);
             case "away": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.Mind.Away).Select(f => f.Mind.Id));
             // Every numbered thing there is to see here, how often, and what has it: A aboard, M in these hands, F in the friend's, L lying about.
+            // What ought to lie about on the island, by number, from the lists the game works through.
+            case "meant":
+            {
+                var g = Ahoy.AtSea.LegSea.Current; if (g?.Leg.Shore == null) return ""; const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; object Of(object o, string f) => o?.GetType().GetField(f, F).GetValue(o); int Many(object l) => (l as System.Collections.ICollection)?.Count ?? 0;
+                var n = new SortedSet<int>(g.Leg.Shore.Washed.Select(x => x.Number)); int log = ItemCatalog.All.Count;
+                for (int i = 0; i < Math.Min(ItemCatalog.Driftwood, Many(Of(g.Fire, "beach"))); i++) n.Add(log + i); int spots = Many(Of(g.Angling, "places")); for (int i = 0; i < Math.Min(spots, ItemCatalog.Branches); i++) n.Add(ItemCatalog.FirstBranch + i); if (spots > ItemCatalog.Branches) n.Add(ItemCatalog.HooksNumber); if (g.Making != null) for (int i = 0; i < Math.Min(ItemCatalog.Vines, Many(Of(g.Making, "places"))); i++) n.Add(ItemCatalog.FirstVine + i);
+                foreach (var h in Of(Of(g, "hut"), "finds") as List<Ahoy.AtSea.HutFinds.Find> ?? new List<Ahoy.AtSea.HutFinds.Find>()) n.Add(h.Number); foreach (var part in new[] { "cave", "nooks" }) foreach (var k in Of(Of(g, part), "things") as List<int> ?? new List<int>()) if (k >= 0) n.Add(k); return string.Join(" ", n);
+            }
             case "about": return string.Join(" ", ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && i.gameObject.activeInHierarchy).OrderBy(i => i.Number).Select(i => i.Number + (i.Aboard ? "A" : c.Hands.Has(i) ? "M" : i.Held ? "F" : "L")));
             // Every growth: strokes left, and whether one still runs into it.
             case "growth": { var g = Ahoy.AtSea.LegSea.Current; if (g == null) return ""; const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var l = (System.Collections.IList)typeof(Ahoy.AtSea.LegSea).GetField("growths", F).GetValue(g); return string.Join(" ", l.Cast<object>().Select(o => { var w = (Collider)o.GetType().GetField("wall", F).GetValue(o); return g.State.Spots[(int)o.GetType().GetField("spot", F).GetValue(o)] + (w == null ? "?" : w.enabled ? "S" : "O"); })); }

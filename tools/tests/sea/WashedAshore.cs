@@ -15,9 +15,9 @@ static class WashedAshore
             for (uint s = 1; s <= islands; s++)
             {
                 var none = new string[0]; var g = Leg.Lead(s * 7919, none, none, none, LegMore.WashedUp | LegMore.Making); var v = g.Voyage; float way = g.Plan.Chart.FirstHeading;
-                for (int turn = 0; turn < 360; turn += 45)
+                foreach (float far in new[] { 3f, 40f, 90f, 160f, 400f }) for (int turn = 0; turn < 360; turn += 15)
                 {
-                    string at = $"island {s}{(bigger ? " bigger" : "")}, {turn} degrees off"; v.PutLeg(Chart2.Dir(way + turn) * 90f, way + turn);
+                    string at = $"island {s}{(bigger ? " bigger" : "")}, {turn} degrees off, {far} m out"; v.PutLeg(Chart2.Dir(way + turn * 7) * far, way + turn);
                     if (!Task.Run(() => v.WashUp()).Wait(5000)) { Check(false, at + ": it never comes to an end"); return Say(); }
                     v.Tell(ref g.State); float under = g.Plan.Under(g.State.At, g.State.Heading); Check(under < 0.05f && under > -1.2f, $"{at}: {under:0.0} m of water over the sand"); Check((Chart2.Dir(g.State.Heading) - Chart2.Dir(way)).magnitude < 0.02f, at + ": her head to the beach");
                 }

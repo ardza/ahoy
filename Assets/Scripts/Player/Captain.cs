@@ -198,8 +198,9 @@ namespace Ahoy
             TickEmote(press && !CargoOpen, Aiming || _throwIn >= 0f || _holding != null, stick, dt);
             bool armful = TickLift(press, steer, dt, ref wish);
             armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
-            TickBook(press && !busy && !armful && !CargoOpen);
-            armful |= TickUse(press && !busy && !armful && !CargoOpen, dt, ref wish);
+            // The press that puts the notebook or the map away does only that: what they hold isn't dropped, thrown, drunk or eaten by it.
+            bool open = Reads || _reads, book = Reads; TickBook(press && !busy && !armful && !CargoOpen); bool shutBook = book && !Reads && Controls.UseDown && !Threatened;
+            armful |= TickUse(press && !busy && !armful && !CargoOpen && !shutBook, dt, ref wish); bool shut = open && !Reads && !_reads;
             if (_fishWords.Length > 0) UseWords = _fishWords;
             TickEat(stick, busy || armful, dt);
             if (!TickPaddle(press && !busy && !armful && !CargoOpen, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy && !CargoOpen, steer, dt, ref wish);
@@ -230,7 +231,7 @@ namespace Ahoy
             }, dt);
 
             _aim.TrackRaft(dt);
-            TickHands(press && !busy && !armful && !CargoOpen, dt);
+            TickHands(press && !busy && !armful && !CargoOpen && (!shut || _throwIn >= 0f), dt);
             if (steer && !busy && _throwIn < 0f && !Paddling && !armful && !CargoOpen) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
             if (press && Controls.WhistleDown) { Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f); Net.Duo.Whistle(); }
             Feedback(dt);

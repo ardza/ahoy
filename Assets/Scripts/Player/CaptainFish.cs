@@ -40,7 +40,7 @@ namespace Ahoy
             if (_rod == RodState.Away)
             {
                 // The pole in the one hand, and something of use taken up after it in the other: that is what Use is for.
-                if (Wanted(out _, out var arm) != UseKind.None && _hands.Active != _pole || arm != null || !WaterAhead()) return false;
+                if (Wanted(out _, out var arm) != UseKind.None && _hands.Active != _pole || arm != null || _fits >= 0 || !WaterAhead()) return false; // and what the other hand holds may mend or make something
                 _fishWords = "Hold to cast"; if (!Controls.UseDown) return false;
                 EndEmote(); _drawn = 0f; To(RodState.Draw);
             }
