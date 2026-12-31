@@ -49,7 +49,7 @@ namespace Ahoy.AtSea
         /// 0 dry .. 1 the middle of a shower.
         public static float At(uint seed, float time)
         {
-            seed &= LegPlan.Proper; // the same weather at the second island
+            seed &= (1u << 30) - 1u; // LegPlan.Proper: the same weather at the second island
             int n = Mathf.FloorToInt(time / Every); float at = time - n * Every; uint h = Hash.Mix(seed, 0x5A1Du + (uint)n);
             float from = 130f + 150f * Hash.Unit(h), long_ = 55f + 30f * Hash.Unit(Hash.Mix(h, 1u));
             return Mathf.Clamp01(Mathf.Min(at - from, from + long_ - at) / Comes);
