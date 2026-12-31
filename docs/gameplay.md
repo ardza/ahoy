@@ -384,6 +384,7 @@ Everything can be remapped. Icons switch instantly to the last device used.
 | Hold plank / hammer | Hold right / tap left mouse | Hold L2 / tap R2 |
 | Fish: pull / reel | Move mouse / hold left mouse | Right stick / hold R2 |
 | Look at own hands (first person) | T | D-pad left |
+| Take a leak; held beside a friend who lies there, on their face | P | D-pad left |
 | Change view, if both ship | V | D-pad up |
 | Skip a seen moment | Hold Space | Hold Cross |
 | Hint for what you face | H | D-pad down |

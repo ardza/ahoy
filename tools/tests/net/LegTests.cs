@@ -20,6 +20,7 @@ static partial class NetTests
     {
         foreach (var f in a.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
         {
+            if (f.Name == "Bodies") continue; // in a message of its own
             object x = f.GetValue(a), y = f.GetValue(b);
             if (x is Array m) { var n = (Array)y; for (int i = 0; i < m.Length; i++) { object u = m.GetValue(i), v = n.GetValue(i); if (u.GetType().IsPrimitive ? !Alike(u, v) : Differs(u, v) != null) return f.Name + i; } }
             else if (!Alike(x, y)) return $"{f.Name} {x} {y}";
@@ -47,12 +48,19 @@ static partial class NetTests
         {
             object o = LegState.New();
             foreach (var f in typeof(LegState).GetFields(BindingFlags.Public | BindingFlags.Instance))
-                if (f.Name == "Raft") continue; else if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs | LegMore.Making : Some(f.FieldType, r, f.Name));
+                if (f.Name == "Raft" || f.Name == "Bodies") continue; else if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs | LegMore.Making : Some(f.FieldType, r, f.Name));
             var s = (LegState)o; for (int i = 0; i < s.Crew.Length; i++) { ref var c = ref s.Crew[i]; int arms = (k + i) % (LegMate.MostArms + 1); c.Arms = c.Arm0 = c.Arm1 = c.Arm2 = 0; for (int j = 0; j < arms; j++) c.Load(r.Next(World.MostThings)); } s.PieceCount = LegState.MostPieces; s.SpotCount = LegState.MostSpots; s.Fire = (s.More & LegMore.Fire) != 0 ? SomeFire(r) : default; if (k % 2 == 0) { s.Rigs = default; s.Made = 0; } else { s.More |= LegMore.Making; s.Rigs = default; for (int i = 0; i < RaftRigs.Kinds; i++) s.Rigs.Put((RigKind)i, r.Next(World.MostThings), r.Next(World.MostThings)); } s.Heading = (float)r.NextDouble() * 9000f - 4000f;
             w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); longest = Math.Max(longest, w.Length);
             string no = !w.Ok || !rd.Done ? "unreadable" : Differs(s, back); if (no != null) { Check(false, "all of the leg survives the trip: " + no); break; }
             s.Raft = SomeRaft(r); w.Begin(Msg.Raft); RaftWire.Write(w, s.Raft); rd.Begin(w.Data, w.Length).Byte(); no = Differs(s.Raft, RaftWire.Read(rd)); if (no != null || !rd.Done || w.Length > 40) { Check(false, $"how the raft holds survives the trip: {no}, {w.Length} bytes"); break; }
             var copy = LegState.New(); copy.CopyFrom(s); no = Differs(s, copy); if (no != null) { Check(false, "all of the leg is copied: " + no); break; }
+            // How the captains are, in a message of its own.
+            {
+                BodyNow One() => new BodyNow { Food = r.Next(1001) / 1000f, Water = r.Next(1001) / 1000f, Warmth = 1f, Limp = r.Next(241), Weak = r.Next(241), Full = r.Next(101) / 100f, Phase = (DownPhase)r.Next(3), By = (HurtBy)r.Next(7), How = (HowUp)r.Next(6), Got = r.Next(101) / 100f, Time = r.Next(60), Turn = (byte)r.Next(256), Last = r.Next(2) == 1 };
+                var b = new BodiesNow { One = One(), Two = One(), Over = r.Next(2) == 1 }; if (r.Next(2) == 1) b.Mark = new ThiefMark { Who = (Thief)r.Next(1, 9), Turn = (byte)r.Next(256), From = new UnityEngine.Vector3(r.Next(-90, 90), 2f, r.Next(-90, 90)), To = new UnityEngine.Vector3(5f, 1f, -7f) };
+                w.Begin(Msg.Body); BodyWire.Write(w, b); rd.Begin(w.Data, w.Length).Byte(); var c = BodyWire.Read(rd); bool Near(BodyNow x, BodyNow y) => Math.Abs(x.Food - y.Food) < 0.001f && Math.Abs(x.Water - y.Water) < 0.001f && Math.Abs(x.Limp - y.Limp) < 0.1f && Math.Abs(x.Weak - y.Weak) < 0.1f && Math.Abs(x.Full - y.Full) < 0.01f && x.Phase == y.Phase && x.By == y.By && x.How == y.How && Math.Abs(x.Got - y.Got) < 0.01f && Math.Abs(x.Time - y.Time) < 0.01f && x.Turn == y.Turn && x.Last == y.Last;
+                Check(rd.Done && w.Length <= 70 && Near(b.One, c.One) && Near(b.Two, c.Two) && b.Over == c.Over && b.Mark.Who == c.Mark.Who && b.Mark.Turn == c.Mark.Turn && (b.Mark.To - c.Mark.To).magnitude < 0.05f && (b.Mark.From - c.Mark.From).magnitude < 0.05f, $"the captains' bodies get across, {w.Length} bytes");
+            }
             var ask = (LegAsk)Some(typeof(LegAsk), r, ""); w.Begin(Msg.Row); LegWire.Write(w, ask); rd.Begin(w.Data, w.Length).Byte(); no = Differs(ask.Held, LegWire.ReadAsk(rd)); if (no != null || !rd.Done) { Check(false, "all a captain does survives the trip: " + no); break; }
         }
         Check(longest > 100 && longest < 600, $"with plenty of room to spare: {longest} bytes"); var deeds = Enum.GetValues(typeof(LegDeed)); Check((LegDeed)deeds.GetValue(deeds.Length - 1) == LegWire.LastDeed, "the last deed there is can be asked for"); Note($"the whole leg is {longest} bytes");
