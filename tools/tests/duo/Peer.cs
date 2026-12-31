@@ -23,7 +23,7 @@ public static class Peer
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Time.Exact = clock; Time.Real = clock * 3 + 100; Captain.Plan = plan; Captain.Seed = seed; _pipe = new Pipe { There = there, Read = read, Write = write };
         Engine.Load(); PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1); new GameObject("captain").AddComponent<Captain>();
     }
-    public static void Frame(double dt) => Engine.Frame(dt);
+    public static void Frame(double dt) { BuildBot.Tick(dt); Engine.Frame(dt); }
     public static string Errors() { var s = string.Join("\n", Engine.Errors); Engine.Errors.Clear(); return s; }
     public static void Do(string what)
     {
@@ -55,7 +55,7 @@ public static class Peer
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
             case "hand": HandBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
-            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
+            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "build": BuildBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
             case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
             // Host: it comes in a few seconds, whatever the dice say.
             case "sharkcomes": { const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var g = Ahoy.AtSea.LegSea.Current; object rig = g.GetType().GetField("shark", f).GetValue(g), m = rig.GetType().GetField("mind", f).GetValue(rig); void Set(string n, object v) => m.GetType().GetField(n, f).SetValue(m, v); Set("since", -999f); Set("fed", 0f); Set("pushed", true); Set("next", g.State.Time + 4f); return; }
@@ -108,6 +108,7 @@ public static class Peer
                 for (int i = 0; i < Math.Min(ItemCatalog.Driftwood, Many(Of(g.Fire, "beach"))); i++) n.Add(log + i); int spots = Many(Of(g.Angling, "places")); for (int i = 0; i < Math.Min(spots, ItemCatalog.Branches); i++) n.Add(ItemCatalog.FirstBranch + i); if (spots > ItemCatalog.Branches) n.Add(ItemCatalog.HooksNumber); if (g.Making != null) for (int i = 0; i < Math.Min(ItemCatalog.Vines, Many(Of(g.Making, "places"))); i++) n.Add(ItemCatalog.FirstVine + i);
                 foreach (var h in Of(Of(g, "hut"), "finds") as List<Ahoy.AtSea.HutFinds.Find> ?? new List<Ahoy.AtSea.HutFinds.Find>()) n.Add(h.Number); foreach (var part in new[] { "cave", "nooks" }) foreach (var k in Of(Of(g, part), "things") as List<int> ?? new List<int>()) if (k >= 0) n.Add(k); return string.Join(" ", n);
             }
+            case "build": return BuildBot.Say();
             case "about": return string.Join(" ", ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && i.gameObject.activeInHierarchy).OrderBy(i => i.Number).Select(i => i.Number + (i.Aboard ? "A" : c.Hands.Has(i) ? "M" : i.Held ? "F" : "L")));
             // Every growth: strokes left, and whether one still runs into it.
             case "growth": { var g = Ahoy.AtSea.LegSea.Current; if (g == null) return ""; const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var l = (System.Collections.IList)typeof(Ahoy.AtSea.LegSea).GetField("growths", F).GetValue(g); return string.Join(" ", l.Cast<object>().Select(o => { var w = (Collider)o.GetType().GetField("wall", F).GetValue(o); return g.State.Spots[(int)o.GetType().GetField("spot", F).GetValue(o)] + (w == null ? "?" : w.enabled ? "S" : "O"); })); }

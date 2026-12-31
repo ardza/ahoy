@@ -694,6 +694,58 @@ def campfire():
     return s
 
 
+# ---------- only in the notebook: the raft's logs, seen from above, and what is done to them
+def log_(s, y, h=17, x0=4, x1=96, color='#b8956a', p=lambda q: q, dark=False):
+    """One log lying across, its sawn end at the left."""
+    c = '#6d5a43' if dark else color; m = s.add(p(smooth([(x0 + 4, y - h / 2, 1), (x1 - 3, y - h / 2, 1), (x1, y), (x1 - 3, y + h / 2, 1), (x0 + 4, y + h / 2, 1)])), c, bevel=h * .42, grain=3, gloss=.08)
+    s.add(stroke=[p([(x0 + 16, y - 2), (x0 + 38, y - 3), (x0 + 60, y - 1)]), p([(x0 + 34, y + 4), (x0 + 74, y + 3)])], width=1.2, color='#5d452c', bevel=.5, cast=0, edge=0, clip=m)
+    s.add(p(ell(x0 + 4, y, 4.4, h * .49)), '#e0c69a' if not dark else '#7d6a50', bevel=1.8, gloss=.05); s.add(stroke=p(ell(x0 + 4, y, 2.2, h * .25)), width=1, color='#6f5636', bevel=.4, cast=0, edge=0); return m
+def turns(s, x, y, half=17, n=3, w=4.6):
+    """Rope wound over the joint between two logs."""
+    for k in range(n): rope_line(s, smooth([(x + (k - (n - 1) / 2) * w * 1.15 - 2, y - half), (x + (k - (n - 1) / 2) * w * 1.15 + 1.5, y), (x + (k - (n - 1) / 2) * w * 1.15 + 3, y + half)], closed=False), w)
+def nails(s, at):
+    for x, y in at: s.add(ell(x, y, 2.6, 2.6), '#aeb7c0', bevel=1.2, gloss=.9)
+def drops(s, at):
+    for x, y, k in at: s.add(smooth([(x, y, 1), (x + 3.6 * k, y + 9 * k), (x, y + 13 * k), (x - 3.6 * k, y + 9 * k)]), '#7fb4c4', bevel=2, gloss=.9)
+def sea_(s, y=78): s.add(smooth([(4, y), (17, y - 5), (32, y + 1), (48, y - 5), (64, y + 1), (80, y - 5), (96, y), (90, y + 14), (50, y + 17), (10, y + 14)]), '#4c8796', bevel=4, gloss=.6, alpha=.92)
+def lashing():
+    s = Sheet(); log_(s, 34, 26); log_(s, 64, 26); turns(s, 52, 49, 29, 4, 6.4); s.add(ell(54, 49, 11, 9), '#d9b67d', bevel=5, gloss=.1); rope_line(s, smooth([(60, 52), (74, 56), (80, 70), (72, 84)], closed=False), 5.4); return s
+def lashed_log():
+    s = Sheet(); log_(s, 60, 34); s.add(turn(smooth([(20, 36), (32, 31), (80, 33), (86, 40), (78, 47), (30, 47)]), -6, 52, 40), '#d6c4a4', bevel=7, grain=4, gloss=.06); turns(s, 34, 55, 27, 3, 5); turns(s, 72, 53, 27, 3, 5); return s
+def board_(planks):
+    s = Sheet(); log_(s, 32, 30); log_(s, 68, 30)
+    for y, c in planks: s.add(turn(rrect(16, y, 70, 17, 2), -4, 50, 50), c, bevel=2.6, grain=3, gloss=.16); nails(s, [tuple(turn(np.array([(x, y + 8.5)]), -4, 50, 50)[0]) for x in (23, 79)])
+    return s
+def nailed_board(): return board_([(40, '#d6b27c')])
+def nailed_plank(): return board_([(28, '#d6b27c'), (52, '#c99f63')])
+def tarred_seam():
+    s = Sheet(); log_(s, 28, 32); log_(s, 72, 32); s.add(smooth([(10, 46), (26, 43), (44, 47), (62, 43), (80, 46), (92, 50), (80, 56), (60, 54), (48, 60), (42, 72), (37, 60), (24, 56)]), '#1b1820', bevel=5, gloss=1.0); s.add(turn(rrect(66, 4, 7, 38, 3), 28, 70, 40), '#b98044', bevel=3, grain=110, gloss=.25); s.add(turn(rrect(62, 34, 15, 11, 3), 28, 70, 40), '#2a2530', bevel=3, gloss=.8); return s
+def stuffed_leak():
+    s = Sheet(); log_(s, 26, 34); log_(s, 74, 34); s.add(smooth([(22, 50), (34, 38), (50, 44), (64, 36), (80, 48), (70, 58), (76, 72, 1), (60, 63), (48, 66), (36, 60), (28, 66, 1)]), '#eadbb8', bevel=8, gloss=.08, tex=.1); s.add(stroke=[smooth([(36, 46), (46, 52), (44, 60)], closed=False), smooth([(60, 43), (58, 52), (66, 58)], closed=False)], width=1.4, color='#8f784f', bevel=.5, cast=0, edge=0); drops(s, [(16, 40, .8), (88, 42, .8)]); return s
+def pillow_leak():
+    s = Sheet(); log_(s, 22, 32); log_(s, 80, 32); p = lambda q: (np.asarray(q, float) - 50) * (.74, .62) + (50, 50); s.add(p(smooth([(11, 27, 1), (30, 31), (50, 27), (70, 31), (89, 27, 1), (84, 52), (89, 78, 1), (70, 73), (50, 78), (30, 73), (11, 78, 1), (16, 52)])), '#f7eedb', bevel=14, gloss=.08, tex=.05)
+    s.add(stroke=[p([(x, 32), (x, 72)]) for x in (30, 43, 57, 70)], width=2.2, color='#5b93b5', bevel=.6, cast=0, edge=0); drops(s, [(12, 40, .8), (90, 42, .8)]); return s
+def fresh_log():
+    s = Sheet(); log_(s, 16, 23, dark=True); log_(s, 85, 23, dark=True); s.add([ell(30, 13, 6, 4), ell(66, 18, 8, 4.4), ell(44, 85, 8, 4.4), ell(80, 81, 5, 3.4)], '#5f7a34', bevel=3, gloss=.05, tex=.2); log_(s, 50, 30, 0, 100, '#e3cda3'); return s
+def laid_log():
+    s = Sheet(); log_(s, 60, 22); log_(s, 85, 22); log_(s, 20, 22, 2, 94, '#e3cda3', lambda q: turn(q, -7, 50, 20)); s.add(stroke=[smooth([(50, 34), (51, 45)], closed=False)], width=3.4, color='#4a3322', bevel=1, cast=0); s.add([(44, 40), (57, 40), (50.6, 49)], '#4a3322', bevel=1, cast=0); return s
+def tied_logs():
+    s = Sheet(); [log_(s, y, 25) for y in (21, 50, 79)]
+    for x in (28, 76): turns(s, x, 35.5, 18, 3, 5); turns(s, x, 64.5, 18, 3, 5)
+    return s
+def bailing():
+    s = Sheet(); p = lambda q: turn((np.asarray(q, float) - 50) * .62 + (64, 34), -62, 64, 34); s.add(p(smooth([(12, 42, 1), (9, 62), (24, 87), (50, 91), (76, 87), (91, 62), (88, 42, 1)])), '#4a515c', bevel=14, gloss=.5, tex=.1); s.add(p(ell(50, 41, 40, 11)), '#6d757f', bevel=3, gloss=.6)
+    s.add(smooth([(44, 26), (30, 24), (17, 36), (10, 56), (8, 74, 1), (20, 72, 1), (24, 56), (32, 46), (44, 46)]), '#7fb4c4', bevel=6, gloss=.9); drops(s, [(34, 56, .9), (4, 44, .8), (40, 4, .7)]); sea_(s, 80); return s
+def bailing_hands():
+    s = Sheet()
+    for k in (-1, 1):
+        q = lambda a: (np.asarray(a, float) - (50, 0)) * (k, 1) + (50, 0)
+        for x0, y0, x1, y1 in ((24, 42, 47, 56), (20, 50, 46, 63), (22, 59, 46, 69)): s.add(stroke=q([(x0, y0), (x1, y1)]), width=9, color=SKIN, bevel=4.4, gloss=.2, tex=.02)
+        s.add(q(smooth([(11, 46), (20, 37), (31, 46), (42, 62), (44, 74), (29, 74), (15, 63)])), SKIN, bevel=8, gloss=.15, tex=.02); s.add(q(turn(rrect(5, 41, 9, 21, 3), -28, 9, 51)), '#f7eedb', bevel=4, tex=.05)
+    s.add(smooth([(26, 40), (38, 36), (50, 39), (62, 36), (74, 40), (64, 54), (50, 60), (36, 54)]), '#7fb4c4', bevel=6, gloss=.9); drops(s, [(38, 14, .9), (56, 6, 1.), (66, 20, .7), (46, 76, .9), (56, 82, .7)]); return s
+MENDS = dict(lashing=lashing, lashed_log=lashed_log, nailed_board=nailed_board, nailed_plank=nailed_plank, tarred_seam=tarred_seam, stuffed_leak=stuffed_leak, pillow_leak=pillow_leak, fresh_log=fresh_log, laid_log=laid_log, tied_logs=tied_logs, bailing=bailing, bailing_hands=bailing_hands)
+
+
 ABOARD = dict(shovel=shovel, driftwood=driftwood, plank=plank, crate=crate)
 LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole, vine=vine, spear=spear, torch=torch, rain_catcher=rain_catcher, float=raft_float, blanket_sail=raft_sail, shark_lure=shark_lure, tarred_patch=tarred_patch, fire=campfire, charcoal=charcoal, bark=bark, map=chart,
              fish_silver=lambda: fish('#8fa3b4', '#dfe6ea', .74), fish_snapper=lambda: fish('#c2453a', '#eeb39c', 1.04, .93), fish_tunny=lambda: fish('#2d4668', '#c9d3da', .86, .97, 1.15, '#1a2a44'))

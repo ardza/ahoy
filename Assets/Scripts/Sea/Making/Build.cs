@@ -12,8 +12,8 @@ namespace Ahoy.AtSea
     {
         /// Seconds for one log, and for one knot.
         internal const float LaySeconds = 1.8f, TieSeconds = 4.2f;
-        /// Of all the water she holds: what a potful and two cupped hands are, and how long each takes.
-        internal const float PotTakes = 0.022f, HandsTake = 0.0068f, PotSeconds = 1.7f, HandsSeconds = 1.3f; const float Puddle = 0.03f;
+        /// Of the water that stands in her: what a potful and two cupped hands are, and how long each takes.
+        internal const float PotTakes = 0.046f, HandsTake = 0.027f, PotSeconds = 1.7f, HandsSeconds = 1.3f; const float Puddle = 0.03f;
 
         static bool Here(LegSea sea, IPlayer p) => p != null && p.Transform != null && !p.InWater && sea.State.Wears;
 
@@ -60,6 +60,22 @@ namespace Ahoy.AtSea
             ref var m = ref sea.State.Crew[1]; return (m.Phase == AshorePhase.Mending || m.Phase == AshorePhase.Standing) && m.With == 0 && Chart2.Dist(m.At, sea.State.At) < 5f;
         }
         internal static float Takes(LegSea sea, float seconds) => OdaBy(sea) ? seconds * 0.5f : seconds;
+
+        // ---- an old log out, a fresh one in
+
+        internal const float RenewSeconds = 5f;
+        static bool Old(LegSea sea, IPlayer p, out int log, out Vector2 on)
+        {
+            log = -1; on = default; var raft = Raft.Current; if (!Here(sea, p) || raft == null || !sea.State.Aground) return false; bool own = ReferenceEquals(p, Links.Player);
+            var l = raft.transform.InverseTransformPoint(p.Transform.position); var f = raft.transform.InverseTransformDirection(p.Transform.forward); var from = new Vector2(l.x, l.z);
+            if (!sea.State.Frame.FindOld(sea.State.Raft, from, new Vector2(f.x, f.z).normalized, out log, own ? 0f : 0.5f)) return false; on = sea.State.Frame.OnLog(log, from + new Vector2(f.x, f.z) * 0.4f); return true;
+        }
+        internal static bool CanRenew(LegSea sea, IPlayer p) => Old(sea, p, out _, out _);
+        internal static Vector3 RenewAt(LegSea sea, IPlayer p) => Old(sea, p, out _, out var on) ? OnHer(sea, on) : p.Transform.position + p.Transform.forward * 0.5f;
+        internal static bool Renew(LegSea sea, int who)
+        {
+            if (!Old(sea, LegMaking.Who(who), out int log, out _) || !sea.Leg.Voyage.Renew(sea.State.Frame.Key(log))) return false; sea.State.Raft = sea.Leg.Voyage.Timbers.State; sea.State.Wear = sea.Leg.Voyage.Timbers.Wear; sea.Fire?.DriftIn(LogDrifts); return true;
+        }
 
         // ---- bailing
 

@@ -149,6 +149,9 @@ namespace Ahoy.AtSea
         {
             freed = false; if (Timbers == null) return false; Timbers.Wear = sea.Wear; if (!Timbers.Mend(with, kind, at, better, out freed)) return false; sea.Raft = Timbers.State; return true;
         }
+        /// For trying things out: what drifts there is no more.
+        internal void Vanish(int piece) { if (sea.Pieces[piece].Bit == LegBit.Afloat) sea.Pieces[piece].Bit = LegBit.Gone; }
+        internal void TellRaft() { if (Timbers != null) sea.Raft = Timbers.State; }
         /// A plank from the stores. False: there is none.
         internal bool TakePlank() { if (Stores.Boards < 1) return false; Stores.Boards--; return true; }
         /// The beach nearest to this place on the chart. Whoever leads knows where one can walk.
@@ -187,6 +190,8 @@ namespace Ahoy.AtSea
             for (int k = 0; k <= 8; k++) if (plan.BuildAt(k == 0 ? from : from + Chart2.Dir(k * 45f) * 1.6f, out var on, out heading) && Chart2.Dist(on, from) <= 3.2f) { at = on; return true; }
             return false;
         }
+        /// A fresh log for the old one that is kept under that key: only on the sand, where she can be got at.
+        internal bool Renew(int key) { if (Timbers == null || !sea.Aground) return false; Timbers.Wear = sea.Wear; if (!Timbers.Renew(key, sea.Frame)) return false; sea.Raft = Timbers.State; sea.Wear = Timbers.Wear; return true; }
         internal bool TieLog(int joint, int end) => sea.Aground && sea.Frame.Tie(joint, end);
         void Shift(float x) { var bow = Chart2.Dir(sea.Heading); sea.At += new Vector2(bow.y, -bow.x) * x; Nav.At = sea.At; }
         /// Logs that stayed behind when she went, and where. Whoever has the things themselves lays them there.
@@ -235,7 +240,7 @@ namespace Ahoy.AtSea
             if (Timbers != null)
             {
                 Timbers.Wear = sea.Wear; if (sea.Aground && !was.Aground && was.Velocity.sqrMagnitude > 0.4f) { int rock = leg.RockBy(sea.At, sea.Heading); if (rock >= 0) Timbers.Rock(rock, was.Velocity.magnitude); }
-                if (sea.Frame.Any) Timbers.Step(dt, !sea.Aground, one.Aboard || two.Aboard, Ride, 0f, sea.Frame.Frail, sea.Frame.Over(Laden, People)); sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
+                Timbers.Logs = sea.Frame.Keys; if (sea.Frame.Any) Timbers.Step(dt, !sea.Aground, one.Aboard || two.Aboard, Ride, 0f, sea.Frame.Frail, sea.Frame.Over(Laden, People)); sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
                 if (Timbers.Broken) Wrecked(); else if (was.Aground && !sea.Aground && sea.Frame.Loose) Trim();
             }
             Nav.At = sea.At; Nav.Velocity = sea.Velocity; Nav.Heading = sea.Heading; Nav.Turning = sea.Turning;

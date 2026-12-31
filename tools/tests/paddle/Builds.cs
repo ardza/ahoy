@@ -86,7 +86,7 @@ static partial class Program
     static HashSet<int> _hers = new();
     static float LoseHer(string at, uint seed, int turn, string[] haul, string inHand)
     {
-        Aboard(seed, haul); if (inHand != null) { By(inHand); Take(inHand); } var v = Sea.Leg.Voyage; var isle = Sea.Plan.Island; float dir = turn; float r = isle.Radius + 25f; v.PutLeg(isle.At + Chart2.Dir(dir) * r, 0f); Rest(2); Stand(0f, 0f, 0f); Rest(5);
+        Aboard(seed, haul); if (inHand != null) { By(inHand); Take(inHand); } if (haul.Contains("limes")) { By("limes"); Take("limes"); Check(Holds("limes"), at + ": a net of limes in the pocket"); } var v = Sea.Leg.Voyage; var isle = Sea.Plan.Island; float dir = turn; float r = isle.Radius + 25f; v.PutLeg(isle.At + Chart2.Dir(dir) * r, 0f); Rest(2); Stand(0f, 0f, 0f); Rest(5);
         for (int i = 0; i < 4; i++) v.Timbers.State.SetLeak(i, LeakStage.Runs); v.Timbers.State.Water = 0.95f; Body.Food = Body.Water = 0.9f; int lost = v.Lost; float t = 0f; /* what the shark has had before is another matter */ void Hers() => _hers = ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && (i.Aboard || CaptainHands.Own.Has(i))).Select(i => i.Number).ToHashSet(); Hers(); bool warned = false; while (v.Lost == lost && t < 200f) { if (State.Raft.Water > 0.9f) warned = true; Hers(); Press(false); if (t % 5f < Dt && Chart2.Dist(State.At, isle.At) < r - 8f) { v.PutLeg(isle.At + Chart2.Dir(dir) * r, 0f); Rest(2); Stand(0f, 0f, 0f); } t += Dt; }
         Check(v.Lost == lost + 1 && warned, $"{at}: the sea has her after {t:0} s"); Check(Body.Food <= 0.301f && Body.Water <= 0.301f, $"{at}: they are weak, {Body.Food} {Body.Water}"); Rest((int)(6f / Dt)); return t;
     }
@@ -97,7 +97,7 @@ static partial class Program
         Using.Enabled = true; Dt = 1 / 30f; _more = LegMore.Making | LegMore.WashedUp | LegMore.Fire | LegMore.Crew | LegMore.Shark; SharkMemory.Always = false; var took = new List<float>(); int back = 0;
         for (int seed = from; seed < to; seed++)
         {
-            string at = $"island {seed}"; CraftBook.Forget(); string[] haul = { "water", "hardtack", "hammer", "lantern", "barrel", "rope", "blanket", "cutlass" }; LoseHer(at, (uint)seed, seed * 83 % 360, haul, seed % 2 == 0 ? "cutlass" : null);
+            string at = $"island {seed}"; CraftBook.Forget(); string[] haul = { "water", "hardtack", "hammer", "lantern", "barrel", "rope", "blanket", "cutlass", "limes" }; LoseHer(at, (uint)seed, seed * 83 % 360, haul, seed % 2 == 0 ? "cutlass" : null);
             // The price.
             Check(Raft.Current == null && !State.Frame.Any && Links.Raft == null, at + ": there is no raft"); string[] Left() => ItemSpawner.Live.Where(i => i != null && i.gameObject.activeInHierarchy && _hers.Contains(i.Number)).Select(i => i.Def.Id).ToArray(); var left = Left(); Check(left.SequenceEqual(seed % 2 == 0 ? new[] { "cutlass" } : new string[0]), $"{at}: only what was in the hands is left: {string.Join(" ", left)}"); Check(seed % 2 != 0 || Holds("cutlass"), at + ": and still there"); Check(State.Meals == 0 && State.Drinks == 0, $"{at}: no stores");
             var l = Isle.InverseTransformPoint(Feet); float h = Sea.Plan.Shape.Height(l.x, l.z); Check(h > 0f && h < 2.5f && !Me.InWater, $"{at}: on a beach, {h:0.0} up"); Check(!Run.MenuOpen && Run.State == RunState.Sea, at + ": and the run goes on"); Drop();
@@ -112,6 +112,25 @@ static partial class Program
         }
         if (took.Count > 0) { took.Sort(); Console.WriteLine($"alone, {took.Count} islands: the smallest raft, from waking to the last knot, {took[0]:0} to {took[^1]:0} s, {took[took.Count / 2]:0} s in the middle; logs lay after {_laid.Average():0} s on average"); } if (_odaKnots.Count > 0) Console.WriteLine($"with Oda a knot takes {_odaKnots.Average():0.0} s on average, {_odaKnots.Min():0.0} at best");
         _more = LegMore.None; Using.Enabled = false; _mates = new string[0];
+    }
+
+    /// The ship's raft on the sand, some of her logs old or leaking beside them: a piece of driftwood each, by the real captain with the real button. "PaddleTests build renew".
+    static void Renewing()
+    {
+        Using.Enabled = true; Dt = 1 / 30f; _more = LegMore.Making | LegMore.WashedUp | LegMore.Fire; var took = new List<float>();
+        for (int seed = 1; seed < 5; seed++)
+        {
+            string at = $"island {seed}"; Aboard((uint)seed, "water"); var v = Sea.Leg.Voyage; var isle = Sea.Plan.Island; for (int i = 0; i < 4000 && !Sea.Leg.Shore.Ready; i++) Press(false); v.PutLeg(v.Beach(isle.At + Chart2.Dir(seed * 83) * (isle.Radius + 5f)), seed * 83); Rest(30); if (!Check(State.Aground, at + ": on the sand")) continue;
+            var m = v.Timbers; m.Soak(0, 1500f); m.Soak(3, 900f); m.Soak(4, 500f); m.State.SetLeak(1, LeakStage.Runs); m.Wear = default; v.WearNow[1] = WearStage.Missing; v.TellRaft(); Rest(2); Check(State.Raft.Age(0) == LogAge.Mossy && State.Raft.Age(3) == LogAge.Dark && State.Raft.Age(4) == LogAge.Grey, at + ": old logs");
+            foreach (int log in new[] { 0, 3, State.Frame.LeakLog(1) })
+            {
+                Drop(); Check(Fetch("driftwood") || Again(), at + ": driftwood"); var p = State.Frame.LogMid(log); Stand(0.6f, p.y + (p.y > 0f ? -0.45f : 0.45f), p.y > 0f ? 0f : 180f); Wait(0.3f); byte mends = State.Raft.Mends; string words = Me.UseWords; float t0 = _clock;
+                Check(Work("", 8f, () => State.Raft.Mends != mends), $"{at}: a fresh log for {log}: '{words}' {Boat.InverseTransformPoint(Feet)} holds {string.Join(" ", CaptainHands.Own.Held.Select(d => d.Id))}"); took.Add(_clock - t0); Check(State.Raft.Age(log) == LogAge.Fresh && !CaptainHands.Own.Held.Any(d => d.Id == "driftwood"), $"{at}: {log} is new, and the wood is in it"); Wait(0.3f);
+            }
+            Check(State.Raft.Old == 1 << 8 && State.Wear.Bits == 0u && State.Raft.Open(1) == LeakStage.Dry && Made("fresh_log"), $"{at}: as good as new, {State.Raft.Old:x} {State.Wear.Bits:x} {State.Raft.Open(1)}"); Drop(); Wait(0.3f); Check(!Me.UseWords.Contains("resh"), at + ": and nothing more to change with empty hands");
+        }
+        bool Again() { for (int i = 0; i < 12; i++) { Wait(20f); if (Fetch("driftwood")) return true; } return false; }
+        Console.WriteLine($"{took.Count} logs changed, {took.DefaultIfEmpty().Average():0.0} s each"); _more = LegMore.None; Using.Enabled = false;
     }
 
     /// The raft breaking up all round every island, near and far, pointing every way: it is always over in one step, on a beach one can walk on, the nearest there is. With the beach the game itself looks for.

@@ -45,12 +45,13 @@ namespace Ahoy.AtSea
                 Leak(s, i, t, p, dt);
             }
             if (began && s.Knocks != was.Knocks) { var p = RaftState.LogAt(s.KnockAt); var at = t.TransformPoint(new Vector3(p.x, 0f, p.y)); Sfx.PlayAt("wood_crack", at, 0.9f); Fx.Debris(at, 0.5f); raft.Knock(-p.normalized, 0.6f); Jolt(at, 0.3f); }
-            if (began && s.Mends != was.Mends) { var at = Patch.World((HurtKind)(s.MendAt >> 4), s.MendAt & 15); Sfx.PlayAt("lift", at, 0.7f); Fx.Puff(at, 0.2f); }
+            if (began && s.Mends != was.Mends) { var kind = (HurtKind)(s.MendAt >> 4); int n = s.MendAt & 15; var at = kind == HurtKind.Tired ? t.TransformPoint(Mid(n)) : Patch.World(kind, n); if (kind == HurtKind.Tired) Sfx.PlayAt("land_raft", at, 0.7f); Sfx.PlayAt("lift", at, 0.7f); Fx.Puff(at, 0.2f); }
             // Loose, she works and groans with every swell.
             float bad = s.Bad(wear); if (bad > 0.05f && !sea.State.Aground && (creak -= dt * (0.3f + bad)) < 0f) { creak = 3f + 3f * Random.value; Sfx.PlayAt("wood_creak", t.TransformPoint(new Vector3(Random.value * 2f - 1f, 0f, Random.value * 2f - 1f)), 0.25f + 0.4f * bad); }
             was = s; began = true;
         }
 
+        Vector3 Mid(int key) { var f = sea.State.Frame; for (int i = 0; i < f.Timbers; i++) if (f.Key(i) == key) { var p = f.LogMid(i); return new Vector3(p.x, 0.1f, p.y); } return Vector3.zero; }
         static void Jolt(Vector3 at, float hard) { if (!LegSea.OnRaft) return; Links.Shake(hard, at); Controls.Rumble(hard, hard, 0.2f); }
 
         /// Between the logs it is dark and wet; then a pool stands there, and at last it bubbles up. The pool grows with what she has taken in, wherever it came from.

@@ -14,14 +14,18 @@ namespace Ahoy.AtSea
         GameObject file; Material wood; Transform on; RaftFrame was; uint worn; bool began;
 
         internal LogRaft(LegSea s) { sea = s; }
-        internal void End() { Clear(logs); Clear(ties); Clear(splits); if (file != null) Object.Destroy(file); file = null; on = null; was = default; worn = 0u; }
+        readonly RaftAge age = new RaftAge(); int bites;
+        internal void End() { age.End(); Down(); }
+        void Down() { Clear(logs); Clear(ties); Clear(splits); if (file != null) Object.Destroy(file); file = null; on = null; was = default; worn = 0u; }
         static void Clear(GameObject[] all) { for (int i = 0; i < all.Length; i++) { if (all[i] != null) { all[i].SetActive(false); Object.Destroy(all[i]); } all[i] = null; } }
 
-        internal void Tick(in RaftFrame f, in RaftWear wear, in RaftState hold, float dt)
+        /// bitten: how often other pieces have come in at the edge of the ship's raft.
+        internal void Tick(in RaftFrame f, in RaftWear wear, in RaftState hold, int bitten) { bool again = Lay(f, wear, hold) || bitten != bites; bites = bitten; age.Show(f, hold, logs, again); }
+        bool Lay(in RaftFrame f, in RaftWear wear, in RaftState hold)
         {
             var raft = Raft.Current; uint bits = 0u; if (f.Sort == RaftSort.Logs) for (int i = 0; i < RaftWear.Places; i++) if (hold.Weak(wear, i) >= WearStage.Cracked) bits |= (uint)hold.Weak(wear, i) << i * 2;
-            if (began && f.Data == was.Data && f.Tied == was.Tied && bits == worn) { Whole(f, hold); return; }
-            var old = was; uint before = worn; End(); was = f; worn = bits; bool heard = began; began = true; if (f.Sort != RaftSort.Logs || raft == null) return; on = raft.transform;
+            if (began && f.Data == was.Data && f.Tied == was.Tied && bits == worn) { Whole(f, hold); return false; }
+            var old = was; uint before = worn; Down(); was = f; worn = bits; bool heard = began; began = true; if (f.Sort != RaftSort.Logs || raft == null) return true; on = raft.transform;
             for (int i = 0; i < f.Logs; i++)
             {
                 // What the places nearest to it have come to: broken at one end, it is that much shorter there.
@@ -37,8 +41,8 @@ namespace Ahoy.AtSea
                 if (split) { splits[i] = Art.Spawn("raft_wear_plain", on, new Vector3(0.05f, 0.03f, 0.7f), Split); splits[i].transform.localPosition = new Vector3(f.LogAt(i) + 0.06f, 0.012f, 0.1f); splits[i].transform.localRotation = Quaternion.Euler(0f, 7f, 0f); }
             }
             for (int j = 0; j < f.Logs - 1; j++) for (int e = 0; e < RaftFrame.Ends; e++) if (f.IsTied(j, e)) ties[j * RaftFrame.Ends + e] = Tie(f.KnotAt(j, e), (f.Which(j) + e) % 2 == 0);
-            Whole(f, hold); if (!heard || old.Sort != RaftSort.Logs && f.Logs != 1) return;
-            if (f.Logs > old.Logs) { Sfx.PlayAt("land_raft", on.position, 0.7f); Fx.Puff(on.position, 0.3f); } else if (f.Tied != old.Tied) Sfx.PlayAt("lift", on.position, 0.7f); if ((bits & ~before) != 0) Sfx.PlayAt("wood_crack", on.position, 1f);
+            Whole(f, hold); if (!heard || old.Sort != RaftSort.Logs && f.Logs != 1) return true;
+            if (f.Logs > old.Logs) { Sfx.PlayAt("land_raft", on.position, 0.7f); Fx.Puff(on.position, 0.3f); } else if (f.Tied != old.Tied) Sfx.PlayAt("lift", on.position, 0.7f); if ((bits & ~before) != 0) Sfx.PlayAt("wood_crack", on.position, 1f); return true;
         }
 
         /// Where one has frayed or been tied again, RaftHarm shows it instead.

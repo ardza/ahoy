@@ -46,6 +46,6 @@ static class Frames
         }
         RaftNow.Set(0);
         // Too much on her and she fills, even sound; and it can be got out again.
-        var o = new RaftMind(4); for (int t = 0; t < 600; t++) o.Step(0.1f, true, true, 0f, 0f, 1f, 1f); Is(o.State.Water > 0.3f, "twice too heavy, a third full in a minute"); float had_ = o.State.Water; o.Bail(0.05f); Is(Math.Abs(had_ - o.State.Water - 0.05f) < 1e-4f, "and bailed"); o.Bail(9f); Is(o.State.Water == 0f, "never less than dry");
+        var o = new RaftMind(4); for (int t = 0; t < 600; t++) o.Step(0.1f, true, true, 0f, 0f, 1f, 1f); Is(o.State.Water > 0.3f, "twice too heavy, a third full in a minute"); float had_ = o.State.Water; o.Bail(0.5f); Is(Math.Abs(had_ * 0.5f - o.State.Water) < 1e-4f, "and bailed"); o.Bail(9f); Is(o.State.Water == 0f, "never less than dry");
     }
 }

@@ -11,7 +11,10 @@ namespace Ahoy.AtSea
     public enum Plug : byte { None, Pillow, Rough, Well }
     /// What it is mended with. Nails: a board and the hammer.
     public enum MendWith : byte { Rope, Wood, Nails, Tar, Cloth, TarredCloth, Pillow }
-    public enum HurtKind : byte { None, Log, Lash, Leak }
+    /// Tired: a log that has been in the water too long. It can only be changed for another.
+    public enum HurtKind : byte { None, Log, Lash, Leak, Tired }
+    /// How old a log looks: dark first, then soft and mossy. From Dark on it can be changed for fresh driftwood.
+    public enum LogAge : byte { Fresh, Grey, Dark, Mossy }
 
     /// What they have: the raft they left the ship on, none, or logs they have laid side by side themselves, whether she floats yet or not.
     public enum RaftSort : byte { Ship, None, Logs }
@@ -87,6 +90,39 @@ namespace Ahoy.AtSea
             return joint >= 0;
         }
 
+        // ---- her logs, one by one, as they grow old
+
+        /// The ship's raft is eight logs too, but those lie across her, from the bow to the stern. / How many there are to look after.
+        public const int ShipLogs = 8; static readonly float[] Across = { 1.28f, 0.89f, 0.54f, 0.18f, -0.18f, -0.54f, -0.91f, -1.28f };
+        public int Timbers => Sort == RaftSort.Ship ? ShipLogs : Sort == RaftSort.Logs ? Logs : 0;
+        /// The number a log's age is kept under, whatever is laid beside it. / A bit for each of those that there are.
+        public int Key(int i) => Sort == RaftSort.Logs ? Which(i) : i;
+        public byte Keys { get { int b = 0; for (int i = 0; i < Timbers; i++) b |= 1 << Key(i); return (byte)b; } }
+        /// The middle of log i. / The place on it that is nearest to somebody.
+        public Vector2 LogMid(int i) => Sort == RaftSort.Logs ? new Vector2(LogAt(i), 0f) : new Vector2(0f, Across[i & 7]);
+        public Vector2 OnLog(int i, Vector2 near) { var m = LogMid(i); return Sort == RaftSort.Logs ? new Vector2(m.x, Mathf.Clamp(near.y, -0.6f, 0.6f)) : new Vector2(Mathf.Clamp(near.x, -1.2f, 1.2f), m.y); }
+        /// A place on her edge, as in RaftWear, that is a piece of log i.
+        public bool Holds(int i, int place)
+        {
+            var p = RaftState.LogAt(place); if (Sort == RaftSort.Logs) return Mathf.Clamp(Mathf.RoundToInt(p.x / RaftNow.LogWide + (Logs - 1) * 0.5f), 0, Logs - 1) == i;
+            int edge = place / RaftWear.Along; return edge == 0 ? i == 0 : edge == 2 ? i == ShipLogs - 1 : i > 0 && i < ShipLogs - 1 && Mathf.Abs(Across[i] - p.y) < 0.36f;
+        }
+        /// The log a leak comes up beside: a fresh one there closes it.
+        public int LeakLog(int leak) { var p = RaftState.LeakAt(leak); int best = 0; float near = float.MaxValue; for (int i = 0; i < Timbers; i++) { var m = LogMid(i); float d = Sort == RaftSort.Logs ? Mathf.Abs(m.x - p.x) + (i * 2 < Timbers == p.x < 0f ? 0f : 0.01f) : Mathf.Abs(m.y - p.y); if (d < near) { near = d; best = i; } } return best; }
+        /// Whether it is time for a fresh one: this is dark with age, or water comes up beside it.
+        public bool Spent(in RaftState s, int log) { if (s.Age(Key(log)) >= LogAge.Dark) return true; for (int k = 0; k < RaftState.Leaks; k++) if (s.Open(k) != LeakStage.Dry && LeakLog(k) == log) return true; return false; }
+        /// The log somebody who stands there and faces that way would change. False: none within reach.
+        public bool FindOld(in RaftState s, Vector2 from, Vector2 faces, out int log, float slack = 0f)
+        {
+            log = -1; float best = float.MaxValue; for (int i = 0; i < Timbers; i++)
+            {
+                if (!Spent(s, i)) continue; var to = OnLog(i, from) - from; float far = to.magnitude; if (far > OldReach + slack) continue;
+                float d = far - 0.4f * Chart2.Dot(to, faces) / Mathf.Max(0.2f, far) - 0.15f * (int)s.Age(Key(i)); if (d < best) { best = d; log = i; }
+            }
+            return log >= 0;
+        }
+        public const float OldReach = 1.0f;
+
         // ---- how she is at sea
 
         /// What a stroke is worth on her, how fast she wears, and how high the boards lie.
@@ -105,6 +141,8 @@ namespace Ahoy.AtSea
 
         /// Two bits for each: the logs' twelve places as in RaftWear, then the lashings, what they were done again with, the leaks, and what is in those.
         public uint Boards; public ushort Lash, Knots; public byte Leak, Plugs;
+        /// Two bits for each log, by RaftFrame.Key: LogAge.
+        public ushort Old;
         /// 0 dry .. 1 the boards are awash.
         public float Water;
         /// Goes up when the sea has broken her up (from 1: at 0 nobody has said yet how she is), and when she runs on a rock. / Where the rock was, a place as in RaftWear.
@@ -117,6 +155,7 @@ namespace Ahoy.AtSea
         public Patched Knot(int i) => (Patched)(Knots >> i * 2 & 3); internal void SetKnot(int i, Patched p) => Knots = (ushort)(Knots & ~(3 << i * 2) | (int)p << i * 2);
         public LeakStage Leaking(int i) => (LeakStage)(Leak >> i * 2 & 3); internal void SetLeak(int i, LeakStage s) => Leak = (byte)(Leak & ~(3 << i * 2) | (int)s << i * 2);
         public Plug In(int i) => (Plug)(Plugs >> i * 2 & 3); internal void SetIn(int i, Plug p) => Plugs = (byte)(Plugs & ~(3 << i * 2) | (int)p << i * 2);
+        public LogAge Age(int key) => (LogAge)(Old >> key * 2 & 3); internal void SetAge(int key, LogAge a) => Old = (ushort)(Old & ~(3 << key * 2) | (int)a << key * 2);
         /// How much comes in there now.
         public LeakStage Open(int i) => In(i) == Plug.None ? Leaking(i) : LeakStage.Dry;
         /// A place on her edge as it holds now: what has a new board over it is as good as sound.
@@ -131,7 +170,7 @@ namespace Ahoy.AtSea
             {
                 const uint Twos = 0xAAAAAAAAu; if (Boards >> 24 != 0 || (Boards & Twos & Boards << 1) != 0 || Lash >> 12 != 0 || Knots >> 12 != 0) return false;
                 if ((Lash & Twos & (uint)Lash << 1) != 0 || (Knots & Twos & (uint)Knots << 1) != 0 || (Leak & Twos & (uint)Leak << 1) != 0) return false;
-                int k = MendAt >> 4, i = MendAt & 15; return k == 0 ? i == 0 : k == (int)HurtKind.Log ? i < RaftWear.Places : k == (int)HurtKind.Lash ? i < Lashes : k == (int)HurtKind.Leak && i < Leaks;
+                int k = MendAt >> 4, i = MendAt & 15; return k == 0 ? i == 0 : k == (int)HurtKind.Log ? i < RaftWear.Places : k == (int)HurtKind.Lash ? i < Lashes : k == (int)HurtKind.Leak ? i < Leaks : k == (int)HurtKind.Tired && i < 8;
             }
         }
 

@@ -186,7 +186,7 @@ namespace Ahoy.AtSea
         System.Func<float, float> lies; RaftHarm harm; Raft hull; readonly List<ItemObject> spilt = new List<ItemObject>(); readonly List<int> lost = new List<int>();
         void Holds(float dt)
         {
-            (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); (logs ??= new LogRaft(this)).Tick(State.Frame, State.Wear, State.Raft, dt);
+            (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); (logs ??= new LogRaft(this)).Tick(State.Frame, State.Wear, State.Raft, marks.Brought);
             if (!Leg.Leads) return; var v = Leg.Voyage; if (v.Timbers.PillowOut) { v.Timbers.PillowOut = false; PillowBack(); }
             if (v.ShedLogs > 0) { Shed(v.ShedLogs, v.ShedAt); v.ShedLogs = 0; }
         }
@@ -207,7 +207,7 @@ namespace Ahoy.AtSea
         /// She is gone, and all that lay on her. Whoever leads takes the things out of the world, and remembers which they were.
         void Down()
         {
-            if (age > 0f) BreaksUp(); spilt.Clear(); hull.Spill(spilt); lost.Clear();
+            if (age > 0f) BreaksUp(); spilt.Clear(); if (Leg.Leads && age > 0f) for (int who = 0; who < 2; who++) Pockets(who, spilt); lost.Clear(); foreach (var it in spilt) { lost.Add(it.Number); Gone(it); } spilt.Clear(); hull.Spill(spilt);
             foreach (var it in spilt)
             {
                 if (Leg.Leads && it.Number >= 0) { lost.Add(it.Number); Gone(it); continue; }
@@ -215,6 +215,13 @@ namespace Ahoy.AtSea
             }
             if (!Leg.Leads || age <= 0f) return; var r = Leg.Voyage.RigsLost; for (int k = 0; k < RaftRigs.Kinds; k++) for (int i = 0; i < 2; i++) { int n = r.Part((RigKind)k, i); if (n >= 0 && !lost.Contains(n)) lost.Add(n); }
             if (Leg.Voyage.Timbers.PillowLost && !lost.Contains(PillowNumber)) lost.Add(PillowNumber); Making?.Lost(lost);
+        }
+
+        /// What was in the pockets of somebody who went down with her. Only what the hands hold on to comes ashore.
+        void Pockets(int who, List<ItemObject> into)
+        {
+            var p = LegMaking.Who(who); if (p == null || p.Transform == null || !(who == 0 ? OnRaft : hull != null && !hull.IsGone && hull.Contains(p.Transform.position, 0.3f)) && Dry(p.Transform.position)) return;
+            foreach (var it in ItemSpawner.Live) if (it != null && it.Number >= 0 && it.Held && it.Def.Size == ItemSize.Pocket && LegMaking.Holder(it) == who) into.Add(it);
         }
 
         bool Clear(Vector2 p) { foreach (var o in Plan.Shape.Props) { float t = LegShore.Thick(o); if (t > 0f && Chart2.Dist(new Vector2(o.At.x, o.At.z), p) < t + 0.45f) return false; } return Leg.Shore == null || !Leg.Shore.Ready || Leg.Shore.Reached(p.x, p.y); }
@@ -542,7 +549,7 @@ namespace Ahoy.AtSea
                 done = true; if (Raft.Current == null) return;
                 if (number < 0) { item.Held = false; Raft.Current.Take(item); return; }
                 // One of the ship's own things: from here on it is the real one, to be taken in hand like any other.
-                waits = 4f; if (!sea.Leg.Leads) return;
+                waits = 4f; if (!sea.Leg.Leads) return; if (LegMaking.Find(number) != null) { waits = 0f; Drop(); return; } // there is only one of it, and somebody has it already
                 var it = ItemSpawner.Bring(number, item.transform.position, item.transform.rotation, sea.transform); if (it != null) { Raft.Current.Take(it); Net.Duo.Haul(number); }
                 Hand(0f);
             }

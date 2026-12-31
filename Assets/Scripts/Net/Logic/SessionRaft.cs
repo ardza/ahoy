@@ -26,11 +26,11 @@ namespace Ahoy.Net
     {
         public static void Write(Writer w, in RaftState s)
         {
-            w.UInt(s.Boards); w.UShort(s.Lash); w.UShort(s.Knots); w.Byte(s.Leak); w.Byte(s.Plugs); w.Fine(s.Water); w.Byte(s.Wrecks); w.Byte(s.Knocks); w.Byte(s.KnockAt); w.Byte(s.Mends); w.Byte(s.MendAt);
+            w.UInt(s.Boards); w.UShort(s.Lash); w.UShort(s.Knots); w.UShort(s.Old); w.Byte(s.Leak); w.Byte(s.Plugs); w.Fine(s.Water); w.Byte(s.Wrecks); w.Byte(s.Knocks); w.Byte(s.KnockAt); w.Byte(s.Mends); w.Byte(s.MendAt);
         }
         public static RaftState Read(Reader r)
         {
-            var s = new RaftState { Boards = r.UInt(), Lash = r.UShort(), Knots = r.UShort(), Leak = r.Byte(), Plugs = r.Byte(), Water = r.Fine(), Wrecks = r.Byte(), Knocks = r.Byte(), KnockAt = r.Byte(RaftWear.Places - 1), Mends = r.Byte(), MendAt = r.Byte() };
+            var s = new RaftState { Boards = r.UInt(), Lash = r.UShort(), Knots = r.UShort(), Old = r.UShort(), Leak = r.Byte(), Plugs = r.Byte(), Water = r.Fine(), Wrecks = r.Byte(), Knocks = r.Byte(), KnockAt = r.Byte(RaftWear.Places - 1), Mends = r.Byte(), MendAt = r.Byte() };
             if (!s.Sound) r.Fail(); return s;
         }
     }

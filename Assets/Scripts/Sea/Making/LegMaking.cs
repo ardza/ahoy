@@ -31,7 +31,7 @@ namespace Ahoy.AtSea
         // ------------------------------------------------------------ what fits
 
         /// Whose hands or pockets it is in: 0 the host or a lone captain, 1 the guest, -1 nobody's.
-        static int Holder(ItemObject it)
+        internal static int Holder(ItemObject it)
         {
             if (!it.Held) return -1; if (!Net.Duo.On) return CaptainHands.Own != null && CaptainHands.Own.Has(it) ? 0 : -1;
             var all = Net.Duo.World.Things; return it.Number < all.Length && all[it.Number].Place == Net.Place.Held ? all[it.Number].Who : -1;

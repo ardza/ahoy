@@ -37,7 +37,7 @@ namespace Ahoy.UI
 
         void Write(Craft c) => _written.Enqueue(c);
         /// Drawn if somebody has drawn it, and otherwise the picture it has everywhere else.
-        /// What only mends the raft has no picture of its own: a patch on a board stands for all of it.
+        /// Something that has no picture yet: a patch on a board stands for it.
         static Sprite Picture(string id) => Kit.Sprite("sketch_" + id) ?? Kit.Sprite("item_" + id) ?? (AtSea.Crafts.Find(id) >= 0 ? Kit.Sprite("sketch_tarred_patch") : null);
         static string First(string part) { if (part == "fish") return "fish_silver"; if (part == "fire") return "fire"; int to = part.IndexOf('|'); return to < 0 ? part : part.Substring(0, to); }
 
@@ -80,7 +80,7 @@ namespace Ahoy.UI
                     p.rectTransform.sizeDelta = Vector2.one * (k == 3 ? 92f : size); p.rectTransform.anchoredPosition = new Vector2(k == 3 ? 136f : x + k * step, 9f);
                 }
                 for (int k = 0; k < 2; k++) { l.Marks[k].enabled = k < parts - 1; l.Marks[k].rectTransform.anchoredPosition = new Vector2(x + (k + 0.5f) * step, 9f); }
-                l.Marks[2].rectTransform.anchoredPosition = new Vector2((x + (parts - 1) * step + size * 0.5f + 82f) * 0.5f, 9f);
+                l.Marks[2].enabled = parts > 0; l.Marks[2].rectTransform.anchoredPosition = new Vector2((x + (parts - 1) * step + size * 0.5f + 82f) * 0.5f, 9f);
                 l.Ring.enabled = Ready(n); l.Name.text = mate == null ? c.Name : c.Name + " (" + Kit.SpeakerName(mate) + ")";
             }
         }
