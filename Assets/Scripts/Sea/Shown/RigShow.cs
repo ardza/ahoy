@@ -92,7 +92,7 @@ namespace Ahoy.AtSea
         }
         void Draw(in LegState s, float dt)
         {
-            float off = sea.Plan.Island.Off(s.At); float to = RaftRigs.Pull(s.Heading, sea.Plan.Chart.FirstHeading).magnitude / RaftRigs.SailSpeed * Chart2.Smooth01((off - 6f) / 60f); draws = Mathf.MoveTowards(draws, to, dt * 0.6f);
+            float off = sea.Plan.Island.Off(s.At); float to = RaftRigs.Pull(s.Heading, sea.Plan.Way).magnitude / RaftRigs.SailSpeed * Chart2.Smooth01((off - 6f) / 60f); draws = Mathf.MoveTowards(draws, to, dt * 0.6f);
             Billow(draws * (0.92f + 0.08f * Mathf.Sin(clock * 1.9f))); Both(points); cloth.vertices = points; cloth.RecalculateNormals();
         }
 

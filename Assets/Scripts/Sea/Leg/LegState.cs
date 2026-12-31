@@ -253,14 +253,41 @@ namespace Ahoy.AtSea
         readonly Vector2[] home = new Vector2[LegState.MostPieces]; readonly float[] sway = new float[LegState.MostPieces];
         public const int PieceCount = 3;
 
-        public LegPlan(uint seed)
+        // ---- sailing on
+        /// Two bits above the seed proper: the sea goes on past the first island, and they have reached the second. So whoever is told the seed knows all of it.
+        public const uint GoesOn = 1u << 30, Further = 1u << 31, Proper = GoesOn - 1u;
+        /// The land that isn't walked on now: the second island seen from the first, and the first once they are at the second. Null where the sea ends at the first.
+        public readonly Find Other; public readonly bool AtSecond;
+        /// Which way the breeze sets them, and the point it is reckoned from. / What floats about: more where there is a crossing.
+        public readonly float Way; public readonly Vector2 From; public readonly int Afloat;
+        /// Off the shoulder of the first island, where the crossing begins in earnest. Means something only where the sea goes on.
+        public readonly Vector2 Corner;
+        /// How near the second's edge they are when it takes over, and how near whoever may not go there is let: too soon, not all aboard, or back again.
+        public const float Arrives = 95f, NotYet = 115f, NotBack = 45f;
+
+        public LegPlan(uint seed) : this(seed, new SeaChart(seed & Proper, true)) { }
+        /// The same sea, with the second island in place of the first.
+        public LegPlan Onward() => new LegPlan(Seed | GoesOn | Further, Chart);
+
+        LegPlan(uint seed, SeaChart chart)
         {
-            Seed = seed; Chart = new SeaChart(seed, true); Island = Chart.FirstDay[0]; Shape = Chart.Shape(Island);
+            Seed = seed; seed &= Proper; Chart = chart; var first = Chart.FirstDay[0]; Island = first; Way = Chart.FirstHeading; Afloat = PieceCount;
+            if ((Seed & (GoesOn | Further)) != 0)
+            {
+                // Off to one side of the beach they land on, so that nobody has to row all the way round to get there. A stack of rock with a path up it: nothing like the first.
+                var d = new Rng(Hash.Mix(seed, 0x2EC0u)); var land = Chart.Shape(first).Landing; float side = d.Sign, wide = first.Radius + 6f, way = first.Facing + side * d.Range(82f, 94f), far = first.Radius + d.Range(187f, 198f);
+                var from = first.ToChart(land); Corner = first.ToChart(new Vector2(side * wide * 0.96f, -wide * 0.34f)); var at = first.At + Chart2.Dir(way) * far;
+                var second = new Find { Id = -101, Kind = FindKind.SmallIsland, Island = IslandKind.Lookout, At = at, Facing = Chart2.Heading(at - Corner) + d.Range(-14f, 14f), Seed = d.Next() };
+                Afloat = PieceCount + 2; AtSecond = (Seed & Further) != 0; Other = AtSecond ? first : second; if (AtSecond) { Island = second; From = from; Way = Chart2.Heading(at - from); }
+                var on2 = (at - Corner).normalized; var over = new Vector2(on2.y, -on2.x); float left = d.Sign, open = Chart2.Dist(at, Corner) - second.Radius;
+                for (int i = 0; i < 2; i++) { home[PieceCount + i] = Corner + on2 * (open * (i == 0 ? d.Range(0.22f, 0.3f) : d.Range(0.66f, 0.74f))) + over * ((i == 0 ? left : -left) * d.Range(8f, 12f)); sway[PieceCount + i] = d.Range(0f, 6.28f); }
+            }
+            Shape = Chart.Shape(Island);
             var spots = new List<int>();
             for (int i = 0; i < Shape.Spots.Count && spots.Count < LegState.MostSpots; i++) if (UsesOf(Shape.Spots[i].Kind) > 0) spots.Add(i);
             Spots = spots.ToArray();
             var r = new Rng(Hash.Mix(seed, 0x1E6u)); Vector2 on = Chart2.Dir(Chart.FirstHeading), across = new Vector2(on.y, -on.x);
-            float s = r.Sign, gap = Chart.LegDistance - (Shape.Kind == IslandKind.Wild ? 64f + IslandShape.WiderBy : Island.Radius);
+            float s = r.Sign, gap = Chart.LegDistance - (first.Island == IslandKind.Wild ? 64f + IslandShape.WiderBy : first.Radius);
             // Few, and each by itself: one in sight from the start, two along the way, and none of them in it.
             Lay(0, r.Range(14f, 17f), s * r.Range(5f, 7f)); Lay(1, gap * r.Range(0.35f, 0.4f), -s * r.Range(6f, 9f)); Lay(2, gap * r.Range(0.66f, 0.71f), s * r.Range(6f, 9f));
             void Lay(int i, float ahead, float aside) { home[i] = on * ahead + across * aside; sway[i] = r.Range(0f, 6.28f); }
@@ -271,7 +298,7 @@ namespace Ahoy.AtSea
         public LegCairns Cairns => cairns ??= new LegCairns(this);
 
         /// What is at each place, for a voyage that left these behind.
-        public byte KindOf(int i, int leftBehind) => i == 0 ? Cask : i == 2 ? Crate : leftBehind >= 0 ? (byte)(FirstItem + leftBehind) : Plank;
+        public byte KindOf(int i, int leftBehind) => i == 0 ? Cask : i == 2 || i == 4 ? Crate : i == 3 ? Plank : leftBehind >= 0 ? (byte)(FirstItem + leftBehind) : Plank;
 
         /// Riding the swell in one spot. They don't drift off: the raft is what moves.
         public Vector2 PieceAt(int i, float time) { float t = time * 0.35f + sway[i]; return home[i] + new Vector2(Mathf.Sin(t) * 0.35f, Mathf.Sin(t * 1.31f) * 0.3f); }
@@ -328,6 +355,11 @@ namespace Ahoy.AtSea
             if (!any) return -1; int place = 0; float near = float.MaxValue; for (int i = 0; i < RaftWear.Places; i++) { float d = (RaftState.LogAt(i) - hit).sqrMagnitude; if (d < near) { near = d; place = i; } } return place;
         }
 
+        /// How far it is to the nearest land's edge.
+        public float Off(Vector2 at) => Other == null ? Island.Off(at) : Mathf.Min(Island.Off(at), Other.Off(at));
+        /// On or right by the island they have left, or haven't got to yet.
+        public bool OnOther(Vector2 at) => Other != null && Other.Off(at) < 0f;
+
         /// In the island's own space to the chart.
         public Vector2 ToChart(Vector3 local) => Island.ToChart(new Vector2(local.x, local.z));
     }
@@ -363,7 +395,7 @@ namespace Ahoy.AtSea
         }
 
         /// Guest: how things are now.
-        public void Show(in LegState s) { if (s.Seed == Plan.Seed) state.CopyFrom(s); }
+        public void Show(in LegState s) { if (s.Seed != Plan.Seed && s.Seed == (Plan.Seed | LegPlan.Further) && Plan.Other != null) Plan = Plan.Onward(); if (s.Seed == Plan.Seed) state.CopyFrom(s); }
 
         /// Whoever leads: something asked for once. who: 0 host, 1 guest. False if it can't be had, or the other was first.
         public bool Do(in LegAsk ask, int who)
@@ -372,11 +404,17 @@ namespace Ahoy.AtSea
             bool done = Voyage.Do(ask, who); Voyage.Tell(ref state); return done;
         }
 
+        /// The second island takes the place of the first. Plan changes, and everything ashore begins anew; what they have and how they are comes along.
+        void SailOn()
+        {
+            Plan = Plan.Onward(); Voyage.Onward(Plan); if (state.More != LegMore.None) Shore = new LegShore(Plan, (state.More & LegMore.WashedUp) != 0 ? Voyage.OnTheSecond : null);
+        }
+
         /// Whoever leads: time passes. two is default when there is no friend.
         public void Step(float dt, in LegAsk one, in LegAsk two)
         {
             if (Voyage == null || dt <= 0f) return;
-            Voyage.StepLeg(dt, one, two); Voyage.Tell(ref state);
+            Voyage.StepLeg(dt, one, two); if (Voyage.Arrived) SailOn(); Voyage.Tell(ref state);
         }
     }
 }

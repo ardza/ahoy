@@ -232,7 +232,7 @@ namespace Ahoy.AtSea
         bool Taken(Vector3 local) { var w = sea.Island.transform.TransformPoint(local); foreach (var i in ItemSpawner.Live) if (i != null && !i.Held && !i.Aboard && i.gameObject.activeInHierarchy && (i.transform.position - w).sqrMagnitude < 4f) return true; return F.Laid && (World(Vector3.zero) - w).sqrMagnitude < 9f; }
 
         /// The driftwood at first, a piece a frame. False when there is nothing left to do.
-        internal bool LayOut() { beach ??= Beach(sea.Plan, sea.Leg.Shore); if (laidOut >= Logs || laidOut >= beach.Count) return false; int k = laidOut++; sea.Lay(FirstLog + k, beach[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xF17Eu + (uint)k)) * 360f); return true; }
+        internal bool LayOut() { beach ??= Beach(sea.Plan, sea.Leg.Shore); if (laidOut >= (sea.Plan.AtSecond ? 4 : Logs) || laidOut >= beach.Count) return false; int k = laidOut++; sea.Lay(FirstLog + k, beach[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xF17Eu + (uint)k)) * 360f); return true; }
 
         /// Along the tide line, where one can walk: the first ones not far from the landing, the rest all round. In the island's own space.
         internal static List<Vector3> Beach(LegPlan plan, LegShore shore)

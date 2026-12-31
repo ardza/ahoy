@@ -54,7 +54,7 @@ public static class Peer
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
             case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
             case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
-            case "fire": FireBot.Do(a); return; case "fires": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire; return;
+            case "fire": FireBot.Do(a); return; case "fires": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire; return; case "rowoff": Captain.Instance.RowOff(); return; case "rowback": Captain.Instance.RowBack(); return; case "nomore": Ahoy.AtSea.OpenSea.Alone = Ahoy.AtSea.OpenSea.ForTwo = Ahoy.AtSea.LegMore.WashedUp | Ahoy.AtSea.LegMore.Cairns | Ahoy.AtSea.LegMore.Crew | Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs | Ahoy.AtSea.LegMore.Making; return;
             case "fetch": { int n = (int)N(1); var i = ItemSpawner.Live.FirstOrDefault(k => k != null && k.Number == n && !k.Aboard && !k.Held && k.gameObject.activeInHierarchy); if (i != null) Captain.Instance.Hands.Take(i); return; } case "pole": Ahoy.AtSea.LegSea.Current.Ask(Ahoy.AtSea.LegDeed.MakePole, (int)N(1)); return;
             case "respawn": UnityEngine.Object.FindObjectsByType<ItemSpawner>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)[0].Respawn(); return;
             case "cast": Captain.Instance.CastOut(N(1), a[2]); return; case "wind": Captain.Instance.WindIn(); return; case "drop": Captain.Instance.Hands.DropAll(Vector3.zero, Captain.Instance.OnRaft, 0f); return;
@@ -155,6 +155,11 @@ public static class Peer
             case "chart": return ChartBot.Say(); case "offers": return ChartBot.Offers(); case "seen": return ChartBot.Sees(); case "made": return MakeBot.Say(); case "fits": return MakeBot.Fit(); case "book": return MakeBot.Book();
             case "fire": return FireBot.Say(); case "hull": return MendBot.Say(); case "craft": return MendBot.Craft(); case "job": return FireBot.Job();
             case "lit": return ItemSpawner.Live.First(i => i != null && i.Def.Id == "lantern").Lit + "";
+            case "second": { var g = Ahoy.AtSea.LegSea.Current; return g == null ? "" : g.Plan.AtSecond + ""; } case "wayoff": { var g = Ahoy.AtSea.LegSea.Current; return g?.Plan.Other == null ? "999" : g.Plan.Other.Off(g.State.At).ToString("R"); }
+            // Everything that lies loose: on which of the two islands, or in the water.
+            case "lies": { var g = Ahoy.AtSea.LegSea.Current; if (g == null) return ""; string On(Vector3 v) { var q = g.Plan.OnChart(v); return g.Plan.Island.Off(q) < 0f ? g.Plan.AtSecond ? "2" : "1" : g.Plan.OnOther(q) ? g.Plan.AtSecond ? "1" : "2" : "w"; } return string.Join(" ", ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && !i.Aboard && !i.Held && i.gameObject.activeInHierarchy).OrderBy(i => i.Number).Select(i => i.Number + ":" + On(i.transform.position) + (i.Number < ItemCatalog.All.Count ? "s" : "w"))); }
+            case "prompts": return string.Join("|", Ahoy.AtSea.LegSea.Current.GetComponentsInChildren<Ahoy.AtSea.LegThing>().Where(t => t.gameObject.activeInHierarchy).Select(t => t.Prompt).OrderBy(x => x));
+            case "needs": { var g = Ahoy.AtSea.LegSea.Current; var k = g.State; return $"{k.Food:R} {k.Water:R} {k.Cask} {k.Tin} {k.Net} {k.Jug} {k.Drinks} {k.Meals} {k.Planks}"; }
             case "attempt": return Duo.On ? Duo.World.Attempt + "" : "";
             case "aboutship": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Where(f => f.transform.localScale.x > 0f).Select(f => f.Mind.Id).OrderBy(x => x));
             case "crewstate": return string.Join(" ", RunDirector.Current.GetComponentsInChildren<CrewFigure>(true).Select(f => f.Mind.Id + ":" + f.Mind.Now.Phase).OrderBy(x => x));

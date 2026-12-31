@@ -109,8 +109,11 @@ namespace Ahoy.AtSea
             sea.Lay(n, places[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xB1Au + (uint)k)) * 360f);
         }
 
+        /// At another island it is under other trees.
+        internal void Further() => places = null;
+
         /// A branch that was used up lies where it first lay.
-        internal void LayAgain(int n) { int k = n - ItemCatalog.FirstBranch; if (places != null && k >= 0 && k < ItemCatalog.Branches && k < places.Count) sea.Lay(n, places[k], 90f * k); }
+        internal void LayAgain(int n) { int k = n - ItemCatalog.FirstBranch; if (places == null && sea.Leg.Shore != null && sea.Leg.Shore.Ready) places = Places(sea.Plan, sea.Leg.Shore); if (places != null && k >= 0 && k < ItemCatalog.Branches && k < places.Count) sea.Lay(n, places[k], 90f * k); }
 
         /// Three branches, each under another tree and the nearest one first, and last the hooks, on the sand by the landing. In the island's own space.
         internal static List<Vector3> Places(LegPlan plan, LegShore shore)

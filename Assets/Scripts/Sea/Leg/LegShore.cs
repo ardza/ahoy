@@ -62,10 +62,10 @@ namespace Ahoy.AtSea
             for (int z = -Half + 1; z < Half; z++) { yield return false; for (int x = -Half + 1; x < Half; x++) if (on[At(x, z)] && high[At(x, z)] > 0.7f && high[At(x, z)] < 1.6f && s.Slope(x, z) < 13f && Room(x, z, 0.6f)) beach.Add(new Vector2(x, z)); }
 
             if (left == null) yield break;
-            var dice = new Rng(Hash.Mix(plan.Seed, 0xA5803u)); var from = Pick(left, ref dice);
+            var dice = new Rng(Hash.Mix(plan.Seed, 0xA5803u)); var from = plan.AtSecond ? left : Pick(left, ref dice); var order = plan.AtSecond ? OnTheSecond : Order;
             for (int i = 0; i < from.Count; i++)
             {
-                var where = Order[i]; Vector2 at = default; bool found = false;
+                var where = order[i]; Vector2 at = default; bool found = false;
                 for (int go = 0; go < 2 && !found; go++, where = Where.Beach)
                 {
                     float best = float.MinValue; int fit = 0;
@@ -97,6 +97,8 @@ namespace Ahoy.AtSea
 
         enum Where { Near, Beach, Hill, Tucked }
         static readonly Where[] Order = { Where.Near, Where.Hill, Where.Beach, Where.Tucked, Where.Hill, Where.Beach, Where.Beach, Where.Tucked, Where.Beach };
+        /// The one worth coming for is up on the rock.
+        static readonly Where[] OnTheSecond = { Where.Hill, Where.Near, Where.Beach };
         /// How many. The bigger island takes two more.
         public const int Fewest = 5, Most = 9;
 
@@ -135,7 +137,7 @@ namespace Ahoy.AtSea
                 if (h < 0.7f || h > 1.7f && (where == Where.Beach || where == Where.Near) || h < 3.4f && where == Where.Hill || where == Where.Near && (off < 7f || off > 15f) || where == Where.Beach && off < 18f || where == Where.Tucked && off < 20f) continue;
                 if (s.Slope(x, z) > (where == Where.Beach || where == Where.Near ? 11f : 14f) || !Room(x, z, 1.1f)) continue;
                 float gap = 99f; foreach (var o in Washed) gap = Mathf.Min(gap, Chart2.Dist(here, new Vector2(o.At.x, o.At.z))); if (gap < 8f) continue;
-                fit++; float good = Mathf.Min(gap, 22f);
+                fit++; float good = Mathf.Min(gap, 22f); if (where == Where.Hill && plan.AtSecond) good = h;
                 // Out of sight of the landing and of the hilltop, off the path, with something growing over it.
                 if (where == Where.Tucked) good = (Sees(land, here) ? 0f : 40f) + (Sees(view, here) ? 0f : 25f) + (s.OnPath(x, z, out _) > 0.05f ? -20f : 0f) + (Growing(x, z) ? 12f : 0f) + gap * 0.3f;
                 if (good > best) { best = good; at = here; }

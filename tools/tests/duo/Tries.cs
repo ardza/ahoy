@@ -5,7 +5,7 @@ static partial class Program
     static void Tries()
     {
         // The pretend line never hangs up, so the host may still be greeting; NetTests sees him go back to waiting.
-        foreach (var (a, b) in new (uint, uint)[] { (0u, 0u), (2, 0), (0, 64), (1, 3), (2, 2), (7, 2), (16, 0), (512, 1024), (0, No(512)), (No(1024), No(1024)), (No(2), 2), (No(256), No(512)), (No(16), 16) })
+        foreach (var (a, b) in new (uint, uint)[] { (0u, 0u), (2, 0), (0, 64), (1, 3), (2, 2), (7, 2), (16, 0), (512, 1024), (0, No(512)), (No(1024), No(1024)), (No(2), 2), (No(256), No(512)), (No(16), 16), (No(2048), 0), (2048, 0), (No(2048), No(2048)), (No(2048), 2) })
         {
             // What is in the game anyway makes no difference to ask for; the shark every time, a quicker start, and whatever is left out do.
             const uint Counts = 2 | 64 | 128 | 0xFFFF0000u; bool same = (a & Counts) == (b & Counts);

@@ -19,6 +19,13 @@ namespace Ahoy.AtSea
             for (int i = 0; i < leg.Shape.Spots.Count; i++) if (leg.Shape.Spots[i].Kind == SpotKind.Pools || leg.Shape.Spots[i].Kind == SpotKind.Oysters) { int b = FireRules.BedOf(leg.Shape, i, out var k); if (b >= 0) sea.Fire.SetGrows(b, FireRules.Full(k)); }
         }
 
+        /// It stays where it burns. How the food is that they have with them, and a stew in its pot, come along.
+        void LeaveFire()
+        {
+            ref var f = ref sea.Fire; f.Laid = false; f.At = Vector3.zero; f.On = f.Far = f.Grows = 0u; f.Pot = 0; sea.FireLit = false; sea.FireWood = 0; burning = 0f; ashes = 0;
+            System.Array.Clear(onStone, 0, onStone.Length); System.Array.Clear(growing, 0, growing.Length);
+        }
+
         // ------------------------------------------------------------ wood
 
         /// A new one. at: in the island's own space. False while another burns.

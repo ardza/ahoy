@@ -35,5 +35,7 @@ namespace Ahoy.EditorTools
         [MenuItem(W + "The map", true)] static bool IsOutMap() => Show(W + "The map", Trying.Off(Trial.Map));
         [MenuItem(W + "Wear and mending of the raft", priority = 48)] static void OutWear() => Flip(Trying.Off(Trial.Wear));
         [MenuItem(W + "Wear and mending of the raft", true)] static bool IsOutWear() => Show(W + "Wear and mending of the raft", Trying.Off(Trial.Wear));
+        [MenuItem(W + "The second island", priority = 49)] static void OutSailOn() => Flip(Trying.Off(Trial.SailOn));
+        [MenuItem(W + "The second island", true)] static bool IsOutSailOn() => Show(W + "The second island", Trying.Off(Trial.SailOn));
     }
 }

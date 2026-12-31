@@ -447,7 +447,7 @@ namespace Ahoy.AtSea
                     case SpotKind.Stone: Put(ref r, "isle_stones", s.At, 1f); break;
                     case SpotKind.Coconut: Props.Add(new IslandProp { Name = "isle_palm_low", At = s.At, Yaw = 0f, Scale = 1f }); break;
                     case SpotKind.Beacon: if (Kind != IslandKind.Green && Kind != IslandKind.Wild) Put(ref r, "isle_beacon", s.At, 1f); break; // the green one's comes with the fire
-                    case SpotKind.Crabs: Put(ref r, "isle_crab_holes", s.At, 1f); break;
+                    case SpotKind.Crabs: if (Kind != IslandKind.Lookout) Put(ref r, "isle_crab_holes", s.At, 1f); break; // no crabs on that one yet, and no model of their holes
                 }
             }
             if (Hollow.Any) Props.Add(new IslandProp { Name = "isle_cave_vines", At = new Vector3(Hollow.Mouth.x, Hollow.Floor + Hollow.Height, Hollow.Mouth.y), Yaw = 180f, Scale = 1f });

@@ -26,7 +26,9 @@ namespace Ahoy.AtSea
         internal void End() => show.End();
 
         /// The sheet as this PC knows it, or null as long as nobody has begun one.
-        internal IslandChart Sheet => sea.Leg.Leads ? own : Net.Duo.Chart;
+        internal IslandChart Sheet { get { var c = sea.Leg.Leads ? own : Net.Duo.Chart; return c != null && c.Island == sea.Plan.Seed ? c : null; } } // the word of a new island may be here before the island, or after it
+        /// At another island: the sheet is turned over, and its back is empty. There is no way back to the first yet.
+        internal void TurnOver(LegChart was) { if (was?.own != null) own = new IslandChart(sea.Plan.Seed, was.own.Bark); }
         internal ChartEye Eye => eye;
 
         bool Rested => now - asked > 0.6f;

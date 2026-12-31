@@ -11,6 +11,8 @@ static class Program
         if (what == "springs") { ok = SpringTests.Run(a.Length > 1 ? int.Parse(a[1]) : 40); Console.WriteLine(ok ? "ALL GOOD" : "PROBLEMS"); return ok ? 0 : 1; }
         if (what == "greens") { WildTests.Greens(a.Length > 1 ? int.Parse(a[1]) : 12); return 0; }
         if (what == "cave") return CaveTests.Check(a.Length > 1 ? int.Parse(a[1]) : 20) ? 0 : 1; // the bigger island's, whatever the switch says
+        if (what == "onward") { ok = OnwardTests.Run(a.Length > 1 ? int.Parse(a[1]) : 20); Console.WriteLine(ok ? "ALL GOOD" : "PROBLEMS"); return ok ? 0 : 1; }
+        if (what == "crossing") { OnwardTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5000u); return 0; }
         if (what == "wildmap") { WildTests.Export(a[1], a.Length > 2 ? uint.Parse(a[2]) : 5000u); return 0; }
         if (what == "trace")
         {
