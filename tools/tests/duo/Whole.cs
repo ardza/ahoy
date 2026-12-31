@@ -1,8 +1,9 @@
 using System;
 using System.Linq;
 
-// One whole game with every part switched on as it ships and nothing else: off the ship, across, ashore, rope, fire, charcoal, bark, map, the raft mended, off again and on to the open sea.
-// For one PC and for two. Nobody is given anything: what is used is what the haul and the island have. "DuoTests whole [alone|two] [from] [to]".
+// One whole game with every part switched on as it ships and nothing else: off the ship, across, ashore, rope, fire, charcoal, bark, map, the raft mended;
+// starved, fallen, down, woken by the friend both ways and alone; the raft lost with all on her, another built and pushed off, on to the second island on that one, and there the run ends, and begins again.
+// For one PC and for two. Nobody is given anything but the logs and knots for the crew's places on the new raft: what is used is what the haul and the island have. "DuoTests whole [alone|two] [from] [to]".
 static partial class Program
 {
     static void Whole(int seed, bool two, bool talk)
@@ -39,12 +40,40 @@ static partial class Program
         // Mended with the rope they made: whatever the crossing did, one lashing is surely gone.
         me.Do("drop"); For(0.6 + slow); a.Do("mend hurt lash 2 2"); For(0.5 + slow); Get(me, coil, "the rope"); string craft = ""; Check(For(3 + slow * 2, () => { me.Do("mend stand 2 2"); return (craft = Words(me["craft"])[0]) == "lashing"; }), $"{at}: would lash it: {me["craft"]} {me["hull"]} {me["about"]}"); string Mends() => Words(a["hull"])[Array.IndexOf(Words(a["hull"]), "mends") + 1]; string before = Mends(); For(1.5 + slow); /* held for as long as it takes */ me.Do("mend press lashing"); Check(For(2 + slow * 2, () => Mends() != before), $"{at}: it is mended: {a["hull"]}"); Once("mended"); Step("mended");
 
+        // ---- What happens to them. Hunger and thirst to nothing, a fall, and up again every way there is.
+        string Of(Pc p, int who) { var x = p["body both"].Split(' '); return x.Length > who ? x[who] : "-"; } bool Is(int who, string how) => all.All(p => Of(p, who).StartsWith(how)); string Told() => a["body both"] + " | " + b["body both"];
+        void Fed(int f = 95) { for (int who = 0; who < all.Length; who++) a.Do($"body food {who} {f} {f}"); } void Well(string when) { Fed(); Check(For(200, () => { Fed(); return all.All(p => Enumerable.Range(0, all.Length).All(w_ => Of(p, w_).StartsWith("Up") && !Of(p, w_).Contains("limps"))); }), $"{at} {when}: sound again: {Told()}"); For(3); }
+        void Alone_(int who, string when) { For(4.5 + slow); Check(all[who]["body may"] == "True", $"{at} {when}: may get up alone: {Told()}"); all[who].Do("body wake"); Check(For(2 + slow * 2, () => Is(who, "Rising/Alone")), $"{at} {when}: gets up alone: {Told()}"); Check(For(8 + slow, () => Is(who, "Up")) && Of(a, who).Contains("weak"), $"{at} {when}: weak: {Told()}"); Check(a["state"] == "Sea", $"{at} {when}: it goes on: {a["state"]}"); }
+        void Woken(int who, bool wet, string when) { var f = all[1 - who]; For(1); f.Do("body near"); For(0.4 + slow); f.Do("body holds " + (wet ? 1 : 2)); Check(For(9 + slow * 3, () => Is(who, "Rising")), $"{at} {when}: the friend gets them up: {Told()}"); f.Do("body holds 0"); Check(Of(a, who).Contains(wet ? "Wet" : "Dry") || !wet && Of(a, who).Contains("Salts"), $"{at} {when}: that way: {Told()}"); Check(For(6 + slow, () => Is(who, "Up")), $"{at} {when}: on their feet: {Told()}"); }
+        foreach (var p in all) if (!Holds(p, map)) p.Do("drop"); For(0.6 + slow); /* Doc sits by the raft and would see to them himself */ a.Do("hand away 25"); For(1 + slow); if (two) { b.Do("hand friend"); For(1 + slow); } int last = all.Length - 1; Check(all.All(p => p["body both"] != "-"), at + ": they have bodies"); Fed();
+        a.Do($"body food {last} 1 1"); Check(For(70, () => Is(last, "Down")), $"{at}: starved: {Told()} {a["body fed"]}"); Step("starved " + Told()); if (two) Woken(last, false, "starved"); else Alone_(last, "starved"); Well("starved");
+        all[last].Do("body blow Limp Fall"); Check(For(2 + slow * 2, () => all.All(p => Of(p, last).Contains("limps"))), $"{at}: a fall lames: {Told()}"); all[last].Do("body blow Down Fall"); Check(For(2 + slow * 2, () => Is(last, "Down")), $"{at}: a worse one: {Told()}"); if (two) Woken(last, true, "fallen"); else Alone_(last, "fallen"); Well("fallen");
+        if (two) { a.Do("body blow Down Fall"); Check(For(2 + slow * 2, () => Is(0, "Down")), $"{at}: the other down: {Told()}"); Alone_(0, "alone"); Well("alone"); } Once("sound"); Step("sound again " + Told());
+
+        // ---- The raft goes down with all that is on her. The map stays on the island; they wake on the beach, weak, and build another on their own feet.
+        if (!Holds(me, map) && !Words(a["about"]).Any(x => x.StartsWith(map + "") && !x.EndsWith("A"))) Get(me, map, "the map"); Both("drop"); For(0.6 + slow); var on = Words(a["about"]).Where(x => x.EndsWith("A")).ToArray(); Both("mend aboard"); For(1 + slow); a.Do($"build sink {seed * 83 % 360}");
+        Check(For(8 + slow, () => all.All(p => p["hull"].Contains("frame None"))), $"{at}: she is gone: {a["hull"]} | {b["hull"]}"); Check(For(5 + slow * 2, () => Is(0, "Rising/Alone") || Of(a, 0).Contains("weak")), $"{at}: washed up: {Told()}"); Check(For(14 + slow, () => all.All(p => Enumerable.Range(0, all.Length).All(w_ => Of(p, w_).StartsWith("Up")))) && all.All(p => p["inwater"] != "True"), $"{at}: on their feet: {Told()}");
+        For(1 + slow); Check(on.Length == 0 || all.All(p => !Words(p["about"]).Any(x => x.EndsWith("A"))), $"{at}: the cargo is gone, had {string.Join(" ", on)}: {a["about"]}"); Check(Any(map), $"{at}: the map lies there: {a["about"]}"); Once("lost"); Step("lost her " + Told()); Fed();
+        Both("build go"); double lastFed = 0; Check(For(600, () => { if ((lastFed += 1 / 60d) > 60) { lastFed = 0; Fed(); } return !a["build"].StartsWith("-"); }), $"{at}: built: {a["build"]} | {b["build"]} | {a["hull"]} | {a["about"]}"); For(1.5 + slow); Both("build stop"); Both("drop"); For(1 + slow); Step("built " + a["build"]); Once("built");
+        // As many more logs as the crew need.
+        int Logs() => Convert.ToInt32(Words(a["hull"])[Array.IndexOf(Words(a["hull"]), "frame") + 2], 16) >> 2 & 7; bool Would(string craft) => For(2 + slow * 2, () => Words(a["craft"])[0] == craft); int coil2 = Enumerable.Range(0, Ahoy.ItemCatalog.Numbers).Last(n => Ahoy.ItemCatalog.Numbered(n).Id == "rope");
+        int seats = Words(a["onher"]).Length + all.Length - 2; for (int k = 0; k < seats; k++)
+        {
+            int n = Logs(); a.Do($"mend give {log + 4} 0"); For(0.6 + slow); a.Do(FormattableString.Invariant($"mend beside {n * 0.25 + 0.7:0.00} 0 0 0")); Check(Would("laid_log"), $"{at}: a log for the crew: {a["craft"]} {a["hull"]}"); For(0.4 + slow); a.Do("mend press laid_log"); For(1.5 + slow * 2); a.Do("drop"); For(0.5 + slow); Check(Logs() == n + 1, $"{at}: {n + 1} logs: {a["hull"]}");
+            for (int e = 0; e < 2; e++) { a.Do($"mend give {coil2} 0"); For(0.6 + slow); a.Do($"mend knot {n - 1} {e}"); Check(Would("tied_logs"), $"{at}: tied: {a["craft"]} {a["hull"]}"); For(0.4 + slow); a.Do("mend press tied_logs"); For(1.5 + slow * 2); a.Do("drop"); For(0.5 + slow); }
+        }
+
         // Off again, with the map aboard, and on.
-        Get(me, map, "the map"); Both("still 0"); Both("aboard"); For(1 + slow); a.Do("pushoff"); Check(For(120, () => all.All(p => p["part"] == "2")), $"{at}: off again, {a["part"]} {b["part"]}, {a["isle"]} m, aground {a["aground"]}"); Check(Any(map), at + ": the map is along"); Once("off"); Step("off");
+        Get(me, map, "the map"); Fed(); a.Do("mend beside -1.4 0 0 0"); For(0.5 + slow); a.Do("mend push"); For(0.3); Both("still 0"); Both("mend aboard"); Check(For(40 + slow * 2, () => all.All(p => p["aground"] == "False")), $"{at}: the new one is off the sand: {a["whereabouts"]} {a["minds"]}"); Check(For(120, () => all.All(p => p["part"] == "2")), $"{at}: off again, {a["part"]} {b["part"]}, {a["isle"]} m, aground {a["aground"]}"); Check(Any(map), at + ": the map is along"); Once("off"); Step("off");
 
         // On to the second island. The map comes along, turned over: its back is empty and fills with what there is here.
-        string first = a["chart"]; int full = Squares(a); Check(For(480, () => all.All(p => p["second"] == "True")), $"{at}: the second island, {a["whereabouts"]}, {a["hull"]}"); For(1 + slow * 2); Check(Any(map) && all.All(p => Squares(p) < full && p["chart"] != first), $"{at}: the map is turned over, {first} | {a["chart"]} | {b["chart"]}"); Once("the second");
+        string first = a["chart"]; int full = Squares(a); Fed(); Check(For(480, () => all.All(p => p["second"] == "True")), $"{at}: the second island, {a["whereabouts"]}, {a["hull"]}"); For(1 + slow * 2); Check(Any(map) && all.All(p => Squares(p) < full && p["chart"] != first), $"{at}: the map is turned over, {first} | {a["chart"]} | {b["chart"]}"); Once("the second"); Fed();
         Check(For(300, () => all.All(p => p["part"] == "1") && a["aground"] == "True"), $"{at}: ashore on the second, {a["whereabouts"]}"); Both("still 1"); For(3 + slow); if (!Holds(me, map)) Get(me, map, "the map again"); int begun = Squares(a); me.Do("chart way 0 30"); For(1); me.Do("chart way 0 80"); For(2 + slow * 2); Check(Squares(a) > begun, $"{at}: it is drawn on here, {begun} to {Squares(a)}, {me["about"]}"); if (two) Check(a["chart"] == b["chart"], $"{at}: the same on both: {a["chart"]} | {b["chart"]}"); Step("second " + a["chart"]);
-        Check(a["state"] == "Sea" || a["state"] == "Haul", at + ": sailing on: " + a["state"]); foreach (var p in all) foreach (var e in p.Bad) Check(false, $"{at} {p.Name}: {e}"); Both("still 0"); a.Do("title"); For(1 + slow * 2); foreach (var p in all) Clean(p, at + " after");
+        Check(a["state"] == "Sea", at + ": sailing on: " + a["state"]); Step("the second island on the new one"); Both("drop");
+
+        // The end: both at once, or alone a second time before the first is over. And again from the start, sound and with a whole raft.
+        For(0.6 + slow); Check(For(30, () => Enumerable.Range(0, all.Length).All(w_ => Is(w_, "Up"))), at + ": up: " + Told()); For(3); if (two) { a.Do("hand away 25"); For(1 + slow); b.Do("hand friend"); For(1 + slow); a.Do("body blow Down Fall"); For(0.4); b.Do("body blow Down Shark"); } else { a.Do("hand away 25"); For(1); a.Do("body blow Down Fall"); For(1); Alone_(0, "at the end"); For(4); a.Do("body blow Down Fall"); }
+        Check(For(8 + slow * 3, () => all.All(p => p["state"] == "Haul")), $"{at}: that is the end: {a["state"]} {b["state"]} {Told()}"); For(1 + slow); Check(all.All(p => p["survived"] == "False"), at + ": and it is lost"); Step("over"); a.Do("restart"); For(4 + slow); Check(all.All(p => p["state"] != "Haul" && p["state"] != "Sea"), $"{at}: and again: {a["state"]} {b["state"]}");
+        foreach (var p in all) foreach (var e in p.Bad) Check(false, $"{at} {p.Name}: {e}"); Both("still 0"); a.Do("title"); For(1 + slow * 2); foreach (var p in all) Clean(p, at + " after");
     }
 }
