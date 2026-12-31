@@ -34,7 +34,7 @@ namespace Ahoy.AtSea
         {
             if (ask.Deed == LegDeed.Hand) { Hand(ask.Which, who); return true; }
             if (ask.Deed == LegDeed.TakeBack) { TakeBack(ask.Which, who); return true; }
-            return crew != null && ask.Deed == LegDeed.PushOff && sea.State.Aground && crew.Wait(who);
+            return crew != null && ask.Deed == LegDeed.PushOff && sea.State.Aground && sea.State.Frame.Floats && crew.Wait(who);
         }
 
         /// Before the voyage takes its step.
@@ -51,8 +51,19 @@ namespace Ahoy.AtSea
                 if (Under != null && Under.Holds(OnIsland(it.transform.position))) continue;
                 var p = Local(it.transform.position); if (s.Ground.Height(p) > ShoreGround.Deepest) s.Heavy.Add(p);
             }
+            var rig = CrewRig.Current; if (rig != null) for (int i = 0; i < crew.Minds.Length && i < rig.Count; i++) if (crew.Minds[i] != null && rig.Seat(i, out var chair)) crew.Minds[i].SitAt(chair); // on another raft they sit somewhere else
+            s.Work = Work();
             crew.Tick(sea.State, Pulls(one) || Pulls(two), dt); PutAboard(); crew.Tell(v.CrewAshore); v.HoldFast = crew.Hold;
             while (crew.Push(out int who)) sea.Leg.Do(new LegAsk { Deed = LegDeed.PushOff }, who);
+        }
+
+        /// Where on the raft as she lies there something wants doing: a joint that isn't tied, or the worst of what is damaged.
+        Vector2? Work()
+        {
+            ref var s = ref sea.State; if (!s.Wears || !s.Aground || !s.Frame.Any) return null; Vector2 on;
+            if (s.Frame.Sort == RaftSort.Logs && s.Frame.Loose && s.Frame.Logs > 1) { int j = 0, e = 0; for (int k = 0; k < (s.Frame.Logs - 1) * RaftFrame.Ends; k++) { j = k / RaftFrame.Ends; e = k % RaftFrame.Ends; if (!s.Frame.IsTied(j, e)) break; } on = s.Frame.KnotAt(j, e); }
+            else if (!s.Raft.Worst(s.Wear, out on)) return null;
+            Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x); return sea.Plan.Island.ToLocal(s.At + side * on.x + bow * on.y);
         }
 
         static bool Pulls(in LegAsk a) => a.Aboard && a.Paddling && (Mathf.Abs(a.Push) > 0.1f || Mathf.Abs(a.Turn) > 0.1f);
@@ -92,12 +103,12 @@ namespace Ahoy.AtSea
         /// After the raft has been put in its place.
         public void Show(float dt)
         {
-            var rig = CrewRig.Current; var raft = Raft.Current; float help = 0f; if (rig == null || raft == null || dt <= 0f) return;
+            var rig = CrewRig.Current; var raft = Raft.Current; float help = 0f; if (rig == null || dt <= 0f) return;
             for (int i = 0; i < shown.Length && i < rig.Count; i++)
             {
                 var m = sea.State.Crew[i]; var s = shown[i];
                 if (m.Phase == AshorePhase.Seated || !rig.Seat(i, out var seat)) { if (s.Any) { rig.BackAboard(i); if (s.Phase != AshorePhase.Seated) Sfx.PlayAt("land_raft", s.At, 0.7f); s.Any = s.Called = false; s.Phase = AshorePhase.Seated; } continue; }
-                var ground = sea.Plan.World(m.At, Height(m.At)); var chair = raft.transform.TransformPoint(seat);
+                var ground = sea.Plan.World(m.At, Height(m.At)); var chair = raft != null ? raft.transform.TransformPoint(seat) : ground;
                 if (!s.Any) { s.Any = true; s.At = s.From = chair; s.Tie = s.Pace = 0f; s.Phase = AshorePhase.Seated; }
                 if (m.Phase != s.Phase) { Changed(rig, i, s, m); s.Phase = m.Phase; s.Time = 0f; s.From = s.At; }
                 s.Time += dt; if (m.With == 3 && !s.Called) Call(); s.Called = m.With == 3;

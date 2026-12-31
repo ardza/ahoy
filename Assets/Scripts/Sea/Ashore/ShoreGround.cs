@@ -111,13 +111,13 @@ namespace Ahoy.AtSea
         /// How far this is from her edge. 0 on her.
         public float RaftGap(Vector2 p)
         {
-            var d = p - raftAt; float x = Mathf.Max(0f, Mathf.Abs(Chart2.Dot(d, side)) - ShipLayout.RaftSize.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(Chart2.Dot(d, bow)) - ShipLayout.RaftSize.y * 0.5f);
+            var d = p - raftAt; float x = Mathf.Max(0f, Mathf.Abs(Chart2.Dot(d, side)) - RaftNow.Deck.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(Chart2.Dot(d, bow)) - RaftNow.Deck.y * 0.5f);
             return Mathf.Sqrt(x * x + z * z);
         }
         /// The nearest point of her.
         public Vector2 RaftSide(Vector2 p)
         {
-            var d = p - raftAt; float hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
+            var d = p - raftAt; float hx = RaftNow.Deck.x * 0.5f, hz = RaftNow.Deck.y * 0.5f;
             return OnRaft(Mathf.Clamp(Chart2.Dot(d, side), -hx, hx), Mathf.Clamp(Chart2.Dot(d, bow), -hz, hz));
         }
         /// The line from a to b keeps clear of her.

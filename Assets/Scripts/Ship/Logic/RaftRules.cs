@@ -34,9 +34,11 @@ namespace Ahoy
         /// Four people sit in a row along the side facing the ship: crew at the ends, captains between them. Raft space.
         /// `place` is the one CrewPlaces gave them.
         /// The third sits where a second captain would, and there is never both.
-        public static Vector3 CrewSeat(int place) => place == 2 ? CaptainSeat(1) : new Vector3(SeatX, 0f, place == 0 ? 0.99f : -0.69f);
+        public static Vector3 CrewSeat(int place) => RaftNow.Logs > 0 ? LogSeat(place) : place == 2 ? CaptainSeat(1) : new Vector3(SeatX, 0f, place == 0 ? 0.99f : -0.69f);
         public static Vector3 CaptainSeat(int captain) => new Vector3(SeatX, 0f, captain == 0 ? 0.43f : -0.13f);
         const float SeatX = 1.29f;
+        /// On a raft of logs they sit in the middle, towards the stern, so that a captain can kneel on either side; on a wide one two sit abreast.
+        static Vector3 LogSeat(int place) => RaftNow.Logs < 5 ? new Vector3(0f, 0f, place == 0 ? 0.08f : place == 1 ? -0.50f : 0.62f) : new Vector3(place == 0 ? 0.30f : place == 1 ? -0.30f : 0f, 0f, place == 2 ? 0.10f : -0.46f);
         /// Half the room each of them has.
         public const float SeatHalf = 0.28f;
 
@@ -61,7 +63,7 @@ namespace Ahoy
         public const float CrewMinX = 0.5f, CrewMaxX = 1.8f, CrewMinZ = -1.0f, CrewMaxZ = 1.3f;
         /// With a crowded raft people make do with a narrower strip.
         public const float TightMinX = 1.0f;
-        readonly int _nx, _nz;
+        readonly int _nx, _nz; readonly Vector2 _deck; readonly bool _logs;
         /// How high the cargo stands in each cell, and whether its top will carry something else.
         readonly float[] _top;
         readonly bool[] _flat;
@@ -73,11 +75,12 @@ namespace Ahoy
 
         public CargoGrid()
         {
-            _nx = Mathf.RoundToInt(ShipLayout.RaftSize.x / Cell);
-            _nz = Mathf.RoundToInt(ShipLayout.RaftSize.y / Cell);
+            _deck = RaftNow.Deck; _logs = RaftNow.Logs > 0;
+            _nx = Mathf.RoundToInt(_deck.x / Cell);
+            _nz = Mathf.RoundToInt(_deck.y / Cell);
             _top = new float[_nx * _nz];
             _flat = new bool[_nx * _nz];
-            if (_places != null) return;
+            if (_logs || _places != null) return;
             var plan = new Dictionary<string, Slot>();
             var big = ItemCatalog.All.FindAll(d => d.Hands == 2);
             big.Sort((p, q) => Rank(q).CompareTo(Rank(p)));
@@ -99,7 +102,7 @@ namespace Ahoy
         {
             var size = d.Bounds;
             bool heavy = d.Size == ItemSize.Heavy;
-            if (!_places.TryGetValue(d.Id, out var s) || !Bare(s, size))
+            Slot s = default; if (_logs || !_places.TryGetValue(d.Id, out s) || !Bare(s, size))
             {
                 Keep(true);
                 bool found = OnBoards(size, heavy, CrewMinX, Gap, out s) || OnBoards(size, heavy, TightMinX, 0f, out s) || OnTop(size, 0.8f, 0.5f, out s)
@@ -115,6 +118,7 @@ namespace Ahoy
         /// Marks, or unmarks, the places of what isn't here yet.
         void Keep(bool on)
         {
+            if (_logs) return;
             foreach (var d in ItemCatalog.All)
                 if (!_here.Contains(d.Id) && _places.TryGetValue(d.Id, out var s)) Fill(s, d.Bounds, on ? Kept : 0f, false);
         }
@@ -137,7 +141,7 @@ namespace Ahoy
         bool OnBoards(Vector3 size, bool heavy, float crewMinX, float gap, out Slot best)
         {
             best = default;
-            float cost = float.PositiveInfinity, hx = ShipLayout.RaftSize.x * 0.5f - Edge, hz = ShipLayout.RaftSize.y * 0.5f - Edge;
+            float cost = float.PositiveInfinity, hx = _deck.x * 0.5f - Edge, hz = _deck.y * 0.5f - Edge;
             for (int turn = 0; turn < 2; turn++)
             {
                 float w = (turn == 0 ? size.x : size.z) * 0.5f, d = (turn == 0 ? size.z : size.x) * 0.5f;
@@ -157,7 +161,7 @@ namespace Ahoy
         bool OnTop(Vector3 size, float steady, float highest, out Slot best, bool anything = false)
         {
             best = default;
-            float cost = float.PositiveInfinity, hx = ShipLayout.RaftSize.x * 0.5f - Edge, hz = ShipLayout.RaftSize.y * 0.5f - Edge;
+            float cost = float.PositiveInfinity, hx = _deck.x * 0.5f - Edge, hz = _deck.y * 0.5f - Edge;
             for (int turn = 0; turn < 2; turn++)
             {
                 float w = (turn == 0 ? size.x : size.z) * 0.5f, d = (turn == 0 ? size.z : size.x) * 0.5f;
@@ -180,7 +184,7 @@ namespace Ahoy
             return cost < float.PositiveInfinity;
         }
 
-        static bool InTheWay(float x, float z, float w, float d, float crewMinX) => x + w > crewMinX && x - w < CrewMaxX && z + d > CrewMinZ && z - d < CrewMaxZ;
+        bool InTheWay(float x, float z, float w, float d, float crewMinX) => _logs ? crewMinX < TightMinX && z - d < 0.24f : x + w > crewMinX && x - w < CrewMaxX && z + d > CrewMinZ && z - d < CrewMaxZ;
 
         bool Bare(float x, float z, float w, float d)
         {
@@ -191,7 +195,7 @@ namespace Ahoy
 
         void Span(float x0, float x1, float z0, float z1, out int a, out int b, out int c, out int d)
         {
-            float ox = ShipLayout.RaftSize.x * 0.5f, oz = ShipLayout.RaftSize.y * 0.5f;
+            float ox = _deck.x * 0.5f, oz = _deck.y * 0.5f;
             a = Mathf.Clamp(Mathf.FloorToInt((x0 + ox) / Cell + 1e-3f), 0, _nx - 1);
             b = Mathf.Clamp(Mathf.CeilToInt((x1 + ox) / Cell - 1e-3f) - 1, 0, _nx - 1);
             c = Mathf.Clamp(Mathf.FloorToInt((z0 + oz) / Cell + 1e-3f), 0, _nz - 1);

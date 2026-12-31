@@ -131,7 +131,7 @@ namespace Ahoy
                 var axis = ShipMotion.ShipToWorld(raft.right);
                 var flat = new Vector2(axis.x, axis.z).normalized;
                 Shader.SetGlobalVector(Raft, new Vector4(c.x, c.y, c.z, 1f));
-                Shader.SetGlobalVector(RaftAxis, new Vector4(flat.x, flat.y, ShipLayout.RaftSize.x * 0.5f, ShipLayout.RaftSize.y * 0.5f));
+                Shader.SetGlobalVector(RaftAxis, new Vector4(flat.x, flat.y, RaftNow.Deck.x * 0.5f, RaftNow.Deck.y * 0.5f));
             }
             else
             {

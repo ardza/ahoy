@@ -121,7 +121,7 @@ namespace Ahoy
             InputReader.LookFriction = 1f; Grip = 0f;
             if (raft != null && !onRaft)
             {
-                var half = ShipLayout.RaftSize * 0.5f;
+                var half = RaftNow.Deck * 0.5f;
                 // Where the look crosses the raft's own level, so a glance at its side still counts as aiming at it.
                 var up = raft.rotation * Vector3.up;
                 float fall = Vector3.Dot(look, up);
@@ -164,7 +164,7 @@ namespace Ahoy
             var def = item.Def; var turn = Quaternion.Inverse(raft.rotation);
             bool alongside = AimAssist.Alongside(feet); float range = alongside ? AimAssist.LoadingRange(def) : def.ThrowRange;
             var from = turn * (feet - raft.position); var facing = turn * new Vector3(look.x, 0f, look.z);
-            if (!AimAssist.Quick(new Vector2(from.x, from.z), new Vector2(facing.x, facing.z), ShipLayout.RaftSize * 0.5f, range, alongside, out var spot)) return false;
+            if (!AimAssist.Quick(new Vector2(from.x, from.z), new Vector2(facing.x, facing.z), RaftNow.Deck * 0.5f, range, alongside, out var spot)) return false;
             var target = raft.position + raft.rotation * new Vector3(spot.x, def.Bounds.y * 0.5f, spot.y);
             var g = ShipMotion.Gravity;
             plan.Origin = _hands.ReleasePoint(def, target - feet);

@@ -16,6 +16,8 @@ namespace Ahoy.AtSea
         readonly GameObject[] edges = new GameObject[RaftWear.Places], plain = new GameObject[RaftWear.Places]; readonly GameObject[,] pieces = new GameObject[RaftWear.Places, 4];
         GameObject file; uint shown; bool began; Raft of;
 
+        /// Goes up when the bitten pieces have come in.
+        internal int Brought { get; private set; }
         internal void Show(RaftWear wear)
         {
             var raft = Raft.Current; if (raft == null) return; if (raft != of) { End(); of = raft; }
@@ -46,7 +48,7 @@ namespace Ahoy.AtSea
             if (Resources.Load<GameObject>("Models/" + File) == null) return;
             var all = new List<Transform>(); raft.GetComponentsInChildren(true, all); Material wood = null;
             foreach (var t in all) if (Number(t.name, Edge, out int n)) { edges[n] = t.gameObject; if (wood == null && t.TryGetComponent(out Renderer r)) wood = r.sharedMaterial; }
-            file = Art.Spawn(File, raft, Vector3.one, Bare); all.Clear(); file.GetComponentsInChildren(true, all);
+            Brought++; file = Art.Spawn(File, raft, Vector3.one, Bare); all.Clear(); file.GetComponentsInChildren(true, all);
             foreach (var t in all)
             {
                 for (int s = 1; s < 4; s++) if (Number(t.name, Stages[s], out int n)) { pieces[n, s] = t.gameObject; t.gameObject.SetActive(false); }

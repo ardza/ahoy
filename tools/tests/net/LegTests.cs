@@ -11,6 +11,7 @@ static partial class NetTests
     {
         if (t == typeof(float)) return (float)r.NextDouble(); if (t == typeof(bool)) return true; if (t == typeof(uint)) return (uint)r.Next(1, int.MaxValue); if (t == typeof(sbyte)) return (sbyte)1;
         if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : name == "Along" ? r.Next(1, RaftWear.Along) : r.Next(1, 4)); if (t == typeof(RaftWear)) return RaftWear.From((uint)r.Next(1, int.MaxValue)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
+        if (t == typeof(Ahoy.AtSea.RaftFrame)) { var f = Ahoy.AtSea.RaftFrame.First; for (int i = r.Next(2, 7); i > 0; i--) f.Add(r.Next(2) == 0, out _); f.Tie(0, 0); f.Tie(f.Logs - 2, 1); return f; }
         if (t == typeof(RaftRigs)) { var g = new RaftRigs(); for (int i = 0; i < RaftRigs.Kinds; i++) g.Put((RigKind)i, r.Next(-1, World.MostThings), r.Next(-1, World.MostThings)); return g; }
         if (t.IsEnum) return Enum.ToObject(t, Convert.ToInt32(Enum.GetValues(t).GetValue(Enum.GetValues(t).Length - 1)));
         object o = Activator.CreateInstance(t); foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.Instance)) f.SetValue(o, Some(f.FieldType, r, f.Name)); return o;
@@ -58,7 +59,7 @@ static partial class NetTests
         Check(longest > 100 && longest < 600, $"with plenty of room to spare: {longest} bytes"); var deeds = Enum.GetValues(typeof(LegDeed)); Check((LegDeed)deeds.GetValue(deeds.Length - 1) == LegWire.LastDeed, "the last deed there is can be asked for"); Note($"the whole leg is {longest} bytes");
         foreach (var bad in new Action<Writer>[] { x => x.Real(float.NaN), x => x.Real(float.PositiveInfinity), x => x.Real(1e9f) }) { w.Begin(Msg.Leg); bad(w); rd.Begin(w.Data, w.Length).Byte(); rd.Real(20000f); Check(!rd.Done, "a place that is no place is turned down"); }
         { var s = LegState.New(); s.Wear.Bits = 1u << 24; w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); Check(!rd.Done, "bitten where the raft has no place"); }
-        foreach (var bad in new[] { new RaftState { Boards = 1u << 24 }, new RaftState { Boards = 3u << 4 }, new RaftState { Lash = 3 }, new RaftState { Knots = 1 << 12 }, new RaftState { Leak = 3 << 2 }, new RaftState { MendAt = 0x26 }, new RaftState { MendAt = 0x40 }, new RaftState { KnockAt = 12 } }) { w.Begin(Msg.Raft); RaftWire.Write(w, bad); rd.Begin(w.Data, w.Length).Byte(); RaftWire.Read(rd); Check(!rd.Done, "a raft that can't be is turned down"); }
+        foreach (var bad in new[] { new RaftState { Boards = 1u << 24 }, new RaftState { Boards = 3u << 4 }, new RaftState { Lash = 3 }, new RaftState { Knots = 1 << 12 }, new RaftState { Leak = 3 << 2 }, new RaftState { MendAt = 0x26 }, new RaftState { MendAt = 0x48 }, new RaftState { MendAt = 0x50 }, new RaftState { KnockAt = 12 } }) { w.Begin(Msg.Raft); RaftWire.Write(w, bad); rd.Begin(w.Data, w.Length).Byte(); RaftWire.Read(rd); Check(!rd.Done, "a raft that can't be is turned down"); }
     }
 
     /// One host and one guest at sea, with a pretend voyage: the real paddling, on open water.

@@ -1,5 +1,5 @@
 """What the raft is mended with, one of each: python raftmend.py outdir
-raft_mend.fbx holds frayed, parted, knot_rough, knot_well (lashings), board_rough, board_well (logs), plug_rough, plug_well (leaks), each round its own middle, y = 0 at the deck,
+raft_mend.fbx holds tie (one log to the next, on a raft of driftwood), frayed, parted, knot_rough, knot_well (lashings), board_rough, board_well (logs), plug_rough, plug_well (leaks), each round its own middle, y = 0 at the deck,
 with raft_mend_albedo/normal/mask.png in four strips: rope, wood, tar, cloth. The game lays them: Sea/Shown/RaftHarm.cs. A board's outer side is +z."""
 import sys, os, math; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh, numpy as np
@@ -67,6 +67,11 @@ def pieces():
     n = 15; H = lambda x, z: .024 + .007 * math.sin(4 * x + 1) * math.cos(3 * z) + .006 * math.sin(9 * x + 5 * z); p.slab((.265, .014, .185), 'tar', .002, .09, 1., None, 20, (0, .004, 0)); g = np.linspace(-1, 1, n); p.grid([[V(x * .232 * (1 + .03 * math.sin(5 * z)), H(x, z) if max(abs(x), abs(z)) < .99 else .008, z * .152 * (1 + .04 * math.sin(4 * x + 1))) for z in g] for x in g], 'cloth', 1., flip=True)
     for x in (-.20, -.07, .07, .20): [p.nail(x, z, .030) for z in (-.125, .125)]
     for x in (-.20, .20): p.nail(x, 0, .030)
+    p = Piece('tie', 9); R.append(p)               # rope from one log over to the next: the logs run along z, the joint is at x 0
+    over = lambda x: max(-.115, .018 - .252 + math.sqrt(max(0, .252 ** 2 - min(.25, abs(abs(x) - .25)) ** 2)))   # over the round of both logs, across the gap between them, and down the far sides
+    for j, z in enumerate((-.075, -.030, .015, .060)): l = .030 * (-1) ** j; p.tube([(x, over(x) + p.rg.uniform(-.003, .003), z + l * x / .3) for x in np.linspace(-.475, .475, 41)], .0170)
+    for j in range(3): x = (j - 1) * .036; p.tube([(x, -.100 + .042 * math.sin(math.pi * t) ** .5 if 0 < t < 1 else -.16, -.125 + .235 * t) for t in np.linspace(0, 1, 13)], .0165)
+    p.tube([(.02, -.06, .07), (.07, -.045, .12), (.15, over(.15) + .004, .17), (.24, over(.24) + .004, .19)], .0160); whiskers(p, (.24, over(.24) + .006, .19), (1, .2, .3), 7, .045)
     return R
 def picture(out, S=1024):
     from models import paint

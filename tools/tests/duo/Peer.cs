@@ -23,7 +23,7 @@ public static class Peer
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Time.Exact = clock; Time.Real = clock * 3 + 100; Captain.Plan = plan; Captain.Seed = seed; _pipe = new Pipe { There = there, Read = read, Write = write };
         Engine.Load(); PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1); new GameObject("captain").AddComponent<Captain>();
     }
-    public static void Frame(double dt) => Engine.Frame(dt);
+    public static void Frame(double dt) { BuildBot.Tick(dt); Engine.Frame(dt); }
     public static string Errors() { var s = string.Join("\n", Engine.Errors); Engine.Errors.Clear(); return s; }
     public static void Do(string what)
     {
@@ -55,7 +55,7 @@ public static class Peer
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
             case "hand": HandBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
-            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
+            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "build": BuildBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
             case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
             // Host: it comes in a few seconds, whatever the dice say.
             case "sharkcomes": { const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var g = Ahoy.AtSea.LegSea.Current; object rig = g.GetType().GetField("shark", f).GetValue(g), m = rig.GetType().GetField("mind", f).GetValue(rig); void Set(string n, object v) => m.GetType().GetField(n, f).SetValue(m, v); Set("since", -999f); Set("fed", 0f); Set("pushed", true); Set("next", g.State.Time + 4f); return; }
@@ -75,11 +75,13 @@ public static class Peer
         switch (what)
         {
             case "host": Together.Host(_pipe); break; case "join": Together.Join(_pipe, "TEST"); break; case "leave": Together.Leave(); break;
-            case "sea": Ahoy.AtSea.OpenSea.Enabled = true; Ahoy.AtSea.IslandShape.Bigger = Environment.GetEnvironmentVariable("BIGGER") == "1"; Ahoy.AtSea.IslandShape.Caves = Environment.GetEnvironmentVariable("CAVES") == "1"; break; case "nosea": Ahoy.AtSea.OpenSea.Enabled = false; break; case "sail": Run.RequestSail(); break; case "idle": Captain.Idle = true; break; case "busy": Captain.Idle = false; break; case "again": Captain.Instance.AtSeaAgain(); break;
-            case "begin": Together.Begin(); break; case "solo": Run.RequestStart(); break; case "restart": Run.RequestRestart(); break; case "title": Run.RequestTitle(); break;
+            case "sea": Ahoy.AtSea.OpenSea.Enabled = true; Ahoy.AtSea.IslandShape.Bigger = System.Environment.GetEnvironmentVariable("BIGGER") == "1"; Ahoy.AtSea.IslandShape.Caves = System.Environment.GetEnvironmentVariable("CAVES") == "1"; break; case "nosea": Ahoy.AtSea.OpenSea.Enabled = false; break; case "sail": Run.RequestSail(); break; case "idle": Captain.Idle = true; break; case "busy": Captain.Idle = false; break; case "again": Captain.Instance.AtSeaAgain(); break;
+            case "begin": Lucky(); Together.Begin(); break; case "solo": Run.RequestStart(); break; case "restart": Run.RequestRestart(); break; case "title": Run.RequestTitle(); break;
             default: Captain.Plan = what; break;
         }
     }
+    /// The dice that the game throws unseen, from a number that can be given again.
+    static void Lucky() => typeof(RunDirector).GetField("_rng", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(RunDirector.Current, new System.Random(int.Parse(System.Environment.GetEnvironmentVariable("LUCK"))));
     static bool Hit;
     /// No banks close by: a slope to walk on, not to climb.
     static bool Even(Ahoy.AtSea.LegSea g, Vector3 l) { for (float x = -5f; x <= 5f; x += 0.5f) for (float z = -5f; z <= 5f; z += 0.5f) if (g.Plan.Shape.Normal(l.x + x, l.z + z).y < 0.88f) return false; return true; }
@@ -93,7 +95,7 @@ public static class Peer
         {
             case "state": return Run.State.ToString(); case "clock": return Run.Elapsed.ToString("R"); case "phase": return s == null ? "None" : s.Phase.ToString(); case "on": return Duo.On + ""; case "live": return Duo.Live + ""; case "unsaid": return Together.Unsaid + "";
             case "variant": return RunDirector.Current.Variant.Trim + ""; case "sea": return ShipMotion.SeaTime.ToString("R"); case "raft": { var p = Raft.Current.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; }
-            case "cargo": return string.Join(" ", Raft.Current.Cargo.Select(d => d.Id)); case "load": return Raft.Current.Load + ""; case "crew": return string.Join(" ", Raft.Current.Crew.OrderBy(x => x)); case "sunk": return string.Join(" ", HaulResult.Lost.Select(d => d.Id).OrderBy(x => x));
+            case "cargo": return string.Join(" ", (Raft.Current?.Cargo.Select(d => d.Id)) ?? new string[0]); case "load": return Raft.Current?.Load + ""; case "crew": return string.Join(" ", Raft.Current.Crew.OrderBy(x => x)); case "sunk": return string.Join(" ", HaulResult.Lost.Select(d => d.Id).OrderBy(x => x));
             case "items": return string.Join(" ", ItemSpawner.Live.Where(i => i != null).OrderBy(i => i.Number).Select(i => i.Number + (i.Aboard ? "A" : i.Held ? "H" : "L"))); case "places": return string.Join(" ", ItemSpawner.Live.Where(i => i != null && !i.Aboard && !i.Held && i.gameObject.activeInHierarchy).Select(i => $"{i.Number}:{i.transform.position.x:R}:{i.transform.position.y:R}:{i.transform.position.z:R}"));
             case "me": { var p = c.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; } case "friend": { var f = Duo.Friend; if (f == null) return ""; var p = f.transform.position; return $"{p.x:R} {p.y:R} {p.z:R}"; } case "friendholds": return Duo.Friend == null ? "-" : string.Join(" ", Duo.Friend.Held.Select(d => d.Id).OrderBy(x => x)); case "holds": return string.Join(" ", c.Hands.Held.Select(d => d.Id).OrderBy(x => x));
             case "survived": return HaulResult.Survived + ""; case "result": return HaulResult.Survived + " " + HaulResult.Score + " " + HaulResult.LeftBehind; case "ending": return HaulResult.Ending + ""; case "score": return HaulResult.Score + "";
@@ -108,10 +110,11 @@ public static class Peer
                 for (int i = 0; i < Math.Min(ItemCatalog.Driftwood, Many(Of(g.Fire, "beach"))); i++) n.Add(log + i); int spots = Many(Of(g.Angling, "places")); for (int i = 0; i < Math.Min(spots, ItemCatalog.Branches); i++) n.Add(ItemCatalog.FirstBranch + i); if (spots > ItemCatalog.Branches) n.Add(ItemCatalog.HooksNumber); if (g.Making != null) for (int i = 0; i < Math.Min(ItemCatalog.Vines, Many(Of(g.Making, "places"))); i++) n.Add(ItemCatalog.FirstVine + i);
                 foreach (var h in Of(Of(g, "hut"), "finds") as List<Ahoy.AtSea.HutFinds.Find> ?? new List<Ahoy.AtSea.HutFinds.Find>()) n.Add(h.Number); foreach (var part in new[] { "cave", "nooks" }) foreach (var k in Of(Of(g, part), "things") as List<int> ?? new List<int>()) if (k >= 0) n.Add(k); return string.Join(" ", n);
             }
+            case "build": return BuildBot.Say();
             case "about": return string.Join(" ", ItemSpawner.Live.Where(i => i != null && i.Number >= 0 && i.gameObject.activeInHierarchy).OrderBy(i => i.Number).Select(i => i.Number + (i.Aboard ? "A" : c.Hands.Has(i) ? "M" : i.Held ? "F" : "L")));
             // Every growth: strokes left, and whether one still runs into it.
             case "growth": { var g = Ahoy.AtSea.LegSea.Current; if (g == null) return ""; const System.Reflection.BindingFlags F = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var l = (System.Collections.IList)typeof(Ahoy.AtSea.LegSea).GetField("growths", F).GetValue(g); return string.Join(" ", l.Cast<object>().Select(o => { var w = (Collider)o.GetType().GetField("wall", F).GetValue(o); return g.State.Spots[(int)o.GetType().GetField("spot", F).GetValue(o)] + (w == null ? "?" : w.enabled ? "S" : "O"); })); }
-            case "whereabouts": { var g = Ahoy.AtSea.LegSea.Current; if (g == null) return ""; var l = g.Plan.Island.ToLocal(g.State.At); return $"{g.State.Time:0} s, island's {l.x:0.0},{l.y:0.0}, {g.Plan.Island.Off(g.State.At):0} m off, aground {g.State.Aground}, ground {g.Plan.Shape.Height(l.x, l.y):0.0}, heading {g.State.Heading:0} to {Ahoy.AtSea.Chart2.Heading(g.Plan.Island.At - g.State.At):0}, load {Raft.Current.Load}"; }
+            case "whereabouts": { var g = Ahoy.AtSea.LegSea.Current; if (g == null) return ""; var l = g.Plan.Island.ToLocal(g.State.At); return $"{g.State.Time:0} s, island's {l.x:0.0},{l.y:0.0}, {g.Plan.Island.Off(g.State.At):0} m off, aground {g.State.Aground}, ground {g.Plan.Shape.Height(l.x, l.y):0.0}, heading {g.State.Heading:0} to {Ahoy.AtSea.Chart2.Heading(g.Plan.Island.At - g.State.At):0}, load {Raft.Current?.Load}"; }
             case "hit": return Hit + "";
             case "right": return Ahoy.AtSea.LegSea.Current.Leg.Plan.Cairns.Ready ? Ahoy.AtSea.LegSea.Current.Leg.Plan.Cairns.Right + "" : "";
             case "dug": return Ahoy.AtSea.LegSea.Current == null ? "" : string.Join(" ", Ahoy.AtSea.LegSea.Current.State.Cairns);
@@ -151,6 +154,8 @@ public static class Peer
             case "seed": return Ahoy.AtSea.LegSea.Current?.State.Seed + ""; case "aground": return Ahoy.AtSea.LegSea.Current?.State.Aground + ""; case "part": return c.Leg + ""; case "onraft": return c.OnRaft + ""; case "did_": return $"used {c.Used} rowed {c.Rowed:0}s";
             case "legtime": return (Ahoy.AtSea.LegSea.Current?.State.Time ?? 0f).ToString("R"); case "speed": return (Ahoy.AtSea.LegSea.Current?.State.Velocity.magnitude ?? 0f).ToString("R");
             case "isle": { var l = Ahoy.AtSea.LegSea.Current; return l == null ? "0" : Ahoy.AtSea.Chart2.Dist(l.State.At, l.Plan.Island.At).ToString("R"); }
+            case "minds": { var g = Ahoy.AtSea.LegSea.Current; return string.Join(" | ", g.State.Crew.Select(m => $"{m.Phase} {(Ahoy.AtSea.Chart2.Dist(m.At, g.State.At)):0.0} m")) + $" used {c.Used} said {string.Join(",", g.GetComponentsInChildren<Ahoy.AtSea.LegThing>().Where(t => t.CanUse(c)).Select(t => t.Prompt + (t.PromptPoint - c.transform.position).magnitude.ToString("0.0")))}"; }
+            case "onher": { var r = CrewRig.Current; return string.Join(" ", Enumerable.Range(0, r.Count).Where(i => r.Seat(i, out _)).Select(i => r.Id(i))); }
             case "meon": { var p = c.OnRaft ? Raft.Current.transform.InverseTransformPoint(c.transform.position) : c.transform.position; return $"{(c.OnRaft ? 1 : 0)} {p.x:R} {p.y:R} {p.z:R} {(c.OnRaft ? c.transform.eulerAngles.y - Raft.Current.transform.eulerAngles.y : c.transform.eulerAngles.y):R}"; }
             case "friendon": { var f = Duo.Friend; if (f == null) return ""; var p = f.Aboard ? Raft.Current.transform.InverseTransformPoint(f.transform.position) : f.transform.position; return $"{(f.Aboard ? 1 : 0)} {p.x:R} {p.y:R} {p.z:R} {(f.Aboard ? f.transform.eulerAngles.y - Raft.Current.transform.eulerAngles.y : f.transform.eulerAngles.y):R}"; }
             case "left": { var g = Ahoy.AtSea.LegSea.Current; return g == null ? "" : $"{g.State.Left("hardtack")} {g.State.Left("limes")} {g.State.Left("water")} {g.State.Left("rum")} {g.State.Drinks}"; }

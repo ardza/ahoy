@@ -25,14 +25,14 @@ namespace Ahoy.AtSea
         // ---- where they are, seen from the raft
 
         /// Over the port side, where nobody sits.
-        public static readonly Vector3 Float = new Vector3(-2.1f, -0.38f, -0.15f);
+        public static Vector3 Float => new Vector3(-0.3f - RaftNow.Deck.x * 0.5f, -0.38f, -0.15f);
         /// The foot of the oar that is the mast: at the bow, in the middle.
-        public static readonly Vector3 Mast = new Vector3(-0.1f, 0f, 1.3f);
+        public static Vector3 Mast => new Vector3(-0.1f, 0f, RaftNow.Deck.y * 0.5f - 0.2f);
         /// Where the lure's line is made fast, and how far behind it swims.
-        public static readonly Vector3 Cleat = new Vector3(-0.35f, 0.05f, -1.45f); public const float LureFar = 7f;
+        public static Vector3 Cleat => new Vector3(-0.35f, 0.05f, 0.05f - RaftNow.Deck.y * 0.5f); public const float LureFar = 7f;
         public static Vector2 LureAt(Vector2 raft, float heading) => raft - Chart2.Dir(heading) * LureFar;
         /// Where somebody has to stand to undo it.
-        public static Vector3 Place(RigKind k) => k == RigKind.Float ? new Vector3(-1.7f, 0f, Float.z) : k == RigKind.Sail ? Mast : Cleat;
+        public static Vector3 Place(RigKind k) => k == RigKind.Float ? new Vector3(0.1f - RaftNow.Deck.x * 0.5f, 0f, Float.z) : k == RigKind.Sail ? Mast : Cleat;
 
         // ---- what they do
 

@@ -46,7 +46,7 @@ namespace UnityEngine
         static float Top(float x, float z)
         {
             var r = Raft.Current; if (r == null) return -100f; var t = r.transform; var l = t.InverseTransformPoint(new Vector3(x, t.position.y, z));
-            return Mathf.Abs(l.x) > ShipLayout.RaftSize.x * 0.5f || Mathf.Abs(l.z) > ShipLayout.RaftSize.y * 0.5f ? -100f : t.TransformPoint(new Vector3(l.x, 0f, l.z)).y;
+            return Mathf.Abs(l.x) > RaftNow.Deck.x * 0.5f || Mathf.Abs(l.z) > RaftNow.Deck.y * 0.5f ? -100f : t.TransformPoint(new Vector3(l.x, 0f, l.z)).y;
         }
         /// Where the middle of a ball this size comes to rest if lowered here.
         public static float Rest(Vector3 p, float r, out Vector3 touch, out Collider what)

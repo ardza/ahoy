@@ -46,14 +46,14 @@ namespace Ahoy
         /// The same swell and the same weight as beside the ship. On the sand she lies still and follows only its height.
         void RideSea(float dt, bool snap)
         {
-            float t = ShipMotion.SeaTime, a = _sailYaw * Mathf.Deg2Rad, hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
+            float t = ShipMotion.SeaTime, a = _sailYaw * Mathf.Deg2Rad, hx = RaftNow.Deck.x * 0.5f, hz = RaftNow.Deck.y * 0.5f;
             Vector3 bow = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)), side = new Vector3(bow.z, 0f, -bow.x);
             float At(Vector3 p) => ShipMotion.WaveHeight(p.x, p.z, t);
             float mid = At(_sail), e = At(_sail + side * hx), w = At(_sail - side * hx), n = At(_sail + bow * hz), s = At(_sail - bow * hz);
             _settled = snap ? _settled : Mathf.MoveTowards(_settled, Beached ? 1f : 0f, dt * 1.6f);
             float still = Mathf.SmoothStep(0f, 1f, _settled), heft = RaftRules.Heft(Load), board = RaftRules.Freeboard(Load, _crew.Count); if (Lies != null) board = Lies(board);
             float rise = (mid * 2f + e + w + n + s) / 6f * (1f - 0.85f * still);
-            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + (_heavy - Hangs - Lists) * (1f - still);
+            var slope = new Vector2((e - w) / (2f * hx), (n - s) / (2f * hz)) * (0.75f * (1f - 0.9f * still)) + (_heavy - Hangs - Lists) * (1f - still) + Rests * still;
             if (snap) { _rise = rise; _slope = slope; _dip = board; }
             else
             {
@@ -93,7 +93,7 @@ namespace Ahoy
         readonly List<ItemDef> _cargo = new List<ItemDef>();
         readonly List<string> _crew = new List<string>();
         readonly List<Stowed> _stowed = new List<Stowed>();
-        readonly CargoGrid _grid = new CargoGrid();
+        CargoGrid _grid = new CargoGrid(); GameObject _ship; BoxCollider _box;
         Transform _hold;
         Vector3 _spot;           // x and z in ship space, y unused
         float _rise, _riseV, _bob, _bobV, _dip, _dipV, _yaw, _hook, _closer, _away;
@@ -101,7 +101,7 @@ namespace Ahoy
         int _key;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => Current = null;
+        static void ResetStatics() { Current = null; RaftNow.Set(0); }
 
         void Awake()
         {
@@ -112,9 +112,9 @@ namespace Ahoy
             var body = gameObject.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.interpolation = RigidbodyInterpolation.None;
-            var box = gameObject.AddComponent<BoxCollider>();
+            var box = _box = gameObject.AddComponent<BoxCollider>();
             box.center = new Vector3(0f, -Thick * 0.5f, 0f);
-            box.size = new Vector3(ShipLayout.RaftSize.x, Thick, ShipLayout.RaftSize.y);
+            box.size = new Vector3(RaftNow.Deck.x, Thick, RaftNow.Deck.y);
             _hold = new GameObject("cargo").transform;
             _hold.SetParent(transform, false);
         }
@@ -124,11 +124,27 @@ namespace Ahoy
         void Sank(ItemDef d) => Lost(d);
 
         /// Models are made once everyone has had a chance to set the paint.
-        public void Dress() => Art.Spawn("raft", transform, new Vector3(ShipLayout.RaftSize.x, Thick, ShipLayout.RaftSize.y), new Color(0.66f, 0.48f, 0.3f), new Vector3(0f, -Thick * 0.5f, 0f));
+        public void Dress() => _ship = Art.Spawn("raft", transform, new Vector3(ShipLayout.RaftSize.x, Thick, ShipLayout.RaftSize.y), new Color(0.66f, 0.48f, 0.3f), new Vector3(0f, -Thick * 0.5f, 0f));
+
+        /// True when the sea has had her and there is no other yet. Then Current and Links.Raft are null, for everybody.
+        internal bool IsGone { get; private set; }
+        /// What she is made of now: 0 the ship's own raft, or so many logs. gone: there is none. What lies on her moves up. True: that is a change.
+        internal bool Become(bool gone, int logs)
+        {
+            RaftNow.Set(logs); bool changed = gone != IsGone || logs != _logs; if (!changed) return false; bool wider = logs != _logs; IsGone = gone; _logs = logs;
+            Current = gone ? null : this; Links.Raft = gone ? null : this; if (_ship != null) _ship.SetActive(!gone && logs == 0);
+            _box.enabled = !gone; _box.size = new Vector3(RaftNow.Deck.x, Thick, RaftNow.Deck.y); if (wider) { _grid = new CargoGrid(); Repack(); } return true;
+        }
+        int _logs;
+        /// Whatever lay on her, for whoever sees to where it goes.
+        internal void Spill(List<ItemObject> into) { foreach (var s in _stowed) if (s.Item != null) into.Add(s.Item); }
+        /// How the ground lies under her when she rests on it: up to starboard, and up to the bow. On the ship's raft it is never set.
+        internal Vector2 Rests;
 
         /// Bare raft, back at its mooring. Items are the spawner's to clear away.
         public void ResetRaft()
         {
+            Become(false, 0); Rests = default;
             _cargo.Clear(); _crew.Clear(); _stowed.Clear(); _grid.Clear(); if (Net.Duo.On) _key = 0;
             _spot = RaftRules.Place(0f);
             _rise = _riseV = _bob = _bobV = _closer = _away = _yaw = 0f;
@@ -147,6 +163,7 @@ namespace Ahoy
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            if (IsGone) return;
             Ride(dt, false);
             Stow(dt);
             if (Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Aboard || Run.State == RunState.Sea || Net.Duo.Playing) { Catch(); Hook(dt); }
@@ -172,7 +189,7 @@ namespace Ahoy
             var up = ShipMotion.WorldUp;
             var here = _spot; here.y = ShipSolids.SeaHeight(_spot.x, _spot.z);
             var w = ShipMotion.ShipToWorld(here);
-            float t = ShipMotion.SeaTime, hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
+            float t = ShipMotion.SeaTime, hx = RaftNow.Deck.x * 0.5f, hz = RaftNow.Deck.y * 0.5f;
             float mid = ShipMotion.WaveHeight(w.x, w.z, t), e = ShipMotion.WaveHeight(w.x + hx, w.z, t), wst = ShipMotion.WaveHeight(w.x - hx, w.z, t),
                 n = ShipMotion.WaveHeight(w.x, w.z + hz, t), s = ShipMotion.WaveHeight(w.x, w.z - hz, t);
             float rise = (mid * 2f + e + wst + n + s) / 6f;
@@ -222,7 +239,7 @@ namespace Ahoy
         public bool Contains(Vector3 shipPoint, float margin)
         {
             var p = transform.InverseTransformPoint(shipPoint);
-            return Mathf.Abs(p.x) <= ShipLayout.RaftSize.x * 0.5f + margin && Mathf.Abs(p.z) <= ShipLayout.RaftSize.y * 0.5f + margin;
+            return Mathf.Abs(p.x) <= RaftNow.Deck.x * 0.5f + margin && Mathf.Abs(p.z) <= RaftNow.Deck.y * 0.5f + margin;
         }
 
         /// Height of a point above the boards.

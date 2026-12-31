@@ -6,10 +6,10 @@ import os, sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
-from icons import ICONS, LATER
+from icons import ICONS, LATER, MENDS
 from sprites import pack, write
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-SKETCHED = ('branch hooks pole driftwood fire pot fish_silver limes stew vine rope sailcloth barrel rain_catcher tar tarred_patch float oar blanket blanket_sail shark_lure cutlass spear torch').split()
+SKETCHED = ('branch hooks pole driftwood fire pot fish_silver limes stew vine rope sailcloth barrel rain_catcher tar tarred_patch float oar blanket blanket_sail shark_lure cutlass spear torch hammer pillow').split() + list(MENDS)
 INK = np.array((66, 45, 32), float)
 
 
@@ -25,7 +25,7 @@ def small(a, size):
 
 
 def sketch(n, size=128):
-    a = np.asarray({**ICONS, **LATER, 'stew': ICONS['pot']}[n]().outline(1.6).image().convert('RGBA'), float); seed = sum(map(ord, n)); h, w = a.shape[:2]
+    a = np.asarray({**ICONS, **LATER, **MENDS, 'stew': ICONS['pot']}[n]().outline(1.6).image().convert('RGBA'), float); seed = sum(map(ord, n)); h, w = a.shape[:2]
     # A hand that isn't quite steady.
     y, x = np.mgrid[:h, :w].astype(float); y += noise(h, w, 18, seed) * 3.2; x += noise(h, w, 18, seed + 1) * 3.2; a = np.dstack([ndi.map_coordinates(a[..., i], (y, x), order=1) for i in range(4)])
     al = a[..., 3] / 255; lum = (a[..., :3] @ (.3, .59, .11)) / 255 * al + (1 - al); soft = ndi.gaussian_filter(lum, 1.6); edge = np.hypot(ndi.sobel(soft, 0), ndi.sobel(soft, 1))

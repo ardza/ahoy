@@ -73,7 +73,7 @@ namespace Ahoy
         /// Finds the edge to kneel at. The long sides first: that is where a paddle does the most. anywhere: also from further in.
         bool AtEdge(bool anywhere)
         {
-            var p = _motor.OnBoard; float hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f, x = hx - Mathf.Abs(p.x), z = hz - Mathf.Abs(p.z);
+            var p = _motor.OnBoard; float hx = RaftNow.Deck.x * 0.5f, hz = RaftNow.Deck.y * 0.5f, x = hx - Mathf.Abs(p.x), z = hz - Mathf.Abs(p.z);
             bool inside = x > EdgeReach && z > EdgeReach; if (inside && !anywhere) return false;
             _side = p.x < 0f ? -1 : 1;
             bool flank = x <= EdgeReach || inside;

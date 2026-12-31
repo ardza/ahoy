@@ -5,7 +5,7 @@ namespace Ahoy.AtSea
 {
     // The first leg: what one PC needs to know to show it, and what a captain can ask for. No objects, no words, only numbers.
 
-    public enum LegBit : byte { Afloat, Aboard }
+    public enum LegBit : byte { Afloat, Aboard, /* it was aboard, and went down with the raft */ Gone }
 
     /// Something bobbing nearby. Where it is comes from the seed and the time (LegPlan.PieceAt), so it isn't here.
     public struct LegPiece
@@ -123,6 +123,8 @@ namespace Ahoy.AtSea
         /// How the raft is holding. Means nothing unless More has Making: what wears can be mended. Goes on the wire by itself (RaftWire), not with the rest.
         public RaftState Raft;
         public bool Wears => (More & (LegMore.Making | LegMore.NoWear)) == LegMore.Making;
+        /// What she is made of: the ship's raft until the sea has had it. With At and Heading in the same message.
+        public RaftFrame Frame;
 
         public static LegState New() => new LegState { Crew = new LegMate[CrewCount], Crabs = new LegCrab[CrabCount], Cairns = new byte[CairnCount], Pieces = new LegPiece[MostPieces], Spots = new byte[MostSpots], Food = 1f, Water = 1f };
 
@@ -177,7 +179,7 @@ namespace Ahoy.AtSea
 
         public static void Step(ref LegState s, in LegAsk one, in LegAsk two, float dt)
         {
-            float pull = s.Wears ? s.Raft.Pull(s.Wear) : 1f, full = s.Wears ? s.Raft.Heavy : 1f;
+            float pull = s.Wears ? s.Raft.Pull(s.Wear) * s.Frame.Pull : 1f, full = s.Wears ? s.Raft.Heavy : 1f;
             while (dt > 1e-6f) { float h = Mathf.Min(dt, Finest); Fine(ref s, one, two, h, pull, full); dt -= h; }
         }
 
@@ -325,7 +327,7 @@ namespace Ahoy.AtSea
             Vector2 bow = Chart2.Dir(heading), side = new Vector2(bow.y, -bow.x); float high = -40f;
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
                 {
-                    var l = Island.ToLocal(at + side * (x * ShipLayout.RaftSize.x * 0.5f) + bow * (z * ShipLayout.RaftSize.y * 0.5f));
+                    var l = Island.ToLocal(at + side * (x * RaftNow.Deck.x * 0.5f) + bow * (z * RaftNow.Deck.y * 0.5f));
                     high = Mathf.Max(high, Shape.Height(l.x, l.y));
                 }
             // A rock in the shallows stops her as a bank of sand would: she never comes to lie over one.
@@ -334,7 +336,7 @@ namespace Ahoy.AtSea
             for (int i = 0; i < rocks.Length; i++)
             {
                 var r = rocks[i]; float dx = r.x - mid.x, dz = r.z - mid.y; if (dx * dx + dz * dz > 25f) continue;
-                float x = Mathf.Max(0f, Mathf.Abs(dx * over.x + dz * over.y) - ShipLayout.RaftSize.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(dx * fore.x + dz * fore.y) - ShipLayout.RaftSize.y * 0.5f);
+                float x = Mathf.Max(0f, Mathf.Abs(dx * over.x + dz * over.y) - RaftNow.Deck.x * 0.5f), z = Mathf.Max(0f, Mathf.Abs(dx * fore.x + dz * fore.y) - RaftNow.Deck.y * 0.5f);
                 float off = Mathf.Sqrt(x * x + z * z) - r.w; if (off < RockBank) high = Mathf.Max(high, Mathf.Lerp(0.6f, Mathf.Min(-0.6f, r.y), off / RockBank));
             }
             return high;
@@ -350,9 +352,27 @@ namespace Ahoy.AtSea
             foreach (var r in rocks)
             {
                 float dx = r.x - mid.x, dz = r.z - mid.y; if (dx * dx + dz * dz > 25f) continue; var p = new Vector2(dx * over.x + dz * over.y, dx * fore.x + dz * fore.y);
-                var on = new Vector2(Mathf.Clamp(p.x, -ShipLayout.RaftSize.x * 0.5f, ShipLayout.RaftSize.x * 0.5f), Mathf.Clamp(p.y, -ShipLayout.RaftSize.y * 0.5f, ShipLayout.RaftSize.y * 0.5f)); float off = (p - on).magnitude - r.w; if (off < best) { best = off; hit = on; any = true; }
+                var on = new Vector2(Mathf.Clamp(p.x, -RaftNow.Deck.x * 0.5f, RaftNow.Deck.x * 0.5f), Mathf.Clamp(p.y, -RaftNow.Deck.y * 0.5f, RaftNow.Deck.y * 0.5f)); float off = (p - on).magnitude - r.w; if (off < best) { best = off; hit = on; any = true; }
             }
             if (!any) return -1; int place = 0; float near = float.MaxValue; for (int i = 0; i < RaftWear.Places; i++) { float d = (RaftState.LogAt(i) - hit).sqrMagnitude; if (d < near) { near = d; place = i; } } return place;
+        }
+
+        /// Where logs can lie side by side for a raft, near this place on the chart: at the water's edge, on even sand, with a clear way out to deep water. heading: out to sea.
+        public bool BuildAt(Vector2 near, out Vector2 at, out float heading)
+        {
+            at = near; heading = 0f; if (Island.Off(near) > 0f) return false; var l = Island.ToLocal(near); float H(Vector2 p) => Shape.Height(p.x, p.y);
+            const float Wide = 1.5f; var down = new Vector2(H(l - new Vector2(Wide, 0f)) - H(l + new Vector2(Wide, 0f)), H(l - new Vector2(0f, Wide)) - H(l + new Vector2(0f, Wide))); float steep = down.magnitude / (2f * Wide);
+            if (steep < 0.02f || steep > 0.36f) return false; down /= down.magnitude; float best = 0.14f; Vector2 on = default; bool any = false;
+            for (float t = -3f; t <= 3.5f; t += 0.25f) { var p = l + down * t; float off = Mathf.Abs(H(p) - 0.10f); if (off < best) { best = off; on = p; any = true; } }
+            if (!any) return false; var side = new Vector2(down.y, -down.x); Rocks();
+            for (float t = 0f; ; t += 0.5f)
+            {
+                var p = on + down * t; if (t > 24f) return false; float r = t < 2f ? 1.1f : 1.7f;
+                foreach (var k in rocks) { float dx = k.x - p.x, dz = k.z - p.y; if (dx * dx + dz * dz < (r + k.w) * (r + k.w)) return false; }
+                if (t < 1f) foreach (var o in Shape.Props) { float k = LegShore.Thick(o); if (k > 0f && Chart2.Dist(new Vector2(o.At.x, o.At.z), p) < k + 1.1f) return false; }
+                float h = Mathf.Max(H(p + side * 0.8f), H(p - side * 0.8f)); if (h > 0.45f) return false; if (h < -0.9f) break;
+            }
+            at = Island.ToChart(on); heading = Chart2.Heading(Island.ToChart(on + down) - at); return true;
         }
 
         /// How far it is to the nearest land's edge.

@@ -39,7 +39,7 @@ namespace Ahoy.AtSea
             Tell(sea); foreach (int number in sea.Making.Using) Used(sea, number); return true;
         }
         static void Tell(LegSea sea) { sea.State.Raft = sea.Leg.Voyage.Timbers.State; }
-        static void Used(LegSea sea, int number)
+        internal static void Used(LegSea sea, int number)
         {
             var id = ItemCatalog.Numbered(number)?.Id; if (id == null || !sea.Leg.Voyage.Timbers.Used(number, id)) return; var it = LegMaking.Find(number); if (it != null) sea.Gone(it);
         }

@@ -24,6 +24,8 @@ static class OnwardTests
         }
         return done() ? most : -1f;
     }
+    /// She breaks up here and now: are they on dry sand of that island afterwards, with no raft?
+    static bool Wrecks(Leg g, Find isle) { int had = g.Voyage.Lost; g.Voyage.Timbers.Broken = true; g.Step(Beat, default, default); return g.Voyage.Lost == had + 1 && !g.State.Frame.Any && isle.Off(g.State.At) < 0f && g.Plan.Island.Off(g.State.At) < 0f; }
     static string Mid(List<float> l) { l.Sort(); return l.Count == 0 ? "-" : $"{l[l.Count / 2]:0} s ({l[0]:0}-{l[^1]:0})"; }
     static List<string> Left(string[] haul) => ItemCatalog.All.Select(d => d.Id).Where(i => !haul.Contains(i)).ToList();
 
@@ -75,7 +77,7 @@ static class OnwardTests
                 // Off again, and back the way they came: she isn't let.
                 if (c == 1 || c == 3) { g.Do(new LegAsk { Deed = LegDeed.PushOff }, 0); float near = 999f; Sail(g, new[] { p.Corner, p.Island.At }, 2, 300f, () => false, () => near = MathF.Min(near, p.Island.Off(g.State.At))); Is(near > 3f && g.Plan.AtSecond, "back at the first, which isn't ready for them", $"{at} {near:0}"); }
                 // Broken up, she always comes to lie on the beach of the island they are at, whichever way she pointed.
-                for (int a = 0; a < 360; a += 60) { g.Voyage.PutLeg(g.State.At, a); g.Voyage.WashUp(); g.Voyage.Tell(ref g.State); float u = Sail(g, new[] { g.Plan.Island.At }, 1, 40f, () => g.State.Aground); Is(u >= 0f && g.Plan.Island.Off(g.State.At) < 0f, "wrecked, she isn't on the beach", $"{at} {a}"); }
+                if (g.Voyage.Timbers != null) for (int a = 0; a < 360; a += 60) { g.Voyage.PutLeg(g.Plan.Island.At + Chart2.Dir(a) * (g.Plan.Island.Radius + 15f), a); Is(Wrecks(g, g.Plan.Island), "wrecked, they aren't on the beach", $"{at} {a}"); }
             }
             // One of two stays on the sand: the other gets no further than the water between.
             {
@@ -85,7 +87,7 @@ static class OnwardTests
                 float back = Sail(g, new[] { p.Corner, p.Island.At }, 1, 400f, () => g.State.Aground, null, true); Is(back > 0f, "can't fetch the friend", at); g.Do(new LegAsk { Deed = LegDeed.PushOff }, 0); float t = Sail(g, to, 2, 500f, () => g.Plan.AtSecond && g.State.Aground, null, false, 1); Is(t > 0f, "not even together", at); if (t > 0) both.Add(t);
             }
             // Wrecked on the first crossing, or between the two, the first has them.
-            { var g = Leg.Lead(on, None, None, None); for (int a = 0; a < 360; a += 45) { g.Voyage.PutLeg(p.Corner + Chart2.Dir(a) * 20f, a); g.Voyage.WashUp(); g.Voyage.Tell(ref g.State); Is(Sail(g, new[] { p.Island.At }, 1, 40f, () => g.State.Aground) >= 0f, "wrecked, she isn't on the first beach", at); } }
+            { var g = Leg.Lead(on, None, None, None, More); for (int a = 0; a < 360; a += 45) { g.Voyage.PutLeg(p.Corner + Chart2.Dir(a) * 20f, a); Is(Wrecks(g, p.Island), "wrecked, they aren't on the first beach", at); } }
         }
         gaps.Sort(); ups.Sort(); Console.WriteLine($"from the first beach to the second: one by hand {Mid(took[0])}, two by hand {Mid(took[1])}, one with an oar {Mid(took[2])}, two with oars {Mid(took[3])}; having fetched the friend {Mid(both)}");
         Console.WriteLine($"water between the two at the narrowest {gaps[0]:0}-{gaps[^1]:0} m; the second in sight from the landing on {onBeach} of {seeds}, from the hill on {seenFrom}"); Console.WriteLine($"the useful thing lies {ups[0]:0.0}-{ups[^1]:0.0} m up (middle {ups[ups.Count / 2]:0.0}): " + string.Join(", ", finds.Select(k => $"{k.Key} x{k.Value}")));

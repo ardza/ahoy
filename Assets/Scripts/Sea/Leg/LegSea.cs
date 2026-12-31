@@ -54,6 +54,7 @@ namespace Ahoy.AtSea
             if ((leg.State.More & LegMore.Shark) != 0) s.shark = new SharkRig(s);
             if (Fishing.Enabled) s.Angling = new LegAngling(s);
             if ((leg.State.More & LegMore.Making) != 0) s.Making = new LegMaking(s);
+            if (leg.Leads) leg.Voyage.Beach = c => { var v = leg.Voyage; if (leg.Shore == null || !leg.Shore.Ready) return v.Shoreline(); var b = leg.Shore.BeachBy(leg.Plan.Island.ToLocal(c), new Vector2(1e5f, 0f)); return leg.Plan.Island.ToChart(b); };
             s.Settle();
             Look.StormOverride = 0f; Look.RainOverride = 0f; s.Weather(); Look.Cut();
             s.Put(true);
@@ -94,7 +95,7 @@ namespace Ahoy.AtSea
         {
             if (Current == this) Current = null;
             if (Swing.Cuts == Cut) Swing.Cuts = null;
-            crew?.End(); shark?.End(); crabs?.End(); marks.End(); harm?.End(); Fire?.End(); Making?.End(); Chart?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
+            crew?.End(); shark?.End(); crabs?.End(); marks.End(); harm?.End(); logs?.End(); if (hull != null) hull.Become(false, 0); Fire?.End(); Making?.End(); Chart?.End(); if (wakes > 0f) { wakes = Dark = 0f; Links.Player?.ControlEnabled(true); }
             Look.StormOverride = Look.RainOverride = null; Look.SunOverride = null; Look.Cut();
             foreach (var f in floaters) f?.Drop();
             foreach (var o in made) if (o != null) Destroy(o);
@@ -127,12 +128,13 @@ namespace Ahoy.AtSea
                 Clear(dt); Angling?.Tick(); Fire?.Think(dt); Making?.Think(dt); Chart?.Think(dt);
                 var row = Net.Duo.FriendRow; crew?.Think(ask, row, dt); crabs?.Think(ask, row, dt);
                 var pace = Leg.Voyage.DigPace; pace[0] = Shovel() ? ShovelDigs : 1f; pace[1] = Net.Duo.FriendHolds(ShovelNumber) ? ShovelDigs : 1f;
+                if (State.Wears && hull != null) { Leg.Voyage.Laden = hull.Load; Leg.Voyage.People = People(false); }
                 Leg.Voyage.Two = Net.Duo.FriendAtSea; Leg.Step(dt, ask, row); if (!ReferenceEquals(at, Plan)) SailOn(); shark?.Think(ask, row, dt);
                 Net.Duo.ShowLeg(State);
             }
             else if (Net.Duo.Leg(ref word)) { Leg.Show(word); if (!ReferenceEquals(at, Plan)) SailOn(); }
-            Put(broke); broke = false;
-            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); marks.Show(State.Wear); if (State.Wears) Holds(dt); Fire?.Tick(dt); Making?.Tick(dt); Chart?.Tick(dt); Mend(dt);
+            Put(false);
+            crew?.Show(dt); shark?.Show(dt); crabs?.Show(dt); if (State.Frame.Sort == RaftSort.Ship) marks.Show(State.Wear); if (State.Wears) Holds(dt); Fire?.Tick(dt); Making?.Tick(dt); Chart?.Tick(dt); Mend(dt);
             Weather();
             for (int i = 0; i < State.PieceCount; i++) floaters[i].Tick(dt);
             reach = Aboard("rope") ? LegPlan.RopeReach : State.Oar ? LegPlan.OarReach : LegPlan.ArmReach;
@@ -173,37 +175,72 @@ namespace Ahoy.AtSea
             if (s.Food > lastFood + 0.1f) Hurt.Ate(); lastFood = s.Food;
             Hurt.Step(dt, s.Food > 0.5f && s.Water > 0.5f, p.Velocity.sqrMagnitude < 0.2f || mine.Paddling);
             if (wakes <= 0f) { Dark = Mathf.MoveTowards(Dark, 0f, dt * 1.2f); return; }
-            // It goes dark, somebody pulls them in, and they come round on the raft.
+            // It goes dark, somebody pulls them in, and they come round on the raft, or on the beach if there is none.
             float half = LegHurt.DarkSeconds * 0.5f; bool before = wakes > half; wakes -= dt; Dark = Mathf.MoveTowards(Dark, 1f, dt * 1.6f);
-            if (before && wakes <= half && Raft.Current != null) p.Teleport(Raft.Current.transform.TransformPoint(new Vector3(0f, 0.05f, Net.Duo.Me == 0 ? 0.35f : -0.45f)), p.Transform.eulerAngles.y);
+            if (before && wakes <= half) p.Teleport(Raft.Current != null ? Raft.Current.transform.TransformPoint(new Vector3(0f, 0.05f, Net.Duo.Me == 0 ? 0.35f : -0.45f)) : Ashore(Net.Duo.Me == 0 ? 0.7f : -0.7f), p.Transform.eulerAngles.y);
             if (wakes <= 0f) p.ControlEnabled(true);
         }
 
         // ------------------------------------------------------------ how the raft holds
 
-        System.Func<float, float> lies; RaftHarm harm; int wrecks; bool broke; float washed;
+        System.Func<float, float> lies; RaftHarm harm; Raft hull; readonly List<ItemObject> spilt = new List<ItemObject>(); readonly List<int> lost = new List<int>();
         void Holds(float dt)
         {
-            (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); int now = State.Raft.Wrecks; if (now == 0) return; bool fresh = wrecks != 0 && now != wrecks; wrecks = now; if (fresh) BreaksUp();
-            if (!Leg.Leads) return; var t = Leg.Voyage.Timbers; if (t.PillowOut) { t.PillowOut = false; PillowBack(); }
-            // Before anyone comes round, she lies on the beach.
-            if (washed > 0f && (washed -= dt) <= 0f) { Leg.Voyage.WashUp(); Leg.Voyage.Tell(ref State); broke = true; Strew(); }
+            (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); (logs ??= new LogRaft(this)).Tick(State.Frame, State.Wear, State.Raft, marks.Brought);
+            if (!Leg.Leads) return; var v = Leg.Voyage; if (v.Timbers.PillowOut) { v.Timbers.PillowOut = false; PillowBack(); }
+            if (v.ShedLogs > 0) { Shed(v.ShedLogs, v.ShedAt); v.ShedLogs = 0; }
+        }
+        LogRaft logs;
+        /// Logs that belong to no raft any more lie on the sand there. Whoever leads.
+        internal void Shed(int many, Vector2 chart)
+        {
+            var l = Plan.Island.ToLocal(chart); for (int k = 0; k < many; k++) { int n = LegFire.FreeLog(); if (n < 0) { Fire?.DriftIn(5f); continue; } float x = l.x + 0.7f * (k - 1), z = l.y + 0.4f * (k % 2); Lay(n, new Vector3(x, Plan.Shape.Height(x, z), z), 25f * k); }
         }
 
-        /// The sea has had her. It goes dark for both captains, and they come round on the beach with what is left of her.
+        /// The raft in the world becomes what the state says she is. True if that was a change.
+        bool Become()
+        {
+            if (hull == null) hull = Raft.Current; if (hull == null || !State.Wears) return false; var f = State.Frame; if (!f.Any && !hull.IsGone) Down();
+            if (!hull.Become(!f.Any, f.Logs)) return false; harm?.End(); marks.End(); return true;
+        }
+
+        /// She is gone, and all that lay on her. Whoever leads takes the things out of the world, and remembers which they were.
+        void Down()
+        {
+            if (age > 0f) BreaksUp(); spilt.Clear(); if (Leg.Leads && age > 0f) for (int who = 0; who < 2; who++) Pockets(who, spilt); lost.Clear(); foreach (var it in spilt) { lost.Add(it.Number); Gone(it); } spilt.Clear(); hull.Spill(spilt);
+            foreach (var it in spilt)
+            {
+                if (Leg.Leads && it.Number >= 0) { lost.Add(it.Number); Gone(it); continue; }
+                hull.GiveUp(it); if (it.Number < 0) { it.Held = false; ItemSpawner.Sink(it); } // the friend's PC hears of the rest in a moment
+            }
+            if (!Leg.Leads || age <= 0f) return; var r = Leg.Voyage.RigsLost; for (int k = 0; k < RaftRigs.Kinds; k++) for (int i = 0; i < 2; i++) { int n = r.Part((RigKind)k, i); if (n >= 0 && !lost.Contains(n)) lost.Add(n); }
+            if (Leg.Voyage.Timbers.PillowLost && !lost.Contains(PillowNumber)) lost.Add(PillowNumber); Making?.Lost(lost);
+        }
+
+        /// What was in the pockets of somebody who went down with her. Only what the hands hold on to comes ashore.
+        void Pockets(int who, List<ItemObject> into)
+        {
+            var p = LegMaking.Who(who); if (p == null || p.Transform == null || !(who == 0 ? OnRaft : hull != null && !hull.IsGone && hull.Contains(p.Transform.position, 0.3f)) && Dry(p.Transform.position)) return;
+            foreach (var it in ItemSpawner.Live) if (it != null && it.Number >= 0 && it.Held && it.Def.Size == ItemSize.Pocket && LegMaking.Holder(it) == who) into.Add(it);
+        }
+
+        bool Clear(Vector2 p) { foreach (var o in Plan.Shape.Props) { float t = LegShore.Thick(o); if (t > 0f && Chart2.Dist(new Vector2(o.At.x, o.At.z), p) < t + 0.45f) return false; } return Leg.Shore == null || !Leg.Shore.Ready || Leg.Shore.Reached(p.x, p.y); }
+        /// On the beach where they come round, a step to one side.
+        Vector3 Ashore(float aside)
+        {
+            // The place itself is clear; a step from it something may stand.
+            var on = Plan.Island.ToLocal(State.At); var out_ = on.normalized; var l = on; float h = Plan.Shape.Height(on.x, on.y);
+            for (int k = 0; k < 8; k++) { var d = Chart2.Dir(Chart2.Heading(new Vector2(out_.y, -out_.x) * aside) + 45f * ((k + 1) / 2) * (k % 2 == 0 ? 1f : -1f)); var p = on + d * Mathf.Abs(aside); if (Mathf.Abs(Plan.Shape.Height(p.x, p.y) - h) < 0.4f && Clear(p)) { l = p; break; } }
+            return Island.transform.TransformPoint(new Vector3(l.x, Plan.Shape.Height(l.x, l.y) + 0.05f, l.y));
+        }
+
+        /// The sea has had her. It goes dark for whoever was with her, and they come round on the beach, limping, with what they had in their hands and nothing else.
         void BreaksUp()
         {
             var p = Links.Player; var at = Raft.Current != null ? Raft.Current.transform.position : Vector3.zero; Sfx.PlayAt("wood_crack", at, 1f); Sfx.PlayAt("splash_big", at, 1f); for (int i = 0; i < 4; i++) { var o = Random.insideUnitCircle * 1.4f; Fx.Splash(at + new Vector3(o.x, 0f, o.y), 1.6f); Fx.Debris(at + new Vector3(o.x, 0.2f, o.y), 1f); }
-            if (Leg.Leads) washed = LegHurt.DarkSeconds * 0.35f; if (p == null || !OnRaft && Dry(p.Transform.position)) return; // whoever is ashore only hears of it
-            if (wakes > 0f) { wakes = LegHurt.DarkSeconds; return; }
-            Links.Shake(1f, at); Controls.Rumble(1f, 1f, 0.7f); p.DropAll(); p.ControlEnabled(false); wakes = LegHurt.DarkSeconds;
-        }
-
-        /// Half of what lay on her lies along the beach. Whoever leads.
-        void Strew()
-        {
-            var live = ItemSpawner.Live; var off = new List<ItemObject>(); int k = 0; for (int i = 0; i < live.Count; i++) if (live[i] != null && live[i].Aboard && live[i].Number >= 0 && (k++ & 1) == 0) off.Add(live[i]);
-            foreach (var it in off) { var raft = Raft.Current; var at = it.transform.position; raft.GiveUp(it); Raft.LetLoose(it, at, it.transform.rotation); Net.Duo.WashUp(it.Number, at, it.transform.rotation); LayAshore(it); }
+            if (p == null || !OnRaft && Dry(p.Transform.position)) return; // whoever is ashore only hears of it
+            Hurt.Hurt(); if (wakes > 0f) { wakes = LegHurt.DarkSeconds; return; }
+            Links.Shake(1f, at); Controls.Rumble(1f, 1f, 0.7f); p.ControlEnabled(false); wakes = LegHurt.DarkSeconds;
         }
 
         /// The pillow is free again, and lies with the cargo, wet. Whoever leads.
@@ -236,9 +273,24 @@ namespace Ahoy.AtSea
         {
             float off = Plan.Off(State.At);
             ShipMotion.OpenSea(Mathf.Lerp(Sheltered, Swell, Chart2.Smooth01((off - 1f) / 90f)));
-            var raft = Raft.Current; if (raft == null) return;
-            if (State.Wears) { raft.Lists = State.Raft.Lists(State.Wear); raft.Lies = lies ??= b => State.Raft.Lies(b, State.Wear); }
-            raft.Sail(Plan.World(State.At), State.Heading, State.Aground, Plan.Under(State.At, State.Heading), cut);
+            cut |= Become(); var raft = Raft.Current; if (raft == null) return;
+            if (State.Wears) { raft.Lists = State.Raft.Lists(State.Wear); raft.Lies = lies ??= b => State.Raft.Lies(State.Frame.Board(b, hull.Load, People(false)), State.Wear); }
+            if (State.Frame.Sort == RaftSort.Logs && State.Aground) { float low = Lay(out var rests); raft.Rests = rests; raft.Sail(Plan.World(State.At), State.Heading, true, low, cut); return; }
+            raft.Rests = default; raft.Sail(Plan.World(State.At), State.Heading, State.Aground, Plan.Under(State.At, State.Heading), cut);
+        }
+
+        /// How the sand lies under a raft of logs, which follows it: its height in the middle, and which way it climbs.
+        float Lay(out Vector2 rests)
+        {
+            Vector2 bow = Chart2.Dir(State.Heading), side = new Vector2(bow.y, -bow.x), h = RaftNow.Deck * 0.5f; float H(Vector2 c) { var l = Plan.Island.ToLocal(State.At + c); return Plan.Shape.Height(l.x, l.y); }
+            float e = H(side * h.x), w = H(-side * h.x), n = H(bow * h.y), s = H(-bow * h.y); rests = new Vector2((e - w) / (2f * h.x), (n - s) / (2f * h.y)); return Mathf.Max(H(Vector2.zero), Mathf.Max((e + w) * 0.5f, (n + s) * 0.5f));
+        }
+
+        /// Everybody who has to find room on her, or only who sits and stands on her now.
+        internal int People(bool all)
+        {
+            int n = 0; if (all) n = Net.Duo.On && Net.Duo.FriendAtSea ? 2 : 1; else { if (OnRaft) n++; if (Net.Duo.FriendAtSea && Net.Duo.Friend != null && hull != null && !hull.IsGone && hull.Contains(Net.Duo.Friend.transform.position, 0.1f)) n++; }
+            var rig = CrewRig.Current; if (rig != null) for (int i = 0; i < rig.Count; i++) if (rig.Seat(i, out _) && (all || i >= State.Crew.Length || State.Crew[i].Phase == AshorePhase.Seated)) n++; return n;
         }
 
         /// A clear morning. The sun stands to one side of the way ahead and climbs a little.
@@ -275,7 +327,7 @@ namespace Ahoy.AtSea
 
         static bool Aboard(string id) { var c = Links.Raft?.Cargo; if (c != null) for (int i = 0; i < c.Count; i++) if (c[i].Id == id) return true; return false; }
 
-        internal static bool OnRaft => Captain.Instance != null && Captain.Instance.OnRaft;
+        internal static bool OnRaft => Captain.Instance != null && Captain.Instance.OnRaft && Raft.Current != null;
         ShoreRig crew; CrabRig crabs;
         /// The crew's own map of where one can walk. wait: there will be one, but not yet.
         internal ShoreGround CrewGround(out bool wait) { wait = crew != null && CrewRig.Current != null; return crew?.Ground; }
@@ -301,8 +353,11 @@ namespace Ahoy.AtSea
             }
             Thing("Drink", () => Stored(ref water, "water", "barrel", "sea_cask"), 1.5f, p => State.Water < 0.6f && State.Drinks > 0 && OnRaft && Captain.CanEat, p => { Ask(LegDeed.Drink); Captain.Instance.Eat(BodyAct.Drink, EatPose.Cask, Stored(ref water, "water", "barrel", "sea_cask")); });
             Thing("Eat", () => Stored(ref food, "hardtack", "limes", "sea_crate"), 1.5f, p => State.Food < 0.6f && State.Meals > 0 && OnRaft && Captain.CanEat, p => { Ask(LegDeed.Eat); Captain.Instance.Eat(BodyAct.Eat, EatPose.Biscuit, Stored(ref food, "hardtack", "limes", "sea_crate")); });
-            Thing("Push off", ByTheSide, 1.5f, p => State.Aground && !OnRaft && !p.InWater, p => { Ask(LegDeed.PushOff); crew?.Asked(); Sfx.PlayAt("land_raft", p.Transform.position, 0.6f); Captain.Instance.ClimbAboard(); });
+            LegThing push = null; push = Thing("Push off", ByTheSide, 1.5f, p => { if (!State.Aground || OnRaft || p.InWater || !State.Frame.Floats) return false; push.Words = Crowded ? "Not room for everyone yet" : "Push off"; return true; }, p => { if (Crowded) { Sfx.PlayAt("wood_creak", p.Transform.position, 0.7f); return; } Ask(LegDeed.PushOff); crew?.Asked(); Sfx.PlayAt("land_raft", p.Transform.position, 0.6f); Captain.Instance.ClimbAboard(); });
         }
+
+        /// She floats, but there are more of them than she carries: she needs another log or two.
+        bool Crowded => State.Wears && People(true) > State.Frame.Room;
 
         internal LegThing Thing(string words, System.Func<Vector3> at, float reach, System.Func<IPlayer, bool> can, System.Action<IPlayer> use)
         {
@@ -327,7 +382,7 @@ namespace Ahoy.AtSea
         static Vector3 ByTheSide()
         {
             var raft = Raft.Current; var me = Links.Player; if (raft == null || me == null) return Vector3.zero;
-            var l = raft.transform.InverseTransformPoint(me.Transform.position); var h = ShipLayout.RaftSize * 0.5f;
+            var l = raft.transform.InverseTransformPoint(me.Transform.position); var h = RaftNow.Deck * 0.5f;
             return raft.transform.TransformPoint(new Vector3(Mathf.Clamp(l.x, -h.x, h.x), 0.25f, Mathf.Clamp(l.z, -h.y, h.y)));
         }
 
@@ -472,7 +527,8 @@ namespace Ahoy.AtSea
                 if (sea.State.Pieces[n].Bit == LegBit.Afloat) { Ride(dt); return; }
                 // Drawn in over the water to her side, and then up.
                 if (pulled < 0f) { pulled = 0f; Sfx.PlayAt("splash_small", at, 0.5f); }
-                pulled += dt; var raft = Raft.Current.transform; var h = ShipLayout.RaftSize * 0.5f; var l = raft.InverseTransformPoint(at);
+                if (Raft.Current == null || sea.State.Pieces[n].Bit == LegBit.Gone) { done = true; Drop(); return; }
+                pulled += dt; var raft = Raft.Current.transform; var h = RaftNow.Deck * 0.5f; var l = raft.InverseTransformPoint(at);
                 var side = raft.TransformPoint(new Vector3(Mathf.Clamp(l.x, -h.x, h.x), 0f, Mathf.Clamp(l.z, -h.y, h.y))); side.y = at.y;
                 at = Vector3.MoveTowards(at, side, Mathf.Min(6.5f, 1.5f + 9f * pulled) * dt); at.y = sea.SeaAt(at);
                 item.transform.position = at - Vector3.up * (def.Bounds.y * 0.35f);
@@ -493,7 +549,7 @@ namespace Ahoy.AtSea
                 done = true; if (Raft.Current == null) return;
                 if (number < 0) { item.Held = false; Raft.Current.Take(item); return; }
                 // One of the ship's own things: from here on it is the real one, to be taken in hand like any other.
-                waits = 4f; if (!sea.Leg.Leads) return;
+                waits = 4f; if (!sea.Leg.Leads) return; if (LegMaking.Find(number) != null) { waits = 0f; Drop(); return; } // there is only one of it, and somebody has it already
                 var it = ItemSpawner.Bring(number, item.transform.position, item.transform.rotation, sea.transform); if (it != null) { Raft.Current.Take(it); Net.Duo.Haul(number); }
                 Hand(0f);
             }
@@ -501,7 +557,7 @@ namespace Ahoy.AtSea
             /// The picture goes when the thing itself is there: on the friend's PC that is a moment later.
             void Hand(float dt)
             {
-                if (waits <= 0f) return; waits -= dt; bool there = waits <= 0f; var live = ItemSpawner.Live; for (int k = 0; k < live.Count && !there; k++) there = live[k] != null && live[k].Number == number && live[k].Aboard;
+                if (waits <= 0f) return; waits -= dt; if (Raft.Current == null) { waits = 0f; Drop(); return; } bool there = waits <= 0f; var live = ItemSpawner.Live; for (int k = 0; k < live.Count && !there; k++) there = live[k] != null && live[k].Number == number && live[k].Aboard;
                 if (there) { waits = 0f; Drop(); return; }
                 var raft = Raft.Current.transform; item.transform.position = Vector3.MoveTowards(item.transform.position, raft.position + Vector3.up * 0.3f, dt * 3f);
             }

@@ -36,10 +36,10 @@ namespace Ahoy
             if (Walk(dt)) return;
             var raft = Raft.Current; var p = transform.position; bool was = _raft;
             if (Run.State == RunState.Aboard) { transform.position = raft.transform.TransformPoint(RaftRules.CaptainSeat(Duo.Me)); _raft = true; _v = default; return; }
-            if (was) p += raft.Deck.DeltaAt(p);
+            if (raft == null) was = _raft = false; if (was) p += raft.Deck.DeltaAt(p);
             Vector3 want = default; if (_stumble > 0) _stumble -= dt; else if (_control && !Run.MenuOpen && (Run.State == RunState.Scramble || Run.State == RunState.Leap)) want = Think(ref p, dt); else if (Run.State == RunState.Sea) want = Sail(ref p, dt);
             if (_stumble <= 0) { _v.x = want.x; _v.z = want.z; }
-            _v.y += -9.8f * dt; p += _v * dt; bool over = raft.Contains(p, 0f), out_ = ShipMotion.AtSea && Ahoy.AtSea.LegSea.Current != null;
+            _v.y += -9.8f * dt; p += _v * dt; bool over = raft != null && raft.Contains(p, 0f), out_ = ShipMotion.AtSea && Ahoy.AtSea.LegSea.Current != null;
             float floor = over ? raft.transform.TransformPoint(raft.transform.InverseTransformPoint(p) is var q ? new Vector3(q.x, 0, q.z) : default).y : out_ ? Ground(p) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y + 0.7f) : -1000f, sea = (out_ ? Ahoy.AtSea.LegSea.Current.SeaAt(p) : ShipSolids.SeaHeight(p.x, p.z)) - 1.1f;
             _raft = false; bool wet = _swim; _swim = false; if (p.y <= floor) { p.y = floor; _v.y = 0; _raft = over; } else if (p.y < sea + (wet ? 0.6f : 0f) && !over && (out_ || !ShipSolids.OverHull(p))) { p.y = sea; _v.y = 0; _swim = true; } transform.position = p; if (want.sqrMagnitude > 0.1f) transform.rotation = Quaternion.LookRotation(new Vector3(want.x, 0, want.z));
         }
@@ -74,4 +74,10 @@ namespace Ahoy
         static Lashing[] Object_All() => RunDirector.Current.GetComponentsInChildren<Lashing>();
         void LateUpdate() { float dt = Mathf.Min(Time.deltaTime, 0.05f); if (_motor != null && dt > 0f) RideAlong(dt); Hands.Follow(dt); Angle(dt); }
     }
+}
+
+namespace Ahoy.Net
+{
+    /// In place of the PC's own clock, where a match takes its number from it.
+    static class Environment { public static int TickCount => int.Parse(System.Environment.GetEnvironmentVariable("LUCK")); public static string[] GetCommandLineArgs() => System.Environment.GetCommandLineArgs(); }
 }

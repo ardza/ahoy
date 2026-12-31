@@ -678,8 +678,8 @@ namespace Ahoy
         static Vector3 FromRaft(Vector3 local) { var r = Links.Raft.Transform; return r.position + r.rotation * local; }
 
         static Vector3 ClampToRaft(Vector3 local, float inset) => new Vector3(
-            Mathf.Clamp(local.x, -(ShipLayout.RaftSize.x * 0.5f - inset), ShipLayout.RaftSize.x * 0.5f - inset), 0.03f,
-            Mathf.Clamp(local.z, -(ShipLayout.RaftSize.y * 0.5f - inset), ShipLayout.RaftSize.y * 0.5f - inset));
+            Mathf.Clamp(local.x, -(RaftNow.Deck.x * 0.5f - inset), RaftNow.Deck.x * 0.5f - inset), 0.03f,
+            Mathf.Clamp(local.z, -(RaftNow.Deck.y * 0.5f - inset), RaftNow.Deck.y * 0.5f - inset));
 
         /// Back from the edge, and not on top of anyone already sitting there.
         static Vector3 OnBoards(Vector3 local)
@@ -717,7 +717,7 @@ namespace Ahoy
             var raft = Raft.Current;
             if (raft == null || !raft.Beached || o.Wish.sqrMagnitude < 0.09f) return false;
             var local = Flatten(raft.transform, _t.position); var wish = Quaternion.Inverse(raft.transform.rotation) * o.Wish;
-            float hx = ShipLayout.RaftSize.x * 0.5f - 0.27f, hz = ShipLayout.RaftSize.y * 0.5f - 0.27f;
+            float hx = RaftNow.Deck.x * 0.5f - 0.27f, hz = RaftNow.Deck.y * 0.5f - 0.27f;
             Vector3 over = Vector3.zero;
             if (Mathf.Abs(local.x) >= hx && wish.x * local.x > 0f) over.x = Mathf.Sign(local.x);
             if (Mathf.Abs(local.z) >= hz && wish.z * local.z > 0f) over.z = Mathf.Sign(local.z);

@@ -31,6 +31,7 @@ namespace Ahoy
 
         /// Each thing keeps the number it had at first, also when others are gone.
         static readonly System.Collections.Generic.Dictionary<LegThing, int> _number = new System.Collections.Generic.Dictionary<LegThing, int>(); static LegSea _numbered;
+        internal bool TryUse_(string words) { foreach (var t in LegSea.Current.GetComponentsInChildren<LegThing>()) t.CanUse(this); /* what it says may have changed */ return TryUse(words); }
         bool TryUse(string words)
         {
             // Both go for the first few floating things at once, and share out the rest.
@@ -52,7 +53,7 @@ namespace Ahoy
 
         Vector3 Sail(ref Vector3 p, float dt)
         {
-            var sea = LegSea.Current; if (sea == null) return default; ref var s = ref sea.State; var raft = Raft.Current.transform; _seaWait -= dt; _seaTime += dt; _row = false;
+            var sea = LegSea.Current; if (sea == null) return default; ref var s = ref sea.State; if (Raft.Current == null) return default; var raft = Raft.Current.transform; _seaWait -= dt; _seaTime += dt; _row = false;
             if (Sharking(ref p, dt, out var swims)) return swims;
             if (Idle) { sea.Row(_raft, false, 0, 0f, 0f); return default; }
             // At the second island everything begins again. Its rock is steep: they stay on the sand there.
