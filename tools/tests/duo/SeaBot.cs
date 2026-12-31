@@ -44,6 +44,12 @@ namespace Ahoy
         /// Off without waiting for the friend; and back to the beach again.
         public void RowOff() { ClimbAboard(); LegSea.Current.Ask(LegDeed.PushOff); _leg = 2; _corner = 0; _seaTime = 0f; } public void RowBack() { _leg = 0; _corner = 0; }
         bool _second; int _corner;
+        /// Not through the island: a raft built on another beach than the one they landed on has it in between.
+        static Vector2 Around(Find isle, Vector2 at, Vector2 to)
+        {
+            var c = isle.At; Vector2 a = at - c, d = to - at; float keep = isle.Radius + 4f, k = Mathf.Clamp01(-Vector2.Dot(a, d) / Mathf.Max(0.01f, d.sqrMagnitude)); if (k <= 0f || (a + d * k).magnitude > keep) return to;
+            float from = Chart2.Heading(a), turn = Mathf.DeltaAngle(from, Chart2.Heading(to - c)); return c + Chart2.Dir(from + (a.magnitude < keep ? 0f : Mathf.Clamp(turn, -30f, 30f))) * (keep + 14f);
+        }
         /// Out from the beach, round the shoulder of the first island and across, by way of what floats there.
         Vector2 Onward(LegSea sea)
         {
@@ -67,7 +73,7 @@ namespace Ahoy
                     // One to each side. Ahead lies whatever still floats and isn't behind, and then the island.
                     _side = Duo.Me == 0 ? -1 : 1; var to = sea.Plan.Island.At; float best = 1e9f;
                     if (_leg == 0 && !sea.Plan.AtSecond) for (int i = 0; i < LegPlan.PieceCount; i++) if (s.Pieces[i].Bit == LegBit.Afloat) { var q = sea.Plan.PieceAt(i, s.Time); float d = Chart2.Dist(q, s.At); if (d < best && Chart2.Dist(q, sea.Plan.Island.At) < Chart2.Dist(s.At, sea.Plan.Island.At) + 2f) { best = d; to = q; } }
-                    if (_leg == 2) to = sea.Plan.Other != null && !sea.Plan.AtSecond ? Onward(sea) : s.At * 2f - to;
+                    if (_leg == 2) to = sea.Plan.Other != null && !sea.Plan.AtSecond ? Around(sea.Plan.Island, s.At, Onward(sea)) : s.At * 2f - to;
                     LegMotion.Aim((to - s.At).normalized, s.Heading, out float push, out float turn); sea.Row(true, true, _side, push, turn); _row = true; Rowed += dt; return default;
                 }
             }

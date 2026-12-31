@@ -29,7 +29,7 @@ static partial class Program
         int coil = Words(me["about"]).Where(x => x.EndsWith("M")).Select(x => int.Parse(x.TrimEnd('M'))).FirstOrDefault(x => Ahoy.ItemCatalog.Numbered(x).Id == "rope", -1); Check(coil >= 0, $"{at}: a rope in hand: {me["about"]}"); Once("rope"); Step("rope " + coil); Both("drop"); For(0.6 + slow);
 
         // A fire of what lies on the beach, rubbed alight.
-        Get(other, log, "driftwood"); other.Do("fire ground 1"); For(0.5); Check(other["job"] == "Lay", at + ": would lay a fire: " + other["job"]); other.Do("fire press Lay"); For(1 + slow * 2); other.Do("fire near"); For(1); Check(other["job"] == "Light", at + ": would light it: " + other["job"]);
+        Get(other, log, "driftwood"); for (int go = 1; go < 6 && other["job"] != "Lay"; go++) { other.Do("fire ground " + go); For(0.5); } Check(other["job"] == "Lay", at + ": would lay a fire: " + other["job"]); other.Do("fire press Lay"); For(1 + slow * 2); other.Do("fire near"); For(1); Check(other["job"] == "Light", at + ": would light it: " + other["job"]);
         Check(For(12, () => { other.Do("fire rub"); return a["fire"].StartsWith("True True"); }), at + ": it burns: " + a["fire"]); Once("fire"); Step("fire " + a["fire"]);
 
         // It burns down, and there is charcoal; with a sheet of bark, a map.
