@@ -36,10 +36,13 @@ static class BodyTests
     {
         foreach (var how in new[] { HowUp.Wet, HowUp.Dry, HowUp.Salts })
         {
-            var g = new Two(true); g.Full(); g.For(1f); if (how == HowUp.Dry) g.M.Peed(1, 1f); g.Other.Bag = how == HowUp.Salts; g.M.Hurt(0, Blow.Down, HurtBy.Fall); g.For(20f); Is(g.M.Phase(0) == DownPhase.Down && !g.M.Over, "stays down until rescued");
-            g.Other.Helps = true; g.For(1.5f); g.Other.Helps = false; g.For(0.2f); Is(g.M.Now(0).Got == 0f && g.M.Phase(0) == DownPhase.Down, "letting go stops it"); float full = g.M.Now(1).Full, took = g.Help(); var b = g.M.Now(0);
-            Is(b.How == how && Math.Abs(took - BodyRules.Seconds(how)) < 0.3f, how + " took " + took); Is(how != HowUp.Wet || g.M.Now(1).Full < full - 0.3f, "it took something to do it with"); Is(b.Weak == 0f && b.Limp > 0f, "a limp, not weak"); g.For(BodyRules.Rises(how) + 0.2f); Is(g.M.Phase(0) == DownPhase.Up, "up"); Is(g.M.Hurt(0, Blow.Down, HurtBy.Fall) == Blow.None, "spared at first");
+            var g = new Two(true); g.Full(); g.For(1f); g.M.Peed(1, 1f); /* nothing drunk for long, and still */ g.Other.Wet = how == HowUp.Wet; g.Other.Bag = how == HowUp.Salts; g.M.Hurt(0, Blow.Down, HurtBy.Fall); g.For(20f); Is(g.M.Phase(0) == DownPhase.Down && !g.M.Over, "stays down until rescued");
+            g.Other.Helps = true; g.For(1.5f); g.Other.Helps = false; g.For(0.2f); Is(g.M.Now(0).Got == 0f && g.M.Phase(0) == DownPhase.Down, "letting go stops it"); float took = g.Help(); var b = g.M.Now(0);
+            Is(b.How == how && Math.Abs(took - BodyRules.Seconds(how)) < 0.3f, how + " took " + took); Is(b.Weak == 0f && b.Limp > 0f, "a limp, not weak"); g.For(BodyRules.Rises(how) + 0.2f); Is(g.M.Phase(0) == DownPhase.Up, "up"); Is(g.M.Hurt(0, Blow.Down, HurtBy.Fall) == Blow.None, "spared at first");
         }
+        { var p = new Two(true); p.Full(); p.B.Water = 0.1f; p.Other.Wet = true; p.M.Hurt(0, Blow.Down, HurtBy.Fall); p.For(1f); Is(p.Help() > 0f && p.M.Now(0).How == HowUp.Dry, "parched: only the slap"); }
+        { var p = new Two(true); p.Full(); p.M.Hurt(0, Blow.Down, HurtBy.Fall); p.For(1f); p.Other.Helps = true; p.For(2f); p.Other.Wet = true; p.For(0.1f); Is(p.M.Now(0).How == HowUp.Wet && p.M.Now(0).Got < 0.1f, "the other button begins anew"); }
+        Is(BodyRules.Seconds(HowUp.Wet) == BodyRules.Seconds(HowUp.Dry), "neither is quicker");
         var d = new Two(true); d.Full(); d.M.Hurt(0, Blow.Down, HurtBy.Fall); d.For(1f); d.M.Hurt(1, Blow.Down, HurtBy.Fall); Is(!d.M.Wake(0), "no waking by oneself with both down"); d.For(BodyRules.OverAfter + 0.3f); Is(d.M.Over, "both down is the end");
         d = new Two(true); d.Full(); d.One.Doc = true; d.M.Hurt(0, Blow.Down, HurtBy.Fall); d.For(0.5f); d.M.Hurt(1, Blow.Down, HurtBy.Fall); d.For(9f); Is(!d.M.Over && d.M.Phase(0) != DownPhase.Down && !d.M.Now(0).Limps, "unless Doc is there");
         d = new Two(true); d.Full(); d.M.Hurt(0, Blow.Down, HurtBy.Fall); d.For(1f); d.Both = false; d.For(5f); Is(!d.M.Over && d.M.Wake(0), "the friend has gone: as if alone");

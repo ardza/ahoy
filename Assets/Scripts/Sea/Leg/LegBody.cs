@@ -14,14 +14,14 @@ namespace Ahoy.AtSea
 
         readonly LegSea sea; readonly float[] time = { 99f, 99f }, got = new float[2], rasp = { 3f, 5f }; readonly int[] turn = { -1, -1 }; readonly LegThief thief;
         float guess, shut, sinking, doused; int cares;
-        /// Get up by oneself, and get the friend up. The captain's hands ask for them.
+        /// Get up by oneself, and what may be done to the friend who lies there. Only what is shown over them: the captain sees to the buttons (CaptainDown).
         internal readonly LegThing Self, Friend;
 
         internal LegBody(LegSea s)
         {
             sea = s; thief = new LegThief(s);
             Self = s.Thing("Get up", () => Here(Me) + Vector3.up * 0.75f, 0f, p => MayWake, null); Self.Hold(() => { }, () => 0f);
-            Friend = s.Thing("Wake", () => Here(1 - Me) + Vector3.up * 0.7f, BodyRules.Reach - 0.4f, CanHelp, null); Friend.Hold(s.Wakes, () => Mathf.Clamp01(got[1 - Me]));
+            Friend = s.Thing("Pee on them", () => Here(1 - Me) + Vector3.up * 0.7f, BodyRules.Reach - 0.4f, p => CanHelp(p) && BodyRules.CanPee(Mine.Water), null); Friend.Hold(() => { }, () => 0f); Friend.By = Act.Pee;
         }
 
         internal void End() => thief.End();
@@ -48,6 +48,9 @@ namespace Ahoy.AtSea
 
         /// They may get up by themselves now.
         public bool MayWake => Mine.Phase == DownPhase.Down && !Mine.Last && !Over && shut <= 0f && Mine.How == HowUp.None && time[Me] >= BodyRules.LiesFirst && !(Net.Duo.FriendAtSea && Now(1 - Me).Phase == DownPhase.Down);
+        /// This PC's captain is near enough to the friend who lies there to do something about it. / How far they have got.
+        internal bool Beside => CanHelp(Links.Player);
+        internal float Got => Mathf.Clamp01(got[1 - Me]);
         bool CanHelp(IPlayer p) => p != null && !Felled && !p.InWater && Net.Duo.FriendAtSea && Now(1 - Me).Phase == DownPhase.Down && Now(1 - Me).How != HowUp.Doc && Flat(Here(1 - Me) - p.Transform.position) < BodyRules.Reach - 0.2f;
         static float Flat(Vector3 d) { float up = Mathf.Abs(d.y); d.y = 0f; return up > 1.8f ? 99f : d.magnitude; }
 
@@ -91,17 +94,17 @@ namespace Ahoy.AtSea
             var b = Now(who); act = BodyAct.Down; at = time[who & 1]; bool own = who == Me && guess > 0f && b.Phase == DownPhase.Up; if (b.Phase == DownPhase.Up && !own) return false; if (own) { at = Guess - guess; return true; }
             float t = time[who & 1], held = Mathf.Clamp01(got[who & 1]) * BodyRules.Seconds(b.How);
             if (b.Phase == DownPhase.Down) { if (b.How == HowUp.None || b.How == HowUp.Doc) return true; return Woken(b.How, held, ref act, ref at); }
-            if (b.How == HowUp.Alone || b.How == HowUp.Doc) { t -= b.How == HowUp.Alone ? BodyRules.Shut : 0f; if (t < 0f) return true; act = BodyAct.WakeAlone; at = t; return true; }
+            if (b.How == HowUp.Alone || b.How == HowUp.Doc) { t -= b.How == HowUp.Alone ? BodyRules.Shut : 0f; if (t < 0f) { at = 99f; return true; } act = BodyAct.WakeAlone; at = t; return true; }
             if (t < 0.25f) return Woken(b.How, BodyRules.Seconds(b.How) + t, ref act, ref at); act = BodyAct.PulledUp; at = t - 0.25f; return true;
         }
         bool Woken(HowUp how, float held, ref BodyAct act, ref float at)
         {
-            if (how == HowUp.Wet) { if (held < 1.87f) return true; act = BodyAct.WakeWet; at = held - 1.87f; return true; }
+            if (how == HowUp.Wet) { if (held < Lands) return true; act = BodyAct.WakeWet; at = held - Lands; return true; }
             if (how == HowUp.Salts) { if (held < 0.6f) return true; act = BodyAct.WakeWet; at = held - 0.27f; return true; }
-            act = BodyAct.WakeDry; at = Shaken(held); return true;
+            act = BodyAct.WakeDry; at = held; return true;
         }
-        /// The shaking is done three times over, not once: he takes some waking.
-        internal static float Shaken(float held) => held < 1.93f ? held : held < 3.56f ? 1.13f + Mathf.Repeat(held - 1.13f, 0.8f) : held - 1.63f;
+        /// So long until they splutter: his hand is up just when the button may be let go. / And the stream stops this much later.
+        static readonly float Lands = BodyRules.Seconds(HowUp.Wet) - 2.33f; const float Stops = 0.8f;
 
         /// What the one who helps is seen doing, and how far before the other they stand for it. False: nobody is being helped.
         public bool Helping(int who, out BodyAct act, out float at, out float before)
@@ -109,8 +112,8 @@ namespace Ahoy.AtSea
             var b = Now(1 - (who & 1)); act = BodyAct.Move; at = 0f; before = 0.36f; if (b.Phase == DownPhase.Up || b.How == HowUp.None || b.How > HowUp.Salts || Now(who).Phase != DownPhase.Up || who == Me && guess > 0f) return false;
             float t = time[1 - (who & 1)], held = b.Phase == DownPhase.Down ? Mathf.Clamp01(got[1 - (who & 1)]) * BodyRules.Seconds(b.How) : BodyRules.Seconds(b.How) + t;
             if (b.Phase == DownPhase.Rising && t >= 0.25f) { act = BodyAct.PullUp; at = t - 0.25f; before = Along(PullAt, PullFar, at); return t < BodyRules.Rises(b.How); }
-            if (b.How == HowUp.Wet) { act = held < 2.67f ? BodyAct.Pee : BodyAct.PeeEnd; at = held < 2.67f ? held : held - 2.67f; return true; }
-            act = BodyAct.ShakeSlap; at = b.How == HowUp.Dry ? Shaken(held) : held < 0.9f ? held : held < 1.5f ? 0.9f : held + 2.2f; before = Along(ShakeAt, ShakeFar, at); return true;
+            if (b.How == HowUp.Wet) { float ends = Lands + Stops; act = held < ends ? BodyAct.Pee : BodyAct.PeeEnd; at = held < ends ? held : held - ends; return true; }
+            act = BodyAct.ShakeSlap; at = b.How == HowUp.Dry ? held : held < 0.9f ? held : held < 1.5f ? 0.9f : held + 2.2f; before = Along(ShakeAt, ShakeFar, at); return true;
         }
         static readonly float[] PullAt = { 0.27f, 0.53f, 0.8f, 1.07f, 1.33f, 1.6f, 1.87f, 2.13f, 2.4f }, PullFar = { 0.36f, 0.45f, 0.6f, 0.6f, 0.65f, 0.79f, 0.91f, 1.07f, 1.2f }, ShakeAt = { 0.17f, 0.5f, 0.83f, 3f, 3.33f, 3.67f }, ShakeFar = { 0.36f, 0.01f, -0.33f, -0.33f, -0.01f, 0.36f };
         static float Along(float[] at, float[] far, float t) { int i = 0; while (i < at.Length && at[i] < t) i++; return i == 0 ? far[0] : i == at.Length ? far[i - 1] : Mathf.Lerp(far[i - 1], far[i], (t - at[i - 1]) / (at[i] - at[i - 1])); }
@@ -156,7 +159,7 @@ namespace Ahoy.AtSea
         {
             var p = Of(who); w.Helps = w.Bag = w.Doc = w.Rests = false; w.Chill = 0f; if (p == null || p.Transform == null) return; var at = p.Transform.position;
             w.Rests = ask.Paddling || p.Velocity.sqrMagnitude < 0.2f; w.Doc = Doc(out var doc) && Flat(doc - at) < BodyRules.DocReach;
-            if (!both || ask.Hold != LegHold.Wake) return; var o = Of(1 - who); w.Helps = o != null && Flat(o.Transform.position - at) < BodyRules.Reach + 0.4f; w.Bag = Bag(who);
+            w.Wet = ask.Hold == LegHold.WakeWet; if (!both || ask.Hold != LegHold.Wake && !w.Wet) return; var o = Of(1 - who); w.Helps = o != null && Flat(o.Transform.position - at) < BodyRules.Reach + 0.4f; w.Bag = Bag(who);
         }
 
         static readonly int BagNumber = ItemCatalog.All.FindIndex(d => d.Id == "docbag");
@@ -188,7 +191,7 @@ namespace Ahoy.AtSea
             var b = Now(who); bool news = turn[who] != b.Turn;
             if (news)
             {
-                bool first = turn[who] < 0; turn[who] = b.Turn; time[who] = b.Time; got[who] = b.Got; var p = Of(who);
+                bool first = turn[who] < 0; turn[who] = b.Turn; time[who] = who == Me && guess > 0f && b.Phase == DownPhase.Down ? Guess - guess : b.Time; got[who] = b.Got; var p = Of(who);
                 if (!first && b.Phase == DownPhase.Down && p != null) { Sfx.PlayAt("land", p.Transform.position, 0.7f); if (who == Me && guess <= 0f) { p.DropAll(); Links.Shake(0.4f, p.Transform.position); Controls.Rumble(0.7f, 0.5f, 0.5f); } }
                 if (!first && b.Phase == DownPhase.Rising && who == Me) Controls.Rumble(0.2f, 0.4f, 0.2f);
             }
@@ -202,7 +205,7 @@ namespace Ahoy.AtSea
         void Heard(int who, in BodyNow b, float was, float now, float dt)
         {
             var p = Of(who); if (p == null || p.Transform == null) return; var mouth = p.Transform.position + Vector3.up * 1.4f; float loud = who == Me ? 0.7f : 0.45f; bool At(float t) => was < t && now >= t;
-            if (b.Phase == DownPhase.Down && b.How == HowUp.Dry) { float held = got[who] * BodyRules.Seconds(HowUp.Dry), before = held - dt; if (before < 4f && held >= 4f || before < 4.36f && held >= 4.36f) Sfx.PlayAt("clap", p.Transform.position + Vector3.up * 0.3f, 0.6f); }
+            if (b.Phase == DownPhase.Down && b.How == HowUp.Dry) { float held = got[who] * BodyRules.Seconds(HowUp.Dry), before = held - dt; if (before < 2.37f && held >= 2.37f || before < 2.73f && held >= 2.73f) Sfx.PlayAt("clap", p.Transform.position + Vector3.up * 0.3f, 0.6f); }
             if (b.Phase == DownPhase.Rising)
             {
                 float from = b.How == HowUp.Alone ? BodyRules.Shut : 0f; bool alone = b.How == HowUp.Alone || b.How == HowUp.Doc;

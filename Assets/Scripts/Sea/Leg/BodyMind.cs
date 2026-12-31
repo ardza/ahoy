@@ -10,7 +10,7 @@ namespace Ahoy.AtSea
         /// Doc is near enough to see to them.
         public bool Doc;
         /// Holds the button by the friend who lies there, near enough to them, and has Doc's bag.
-        public bool Helps, Bag;
+        public bool Helps, Bag, /* on the face */ Wet;
         /// How fast they get hungry: a good stew holds. 1 as usual.
         public float Hunger;
         /// Warmth lost a second. Counts for nothing while BodyRules.Cold is off.
@@ -25,7 +25,7 @@ namespace Ahoy.AtSea
     {
         sealed class One
         {
-            public readonly SeaBody Self; public float Limp, Weak, Treated = 1f, Full = 0.4f, Nicks, Faint, Got, Time = 99f, DocTime; public DownPhase Phase; public HurtBy By; public HowUp How; public byte Turn; public bool Last;
+            public readonly SeaBody Self; public float Limp, Weak, Treated = 1f, Full = 0.4f, Nicks, Faint, Got, Time = 99f, DocTime; public bool Wet; public DownPhase Phase; public HurtBy By; public HowUp How; public byte Turn; public bool Last;
             public One(SeaBody self) { Self = self; }
             public void Go(DownPhase to) { Phase = to; Time = 0f; Turn++; Got = DocTime = 0f; }
         }
@@ -127,7 +127,8 @@ namespace Ahoy.AtSea
         {
             if (b.Phase != DownPhase.Down || b.How == HowUp.Doc) return;
             if (!w.Helps || him.Phase != DownPhase.Up) { b.How = HowUp.None; b.Got = 0f; return; }
-            if (b.How == HowUp.None) b.How = BodyRules.Way(w.Bag, him.Full);
+            if (b.How != HowUp.None && b.Wet != w.Wet) { b.How = HowUp.None; b.Got = 0f; } // the other button: from the beginning
+            if (b.How == HowUp.None) { b.Wet = w.Wet; b.How = BodyRules.Way(w.Wet, w.Bag, him.Self.Water); }
             b.Got += dt / BodyRules.Seconds(b.How); if (b.Got < 1f) return; if (b.How == HowUp.Wet) him.Full = Mathf.Max(0f, him.Full - BodyRules.Takes); Rise(b, b.How);
         }
 

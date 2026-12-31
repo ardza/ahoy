@@ -200,8 +200,9 @@ namespace Ahoy
             armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
             // The press that puts the notebook or the map away does only that: what they hold isn't dropped, thrown, drunk or eaten by it.
             bool open = Reads || _reads, book = Reads; TickBook(press && !busy && !armful && !CargoOpen); bool shutBook = book && !Reads && Controls.UseDown && !Threatened;
+            armful |= TickRevive(press && !busy && !armful && !CargoOpen && !shutBook);
             armful |= TickUse(press && !busy && !armful && !CargoOpen && !shutBook, dt, ref wish); bool shut = open && !Reads && !_reads;
-            if (_fishWords.Length > 0) UseWords = _fishWords;
+            if (_fishWords.Length > 0) UseWords = _fishWords; if (_aidWords.Length > 0) UseWords = _aidWords;
             TickEat(stick, busy || armful, dt);
             armful |= TickPee(press && !busy && !armful && !CargoOpen, stick, ref wish);
             if (!TickPaddle(press && !busy && !armful && !CargoOpen, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy && !CargoOpen, steer, dt, ref wish);
@@ -283,7 +284,7 @@ namespace Ahoy
             var f = _reach.Focus;
             if (f is Object o && o == null) f = null;
 
-            if (f == null || !press) { StopHolding(); return; }
+            if (f == null || !press || f is AtSea.LegThing o_ && o_.By != Ahoy.Act.Grab) { StopHolding(); return; }
             if (f is AtSea.LegThing going && going.Goes)
             {
                 if (!Controls.GrabHeld || _holdSpent) { StopHolding(); return; }
@@ -316,7 +317,7 @@ namespace Ahoy
         /// Down on their knees at it, with their hands.
         /// One pull at the sand, in seconds.
         internal const float DigStroke = 0.95f;
-        bool Digging => _holding is AtSea.LegThing t && t.Goes && !(Flesh != null && ReferenceEquals(t, Flesh.Friend));
+        bool Digging => _holding is AtSea.LegThing t && t.Goes;
 
         void StopHolding() { _holding = null; _hold = 0f; HoldProgress = 0f; }
 

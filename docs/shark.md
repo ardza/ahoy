@@ -76,7 +76,7 @@ Whoever swims in water deeper than 1.6 m is what it wants. The fin turns to them
 
 - **Bitten: limping.** Each captain for themselves. Runs at 0.7 of the speed, no sprint. Jumping, swimming, carrying, lifting and paddling stay as they are, so no place or puzzle is closed. Shown by walk and breath alone.
 - **It always mends**, in 4 minutes: twice as fast when well fed and watered, twice again at rest. A meal takes off half a minute.
-- **Bitten while limping, the worst case:** one decision in one place (`BadlyHurt`), so that it can later become going down and being revived by a friend or Doc. For now: dark and quiet for 3 s, then they come round on the raft. The friend aboard pulled them in, or the crew, or they lie across the edge. The limp starts again, what they held floats. Nobody dies, nothing starts over.
+- **Bitten while limping, the worst case:** they go down, and are got up by the friend, by Doc or by themselves: `docs/gameplay.md`, section 7. What follows is only what happens with that switched off. One decision in one place (`BadlyHurt`): dark and quiet for 3 s, then they come round on the raft. The friend aboard pulled them in, or the crew, or they lie across the edge. The limp starts again, what they held floats. Nobody dies, nothing starts over.
 - **Doc's place:** all mending is one function with a rate and a "treated" mark, for him, his bag and rum to use later. Other ways of being hurt go through the same place.
 
 ## When

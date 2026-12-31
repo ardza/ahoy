@@ -7,9 +7,9 @@ namespace Ahoy
 {
     static class BodyBot
     {
-        public static bool Holds; static LegSea Sea => LegSea.Current; static Captain Me => Captain.Instance;
+        public static int Holds; /* 1: the leak's button, 2: Use */ static LegSea Sea => LegSea.Current; static Captain Me => Captain.Instance;
         /// Every frame.
-        public static void Tick() { if (!Holds || Sea?.Body == null) return; if (Sea.Body.Friend.CanUse(Me)) Sea.Wakes(); }
+        public static void Tick() { if (Holds == 0 || Sea?.Body == null) return; if (Sea.Body.Beside) Sea.Wakes(Holds == 1); }
         public static void Do(string[] a)
         {
             switch (a[1])
@@ -18,7 +18,7 @@ namespace Ahoy
                 case "off": OpenSea.Alone &= ~LegMore.Body; OpenSea.ForTwo &= ~LegMore.Body; return;
                 case "blow": Sea.Body.Hurt((Blow)System.Enum.Parse(typeof(Blow), a[2]), (HurtBy)System.Enum.Parse(typeof(HurtBy), a[3])); return;
                 case "near": { var f = Duo.Friend.transform; Me.transform.position = f.position + f.forward * 0.9f; Me.Warps++; return; }
-                case "holds": Holds = a[2] == "1"; return;
+                case "holds": Holds = int.Parse(a[2]); return;
                 case "wake": Sea.Body.WakeSelf(); return; case "washed": Sea.WakeWeak(); return; case "peed": Sea.Body.Peed(int.Parse(a[2]) / 100f); return;
                 case "wets": for (int i = 0; i < 40; i++) Sea.Body.Wets(Sea.Fire.World(Vector3.zero), 0.05f); return;
                 // Host: the need of one of them, in hundredths.

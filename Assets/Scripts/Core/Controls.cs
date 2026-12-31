@@ -23,7 +23,7 @@ namespace Ahoy
         /// The notebook: opened, turned over, and shut after the last page.
         public static bool BookDown;
         /// A leak: begun, and broken off.
-        public static bool PeeDown;
+        public static bool PeeDown, PeeHeld;
         public static bool PauseDown, ConfirmDown, BackDown;
         public static bool UsingGamepad;
         /// Text for a prompt badge, e.g. "E" or "□". Follows whichever device was used last.
@@ -35,7 +35,7 @@ namespace Ahoy
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset()
         {
-            Move = MenuMove = Look = PointMouse = PointStick = Vector2.zero; EmoteHeld = CargoHeld = UseDown = UseHeld = BookDown = PeeDown = false;
+            Move = MenuMove = Look = PointMouse = PointStick = Vector2.zero; EmoteHeld = CargoHeld = UseDown = UseHeld = BookDown = PeeDown = PeeHeld = false;
             JumpDown = SprintHeld = GrabDown = GrabHeld = DropDown = AimHeld = ThrowDown = BraceHeld = WhistleDown = false;
             PauseDown = ConfirmDown = BackDown = UsingGamepad = false;
             Glyph = a => a.ToString(); Rumble = (l, h, s) => { }; Lightbar = c => { };

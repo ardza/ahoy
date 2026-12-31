@@ -82,16 +82,16 @@ namespace Ahoy.AtSea
                 }
                 return false;
             }
-            var shore = sea.Leg.Shore; if (shore == null || !shore.Ready) return false; float best = float.MinValue; bool any = false;
-            for (uint k = 0; k < 40; k++)
+            var shore = sea.Leg.Shore; if (shore == null || !shore.Ready) return false; float best = float.MinValue; bool any = false, near = who == Thief.Crabs || who == Thief.Gulls || who == Thief.Tide;
+            for (uint k = 0; k < 90; k++)
             {
-                float a = Hash.Unit(Hash.Mix(dice, 100u + k)) * 2f * Mathf.PI, r = Mathf.Lerp(who == Thief.Crabs || who == Thief.Gulls ? 5f : Near, who == Thief.Crabs || who == Thief.Gulls ? 9f : Far, Hash.Unit(Hash.Mix(dice, 200u + k))), x = from.x + Mathf.Sin(a) * r, z = from.z + Mathf.Cos(a) * r;
-                if (!shore.Reached(x, z)) continue; float h = Shape.Height(x, z); if (h < 0.12f || Mathf.Abs(h - from.y) > 4f || u != null && u.Holds(new Vector3(x, h, z), 0.5f)) continue; bool low = h < 1.3f, tree = Shape.Blocks(x, z, 1.4f); float good;
+                float a = Hash.Unit(Hash.Mix(dice, 100u + k)) * 2f * Mathf.PI, r = Mathf.Lerp(near ? 5f : Near, near ? 10f : Far, Hash.Unit(Hash.Mix(dice, 200u + k))), x = from.x + Mathf.Sin(a) * r, z = from.z + Mathf.Cos(a) * r;
+                if (!shore.Reached(x, z)) continue; float h = Shape.Height(x, z); if (h < 0.12f || Mathf.Abs(h - from.y) > 4f || u != null && u.Holds(new Vector3(x, h, z), 0.5f)) continue; bool low = h < 1.3f, tree = Shape.Blocks(x, z, 2.4f); float good;
                 switch (who)
                 {
                     case Thief.Tide: if (!low) continue; good = -Mathf.Abs(h - 0.35f); break;
                     case Thief.Crabs: if (!low) continue; good = -h; break;
-                    case Thief.Monkey: if (!tree) continue; good = r; break;
+                    case Thief.Monkey: good = tree ? r + 99f : r; break; // at the foot of a tree if there is one to be had
                     case Thief.Wind: if (h > from.y + 0.2f) continue; good = from.y - h; break;
                     default: good = Hash.Unit(Hash.Mix(dice, 300u + k)); break;
                 }

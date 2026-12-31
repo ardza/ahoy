@@ -156,7 +156,7 @@ namespace Ahoy.AtSea
         /// Hunger, falls, going down and being got up. Null while LegMore.Body is off: then a limp and a short dark is all there is.
         public LegBody Body { get; private set; }
         /// This captain helps the friend up, this frame.
-        internal void Wakes() => mine.Hold = LegHold.Wake;
+        internal void Wakes(bool wet) => mine.Hold = wet ? LegHold.WakeWet : LegHold.Wake;
         SharkRig shark; readonly RaftMarks marks = new RaftMarks(); float wakes, lastFood = 1f;
         /// How this PC's captain is.
         public readonly LegHurt Hurt = new LegHurt();
@@ -526,6 +526,8 @@ namespace Ahoy.AtSea
         public float Reach { get; internal set; }
         /// Whatever else there is to have right here comes first.
         internal bool Last;
+        /// The button that does it.
+        internal Act By = Act.Grab;
         public string Prompt => Words;
         public Vector3 PromptPoint => At();
         System.Action work; System.Func<float> done;

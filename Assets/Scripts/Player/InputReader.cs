@@ -109,6 +109,7 @@ namespace Ahoy
             Controls.CargoHeld = kb != null && kb.tabKey.isPressed || _pad != null && _pad.dpad.down.isPressed;
             Controls.BookDown = kb != null && kb.bKey.wasPressedThisFrame || _pad != null && _pad.dpad.right.wasPressedThisFrame;
             Controls.PeeDown = kb != null && kb.pKey.wasPressedThisFrame || _pad != null && _pad.dpad.left.wasPressedThisFrame;
+            Controls.PeeHeld = kb != null && kb.pKey.isPressed || _pad != null && _pad.dpad.left.isPressed;
             Controls.UseDown = kb != null && kb.rKey.wasPressedThisFrame || _pad != null && _pad.buttonNorth.wasPressedThisFrame;
             Controls.UseHeld = kb != null && kb.rKey.isPressed || _pad != null && _pad.buttonNorth.isPressed;
             Controls.PointMouse = Vector2.zero; Controls.PointStick = _pad != null ? _pad.rightStick.ReadValue() : Vector2.zero;

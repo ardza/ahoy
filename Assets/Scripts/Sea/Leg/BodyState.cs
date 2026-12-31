@@ -78,18 +78,22 @@ namespace Ahoy.AtSea
         public static float Height(float speed) => speed * speed / 36f; // twice ShipMotion.GravityStrength
 
         // ---- lying there
-        /// Seconds of holding: a friend with something in him, one without, one with Doc's bag, and Doc.
-        public static float Seconds(HowUp how) => how == HowUp.Wet ? 4.2f : how == HowUp.Dry ? 6.4f : how == HowUp.Salts ? 2.6f : 5f;
+        /// Seconds of holding: on the face, shaken and slapped (as long as the clip, and the other the same: neither is the better one), Doc's bag, and Doc.
+        public static float Seconds(HowUp how) => how == HowUp.Wet || how == HowUp.Dry ? 4.8f : how == HowUp.Salts ? 2.6f : 5f;
         /// Before anyone may get up by themselves, and how long they hold the button for it. / Their eyes are shut for so long first. / How near a friend must be. / And Doc, who doesn't leave the raft.
         public const float LiesFirst = 4f, HoldAlone = 1.6f, Shut = 1.3f, Reach = 2.8f, DocReach = 4.5f, DocLooks = 2f;
-        /// Something to do it with, and how much of it that takes. / Drinks go through them. / From nothing to full by itself.
-        public const float Enough = 0.15f, Takes = 0.35f, FromDrink = 0.45f, FillsIn = 900f;
+        /// What waking somebody takes out of them. / Drinks go through them. / From nothing to full by itself. All it decides is how long a leak lasts.
+        public const float Takes = 0.35f, FromDrink = 0.45f, FillsIn = 900f;
         /// From the end of the hold until they are on their own feet, and may walk off.
         public static float Rises(HowUp how) => how == HowUp.Alone ? Shut + 4.45f : how == HowUp.Doc ? 4.45f : 2.15f;
         /// Nothing hurts them while they get up, nor for a moment after. / After the one who was last to go down has fallen, before it says so.
         public const float Spared = 2.5f, OverAfter = 3.4f;
 
-        public static HowUp Way(bool bag, float full) => bag ? HowUp.Salts : full >= Enough ? HowUp.Wet : HowUp.Dry;
+        /// There is always something in them, however little they drank; only somebody parched has nothing left. False: not even that stops them.
+        public static bool ParchedIsDry = true;
+        public static bool CanPee(float water) => !ParchedIsDry || water > SeaTuning.Desperate;
+        /// Whoever helps chooses, by the button.
+        public static HowUp Way(bool wet, bool bag, float water) => wet && CanPee(water) ? HowUp.Wet : bag ? HowUp.Salts : HowUp.Dry;
 
         // ---- what it does to them
         static readonly float[] Slow = { 1f, 1f, 0.95f, 0.87f, 0.74f }, Work = { 1f, 1f, 0.92f, 0.8f, 0.65f };
@@ -105,7 +109,7 @@ namespace Ahoy.AtSea
         /// Seconds between two dry breaths that can be heard, or 0.
         public static float Rasps(in BodyNow b) => b.Water < SeaTuning.Desperate ? 5f : 0f;
         /// Seconds the stream lasts with this much in them.
-        public static float Runs(float full) => Mathf.Lerp(0.8f, 10f, full);
+        public static float Runs(float full) => Mathf.Lerp(2.5f, 10f, full);
         /// Wood on a fire that a stream still puts out, and how long it takes.
         public const int SmallFire = 2; public const float Douses = 1.2f;
 

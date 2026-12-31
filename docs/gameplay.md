@@ -326,7 +326,7 @@ The island has two projects, **beacon** and **raft**. No prompt ever offers a ch
 
 ## 7. Reading the body, not the bars
 
-Hunger empties over about 8 minutes, thirst over 5. Three stages each: fine, worn, desperate.
+Hunger empties over about 13 minutes, thirst over 9. Three stages each: fine, worn, desperate. All numbers are in `BodyRules` (`Sea/Leg/BodyState.cs`), the rules in `BodyMind.cs`. Try switch: "nohurt".
 
 | State | Third person | First person (if ever used) | Felt in play |
 |---|---|---|---|
@@ -336,7 +336,26 @@ Hunger empties over about 8 minutes, thirst over 5. Three stages each: fine, wor
 | Cold | Shivering, dripping coat | Pale shaking fingers, visible breath, wet cuffs | Shaky aim until warmed |
 | Critical | Colour drains, sound dulls | The same, plus heartbeat and narrowing view | 20 s to get food, water or help |
 
-Hunger and thirst weaken but never kill alone. Crew show the same signs and reach for supplies. Supplies are visible too: the cask's water level shows between its staves.
+Either one alone weakens but brings nobody down. Crew show the same signs and reach for supplies. Supplies are visible too: the cask's water level shows between its staves.
+
+### Falls, going down, getting up
+
+| Fall, from the highest point to where they land | On rock, wood or grass | On sand |
+|---|---|---|
+| under 3.2 m | nothing | nothing |
+| from 3.2 m | a hard landing, the knees give | from 4.4 m |
+| from 5 m | a limp, an arm held | from 6.2 m |
+| from 8 m | down | from 9.2 m |
+
+Each metre of water takes 4 m off a fall; 0.95 m deep takes all of it. The leap off the ship never hurts.
+
+- **Hurt again while limping is down.** So is being parched and starved together for 20 seconds. A shark's bite is a limp; a crab's pinch only counts when there are three within about a minute. A limp takes four minutes, two when well fed, one with rum as well, half a minute bandaged from Doc's bag.
+- **Down:** they lie there for as long as they like and can look round. Nothing hurts them there, and the sea carries them in.
+- **The friend beside them chooses by the button:** Use held, and they are shaken and slapped; the leak's button held, and they get it on the face. Either takes 5 s and does the same good. With Doc's bag, Use is smelling salts: 3 s, and hardly a limp after. Letting go stops it. Doc on the raft does it by himself. Nothing is lost.
+- **By oneself:** hold Grab after 4 s. Weak for four minutes, two when well fed, and two times in three something has been at what lay near: tide, gulls, crabs, wild pig, monkey, rats, wind, or it rolled into the pool. One thing, never one the raft can't do without. Food may be eaten; the rest lies up to 14 m off, and marks lead there.
+- **The end:** both down at once, or alone and down again before being over the last time.
+- **A leak:** its own button, always, except parched. Longer after much drinking. Puts out a fire of one or two logs. `BodyRules.ParchedIsDry = false` takes the exception away.
+- Cold has its place in the same rules and is off until there are nights.
 
 **Help on screen:** first-time hints (button plus two or three words, gone once learned) and a small icon when hunger, thirst or cold becomes a problem, on by default. See `quality-bar.md`.
 

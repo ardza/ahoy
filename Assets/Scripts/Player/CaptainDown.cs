@@ -11,7 +11,7 @@ namespace Ahoy
         /// They lie there, or aren't on their own feet yet.
         internal static bool Felled => Flesh != null && Flesh.Felled;
         /// What there is to use while they lie there: getting up by themselves, once they may.
-        IInteractable FromBelow => Felled ? Flesh.MayWake ? Flesh.Self : null : _reach.Focus;
+        IInteractable FromBelow => Felled ? Flesh.MayWake ? Flesh.Self : null : _aid != Aid.None ? Flesh.Friend : _reach.Focus;
 
         BodyPose _flesh; bool _wasFelled, _freshGrab, _bandaged; float _wake, _bodyAt, _low;
 
@@ -19,7 +19,7 @@ namespace Ahoy
         void TickFelled()
         {
             bool f = Felled; if (f == _wasFelled) return; _wasFelled = f; _rescan = true; if (!f) { _holdSpent = true; return; }
-            _pee = 0; _freshGrab = false; EndEmote(); CancelCargo(); CloseBook(); _reads = Paddling = _asks = Aiming = false; _use.Cancel(); if (_rod != RodState.Away) StowRod(); _eats = BodyAct.Move; _works = -1; _throwIn = -1f; StopHolding(); _reach.Clear();
+            _pee = 0; _aid = Aid.None; _aidWords = ""; _freshGrab = false; EndEmote(); CancelCargo(); CloseBook(); _reads = Paddling = _asks = Aiming = false; _use.Cancel(); if (_rod != RodState.Away) StowRod(); _eats = BodyAct.Move; _works = -1; _throwIn = -1f; StopHolding(); _reach.Clear();
             if (Net.Duo.Lift.On) Net.Duo.EndLift();
         }
 
@@ -30,6 +30,18 @@ namespace Ahoy
             if (!may || !_freshGrab || !Controls.GrabHeld || !Flesh.MayWake) { _wake = 0f; HoldProgress = 0f; return; }
             _wake += dt; HoldProgress = Mathf.Clamp01(_wake / BodyRules.HoldAlone); Controls.Rumble(0.05f + 0.12f * HoldProgress, 0f, 0.06f);
             if (_wake < BodyRules.HoldAlone) return; _wake = 0f; _freshGrab = false; HoldProgress = 0f; Flesh.WakeSelf();
+        }
+
+        enum Aid { None, Hands, Wet }
+        Aid _aid; string _aidWords = "";
+
+        /// Beside the friend who lies there. Which button they hold decides what is done about it; letting go stops it. True while they are at it.
+        bool TickRevive(bool may)
+        {
+            var f = Flesh; _aidWords = ""; bool beside = may && f != null && Run.State == RunState.Sea && _motor.Grounded && !Paddling && !Carrying && !Eating && !Striking && !Making && _rod == RodState.Away && f.Beside, wet = beside && BodyRules.CanPee(f.Mine.Water), hands = beside && !Threatened;
+            if (_aid == Aid.None ? hands && Controls.UseDown : _aid == Aid.Hands && hands && Controls.UseHeld) _aid = Aid.Hands; else if (wet && (Controls.PeeDown || _aid == Aid.Wet && Controls.PeeHeld)) _aid = Aid.Wet; else { if (_aid != Aid.None) HoldProgress = 0f; _aid = Aid.None; }
+            if (hands && _aid != Aid.Wet) _aidWords = LegBody.Carries() ? "Smelling salts" : "Slap awake"; if (_aid == Aid.None) return false;
+            _use.Cancel(); LegSea.Current.Wakes(_aid == Aid.Wet); HoldProgress = f.Got; Controls.Rumble(0.12f, 0.04f, 0.06f); return true;
         }
 
         /// Beside the friend: where to stand for it, step by step as the two of them move. True while they are at it.
@@ -70,7 +82,7 @@ namespace Ahoy
             float dt = Mathf.Min(Time.deltaTime, 0.05f); bool can = press && Flesh != null && Run.State == RunState.Sea && _motor.Grounded && !_motor.Swimming && !_motor.Sliding && !_motor.Lifted && !Paddling && !Aiming && !Carrying && !Pulling && !Making && !Striking && !Eating && _rod == RodState.Away && _throwIn < 0f && _holding == null;
             if (_pee == 0)
             {
-                if (!can || !Controls.PeeDown) return false;
+                if (!can || !Controls.PeeDown || !BodyRules.CanPee(Flesh.Mine.Water)) return false;
                 _pee = 1; _peeTime = 0f; _peeHad = Flesh.Mine.Full; _peeRuns = BodyRules.Runs(_peeHad); EndEmote(); if (_hands.HandsBusy) PutDown(); wish = Vector3.zero; return true;
             }
             bool moves = stick.sqrMagnitude > 0.09f || Controls.JumpDown || !can; _peeTime += dt; wish = Vector3.zero;

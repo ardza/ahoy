@@ -145,7 +145,7 @@ namespace Ahoy.AtSea
         /* charcoal, bark, or the map out of the other's hands: LegChart */ Chart, /* about their own body: BodyRules.Say */ Body }
 
     /// Something kept up ashore for as long as Grab is held. At: which cairn, for Dig. Heave is pushing the hatch open from inside.
-    public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul, /* at the friend who lies there */ Wake }
+    public enum LegHold : byte { None, Dig, Rope, Heave, /* at the dead shark */ Haul, /* at the friend who lies there: with both hands, or on the face */ Wake, WakeWet }
 
     /// <summary>What one captain is doing and asking for this frame.</summary>
     public struct LegAsk

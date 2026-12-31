@@ -243,7 +243,7 @@ namespace Ahoy.Net
         /// Further than anyone paddles.
         const float FarOff = 20000f;
         public const LegDeed LastDeed = LegDeed.Body;
-        const int LastHold = (int)LegHold.Wake, AllMore = 2047, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
+        const int LastHold = (int)LegHold.WakeWet, AllMore = 2047, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)
         {
