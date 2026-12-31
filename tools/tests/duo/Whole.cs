@@ -64,7 +64,7 @@ static partial class Program
         }
 
         // Off again, with the map aboard, and on.
-        Get(me, map, "the map"); Fed(); a.Do("mend beside -1.4 0 0 0"); For(0.5 + slow); a.Do("mend push"); For(0.3); Both("still 0"); Both("mend aboard"); Check(For(40 + slow * 2, () => all.All(p => p["aground"] == "False")), $"{at}: the new one is off the sand: {a["whereabouts"]} {a["minds"]}"); Check(For(120, () => all.All(p => p["part"] == "2")), $"{at}: off again, {a["part"]} {b["part"]}, {a["isle"]} m, aground {a["aground"]}"); Check(Any(map), at + ": the map is along"); Once("off"); Step("off");
+        Get(me, map, "the map"); Fed(); a.Do("mend beside -1.4 0 0 0"); For(0.5 + slow); string side = $"{a["offers"]}, room {a["room"]}"; a.Do("mend push"); For(0.3); Both("still 0"); Both("mend aboard"); Check(For(40 + slow * 2, () => all.All(p => p["aground"] == "False")), $"{at}: the new one is off the sand: {side}, {a["whereabouts"]} {a["minds"]}"); Check(For(120, () => all.All(p => p["part"] == "2")), $"{at}: off again, {a["part"]} {b["part"]}, {a["isle"]} m, aground {a["aground"]}"); Check(Any(map), at + ": the map is along"); Once("off"); Step("off");
 
         // On to the second island. The map comes along, turned over: its back is empty and fills with what there is here.
         string first = a["chart"]; int full = Squares(a); Fed(); Check(For(480, () => all.All(p => p["second"] == "True")), $"{at}: the second island, {a["whereabouts"]}, {a["hull"]}"); For(1 + slow * 2); Check(Any(map) && all.All(p => Squares(p) < full && p["chart"] != first), $"{at}: the map is turned over, {first} | {a["chart"]} | {b["chart"]}"); Once("the second"); Fed();
