@@ -120,7 +120,7 @@ namespace Ahoy
             var emote = Emotes.Enabled ? EmoteTable.FromAct(_s.Act) : null;
             var act = emote != null ? BodyAct.Emote : _s.Act >= EmoteTable.FirstAct ? BodyAct.Move : (BodyAct)Mathf.Min(_s.Act, (int)BodyAct.PullUp);
             // Lying there and being got up go by what both PCs know, so that the two of them keep the same time.
-            var flesh = AtSea.LegSea.Current?.Body; int them = 1 - Duo.Me; if (flesh != null) { if (flesh.Lying(them, out var lies, out float at) || flesh.AtHelp(them, transform.position, out lies, out at)) { emote = null; act = lies; _s.ActTime = at; } else if (act >= BodyAct.Down && act <= BodyAct.PullUp && act != BodyAct.Pee && act != BodyAct.PeeEnd) act = BodyAct.Move; }
+            var flesh = AtSea.LegSea.Current?.Body; int them = 1 - Duo.Me; if (flesh != null) { if (flesh.Lying(them, out var lies, out float at) || flesh.AtHelp(them, transform.position, out lies, out at)) { emote = null; act = lies; _s.ActTime = at; if (lies == BodyAct.Down) _s.ActLength = flesh.FromFall(them) ? 1f : 0f; } else if (act >= BodyAct.Down && act <= BodyAct.PullUp && act != BodyAct.Pee && act != BodyAct.PeeEnd) act = BodyAct.Move; }
             OnShoulders(act == BodyAct.Ride, dt);
             // The arms keep the time that the raft moves by here.
             // Off the raft the same kneeling is digging, at the pace their own PC shows it.

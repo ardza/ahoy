@@ -16,7 +16,7 @@ namespace Ahoy
         /// Seconds since Act began.
         public float ActTime;
         /// How long a stumble lasts, to fit the clip to it.
-        public float ActLength;
+        public float ActLength; // for Down: 1, out of a fall
         public bool TwoHanded, Aiming;
         /// Hurt. Standing and running are done with a limp.
         public bool Limps;

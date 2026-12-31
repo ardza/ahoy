@@ -13,7 +13,7 @@ namespace Ahoy.AtSea
         const float Guess = 1.6f, Sinks = 0.8f;
 
         readonly LegSea sea; readonly float[] time = { 99f, 99f }, got = new float[2], rasp = { 3f, 5f }; readonly int[] turn = { -1, -1 }; readonly LegThief thief;
-        float guess, shut, sinking, doused; int cares;
+        HurtBy guessed; float guess, shut, sinking, doused; int cares;
         /// Get up by oneself, and what may be done to the friend who lies there. Only what is shown over them: the captain sees to the buttons (CaptainDown).
         internal readonly LegThing Self, Friend;
 
@@ -61,7 +61,7 @@ namespace Ahoy.AtSea
         {
             var p = Links.Player; if (p == null || blow == Blow.None || Felled || Over || time[Me] < BodyRules.Spared) return Blow.None;
             sea.Ask(LegDeed.Body, BodyRules.Say(blow, by)); if (blow == Blow.Limp && Mine.Limps) blow = Blow.Down;
-            if (blow == Blow.Down) { guess = Guess; p.DropAll(); Links.Shake(0.9f, p.Transform.position); Controls.Rumble(1f, 0.8f, 0.5f); Sfx.Bark("wren", "stumble"); }
+            if (blow == Blow.Down) { guess = Guess; guessed = by; p.DropAll(); Links.Shake(0.9f, p.Transform.position); Controls.Rumble(1f, 0.8f, 0.5f); Sfx.Bark("wren", "stumble"); }
             return blow;
         }
 
@@ -88,6 +88,8 @@ namespace Ahoy.AtSea
 
         // ------------------------------------------------------------ what is seen of it: for either captain, on either PC
 
+        /// They came down from somewhere, and that was it.
+        internal bool FromFall(int who) => (who == Me && guess > 0f && Now(who).Phase == DownPhase.Up ? guessed : Now(who).By) == HurtBy.Fall;
         /// What somebody who lies there or gets up is seen doing, and how far into that they are. False: they are on their own feet.
         public bool Lying(int who, out BodyAct act, out float at)
         {
