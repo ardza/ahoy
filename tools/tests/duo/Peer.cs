@@ -75,11 +75,13 @@ public static class Peer
         switch (what)
         {
             case "host": Together.Host(_pipe); break; case "join": Together.Join(_pipe, "TEST"); break; case "leave": Together.Leave(); break;
-            case "sea": Ahoy.AtSea.OpenSea.Enabled = true; Ahoy.AtSea.IslandShape.Bigger = Environment.GetEnvironmentVariable("BIGGER") == "1"; Ahoy.AtSea.IslandShape.Caves = Environment.GetEnvironmentVariable("CAVES") == "1"; break; case "nosea": Ahoy.AtSea.OpenSea.Enabled = false; break; case "sail": Run.RequestSail(); break; case "idle": Captain.Idle = true; break; case "busy": Captain.Idle = false; break; case "again": Captain.Instance.AtSeaAgain(); break;
-            case "begin": Together.Begin(); break; case "solo": Run.RequestStart(); break; case "restart": Run.RequestRestart(); break; case "title": Run.RequestTitle(); break;
+            case "sea": Ahoy.AtSea.OpenSea.Enabled = true; Ahoy.AtSea.IslandShape.Bigger = System.Environment.GetEnvironmentVariable("BIGGER") == "1"; Ahoy.AtSea.IslandShape.Caves = System.Environment.GetEnvironmentVariable("CAVES") == "1"; break; case "nosea": Ahoy.AtSea.OpenSea.Enabled = false; break; case "sail": Run.RequestSail(); break; case "idle": Captain.Idle = true; break; case "busy": Captain.Idle = false; break; case "again": Captain.Instance.AtSeaAgain(); break;
+            case "begin": Lucky(); Together.Begin(); break; case "solo": Run.RequestStart(); break; case "restart": Run.RequestRestart(); break; case "title": Run.RequestTitle(); break;
             default: Captain.Plan = what; break;
         }
     }
+    /// The dice that the game throws unseen, from a number that can be given again.
+    static void Lucky() => typeof(RunDirector).GetField("_rng", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(RunDirector.Current, new System.Random(int.Parse(System.Environment.GetEnvironmentVariable("LUCK"))));
     static bool Hit;
     /// No banks close by: a slope to walk on, not to climb.
     static bool Even(Ahoy.AtSea.LegSea g, Vector3 l) { for (float x = -5f; x <= 5f; x += 0.5f) for (float z = -5f; z <= 5f; z += 0.5f) if (g.Plan.Shape.Normal(l.x + x, l.z + z).y < 0.88f) return false; return true; }

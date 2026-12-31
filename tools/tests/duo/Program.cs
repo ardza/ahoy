@@ -27,7 +27,7 @@ sealed class Pair
     bool _joined;
     public Pair(int seed, string planA, string planB, double delay, double jitter, double loss)
     {
-        _rng = new Random(seed); _delay = delay; _jitter = jitter; _loss = loss;
+        Program.Luck = int.TryParse(Environment.GetEnvironmentVariable("REPLAY") ?? "", out int l) ? l : Random.Shared.Next(1, int.MaxValue); Environment.SetEnvironmentVariable("LUCK", Program.Luck + ""); _rng = new Random(seed); _delay = delay; _jitter = jitter; _loss = loss;
         A = new Pc("host", planA, seed * 2 + 1, 12.3, 1 / 60d, () => _joined && Up, b => Read(0, b), (d, n, r) => Write(1, d, n, r)); B = new Pc("guest", planB, seed * 2 + 2, 871.9, 1 / 47d, () => _joined && Up, b => Read(1, b), (d, n, r) => Write(0, d, n, r));
     }
     int Read(int me, byte[] into) { var q = _in[me]; int k = -1; for (int i = 0; i < q.Count; i++) if (q[i].at <= Now && (k < 0 || q[i].at < q[k].at)) k = i; if (k < 0) return 0; var d = q[k].data; q.RemoveAt(k); d.CopyTo(into, 0); return d.Length; }
@@ -42,7 +42,9 @@ sealed class Pair
 static partial class Program
 {
     static int _checks, _failed;
-    static bool Check(bool ok, string what) { _checks++; if (!ok && ++_failed <= 40) Console.WriteLine("FAILED: " + what); return ok; }
+    static bool Check(bool ok, string what) { _checks++; if (!ok && ++_failed <= 40) Console.WriteLine("FAILED (LUCK=" + Luck + "): " + what); return ok; }
+    /// What the dice of this run start from: another each time, so that every run is another voyage. REPLAY=n in the environment plays one again.
+    internal static int Luck;
     static float Far(float[] a, float[] b) => a.Length < 3 || b.Length < 3 ? 0 : MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 
     static void Main(string[] args)

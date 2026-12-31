@@ -75,3 +75,9 @@ namespace Ahoy
         void LateUpdate() { float dt = Mathf.Min(Time.deltaTime, 0.05f); if (_motor != null && dt > 0f) RideAlong(dt); Hands.Follow(dt); Angle(dt); }
     }
 }
+
+namespace Ahoy.Net
+{
+    /// In place of the PC's own clock, where a match takes its number from it.
+    static class Environment { public static int TickCount => int.Parse(System.Environment.GetEnvironmentVariable("LUCK")); public static string[] GetCommandLineArgs() => System.Environment.GetCommandLineArgs(); }
+}

@@ -181,10 +181,12 @@ namespace Ahoy.AtSea
 
         // ------------------------------------------------------------ back aboard
 
+        void Board() { a = Feet.At; Feet.Forget(); Feet.Heading = Chart2.Heading(Scene.RaftAt - a); To(AshorePhase.Boarding); }
+
         void Return(float dt)
         {
             With = 0; along = false;
-            if (Ground.RaftGap(Feet.At) < 1f) { a = Feet.At; Feet.Forget(); Feet.Heading = Chart2.Heading(Scene.RaftAt - a); To(AshorePhase.Boarding); return; }
+            if (Ground.RaftGap(Feet.At) < 1f) { Board(); return; }
             if (Phase == AshorePhase.Swimming)
             {
                 var way = Ground.RaftSide(Feet.At) - Feet.At; float far = way.magnitude; Feet.At += way * Mathf.Min(1f, SwimSpeed * dt / far); Feet.Heading = Chart2.Heading(way); Speed = SwimSpeed; return;
@@ -193,6 +195,7 @@ namespace Ahoy.AtSea
             if ((look -= dt) <= 0f) { look = 0.5f; if (back || !Spot(Feet.At, false, out b)) b = home; } // the nearest side, or if there is no way to that, the one they came from
             // As far as the ground goes. After that there is only water between them.
             if (!Feet.Walk(b, 0.1f, Hurry, dt) && !Feet.Lost) return;
+            if (Ground.RaftGap(Feet.At) < 2f) { Board(); return; } // no nearer to her on foot, and a long step does it
             if (Scene.Gone) { Feet.Forget(); To(AshorePhase.Swimming); } else if (!back) { back = true; look = 0f; }
         }
     }

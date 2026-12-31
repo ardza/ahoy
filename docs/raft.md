@@ -55,7 +55,7 @@ A raft of logs rows at 65 to 84 % of the ship's raft, fills when she has too muc
 
 Two captains tie two knots at once. With Oda beside her each knot takes half as long; she kneels at the next one by herself.
 
-Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 72 to 132 s with Oda on the same islands. A person will need longer. BUILDTIMES On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`), and breaking up on any side, at any distance and pointing any way always ends on a beach (`PaddleTests build wake`).
+Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 72 to 132 s with Oda on the same islands. A person will need longer. Two captains against one, both walking the same way on the same 12 islands (`DuoTests build 0 12`, a quicker walker than the one above, so only compare these two with each other): one takes 50 to 73 s, 62 in the middle; two take 39 to 58 s, 44 in the middle. On one island of the 12 both laid a log at the same moment: four logs, one coil spread too thinly, and 271 s until vines gave another rope. On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`), and breaking up on any side, at any distance and pointing any way always ends on a beach (`PaddleTests build wake`).
 
 `RaftFrame` is made so that the raft of a captain left behind, two rafts lashed into one, and a wider ship's raft can use it later (`docs/later.md`). None of that is there yet.
 
@@ -64,11 +64,12 @@ Alone, by a captain who makes no mistake and knows where everything lies, the sm
 
 | Captains | Earliest loss | Lost by leg 5 / 6 / 8 / 12 / 30 |
 |---|---|---|
-| careful | leg 8 | 0 / 0 / 0 / 4 / 25 % |
-| average | leg 6 | 0 / 0 / 18 / 91 / 100 % |
-| never mend | leg 3 | 88 / 100 / 100 / 100 / 100 % |
+| careful | leg 6 | 0 / 0 / 1 / 3 / 9 % |
+| average | leg 4 | 0 / 2 / 18 / 51 / 78 % |
+| average, with Oda | leg 6 | 0 / 0 / 1 / 5 / 32 % |
+| never mend | leg 3 | 100 % from leg 5 on, 17 % by leg 3 |
 
-Never on the first crossing. The pace is `RaftMind.Every`, `Ages` (how soon an old raft wears twice as fast), `Fills` and `Awash`. The figure for careful captains hangs on `Build.HandsTake`: at 0.006 it is about 19 %, at 0.0072 it is 0.
+Never on the first crossing. The pace is `RaftMind.Every`, `Tired` and `Fills`. It no longer hangs on how much a scoop holds: with 30 % less bailing careful captains lose 8 % by leg 12 and average ones 72 %, with 40 % more 0 % and 30 %.
 
 ## Where it is
 `RaftState` how she is, `RaftMind` what makes it worse, `Patch` the mending, `RaftHarm` how it looks, `RaftFrame` what she is built of, `Build` the laying, tying and bailing, `LogRaft` how that looks, `SessionRaft` the word to the other PC (message 23, five times a second). The pieces: `tools/art/island/raftmend.py`.
