@@ -20,7 +20,8 @@ namespace Ahoy.AtSea
         /// While Craft.Done runs: the numbers of the parts, in the order of Craft.Parts. -1 for fire.
         public readonly List<int> Using = new List<int>(4);
 
-        internal LegMaking(LegSea s) { sea = s; show = new RigShow(s); }
+        readonly Flotsam flotsam; internal void Lost(List<int> numbers) => flotsam.Lost(numbers);
+        internal LegMaking(LegSea s) { sea = s; flotsam = new Flotsam(s); show = new RigShow(s); }
         internal void End() => show.End();
 
         internal static IPlayer Who(int who) => who == 0 ? Links.Player : Net.Duo.Friend;
@@ -63,7 +64,7 @@ namespace Ahoy.AtSea
 
         bool Match(Craft c, IPlayer p, bool aboard, out float far)
         {
-            far = 0f; parts.Clear(); if (c.Told || c.Where == CraftPlace.Raft && !aboard || c.Where == CraftPlace.Ashore && aboard) return false; bool hand = false;
+            far = 0f; parts.Clear(); if (c.Told || c.Where == CraftPlace.Raft && !aboard || c.Where == CraftPlace.Ashore && aboard) return false; bool hand = false; if (c.Bare) { foreach (var n in near) if (n.Hand) return false; return c.Can == null || c.Can(sea, p); }
             foreach (var part in c.Parts)
             {
                 if (part == "fire") { if (!Flame(p)) return false; parts.Add(null); continue; }
@@ -94,7 +95,7 @@ namespace Ahoy.AtSea
             for (int i = 0; i < into.Length; i++) into[i] = false; if (p == null || p.Transform == null) return; Gather(p, who, 2.5f);
             for (int i = 0; i < Crafts.All.Length && i < into.Length; i++)
             {
-                var c = Crafts.All[i]; parts.Clear(); bool all = !Occupied(c);
+                var c = Crafts.All[i]; parts.Clear(); bool all = !c.Bare && !Occupied(c);
                 foreach (var part in c.Parts) { if (part == "fire") { all &= Flame(p); continue; } ItemObject it = null; foreach (var n in near) if (Craft.Is(part, n.It.Def.Id) && !parts.Contains(n.It)) { it = n.It; break; } if (it == null) { all = false; break; } parts.Add(it); }
                 into[i] = all;
             }
@@ -161,7 +162,7 @@ namespace Ahoy.AtSea
 
         internal void Aboard(int n)
         {
-            var raft = Raft.Current; var it = ItemSpawner.Bring(n, raft.transform.TransformPoint(new Vector3(0f, 0.6f, 0f)), raft.transform.rotation, sea.transform); if (it == null || it.Aboard) return;
+            var raft = Raft.Current; if (raft == null) return; var it = ItemSpawner.Bring(n, raft.transform.TransformPoint(new Vector3(0f, 0.6f, 0f)), raft.transform.rotation, sea.transform); if (it == null || it.Aboard) return;
             raft.Take(it); Net.Duo.Haul(n);
         }
 
@@ -177,6 +178,7 @@ namespace Ahoy.AtSea
         /// Before the voyage steps.
         internal void Think(float dt)
         {
+            flotsam.Think(dt);
             // Without its barrel there is only the cloth, which stays aboard.
             if (Rigs.Has(RigKind.Catcher)) { var b = Find(Rigs.Part(RigKind.Catcher, 1)); if (b == null || !b.Aboard) TakeDown(RigKind.Catcher); }
             foreach (var it in ItemSpawner.Live)

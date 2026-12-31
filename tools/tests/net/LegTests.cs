@@ -11,6 +11,7 @@ static partial class NetTests
     {
         if (t == typeof(float)) return (float)r.NextDouble(); if (t == typeof(bool)) return true; if (t == typeof(uint)) return (uint)r.Next(1, int.MaxValue); if (t == typeof(sbyte)) return (sbyte)1;
         if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : name == "Along" ? r.Next(1, RaftWear.Along) : r.Next(1, 4)); if (t == typeof(RaftWear)) return RaftWear.From((uint)r.Next(1, int.MaxValue)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
+        if (t == typeof(Ahoy.AtSea.RaftFrame)) { var f = Ahoy.AtSea.RaftFrame.First; for (int i = r.Next(2, 7); i > 0; i--) f.Add(r.Next(2) == 0, out _); f.Tie(0, 0); f.Tie(f.Logs - 2, 1); return f; }
         if (t == typeof(RaftRigs)) { var g = new RaftRigs(); for (int i = 0; i < RaftRigs.Kinds; i++) g.Put((RigKind)i, r.Next(-1, World.MostThings), r.Next(-1, World.MostThings)); return g; }
         if (t.IsEnum) return Enum.ToObject(t, Convert.ToInt32(Enum.GetValues(t).GetValue(Enum.GetValues(t).Length - 1)));
         object o = Activator.CreateInstance(t); foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.Instance)) f.SetValue(o, Some(f.FieldType, r, f.Name)); return o;

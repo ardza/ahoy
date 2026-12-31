@@ -18,7 +18,7 @@ namespace Ahoy.AtSea
 
         internal void Tick(in LegState s, float dt)
         {
-            clock += dt; var raft = Raft.Current; if (raft == null) return;
+            clock += dt; var raft = Raft.Current; if (raft == null) { for (int i = 0; i < stands.Length; i++) { if (made[i] != 0) Fall(i); made[i] = 0; } if (line != null) line.gameObject.SetActive(false); if (bait != null) { Object.Destroy(bait); bait = null; } towed = false; return; }
             for (int i = 0; i < stands.Length; i++)
             {
                 var k = (RigKind)i; uint now = s.Rigs.Has(k) ? (uint)(s.Rigs.Part(k, 0) + 1 | s.Rigs.Part(k, 1) + 1 << 8) : 0u; if (k == RigKind.Lure) continue;

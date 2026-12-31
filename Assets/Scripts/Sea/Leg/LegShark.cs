@@ -112,13 +112,15 @@ namespace Ahoy.AtSea
 
         /// Outwards from the middle of the raft, x to starboard and y to the bow.
         public static Vector2 Out(int edge) => edge == 0 ? new Vector2(0f, 1f) : edge == 1 ? new Vector2(1f, 0f) : edge == 2 ? new Vector2(0f, -1f) : new Vector2(-1f, 0f);
-        static float Half(int edge) => ((edge & 1) == 0 ? ShipLayout.RaftSize.y : ShipLayout.RaftSize.x) * 0.5f;
+        static float Half(int edge) => ((edge & 1) == 0 ? RaftNow.Deck.y : RaftNow.Deck.x) * 0.5f;
         /// To the right of whoever looks out there.
         static Vector2 Right(int edge) { var o = Out(edge); return new Vector2(o.y, -o.x); }
         /// The place it bites, on the outer edge, seen from the raft.
-        public static Vector2 Spot(int edge, int along) => Out(edge) * Half(edge) + Right(edge) * RaftWear.Offset(along);
+        public static Vector2 Spot(int edge, int along) => Out(edge) * Half(edge) + Right(edge) * Offset(edge, along);
+        /// On a smaller raft the places lie closer together.
+        static float Offset(int edge, int along) => RaftWear.Offset(along) * ((edge & 1) == 0 ? RaftNow.Scale.x : RaftNow.Scale.y);
         /// How far along the edge somebody is from there, to either side.
-        public static float FromSpot(Vector2 onRaft, in SharkState s) => Mathf.Abs(Chart2.Dot(onRaft, Right(s.Edge)) - RaftWear.Offset(s.Along));
+        public static float FromSpot(Vector2 onRaft, in SharkState s) => Mathf.Abs(Chart2.Dot(onRaft, Right(s.Edge)) - Offset(s.Edge, s.Along));
         /// How far somebody on the raft is from that side of it.
         public static float FromEdge(Vector2 onRaft, int edge) => Half(edge) - Chart2.Dot(onRaft, Out(edge));
 
@@ -147,7 +149,7 @@ namespace Ahoy.AtSea
         /// A heading that turns by so much at most.
         public static float Toward(float from, float to, float most) { float h = from + Mathf.Clamp(Chart2.Turn(from, to), -most, most); return h - 360f * (float)System.Math.Floor(h / 360f); }
         /// Where it rushes from, and which way it faces there. On the chart.
-        public static Vector2 Start(int edge, int along, Vector2 raft, float heading, out float faces) { faces = heading + edge * 90f + 180f; return raft - Chart2.Dir(faces) * (Half(edge) + RushFrom) + Chart2.Dir(faces - 90f) * RaftWear.Offset(along); }
+        public static Vector2 Start(int edge, int along, Vector2 raft, float heading, out float faces) { faces = heading + edge * 90f + 180f; return raft - Chart2.Dir(faces) * (Half(edge) + RushFrom) + Chart2.Dir(faces - 90f) * Offset(edge, along); }
         /// The side of the raft that lies most that way.
         public static int EdgeBy(float way, float heading) => (int)Mathf.Repeat(Mathf.Round((way - heading) / 90f), 4f) & 3;
 
@@ -407,6 +409,8 @@ namespace Ahoy.AtSea
             State.Phase = SharkPhase.Turn; aim = -1; spin = State.Heading + 180f + r.Range(-50f, 50f); ready = now + 3.05f; left = two ? 1.7f : r.Range(2f, 3.5f);
         }
 
+        /// There is no raft any more, and nothing here for it: it is off, down into the deep.
+        internal void NoRaft(float dt) { if (State.Phase == SharkPhase.None) return; if (State.Phase != SharkPhase.Leaving && State.Phase != SharkPhase.Dead) Leave(); State.At += Chart2.Dir(away) * (6f * dt); if ((left -= dt) <= 0f) State.Phase = SharkPhase.None; }
         void Leave() { State.Phase = SharkPhase.Leaving; State.Prey = 0; away = (State.At - home).magnitude > 1f ? Chart2.Heading(State.At - home) + r.Range(-50f, 50f) : State.Heading; left = 9f; }
 
         /// Nobody struck it: somebody goes in, or something is dragged off. Whatever it gets, the board cracks or loses a piece at once, and a cracked one always does.
@@ -447,7 +451,7 @@ namespace Ahoy.AtSea
         /// Dead: it lies beside the raft for a while, for whoever wants the meat.
         void Float(Vector2 raft, float heading, float dt)
         {
-            var d = Chart2.Dir(heading); var by = raft + new Vector2(d.y, -d.x) * (ShipLayout.RaftSize.x * 0.5f + 1.6f); State.At += Vector2.ClampMagnitude((by - State.At) * (1f - Mathf.Exp(-0.6f * dt)), 3f * dt);
+            var d = Chart2.Dir(heading); var by = raft + new Vector2(d.y, -d.x) * (RaftNow.Deck.x * 0.5f + 1.6f); State.At += Vector2.ClampMagnitude((by - State.At) * (1f - Mathf.Exp(-0.6f * dt)), 3f * dt);
             bool a = c[0].Here && c[0].Hauls, b = c[1].Here && c[1].Hauls;
             if (a || b) { State.Hauled += dt / (a && b ? SharkRules.HaulTogether : SharkRules.HaulAlone); left = Mathf.Max(left, 5f); } else left -= dt;
             bool got = State.Hauled >= 1f; if (!got && left > 0f) return;

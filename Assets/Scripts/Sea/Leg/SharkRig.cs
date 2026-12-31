@@ -42,7 +42,7 @@ namespace Ahoy.AtSea
         /// Whoever leads, after the raft has moved.
         internal void Think(in LegAsk one, in LegAsk two, float dt)
         {
-            ref var s = ref sea.State; var raft = Raft.Current; if (raft == null) return;
+            ref var s = ref sea.State; var raft = Raft.Current; if (raft == null) { mind.NoRaft(dt); sea.Leg.Voyage.SharkNow = s.Shark = mind.State; mind.Wear = default; return; }
             Look(0, Links.Player, one, raft.transform); Look(1, Net.Duo.FriendAtSea ? Net.Duo.Friend : null, two, raft.transform);
             mind.Loot.Clear(); if (mind.State.Comes) Lay(raft.transform);
             if (s.Aground) aground += dt; else { if (aground > 5f) mind.PushedOff(); aground = 0f; }
@@ -122,7 +122,9 @@ namespace Ahoy.AtSea
 
         internal void Show(float dt)
         {
-            ref var s = ref State; var raft = Raft.Current; var me = Links.Player; if (raft == null) return;
+            ref var s = ref State; var raft = Raft.Current; var me = Links.Player;
+            // Nothing left to come for: it is seen to go.
+            if (raft == null) { if (s.Comes) return; was = s.Phase; did = s.Did; scrapes = s.Scrapes; wounds = s.Wounds; low = s.Low; again = 0; body.Show(sea, s, null, Before, dt); if (s.Phase == SharkPhase.None) SharkWater.Clear(); else SharkWater.Show(s, sea.State.Time, body.At, s.Heading, body.Low); return; }
             if (s.Comes && told != s.Go) { told = s.Go; Bump(raft, s); }
             if (s.Phase == SharkPhase.Rush && was != SharkPhase.Rush && LegSea.OnRaft) Captain.Instance.CancelCargo();
             // The friend's blow is heard here when the host has counted it.
@@ -155,7 +157,7 @@ namespace Ahoy.AtSea
         }
 
         /// How she heels when it is at that place: towards the edge, and a little towards the corner it is nearer to.
-        static Vector2 Towards(in SharkState s) { var h = ShipLayout.RaftSize * 0.5f; var o = SharkRules.Spot(s.Edge, s.Along); return new Vector2(o.x / h.x, o.y / h.y); }
+        static Vector2 Towards(in SharkState s) { var h = RaftNow.Deck * 0.5f; var o = SharkRules.Spot(s.Edge, s.Along); return new Vector2(o.x / h.x, o.y / h.y); }
 
         void Bump(Raft raft, in SharkState s)
         {

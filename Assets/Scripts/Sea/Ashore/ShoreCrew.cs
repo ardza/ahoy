@@ -26,8 +26,7 @@ namespace Ahoy.AtSea
         {
             plan = p;
             Scene.Ground = new ShoreGround(p.Shape, walked, p.Island.Radius, solid);
-            // Pip and Doc have nothing of their own to do ashore yet, and stay in their seats.
-            if (seats[1] is Vector3 s) Minds[1] = new OdaAshore(s);
+            for (int i = 0; i < Count; i++) if (seats[i] is Vector3 at) Minds[i] = i == 1 ? new OdaAshore(at) : new Castaway(at);
         }
 
         /// Call until it is ready, once LegShore is.
@@ -51,10 +50,11 @@ namespace Ahoy.AtSea
         {
             if (!Ready || dt <= 0f) return;
             var c = Scene.Captains; Scene.Aground = s.Aground;
-            Scene.RaftAt = plan.Island.ToLocal(s.At); Scene.RaftHeading = s.Heading - plan.Island.Facing; Scene.Ground.SetRaft(true, Scene.RaftAt, Scene.RaftHeading);
+            Scene.RaftAt = plan.Island.ToLocal(s.At); Scene.RaftHeading = s.Heading - plan.Island.Facing; Scene.Raft = s.Frame.Any; Scene.Ground.SetRaft(Scene.Raft, Scene.RaftAt, Scene.RaftHeading);
             // Who asked and then didn't get on, or has left, has changed their mind.
             for (int i = 0; i < 2; i++) if (asked[i]) { since[i] += dt; if (!c[i].Here || since[i] > Patience && !c[0].Aboard && !c[1].Aboard) asked[i] = false; }
             idle = paddling && s.Aground ? 0f : idle + dt; bool all = AllAboard;
+            if (!s.Frame.Floats) { asked[0] = asked[1] = paddling = false; called = 0f; Scene.Gone = false; }
             Scene.Leaving = asked[0] || asked[1] || paddling && s.Aground || called > 0f && idle < Grace;
             called = Scene.Leaving && !all ? called + dt : 0f;
             if (all) Scene.Gone = false; else if (called > LongestWait) Scene.Gone = true;

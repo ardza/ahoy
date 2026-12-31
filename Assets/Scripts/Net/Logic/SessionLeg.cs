@@ -275,7 +275,7 @@ namespace Ahoy.Net
             if (h.Phase != SharkPhase.None) { w.Real(h.At.x); w.Real(h.At.y); w.Turn(h.Heading); w.Real(h.BiteAt); w.Fine(h.Hauled); }
             w.UInt(s.Wear.Bits);
             if ((s.More & LegMore.Fire) != 0) FireWire.Write(w, s.Fire);
-            if ((s.More & LegMore.Making) != 0) { w.UInt(s.Rigs.First); w.UInt(s.Rigs.Second); w.UInt(s.Made); }
+            if ((s.More & LegMore.Making) != 0) { w.UInt(s.Rigs.First); w.UInt(s.Rigs.Second); w.UInt(s.Made); w.Byte(s.Frame.Data); w.UShort(s.Frame.Tied); }
         }
 
         /// Into one made with New. Keep it only if the reader says all was well.
@@ -288,7 +288,7 @@ namespace Ahoy.Net
             for (int i = 0; i < LegState.MostPieces; i++)
             {
                 if (i >= s.PieceCount) { s.Pieces[i] = default; continue; }
-                byte kind = r.Byte(); int b = r.Byte(); if ((b & 15) > (int)LegBit.Aboard || b >> 4 > 1) r.Fail();
+                byte kind = r.Byte(); int b = r.Byte(); if ((b & 15) > (int)LegBit.Gone || b >> 4 > 1) r.Fail();
                 s.Pieces[i] = new LegPiece { Kind = kind, Bit = (LegBit)(b & 15), By = (byte)(b >> 4) };
             }
             for (int i = 0; i < LegState.MostSpots; i++) s.Spots[i] = i < s.SpotCount ? r.Byte() : (byte)0;
@@ -306,7 +306,7 @@ namespace Ahoy.Net
             if (s.Shark.Phase != SharkPhase.None) { s.Shark.At = new Vector2(r.Real(FarOff), r.Real(FarOff)); s.Shark.Heading = r.Turn(); s.Shark.BiteAt = r.Real(1e7f); s.Shark.Hauled = r.Fine(); }
             uint worn = r.UInt(); if (!RaftWear.Sound(worn)) r.Fail(); s.Wear = RaftWear.From(worn);
             s.Fire = (s.More & LegMore.Fire) != 0 ? FireWire.Read(r) : default;
-            s.Rigs = default; s.Made = 0u; if ((s.More & LegMore.Making) == 0) return; s.Rigs.First = r.UInt(); s.Rigs.Second = r.UInt(); s.Made = r.UInt();
+            s.Rigs = default; s.Made = 0u; s.Frame = default; if ((s.More & LegMore.Making) == 0) return; s.Rigs.First = r.UInt(); s.Rigs.Second = r.UInt(); s.Made = r.UInt(); s.Frame = new Ahoy.AtSea.RaftFrame { Data = r.Byte(), Tied = r.UShort() }; if (!s.Frame.Sound) r.Fail();
             for (int i = 0; i < RaftRigs.Kinds; i++) if (s.Rigs.Part((RigKind)i, 0) >= World.MostThings || s.Rigs.Part((RigKind)i, 1) >= World.MostThings) r.Fail();
         }
     }

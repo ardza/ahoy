@@ -150,15 +150,58 @@ namespace Ahoy.AtSea
         }
         /// A plank from the stores. False: there is none.
         internal bool TakePlank() { if (Stores.Boards < 1) return false; Stores.Boards--; return true; }
-        /// Broken up, she is thrown on the beach with whoever is on her.
-        internal void WashUp() { Nearly(); sea.Velocity = Nav.Velocity = sea.Velocity * 0.4f; Timbers?.Spare(); }
+        /// The beach nearest to this place on the chart. Whoever leads knows where one can walk.
+        internal System.Func<Vector2, Vector2> Beach;
+        /// Goes up when the sea has had her. What lay on her is for whoever has the things themselves.
+        internal int Lost { get; private set; } internal RaftRigs RigsLost;
+        /// The raft is gone, with the stores and whatever stood on her. They come round on the nearest beach, hungry and thirsty.
+        void Wrecked()
+        {
+            Timbers.Broken = false; Lost++; RigsLost = sea.Rigs; sea.Raft = Timbers.State; sea.Wear = default; sea.Rigs = default; sea.Frame = RaftFrame.Lost; shove = 0f; HoldFast = false;
+            Stores.Food = 0; Stores.Boards = 0; Stores.Wood = 0; if (!Has("water")) Stores.Drinks = 0f; for (int i = 0; i < sea.PieceCount; i++) if (sea.Pieces[i].Bit == LegBit.Aboard) sea.Pieces[i].Bit = LegBit.Gone;
+            Body.Food = Mathf.Min(Body.Food, WashedUp); Body.Water = Mathf.Min(Body.Water, WashedUp); PutLeg(Beach != null ? Beach(sea.At) : Shoreline(), sea.Heading); sea.Aground = true;
+        }
+        const float WashedUp = 0.3f;
+        internal Vector2 Shoreline() { var out_ = (sea.At - leg.Island.At).normalized; float r = leg.Island.Radius + 6f; while (r > 5f) { var l = leg.Island.ToLocal(leg.Island.At + out_ * r); if (leg.Shape.Height(l.x, l.y) > 0.3f) break; r -= 0.5f; } return leg.Island.At + out_ * r; }
+
+        // ---- building one
+
+        /// One log laid down by somebody who stands here: the first of a raft, or beside those that lie there. shed: where a single log lay that is given up for this one.
+        internal bool LayLog(Vector2 from, out Vector2? shed)
+        {
+            shed = null; if (Timbers == null || sea.Frame.Sort == RaftSort.Ship || !CanLay(leg, sea, from, out bool port, out var at, out float heading)) return false;
+            if (at is Vector2 fresh) { if (sea.Frame.Any) shed = sea.At; sea.Frame = RaftFrame.First; Timbers.Afresh(); sea.Raft = Timbers.State; sea.Wear = default; PutLeg(fresh, heading); sea.Aground = true; return true; }
+            if (!sea.Frame.Add(port, out float shift)) return false; Shift(shift); return true;
+        }
+        /// Everybody can work that out for themselves. at: a new place for the first log; none if it goes beside the others.
+        internal static bool CanLay(LegPlan plan, in LegState s, Vector2 from, out bool port, out Vector2? at, out float heading)
+        {
+            port = false; at = null; heading = 0f; var f = s.Frame; if (f.Sort == RaftSort.Ship) return false;
+            if (f.Sort == RaftSort.Logs)
+            {
+                var d = from - s.At; Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x); float x = Chart2.Dot(d, side), z = Chart2.Dot(d, bow); port = x < 0f;
+                if (Mathf.Abs(x) < f.Logs * RaftNow.LogWide * 0.5f + 1.9f && Mathf.Abs(z) < 2.4f) return s.Aground && f.Logs < RaftFrame.Most; if (f.Logs > 1 || d.magnitude < 5f) return false;
+            }
+            // Where they stand, or a step or two from there: nobody has to look for the one right spot.
+            for (int k = 0; k <= 8; k++) if (plan.BuildAt(k == 0 ? from : from + Chart2.Dir(k * 45f) * 1.6f, out var on, out heading) && Chart2.Dist(on, from) <= 3.2f) { at = on; return true; }
+            return false;
+        }
+        internal bool TieLog(int joint, int end) => sea.Aground && sea.Frame.Tie(joint, end);
+        void Shift(float x) { var bow = Chart2.Dir(sea.Heading); sea.At += new Vector2(bow.y, -bow.x) * x; Nav.At = sea.At; }
+        /// Logs that stayed behind when she went, and where. Whoever has the things themselves lays them there.
+        internal int ShedLogs; internal Vector2 ShedAt;
+        void Trim() { ShedAt = sea.At; sea.Frame.Trim(out int l, out int r, out float shift); ShedLogs += l + r; Shift(shift); }
+        /// Water over the side.
+        internal bool Bail(float much) { if (Timbers == null || Timbers.State.Water <= 0f) return false; Timbers.Bail(much); sea.Raft = Timbers.State; return true; }
+        /// What lies on her and who is on her, for how deep she lies and how much she can bear.
+        internal int Laden, People;
         /// What stands on her, and what has been made: LegMaking writes it here.
         internal ref RaftRigs RigsNow => ref sea.Rigs; internal ref uint MadeNow => ref sea.Made;
         internal void Meat(int meals) => Stores.Food += meals;
 
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
-            Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt); if (sea.Rigs.Has(RigKind.Catcher)) Catch(dt);
+            RaftNow.Set(sea.Frame.Logs); Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt); if (sea.Rigs.Has(RigKind.Catcher)) Catch(dt);
             for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
             Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt * Hunger / LegFood);
 
@@ -171,7 +214,7 @@ namespace Ahoy.AtSea
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
             var was = sea; float bottom = -LegDraught(Ride), before = Touch(was.At, was.Heading);
-            bool fast = HoldFast && sea.Aground; sea.Aground = fast; sea.Oar = Has("oar"); sea.Ride = Ride;
+            bool fast = HoldFast && sea.Aground || !sea.Frame.Floats; sea.Aground = fast; sea.Oar = Has("oar"); sea.Ride = Ride;
             LegMotion.Step(ref sea, one, two, dt);
             if (fast) shove = 0f; else if (shove > 0f) Shove(dt, was.At);
             float now = Touch(sea.At, sea.Heading);
@@ -190,7 +233,8 @@ namespace Ahoy.AtSea
             if (Timbers != null)
             {
                 Timbers.Wear = sea.Wear; if (sea.Aground && !was.Aground && was.Velocity.sqrMagnitude > 0.4f) { int rock = leg.RockBy(sea.At, sea.Heading); if (rock >= 0) Timbers.Rock(rock, was.Velocity.magnitude); }
-                Timbers.Step(dt, !sea.Aground, one.Aboard || two.Aboard, Ride); sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
+                if (sea.Frame.Any) Timbers.Step(dt, !sea.Aground, one.Aboard || two.Aboard, Ride, 0f, sea.Frame.Frail, sea.Frame.Over(Laden, People)); sea.Wear = Timbers.Wear; sea.Raft = Timbers.State;
+                if (Timbers.Broken) Wrecked(); else if (was.Aground && !sea.Aground && sea.Frame.Loose) Trim();
             }
             Nav.At = sea.At; Nav.Velocity = sea.Velocity; Nav.Heading = sea.Heading; Nav.Turning = sea.Turning;
         }
@@ -216,7 +260,7 @@ namespace Ahoy.AtSea
         void Shove(float dt, Vector2 from)
         {
             shove -= dt;
-            var out_ = (from - leg.Island.At).normalized * ShoveSpeed;
+            var out_ = (sea.Frame.Sort == RaftSort.Logs ? Chart2.Dir(sea.Heading) : (from - leg.Island.At).normalized) * ShoveSpeed;
             // Clear of the sand she only glides.
             if (Touch(from, sea.Heading) < -0.5f) { shove = 0f; return; }
             sea.Velocity += (out_ - sea.Velocity) * (1f - Mathf.Exp(-4f * dt)); sea.At = from + sea.Velocity * dt;
@@ -258,8 +302,9 @@ namespace Ahoy.AtSea
                     Swallow(who, 0f, 0.8f); return true;
                 case LegDeed.UseHeld: return UseHeld(n, who);
                 case LegDeed.PushOff:
+                    if (!sea.Frame.Floats) return false;
                     if (!sea.Aground && Time - touched > 0.5f) return false; // she may be just lifting off and settling again
-                    shove = ShoveSeconds; return true;
+                    shove = sea.Frame.Sort == RaftSort.Logs ? ShoveSeconds * 2.4f : ShoveSeconds; return true; // she lies higher up
                 default: return false;
             }
         }

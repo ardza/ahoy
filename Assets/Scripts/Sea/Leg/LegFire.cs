@@ -213,7 +213,9 @@ namespace Ahoy.AtSea
             if (who == 0) CaptainHands.Own.Receive(it, LegSea.OnRaft);
         }
 
-        static int FreeLog() { for (int k = 0; k < Logs; k++) if (Find(FirstLog + k) == null) return FirstLog + k; return -1; }
+        /// A piece of driftwood comes in on the tide after so many seconds, if one is still missing by then.
+        internal void DriftIn(float seconds) => drifting.Add(seconds);
+        internal static int FreeLog() { for (int k = 0; k < Logs; k++) if (Find(FirstLog + k) == null) return FirstLog + k; return -1; }
 
         /// Before the voyage steps.
         internal void Think(float dt)
