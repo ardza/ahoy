@@ -11,8 +11,8 @@ namespace Ahoy.AtSea
     {
         /// How far off a part may lie, from the captain's feet; how far off the friend may stand with one; and how near to something that burns.
         const float Reach = 1.7f, MateReach = 2f, FlameReach = 2.2f, Slack = 0.9f;
-        /// Seconds the torch burns, and until its branch, or the vines a rope was made of, lie there again.
-        public const float TorchBurns = 300f; const float GrowsAgain = 240f;
+        /// Seconds the torch burns, and until its branch lies there again. / The same for vines a rope was made of: soon, as a raft of logs wants two ropes. Never before anybody's eyes.
+        public const float TorchBurns = 300f; const float GrowsAgain = 240f, VinesAgain = 45f, Unseen = 7f; const int VinePlaces = ItemCatalog.Vines + 3;
 
         readonly LegSea sea; readonly RigShow show;
         struct Near { public ItemObject It; public bool Hand; public float Far; }
@@ -136,7 +136,7 @@ namespace Ahoy.AtSea
             var p = Who(who); if (n >= Crafts.All.Length || p == null || p.Transform == null || p.InWater) return; var c = Crafts.All[n]; var raft = Raft.Current;
             Gather(p, who, who == 0 ? 0f : Slack); if (Occupied(c) || !Match(c, p, raft != null && raft.Contains(p.Transform.position, who == 0 ? 0.4f : 1f), out _)) return;
             Using.Clear(); foreach (var it in parts) Using.Add(it != null ? it.Number : -1); var had = parts.ToArray(); if (c.Done != null && !c.Done(sea, who)) return;
-            for (int i = 0; i < had.Length; i++) if (had[i] != null && !c.Kept(i) && had[i].gameObject.activeInHierarchy && (ReferenceEquals(Find(Using[i]), had[i]))) { if (c.Id == "torch") branch = Using[i]; if (c.Id == "rope") grows.Add((Using[i], GrowsAgain)); sea.Gone(had[i]); }
+            for (int i = 0; i < had.Length; i++) if (had[i] != null && !c.Kept(i) && had[i].gameObject.activeInHierarchy && (ReferenceEquals(Find(Using[i]), had[i]))) { if (c.Id == "torch") branch = Using[i]; if (c.Id == "rope") grows.Add((Using[i], VinesAgain)); sea.Gone(had[i]); }
             if (c.Gives != null) { int g = Free(c.Gives); if (c.Gives == "torch") torch = TorchBurns; Give(g, who); }
             Made(c.Id);
         }
@@ -189,7 +189,9 @@ namespace Ahoy.AtSea
             for (int i = grows.Count - 1; i >= 0; i--)
             {
                 var (n, left) = grows[i]; grows[i] = (n, left -= dt); if (left > 0f || sea.Leg.Shore == null || !sea.Leg.Shore.Ready) continue;
-                grows.RemoveAt(i); if (Find(n) != null) continue; if (n >= ItemCatalog.FirstVine && n < ItemCatalog.FirstVine + ItemCatalog.Vines) LayVine(n - ItemCatalog.FirstVine); else sea.Angling?.LayAgain(n);
+                bool vine = n >= ItemCatalog.FirstVine && n < ItemCatalog.FirstVine + ItemCatalog.Vines;
+                if (vine && Find(n) == null && !LayAgain(n - ItemCatalog.FirstVine)) { grows[i] = (n, 2f); continue; }
+                grows.RemoveAt(i); if (vine || Find(n) != null) continue; sea.Angling?.LayAgain(n);
             }
         }
 
@@ -198,7 +200,21 @@ namespace Ahoy.AtSea
         int vines; List<Vector3> places;
         /// Whoever leads, a thing a frame, once it is known where one can walk. False when there is nothing left to do.
         internal bool LayOut() { if (vines >= ItemCatalog.Vines) return false; LayVine(vines++); return true; }
-        void LayVine(int k) { places ??= Places(sea.Plan, sea.Leg.Shore); if (k < places.Count) sea.Lay(ItemCatalog.FirstVine + k, places[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0x71E5u + (uint)k)) * 360f); }
+        void LayVine(int k) { places ??= Places(sea.Plan, sea.Leg.Shore); if (k < places.Count) PutVine(k, places[k]); }
+        void PutVine(int k, Vector3 at) => sea.Lay(ItemCatalog.FirstVine + k, at, Hash.Unit(Hash.Mix(sea.Plan.Seed, 0x71E5u + (uint)k)) * 360f);
+        /// In its old place, or the next one that is free with no captain beside it. False: there is none just now.
+        bool LayAgain(int k)
+        {
+            places ??= Places(sea.Plan, sea.Leg.Shore);
+            for (int i = 0; i < places.Count; i++)
+            {
+                var p = places[(k + i) % places.Count]; var at = sea.Island.transform.TransformPoint(p); bool free = true;
+                for (int who = 0; who < 2; who++) { var c = Who(who); if (c != null && c.Transform != null && (c.Transform.position - at).sqrMagnitude < Unseen * Unseen) free = false; }
+                for (int v = 0; v < ItemCatalog.Vines; v++) { var other = Find(ItemCatalog.FirstVine + v); if (other != null && (other.transform.position - at).sqrMagnitude < 2f) free = false; }
+                if (free) { PutVine(k, p); return true; }
+            }
+            return false;
+        }
 
         /// At another island vines hang elsewhere. Only what is used up from now on grows there.
         internal void Further() { places = null; flotsam.Further(); }
@@ -215,13 +231,13 @@ namespace Ahoy.AtSea
         {
             var s = plan.Shape; var got = new List<Vector3>(); var trees = new List<IslandProp>(); foreach (var p in s.Props) if (p.Name.Contains("tree") || p.Name.Contains("palm")) trees.Add(p);
             float Deep(IslandProp p) => (p.Name.Contains("tree") ? 40f : 0f) - new Vector2(p.At.x, p.At.z).magnitude; trees.Sort((a, b) => Deep(b).CompareTo(Deep(a)));
-            for (float apart = 8f; got.Count < ItemCatalog.Vines && apart > 0.5f; apart *= 0.5f)
+            for (float apart = 8f; got.Count < VinePlaces && apart > 0.5f; apart *= 0.5f)
                 foreach (var t in trees)
                 {
-                    if (got.Count >= ItemCatalog.Vines) break;
+                    if (got.Count >= VinePlaces) break;
                     for (int k = 0; k < 10; k++) { float a = k * 137.5f * Mathf.Deg2Rad, r = 1.3f + 0.12f * k; if (LegAngling.Fits(plan, shore, got, t.At.x + Mathf.Sin(a) * r, t.At.z + Mathf.Cos(a) * r, apart)) break; }
                 }
-            for (int k = 0; got.Count < ItemCatalog.Vines && k < 900; k++) { float a = k * 137.5f * Mathf.Deg2Rad, r = 3f + 0.03f * k; LegAngling.Fits(plan, shore, got, Mathf.Sin(a) * r, Mathf.Cos(a) * r, 2f); }
+            for (int k = 0; got.Count < VinePlaces && k < 900; k++) { float a = k * 137.5f * Mathf.Deg2Rad, r = 3f + 0.03f * k; LegAngling.Fits(plan, shore, got, Mathf.Sin(a) * r, Mathf.Cos(a) * r, 2f); }
             return got;
         }
 
