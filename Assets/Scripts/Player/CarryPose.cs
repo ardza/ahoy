@@ -50,7 +50,7 @@ namespace Ahoy
                     if (hand == null) { pos = _t.position + face * new Vector3(left ? -0.42f : 0.42f, 0.7f, 0.12f); rot = face; }
                     else { pos = hand.position; rot = Quaternion.Slerp(face, hand.rotation * (left ? _restL : _restR), 0.15f); }
                     // Held by the top when tall (a lantern), round the middle otherwise.
-                    pos -= rot * Vector3.up * (size.y > 0.4f ? size.y * 0.92f : size.y * 0.5f);
+                    pos -= rot * Vector3.up * (def.Id == "torch" ? 0.16f : size.y > 0.4f ? size.y * 0.92f : size.y * 0.5f);
                     return;
                 }
             }

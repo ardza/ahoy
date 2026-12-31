@@ -21,8 +21,8 @@ namespace Ahoy.Net
         float _legDue, _rowDue, _trip = -1f;
         readonly LegAhead _ahead = new LegAhead();
 
-        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; }
-        void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; }
+        void ForgetLeg() { _legSet = false; _legTime = 0; _ahead.Reset(); _row = _rowSaid = default; _trip = -1f; _fishWord = default; ForgetRaft(); ForgetBody(); ForgetChart(); }
+        void ForgetRowing() { _friendRow = default; _rowed = false; _rowTime = 0; _rowHeard = -9; _deedCount = _fishAsked = 0; ForgetChart(); }
 
         // ------------------------------------------------------------------ what the game says and asks
 
@@ -33,7 +33,7 @@ namespace Ahoy.Net
         public bool Leg(ref LegState into)
         {
             if (IsHost || !_legSet || !_ahead.Any || _shown.Stage != Stage.Sea) return false;
-            into.CopyFrom(_ahead.Now);
+            into.CopyFrom(_ahead.Now); TakeBody(ref into);
             // The rope is in this captain's hands the moment they take it, if nobody else has it, and out of them when they let go.
             bool leaning = _row.Hold == LegHold.Rope;
             if (leaning && into.RopeBy == 0) into.RopeBy = 2; else if (!leaning && into.RopeBy == 2) into.RopeBy = 0;
@@ -84,7 +84,7 @@ namespace Ahoy.Net
             if (_shown.Stage != Stage.Sea) return;
             if (IsHost)
             {
-                if (!Due(ref _legDue, dt, LegEvery) || !_legSet) return;
+                SpeakOfRaft(dt); SpeakOfBody(dt); if (!Due(ref _legDue, dt, LegEvery) || !_legSet) return;
                 _w.Begin(Msg.Leg); _w.Byte(_truth.Run); _w.UInt(_legAt); LegWire.Write(_w, _row); LegWire.Write(_w, _leg); SendLatest();
                 return;
             }
@@ -104,7 +104,7 @@ namespace Ahoy.Net
             if (!_r.Done) return false;
             if (run != _shown.Run || _shown.Stage != Stage.Sea || _legSet && time <= _legTime) return true;
             _legSet = true; _legTime = time;
-            _ahead.Told(_legIn, host, time / 1000.0);
+            _legIn.Raft = _raftWord; TakeBody(ref _legIn); _ahead.Told(_legIn, host, time / 1000.0);
             return true;
         }
 
@@ -242,8 +242,8 @@ namespace Ahoy.Net
     {
         /// Further than anyone paddles.
         const float FarOff = 20000f;
-        public const LegDeed LastDeed = LegDeed.TakeBack;
-        const int LastHold = (int)LegHold.Haul, AllMore = 127, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
+        public const LegDeed LastDeed = LegDeed.Body;
+        const int LastHold = (int)LegHold.WakeWet, AllMore = 2047, LastCrab = (int)LegCrabPhase.Fleeing, LastAshore = (int)AshorePhase.GivingUp, LastShark = (int)SharkPhase.Dead, LastDid = (int)SharkDid.Hauled;
 
         public static void Write(Writer w, in LegAsk a)
         {
@@ -267,7 +267,7 @@ namespace Ahoy.Net
             w.Byte(s.Drinks); w.Byte(s.Meals); w.Byte(s.Planks); w.Byte(s.Wood); w.Byte((byte)(s.Cask | s.Tin << 4)); w.Byte((byte)(s.Net | s.Jug << 4)); w.UInt(s.Catch); w.Byte(s.PieceCount); w.Byte(s.SpotCount);
             for (int i = 0; i < s.PieceCount; i++) { var p = s.Pieces[i]; w.Byte(p.Kind); w.Byte((byte)((int)p.Bit | p.By << 4)); }
             for (int i = 0; i < s.SpotCount; i++) w.Byte(s.Spots[i]);
-            w.Byte((byte)s.More); w.Byte(s.RopeBy); w.Byte(s.RopeThing); w.Fine(s.Hatch); w.Byte(s.FireWood);
+            w.UShort((ushort)s.More); w.Byte(s.RopeBy); w.Byte(s.RopeThing); w.Fine(s.Hatch); w.Byte(s.FireWood);
             for (int i = 0; i < LegState.CairnCount; i++) w.Byte(s.Cairns[i]);
             for (int i = 0; i < LegState.CrabCount; i++) { var c = s.Crabs[i]; w.Byte((byte)c.Phase); w.Byte(c.Carries); w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); }
             for (int i = 0; i < LegState.CrewCount; i++) { var c = s.Crew[i]; int arms = c.Phase == AshorePhase.Seated ? 0 : c.Arms; w.Byte((byte)((int)c.Phase | c.With << 4 | arms << 6)); if (c.Phase == AshorePhase.Seated) continue; w.Real(c.At.x); w.Real(c.At.y); w.Turn(c.Heading); w.Real(c.Speed); for (int k = 0; k < arms; k++) w.Byte((byte)(c.Arm(k) + 1)); }
@@ -275,6 +275,7 @@ namespace Ahoy.Net
             if (h.Phase != SharkPhase.None) { w.Real(h.At.x); w.Real(h.At.y); w.Turn(h.Heading); w.Real(h.BiteAt); w.Fine(h.Hauled); }
             w.UInt(s.Wear.Bits);
             if ((s.More & LegMore.Fire) != 0) FireWire.Write(w, s.Fire);
+            if ((s.More & LegMore.Making) != 0) { w.UInt(s.Rigs.First); w.UInt(s.Rigs.Second); w.UInt(s.Made); w.Byte(s.Frame.Data); w.UShort(s.Frame.Tied); }
         }
 
         /// Into one made with New. Keep it only if the reader says all was well.
@@ -287,11 +288,11 @@ namespace Ahoy.Net
             for (int i = 0; i < LegState.MostPieces; i++)
             {
                 if (i >= s.PieceCount) { s.Pieces[i] = default; continue; }
-                byte kind = r.Byte(); int b = r.Byte(); if ((b & 15) > (int)LegBit.Aboard || b >> 4 > 1) r.Fail();
+                byte kind = r.Byte(); int b = r.Byte(); if ((b & 15) > (int)LegBit.Gone || b >> 4 > 1) r.Fail();
                 s.Pieces[i] = new LegPiece { Kind = kind, Bit = (LegBit)(b & 15), By = (byte)(b >> 4) };
             }
             for (int i = 0; i < LegState.MostSpots; i++) s.Spots[i] = i < s.SpotCount ? r.Byte() : (byte)0;
-            s.More = (LegMore)r.Byte(AllMore); s.RopeBy = r.Byte(3); s.RopeThing = r.Byte(World.MostThings); s.Hatch = r.Fine(); s.FireWood = r.Byte();
+            int more = r.UShort(); if (more > AllMore) r.Fail(); s.More = (LegMore)(more & AllMore); s.RopeBy = r.Byte(3); s.RopeThing = r.Byte(World.MostThings); s.Hatch = r.Fine(); s.FireWood = r.Byte();
             for (int i = 0; i < LegState.CairnCount; i++) s.Cairns[i] = r.Byte(LegState.Dug);
             for (int i = 0; i < LegState.CrabCount; i++) s.Crabs[i] = new LegCrab { Phase = (LegCrabPhase)r.Byte(LastCrab), Carries = r.Byte(World.MostThings), At = new Vector2(r.Real(FarOff), r.Real(FarOff)), Heading = r.Turn() };
             for (int i = 0; i < LegState.CrewCount; i++)
@@ -305,6 +306,8 @@ namespace Ahoy.Net
             if (s.Shark.Phase != SharkPhase.None) { s.Shark.At = new Vector2(r.Real(FarOff), r.Real(FarOff)); s.Shark.Heading = r.Turn(); s.Shark.BiteAt = r.Real(1e7f); s.Shark.Hauled = r.Fine(); }
             uint worn = r.UInt(); if (!RaftWear.Sound(worn)) r.Fail(); s.Wear = RaftWear.From(worn);
             s.Fire = (s.More & LegMore.Fire) != 0 ? FireWire.Read(r) : default;
+            s.Rigs = default; s.Made = 0u; s.Frame = default; if ((s.More & LegMore.Making) == 0) return; s.Rigs.First = r.UInt(); s.Rigs.Second = r.UInt(); s.Made = r.UInt(); s.Frame = new Ahoy.AtSea.RaftFrame { Data = r.Byte(), Tied = r.UShort() }; if (!s.Frame.Sound) r.Fail();
+            for (int i = 0; i < RaftRigs.Kinds; i++) if (s.Rigs.Part((RigKind)i, 0) >= World.MostThings || s.Rigs.Part((RigKind)i, 1) >= World.MostThings) r.Fail();
         }
     }
 }

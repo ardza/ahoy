@@ -15,6 +15,8 @@ namespace Ahoy
         /// Box used for the collider and for the grey-box stand-in, metres.
         public Vector3 Bounds;
         public Color Tint;
+        /// The model to use while there is none of its own, by its whole name.
+        public string Model;
         /// One short line for the haul screen: what it will let you do.
         public string Use;
 
@@ -31,7 +33,7 @@ namespace Ahoy
     public static class ItemCatalog
     {
         /// How many pieces of driftwood there can be. They aren't from the ship, and their numbers follow on from All.
-        public const int Driftwood = 8;
+        public const int Driftwood = 5;
         public static readonly ItemDef Log = I("driftwood", "Driftwood", ItemSize.Big, Zone.Deck, false, 1.6f, 0.4f, 0.5f, "a08a70", "");
         /// Old things somebody left in a hut ashore. They do what the ship's own do, so they share their ids; their numbers follow on from the driftwood.
         public static readonly ItemDef[] Old =
@@ -50,6 +52,19 @@ namespace Ahoy
         // From the shore: docs/island-life.md. Two of each may be about at a time, and none is unless the fire is on.
         static readonly ItemDef Oysters = I("oysters", "Oysters", ItemSize.Small, Zone.Deck, false, 0.24f, 0.12f, 0.2f, "6f7480", ""), Mussels = I("mussels", "Mussels", ItemSize.Small, Zone.Deck, false, 0.24f, 0.12f, 0.2f, "2f3a55", ""), Crab = I("crab", "Crab", ItemSize.Small, Zone.Deck, false, 0.34f, 0.14f, 0.24f, "8a5a3c", "");
         public static readonly ItemDef[] Shellfish = { Oysters, Oysters, Mussels, Mussels, Crab, Crab };
+        // Made by hand, and what for: Sea/Making/Crafts.cs. None is unless LegMore.Making is on. The rope is as good as the ship's, so it shares its id.
+        static readonly ItemDef Vine = I("vine", "Vines", ItemSize.Small, Zone.Deck, false, 0.42f, 0.16f, 0.42f, "5f7a35", ""), Twisted = I("rope", "Vine rope", ItemSize.Small, Zone.Deck, false, 0.5f, 0.22f, 0.5f, "8a8a52", ""),
+            Spear = I("spear", "Spear", ItemSize.Small, Zone.Deck, false, 0.1f, 0.1f, 1.8f, "8a6a48", ""), Torch = I("torch", "Torch", ItemSize.Small, Zone.Deck, false, 0.12f, 0.7f, 0.12f, "6a4a2c", "");
+        public static readonly ItemDef[] Made = { Vine, Vine, Twisted, Spear, Torch };
+        public const int Vines = 2;
+        public static int FirstVine => FirstShell + Shellfish.Length;
+        /// Gives light, once it burns.
+        public static bool Burns(string id) => id == "lantern" || id == "torch";
+        // The map one draws oneself: docs/island-life.md. One of each, made as they are wanted.
+        static readonly ItemDef Charcoal = I("charcoal", "Charcoal", ItemSize.Small, Zone.Deck, false, 0.12f, 0.06f, 0.22f, "26221f", ""), Bark = I("bark", "Sheet of bark", ItemSize.Small, Zone.Deck, false, 0.6f, 0.07f, 0.46f, "a5794f", ""), MapDef = I("map", "Map", ItemSize.Pocket, Zone.Deck, false, 0.54f, 0.03f, 0.52f, "e0cda2", "");
+        public static readonly ItemDef[] Drawing = { Charcoal, Bark, MapDef };
+        static int FirstDrawing => FirstVine + Made.Length;
+        public static int CharcoalNumber => FirstDrawing; public static int BarkNumber => FirstDrawing + 1; public static int MapNumber => FirstDrawing + 2;
         public static int FirstShell => FirstTackle + Tackle.Length;
         /// Which of the places for shellfish this number is, or -1 if it isn't one. Two places for each kind.
         public static int ShellSlot(int number) => number >= FirstShell && number < FirstShell + Shellfish.Length ? number - FirstShell : -1;
@@ -66,9 +81,9 @@ namespace Ahoy
         public static bool IsFish(string id) => id != null && id.StartsWith("fish_", System.StringComparison.Ordinal);
 
         /// How many numbers there are.
-        public static int Numbers => FirstShell + Shellfish.Length;
+        public static int Numbers => FirstDrawing + Drawing.Length;
         /// What a number stands for, for every number two PCs can speak of.
-        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : n < FirstTackle ? Old[n - All.Count - Driftwood] : n < FirstShell ? Tackle[n - FirstTackle] : Shellfish[n - FirstShell];
+        public static ItemDef Numbered(int n) => n < 0 || n >= Numbers ? null : n < All.Count ? All[n] : n < All.Count + Driftwood ? Log : n < FirstTackle ? Old[n - All.Count - Driftwood] : n < FirstShell ? Tackle[n - FirstTackle] : n < FirstVine ? Shellfish[n - FirstShell] : n < FirstDrawing ? Made[n - FirstVine] : Drawing[n - FirstDrawing];
         /// Of something that lies on the ship.
         public static int NumberOf(ItemDef d) => d == Hooks ? HooksNumber : All.IndexOf(d);
         static List<ItemDef> _withHooks;
@@ -106,12 +121,12 @@ namespace Ahoy
             I("shovel", "Shovel", ItemSize.Small, Zone.Hold, true, 0.25f, 0.1f, 1.15f, "8b6a48", "Digs, and drives off sharks"),
         };
 
-        public static ItemDef Get(string id) => All.Find(d => d.Id == id) ?? System.Array.Find(Tackle, d => d.Id == id) ?? System.Array.Find(Shellfish, d => d.Id == id);
+        public static ItemDef Get(string id) => All.Find(d => d.Id == id) ?? System.Array.Find(Tackle, d => d.Id == id) ?? System.Array.Find(Shellfish, d => d.Id == id) ?? System.Array.Find(Made, d => d.Id == id) ?? System.Array.Find(Drawing, d => d.Id == id);
 
-        static ItemDef I(string id, string name, ItemSize s, Zone z, bool sinks, float x, float y, float d, string hex, string use)
+        static ItemDef I(string id, string name, ItemSize s, Zone z, bool sinks, float x, float y, float d, string hex, string use, string model = null)
         {
             ColorUtility.TryParseHtmlString("#" + hex, out var c);
-            return new ItemDef { Id = id, Name = name, Size = s, Zone = z, Sinks = sinks, Bounds = new Vector3(x, y, d), Tint = c, Use = use };
+            return new ItemDef { Id = id, Name = name, Size = s, Zone = z, Sinks = sinks, Bounds = new Vector3(x, y, d), Tint = c, Use = use, Model = model };
         }
     }
 }

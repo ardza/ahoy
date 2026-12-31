@@ -46,9 +46,16 @@ static partial class Program
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Ground.Open = true; Engine.Load(); OpenSea.Enabled = true; Ground.Land = new GameObject("land").AddComponent<MeshCollider>();
         var g = new GameObject("captain"); g.transform.SetParent(new GameObject("player").transform, false); g.AddComponent<CharacterController>(); Me = g.AddComponent<Captain>(); for (int i = 0; i < 5; i++) Frame(false, default);
         if (a.Length > 0 && a[0] == "edge") { FullEdges(); Console.WriteLine($"edge: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "build") { int N(int i, int or) => a.Length > i ? int.Parse(a[i]) : or; if (a.Length > 1 && a[1] == "renew") Renewing(); else if (a.Length > 1 && a[1] == "where") Where(N(2, 0), N(3, 60)); else if (a.Length > 1 && a[1] == "wake") { Wakes(N(2, 0), N(3, 6)); WakesPlayed(); } else if (a.Length > 1 && a[1] == "oda") Building(N(2, 0), N(3, 6), "oda"); else Building(N(1, 0), N(2, 6)); Console.WriteLine($"build: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "thieves") { IslandShape.Bigger = IslandShape.Caves = true; _more = LegMore.Body | LegMore.Fire; Each(a.Length > 1 ? int.Parse(a[1]) : 6); Console.WriteLine($"thieves: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "body") { Hurts(a.Length > 1 ? int.Parse(a[1]) : 3); Console.WriteLine($"body: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "make") { Makings(); Console.WriteLine($"make: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "buttons") { Buttons(); Console.WriteLine($"buttons: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "map") { Reads(); Console.WriteLine($"map: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "oyster") { Oyster_(); Console.WriteLine($"oyster: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fruit") { Fruit(a.Length > 1 ? int.Parse(a[1]) : 6); Console.WriteLine($"fruit: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         Afloat(); Settle(); Steer(); Fruit(3); if (a.Length == 0 || a[0] != "settle") Voyage(a.Length > 0 ? int.Parse(a[0]) : 12);
         Console.WriteLine($"paddle: {_checks} checks, {_wrong} wrong"); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "NOT GOOD"); return _wrong == 0 ? 0 : 1;
@@ -59,7 +66,7 @@ static partial class Program
     {
         SetOut(3, false, new[] { "pip" }); var about = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(q => q.gameObject.activeInHierarchy && !q.transform.IsChildOf(Boat) && !q.transform.IsChildOf(Me.transform.parent) && !q.transform.IsChildOf(Sea.Island.transform)).ToList();
         Check(about.All(q => q.transform.IsChildOf(Sea.transform) || q.GetComponentInParent<CrewFigure>() != null), "something of the ship's is still about"); var loose = ItemSpawner.Live.Count(i => i != null && i.gameObject.activeInHierarchy && !i.Aboard && i.Number >= 0); Check(loose == 0, $"{loose} of the ship's things loose in the water");
-        Check(Sea.GetComponentsInChildren<ItemObject>().Count(i => i.gameObject.activeInHierarchy) == 3, "three things afloat");
+        Check(Sea.GetComponentsInChildren<ItemObject>().Count(i => i.gameObject.activeInHierarchy) == Sea.Plan.Afloat, "the things afloat");
     }
 
     /// From every edge, looking every way: under way with the first stroke, round to where they look, and then on it.

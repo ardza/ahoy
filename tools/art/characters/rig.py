@@ -88,7 +88,8 @@ class Solver:
         put('jaw', E(A(g('jaw'), 0, 0)))
         for sd, m in (('L', 1), ('R', -1)):
             G = lambda k, d=0.: g(k + sd, g(k, d)); sm = G('smile'); put('mouth_' + sd, None, A(m * .012 * sm, .016 * sm - .0004 * g('jaw'), -.004 * abs(sm))); br = G('brow'); put('brow_' + sd, axis(A(0, 0, 1), m * G('browa') * D2R), A(0, .022 * br, J.get('brow_z', .003 if s.who == 'captain' else -.008) * br))      # browa > 0 lifts the outer end, < 0 the inner end (worry)
-            Y = axis(A(0, 1, 0), J['yaw_' + sd]); lk = g('look', A(0, 0)); put('eye_' + sd, E(A(-lk[1], lk[0], 0))); L = Y @ axis(A(0, 0, 1), J['tilt_' + sd]); bl = G('blink'); wd = G('wide'); cl = J['lid_close'][sd]; put('lid_up_' + sd, L @ axis(A(1, 0, 0), (bl * cl[0] - wd * 14) * D2R) @ L.T); put('lid_lo_' + sd, L @ axis(A(1, 0, 0), -(bl * cl[1] + G('squint') * 14 - wd * 8) * D2R) @ L.T)
+            yw, tl = m * J['yaw_L'], m * J['tilt_L']      # not J['yaw_R']: that is mirrored as if it were a point, and the right eye never quite shut
+            Y = axis(A(0, 1, 0), yw); lk = g('look', A(0, 0)); put('eye_' + sd, E(A(-lk[1], lk[0], 0))); L = Y @ axis(A(0, 0, 1), tl); bl = G('blink'); wd = G('wide'); cl = J['lid_close'][sd]; put('lid_up_' + sd, L @ axis(A(1, 0, 0), (bl * cl[0] - wd * 14) * D2R) @ L.T); put('lid_lo_' + sd, L @ axis(A(1, 0, 0), -(bl * cl[1] + G('squint') * 14 - wd * 8) * D2R) @ L.T)
         if 'hat' in J: put('hat', E(g('hat', Z3)) if g('hatm', None) is None else np.reshape(c['hatm'], (3, 3)), up * g('hatup') + g('hatat', Z3))
         if 'tool' in J:      # slides along the roll, swings out and turns; the hand that holds it is aimed by the clip
             u, n = J['palm_u'], J['palm_n']; q = g('tool', Z3); put('tool', axis(n, q[2] * D2R), u * q[0] + n * q[1])

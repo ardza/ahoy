@@ -11,6 +11,8 @@ static partial class NetTests
     {
         if (t == typeof(float)) return (float)r.NextDouble(); if (t == typeof(bool)) return true; if (t == typeof(uint)) return (uint)r.Next(1, int.MaxValue); if (t == typeof(sbyte)) return (sbyte)1;
         if (t == typeof(byte)) return (byte)(name == "By" || name == "Prey" ? 1 : name == "Along" ? r.Next(1, RaftWear.Along) : r.Next(1, 4)); if (t == typeof(RaftWear)) return RaftWear.From((uint)r.Next(1, int.MaxValue)); if (t == typeof(Vector2)) return new Vector2((float)r.NextDouble() * 900f + 1f, (float)r.NextDouble() * -900f - 1f);
+        if (t == typeof(Ahoy.AtSea.RaftFrame)) { var f = Ahoy.AtSea.RaftFrame.First; for (int i = r.Next(2, 7); i > 0; i--) f.Add(r.Next(2) == 0, out _); f.Tie(0, 0); f.Tie(f.Logs - 2, 1); return f; }
+        if (t == typeof(RaftRigs)) { var g = new RaftRigs(); for (int i = 0; i < RaftRigs.Kinds; i++) g.Put((RigKind)i, r.Next(-1, World.MostThings), r.Next(-1, World.MostThings)); return g; }
         if (t.IsEnum) return Enum.ToObject(t, Convert.ToInt32(Enum.GetValues(t).GetValue(Enum.GetValues(t).Length - 1)));
         object o = Activator.CreateInstance(t); foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.Instance)) f.SetValue(o, Some(f.FieldType, r, f.Name)); return o;
     }
@@ -19,6 +21,7 @@ static partial class NetTests
     {
         foreach (var f in a.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
         {
+            if (f.Name == "Bodies") continue; // in a message of its own
             object x = f.GetValue(a), y = f.GetValue(b);
             if (x is Array m) { var n = (Array)y; for (int i = 0; i < m.Length; i++) { object u = m.GetValue(i), v = n.GetValue(i); if (u.GetType().IsPrimitive ? !Alike(u, v) : Differs(u, v) != null) return f.Name + i; } }
             else if (!Alike(x, y)) return $"{f.Name} {x} {y}";
@@ -33,6 +36,12 @@ static partial class NetTests
         for (int i = 0; i < FireState.Stones; i++) f.Lay(i, r.Next(World.MostThings) - 1, r.Next(FireState.Burnt + 1)); return f;
     }
 
+    static RaftState SomeRaft(System.Random r)
+    {
+        var s = new RaftState { Water = r.Next(256) / 255f, Wrecks = (byte)r.Next(256), Knocks = (byte)r.Next(256), KnockAt = (byte)r.Next(12), Mends = (byte)r.Next(256) }; uint Twos(int n, int most) { uint b = 0; for (int i = 0; i < n; i++) b |= (uint)r.Next(most + 1) << i * 2; return b; }
+        s.Boards = Twos(12, 2); s.Lash = (ushort)Twos(6, 2); s.Knots = (ushort)Twos(6, 2); s.Leak = (byte)Twos(4, 2); s.Plugs = (byte)Twos(4, 3); int k = r.Next(4); s.MendAt = (byte)(k == 0 ? 0 : k << 4 | r.Next(k == 1 ? 12 : k == 2 ? 6 : 4)); return s;
+    }
+
     static void LegNumbers()
     {
         var r = new System.Random(4); var w = new Writer(Protocol.MaxMessage); var rd = new Reader(); int longest = 0;
@@ -40,16 +49,25 @@ static partial class NetTests
         {
             object o = LegState.New();
             foreach (var f in typeof(LegState).GetFields(BindingFlags.Public | BindingFlags.Instance))
-                if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs : Some(f.FieldType, r, f.Name));
-            var s = (LegState)o; for (int i = 0; i < s.Crew.Length; i++) { ref var c = ref s.Crew[i]; int arms = (k + i) % (LegMate.MostArms + 1); c.Arms = c.Arm0 = c.Arm1 = c.Arm2 = 0; for (int j = 0; j < arms; j++) c.Load(r.Next(World.MostThings)); } s.PieceCount = LegState.MostPieces; s.SpotCount = LegState.MostSpots; s.Fire = (s.More & LegMore.Fire) != 0 ? SomeFire(r) : default; s.Heading = (float)r.NextDouble() * 9000f - 4000f;
+                if (f.Name == "Raft" || f.Name == "Bodies") continue; else if (f.FieldType.IsArray) { var a = (Array)f.GetValue(o); for (int i = 0; i < a.Length; i++) a.SetValue(Some(a.GetType().GetElementType(), r, f.Name), i); } else f.SetValue(o, f.Name == "Velocity" || f.Name == "Drift" ? new Vector2(3f, -2f) : f.Name == "More" ? LegMore.WashedUp | LegMore.Crabs | LegMore.Making : Some(f.FieldType, r, f.Name));
+            var s = (LegState)o; for (int i = 0; i < s.Crew.Length; i++) { ref var c = ref s.Crew[i]; int arms = (k + i) % (LegMate.MostArms + 1); c.Arms = c.Arm0 = c.Arm1 = c.Arm2 = 0; for (int j = 0; j < arms; j++) c.Load(r.Next(World.MostThings)); } s.PieceCount = LegState.MostPieces; s.SpotCount = LegState.MostSpots; s.Fire = (s.More & LegMore.Fire) != 0 ? SomeFire(r) : default; if (k % 2 == 0) { s.Rigs = default; s.Made = 0; } else { s.More |= LegMore.Making; s.Rigs = default; for (int i = 0; i < RaftRigs.Kinds; i++) s.Rigs.Put((RigKind)i, r.Next(World.MostThings), r.Next(World.MostThings)); } s.Heading = (float)r.NextDouble() * 9000f - 4000f;
             w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); longest = Math.Max(longest, w.Length);
             string no = !w.Ok || !rd.Done ? "unreadable" : Differs(s, back); if (no != null) { Check(false, "all of the leg survives the trip: " + no); break; }
+            s.Raft = SomeRaft(r); w.Begin(Msg.Raft); RaftWire.Write(w, s.Raft); rd.Begin(w.Data, w.Length).Byte(); no = Differs(s.Raft, RaftWire.Read(rd)); if (no != null || !rd.Done || w.Length > 40) { Check(false, $"how the raft holds survives the trip: {no}, {w.Length} bytes"); break; }
             var copy = LegState.New(); copy.CopyFrom(s); no = Differs(s, copy); if (no != null) { Check(false, "all of the leg is copied: " + no); break; }
+            // How the captains are, in a message of its own.
+            {
+                BodyNow One() => new BodyNow { Food = r.Next(1001) / 1000f, Water = r.Next(1001) / 1000f, Warmth = 1f, Limp = r.Next(241), Weak = r.Next(241), Full = r.Next(101) / 100f, Phase = (DownPhase)r.Next(3), By = (HurtBy)r.Next(7), How = (HowUp)r.Next(6), Got = r.Next(101) / 100f, Time = r.Next(60), Turn = (byte)r.Next(256), Last = r.Next(2) == 1 };
+                var b = new BodiesNow { One = One(), Two = One(), Over = r.Next(2) == 1 }; if (r.Next(2) == 1) b.Mark = new ThiefMark { Who = (Thief)r.Next(1, 9), Turn = (byte)r.Next(256), From = new UnityEngine.Vector3(r.Next(-140, 140), 2f, r.Next(-140, 140)), To = new UnityEngine.Vector3(5f, 1f, -7f) };
+                w.Begin(Msg.Body); BodyWire.Write(w, b); rd.Begin(w.Data, w.Length).Byte(); var c = BodyWire.Read(rd); bool Near(BodyNow x, BodyNow y) => Math.Abs(x.Food - y.Food) < 0.001f && Math.Abs(x.Water - y.Water) < 0.001f && Math.Abs(x.Limp - y.Limp) < 0.1f && Math.Abs(x.Weak - y.Weak) < 0.1f && Math.Abs(x.Full - y.Full) < 0.01f && x.Phase == y.Phase && x.By == y.By && x.How == y.How && Math.Abs(x.Got - y.Got) < 0.01f && Math.Abs(x.Time - y.Time) < 0.01f && x.Turn == y.Turn && x.Last == y.Last;
+                Check(rd.Done && w.Length <= 70 && Near(b.One, c.One) && Near(b.Two, c.Two) && b.Over == c.Over && b.Mark.Who == c.Mark.Who && b.Mark.Turn == c.Mark.Turn && (b.Mark.To - c.Mark.To).magnitude < 0.05f && (b.Mark.From - c.Mark.From).magnitude < 0.05f, $"the captains' bodies get across, {w.Length} bytes");
+            }
             var ask = (LegAsk)Some(typeof(LegAsk), r, ""); w.Begin(Msg.Row); LegWire.Write(w, ask); rd.Begin(w.Data, w.Length).Byte(); no = Differs(ask.Held, LegWire.ReadAsk(rd)); if (no != null || !rd.Done) { Check(false, "all a captain does survives the trip: " + no); break; }
         }
         Check(longest > 100 && longest < 600, $"with plenty of room to spare: {longest} bytes"); var deeds = Enum.GetValues(typeof(LegDeed)); Check((LegDeed)deeds.GetValue(deeds.Length - 1) == LegWire.LastDeed, "the last deed there is can be asked for"); Note($"the whole leg is {longest} bytes");
         foreach (var bad in new Action<Writer>[] { x => x.Real(float.NaN), x => x.Real(float.PositiveInfinity), x => x.Real(1e9f) }) { w.Begin(Msg.Leg); bad(w); rd.Begin(w.Data, w.Length).Byte(); rd.Real(20000f); Check(!rd.Done, "a place that is no place is turned down"); }
         { var s = LegState.New(); s.Wear.Bits = 1u << 24; w.Begin(Msg.Leg); LegWire.Write(w, s); var back = LegState.New(); rd.Begin(w.Data, w.Length).Byte(); LegWire.Read(rd, ref back); Check(!rd.Done, "bitten where the raft has no place"); }
+        foreach (var bad in new[] { new RaftState { Boards = 1u << 24 }, new RaftState { Boards = 3u << 4 }, new RaftState { Lash = 3 }, new RaftState { Knots = 1 << 12 }, new RaftState { Leak = 3 << 2 }, new RaftState { MendAt = 0x26 }, new RaftState { MendAt = 0x48 }, new RaftState { MendAt = 0x50 }, new RaftState { KnockAt = 12 } }) { w.Begin(Msg.Raft); RaftWire.Write(w, bad); rd.Begin(w.Data, w.Length).Byte(); RaftWire.Read(rd); Check(!rd.Done, "a raft that can't be is turned down"); }
     }
 
     /// One host and one guest at sea, with a pretend voyage: the real paddling, on open water.

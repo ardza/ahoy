@@ -12,7 +12,7 @@ namespace Ahoy
     /// Every clip's time is set by hand, so looping doesn't depend on import settings and walk, run, sprint and
     /// carry-run stay in step with each other.
     /// </summary>
-    public sealed class CaptainModel : ICaptainBody, IPaddler, IAngler
+    public sealed class CaptainModel : ICaptainBody, IPaddler, IAngler, IFaller
     {
         const string Path = "Models/Characters/captain";
         const int Full = 0, Upper = 1, Action = 2;
@@ -40,7 +40,7 @@ namespace Ahoy
         AvatarMask _mask;
 
         // Order of the full-body tracks.
-        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8, Ride = 9, Pull = 10, PaddleL = 11, PaddleR = 12, HandsL = 13, HandsR = 14, KneelL = 15, KneelR = 16, Kneel = 17, LimpT = 18, LimpWalk = 19, FirstFish = 20, FishClips = 9, FirstEmote = 29;
+        const int Idle = 0, RunT = 1, Sprint = 2, Fall = 3, Slide = 4, Swim = 5, Stumble = 6, Brace = 7, Cheer = 8, Ride = 9, Pull = 10, PaddleL = 11, PaddleR = 12, HandsL = 13, HandsR = 14, KneelL = 15, KneelR = 16, Kneel = 17, LimpT = 18, LimpWalk = 19, FirstFish = 20, FishClips = 9, FirstBody = 29, /* one for each act from Down to PullUp, and the beginning of a leak */ PeeStart = 38, Collapse = 39, /* the same out of a fall */ Lands = 40, FirstEmote = 41;
         const int CarryIdle = 0, CarryRun = 1, Aim = 2, LiftIdle = 3, LiftRun = 4;
         const int ThrowT = 0, GrabT = 1, ReachUp = 2;
 
@@ -107,7 +107,7 @@ namespace Ahoy
             _layers = AnimationLayerMixerPlayable.Create(_graph, 3);
             _mixers = new[]
             {
-                Fill(_full, found, Full, WithEmotes("idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer", "ride", "pull", "paddle_l", "paddle_r", "paddle_hands_l", "paddle_hands_r", "kneel_l", "kneel_r", "kneel", "limp", "limp_walk", "fish_draw", "fish_hold", "fish_cast", "fish_wait", "fish_strike", "fish_pull", "fish_give", "fish_show", "fish_show_big")),
+                Fill(_full, found, Full, WithEmotes("idle", "run", "sprint", "fall", "slide", "swim", "stumble", "brace", "cheer", "ride", "pull", "paddle_l", "paddle_r", "paddle_hands_l", "paddle_hands_r", "kneel_l", "kneel_r", "kneel", "limp", "limp_walk", "fish_draw", "fish_hold", "fish_cast", "fish_wait", "fish_strike", "fish_pull", "fish_give", "fish_show", "fish_show_big", "knocked_out", "wake_wet", "wake_dry", "pulled_up", "wake_alone", "pee", "pee_end", "shake_slap", "pull_up", "pee_start", "collapse", "collapse_hard")),
                 Fill(_upper, found, Upper, "carry_idle", "carry_run", "aim", "lift_idle", "lift_run"),
                 Fill(_action, found, Action, "throw", "grab", "reach_up"),
             };
@@ -216,7 +216,7 @@ namespace Ahoy
             _idleTime += dt;
 
             // Full body: one act at a time, except that standing, running and sprinting are one smooth range.
-            int act = p.Act == BodyAct.Emote ? EmoteTrack(p.Emote) : (p.Act == BodyAct.Paddle ? PaddleTrack(p.ActLength >= 0.5f) : Track0(p.Act)); bool fish = _fish != FishClip.None && p.Act == BodyAct.Move; if (fish) act = FirstFish + (int)_fish;
+            int act = p.Act == BodyAct.Emote ? EmoteTrack(p.Emote) : (p.Act == BodyAct.Paddle ? PaddleTrack(p.ActLength >= 0.5f) : Track0(p.Act)); if (Fell(p.Act)) act = BodyTrack(p.Act, p.ActTime, p.ActLength > 0.5f); bool fish = _fish != FishClip.None && p.Act == BodyAct.Move; if (fish) act = FirstFish + (int)_fish;
             float idle = 0f, run = 0f, sprint = 0f;
             if (act < 0)
             {
@@ -228,7 +228,7 @@ namespace Ahoy
             }
             // Hurt, the running range is two clips of its own, each made for its own speed.
             float limp = 0f, limpWalk = 0f; if (act < 0 && p.Limps && _full[LimpT].Clip != null) { float go = run + sprint; limp = go * (_full[LimpWalk].Clip != null ? Mathf.InverseLerp(1.1f, 3.9f, p.Speed) : 1f); limpWalk = go - limp; run = sprint = 0f; }
-            float rate = p.Act == BodyAct.Stumble || fish ? 22f : act >= FirstEmote ? p.Emote.Blend : 11f, sum = 0f;
+            float rate = p.Act == BodyAct.Stumble || fish || act == Collapse ? 22f : act == Lands ? 60f : act == FirstBody && p.ActTime < 1f && _full[Collapse].Clip == null ? 5f : act == FirstBody && p.ActTime < 2f ? 999f /* it goes on from the last frame of the fall */ : act >= FirstEmote ? p.Emote.Blend : 11f, sum = 0f;
             for (int i = 0; i < _full.Length; i++)
             {
                 float want = fish && _fish == FishClip.Pull ? (i == act ? _pulls : i == act + 1 ? 1f - _pulls : 0f) : act >= 0 ? (i == act ? 1f : 0f) : i == Idle ? idle : i == RunT ? run : i == Sprint ? sprint : i == LimpT ? limp : i == LimpWalk ? limpWalk : 0f;
@@ -240,18 +240,18 @@ namespace Ahoy
             _full[RunT].Time = Phase(_full[RunT], p.Stride);
             _full[Sprint].Time = Phase(_full[Sprint], p.Stride);
             _full[LimpT].Time = Phase(_full[LimpT], p.Stride); _full[LimpWalk].Time = Phase(_full[LimpWalk], p.Stride);
-            if (_full[Stumble].Clip != null) _full[Stumble].Time = Fit(_full[Stumble], p.ActTime, p.ActLength);
+            if (_full[Stumble].Clip != null) _full[Stumble].Time = act == Stumble && p.Act == BodyAct.Down ? p.ActTime : Fit(_full[Stumble], p.ActTime, p.ActLength);
             _full[Swim].Time += dt * Mathf.Lerp(0.7f, 1.5f, p.Speed / 4.5f);
             _full[Fall].Time += dt; _full[Slide].Time += dt; _full[Brace].Time += dt; _full[Cheer].Time += dt; _full[Ride].Time += dt; if (p.Act == BodyAct.Pull) _full[Pull].Time = p.ActTime;
             for (int i = PaddleL; i <= HandsR; i++) _full[i].Time = Phase(_full[i], p.ActTime);
             for (int i = KneelL; i <= Kneel; i++) _full[i].Time = _idleTime;
-            if (act >= FirstEmote) _full[act].Time = p.ActTime;
+            if (act >= FirstEmote) _full[act].Time = p.ActTime; else if (act == FirstBody) _full[act].Time = p.ActTime < 1.6f ? 0f : _full[act].Time + dt; else if (act == FirstBody + (int)(BodyAct.Pee - BodyAct.Down)) _full[act].Time = Mathf.Max(0f, p.ActTime - StartSeconds); else if (act > FirstBody) _full[act].Time = p.ActTime;
             if (fish) { _full[act].Time = _fishTime; if (_fish == FishClip.Pull) _full[act + 1].Time = _fishTime; }
             Sit(p.Act == BodyAct.Ride, dt);
-            for (int i = 0; i < _full.Length; i++) Apply(_mixers[Full], i, _full[i], sum, i != Stumble && i < FirstEmote && !OnceFish(i));
+            for (int i = 0; i < _full.Length; i++) Apply(_mixers[Full], i, _full[i], sum, i != Stumble && i < FirstEmote && !OnceFish(i) && !OnceBody(i));
 
             // Arms: carrying something big, or lining up a throw one-handed.
-            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer || p.Act == BodyAct.Pull || p.Act == BodyAct.Paddle || p.Act == BodyAct.Emote || fish;
+            bool busy = p.Act == BodyAct.Stumble || p.Act == BodyAct.Swim || p.Act == BodyAct.Brace || p.Act == BodyAct.Cheer || p.Act == BodyAct.Pull || p.Act == BodyAct.Paddle || p.Act == BodyAct.Emote || Fell(p.Act) || fish;
             bool aim = p.Aiming && !p.TwoHanded && _upper[Aim].Clip != null, carry = p.TwoHanded && _upper[CarryIdle].Clip != null;
             float moving = Mathf.InverseLerp(0.3f, 1.8f, p.Speed);
             // Holding a friend up there has its own two clips; without them, carrying something big is near enough.
@@ -281,18 +281,27 @@ namespace Ahoy
                 t.Time += dt;
                 Apply(_mixers[Action], i, t, 1f, false);
             }
-            bool acting = _actionLeft > 0.12f && p.Act != BodyAct.Stumble && p.Act != BodyAct.Emote;
+            bool acting = _actionLeft > 0.12f && p.Act != BodyAct.Stumble && p.Act != BodyAct.Emote && !Fell(p.Act);
             _actionWeight = DeckFooting.Damp(_actionWeight, acting ? 1f : 0f, acting ? 30f : 12f, dt);
             _layers.SetInputWeight(Action, _actionWeight);
         }
 
         int EmoteTrack(EmoteDef d) { int i = FirstEmote + Array.IndexOf(EmoteTable.All, d); return i >= FirstEmote && _full[i] != null && _full[i].Clip != null ? i : -1; }
 
+        const float StartSeconds = 0.6f;
+        static bool Fell(BodyAct a) => a >= BodyAct.Down && a <= BodyAct.PullUp;
+        /// Each of these for itself: until it is there, BodyPose makes do.
+        public bool Has(BodyAct a) => _animated && Fell(a) && _full[FirstBody + (int)(a - BodyAct.Down)].Clip != null;
+        int BodyTrack(BodyAct a, float time, bool hard) => !Has(a) ? -1 : a == BodyAct.Pee && time < StartSeconds && _full[PeeStart].Clip != null ? PeeStart : a == BodyAct.Down ? Falls(time, hard) : FirstBody + (int)(a - BodyAct.Down);
+        /// Going down: from standing onto the back. While there is no clip for it, the knees give first, and then they sink.
+        int Falls(float time, bool hard) => hard && _full[Lands].Clip != null ? time < _full[Lands].Clip.length ? Lands : FirstBody : _full[Collapse].Clip != null ? time < _full[Collapse].Clip.length ? Collapse : FirstBody : time < 0.3f && _full[Stumble].Clip != null ? Stumble : FirstBody;
+        static bool OnceBody(int i) => i > FirstBody && i < FirstEmote && i != FirstBody + (int)(BodyAct.Pee - BodyAct.Down);
+
         /// All nine or none: half a cast is worse than the one made in code.
         public bool Fishes { get { if (!_animated) return false; for (int i = FirstFish; i < FirstFish + FishClips; i++) if (_full[i].Clip == null) return false; return true; } }
         public void Fish(FishClip clip, float time, float pulls) { _fish = clip; _fishTime = time; _pulls = pulls; }
         FishClip _fish = FishClip.None; float _fishTime, _pulls;
-        static bool OnceFish(int i) { var c = (FishClip)(i - FirstFish); return i >= FirstFish && i < FirstEmote && c != FishClip.Hold && c != FishClip.Wait && c != FishClip.Pull && c != FishClip.Give; }
+        static bool OnceFish(int i) { var c = (FishClip)(i - FirstFish); return i >= FirstFish && i < FirstBody && c != FishClip.Hold && c != FishClip.Wait && c != FishClip.Pull && c != FishClip.Give; }
 
         /// Set by PaddlePose: whether there is an oar in the hands, and whether a stroke is being pulled or they only kneel there.
         public bool WithOar { private get; set; } public bool Stroking { private get; set; }

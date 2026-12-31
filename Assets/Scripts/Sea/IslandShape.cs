@@ -447,7 +447,7 @@ namespace Ahoy.AtSea
                     case SpotKind.Stone: Put(ref r, "isle_stones", s.At, 1f); break;
                     case SpotKind.Coconut: Props.Add(new IslandProp { Name = "isle_palm_low", At = s.At, Yaw = 0f, Scale = 1f }); break;
                     case SpotKind.Beacon: if (Kind != IslandKind.Green && Kind != IslandKind.Wild) Put(ref r, "isle_beacon", s.At, 1f); break; // the green one's comes with the fire
-                    case SpotKind.Crabs: Put(ref r, "isle_crab_holes", s.At, 1f); break;
+                    case SpotKind.Crabs: if (Kind != IslandKind.Lookout) Put(ref r, "isle_crab_holes", s.At, 1f); break; // no crabs on that one yet, and no model of their holes
                 }
             }
             if (Hollow.Any) Props.Add(new IslandProp { Name = "isle_cave_vines", At = new Vector3(Hollow.Mouth.x, Hollow.Floor + Hollow.Height, Hollow.Mouth.y), Yaw = 180f, Scale = 1f });
@@ -473,7 +473,7 @@ namespace Ahoy.AtSea
                 if (h < -0.6f || !Free(d, 1.9f) || InMeadow(d, 0f) && r.Chance(0.75f)) continue;
                 string name = h < 1.4f ? "isle_boulder" : sl < 32f ? (r.Chance(0.55f) ? "isle_bush" : r.Chance(0.5f) ? "isle_fern" : "isle_boulder") : null;
                 if (name == null || (name == "isle_boulder" && r.Chance(0.35f))) continue;
-                Props.Add(new IslandProp { Name = name, At = new Vector3(d.x, h - 0.12f, d.y), Yaw = r.Range(0f, 360f), Scale = r.Range(0.7f, 1.35f) });
+                float turned = r.Range(0f, 360f); Props.Add(new IslandProp { Name = name == "isle_boulder" ? Boulder(turned) : name, At = new Vector3(d.x, h - 0.12f, d.y), Yaw = turned, Scale = r.Range(0.7f, 1.35f) });
                 rest--;
             }
         }

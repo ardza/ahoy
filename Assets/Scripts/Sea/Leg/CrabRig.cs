@@ -56,7 +56,7 @@ namespace Ahoy.AtSea
         {
             asked = 0.7f; bool pinched = Pinches(i, p.Transform.position); sea.Ask(LegDeed.Boot, i | (pinched || !Food ? Shoo : 0));
             if (!pinched) { Sfx.PlayAt("grab", shown[i].At, 0.8f); Controls.Rumble(0.15f, 0.3f, 0.1f); return; }
-            shown[i].Body.Hop(); Sfx.PlayAt("crab_pinch", shown[i].At, 0.9f); Links.Shake(0.22f, p.Transform.position); Controls.Rumble(0.5f, 0.6f, 0.12f);
+            shown[i].Body.Hop(); Sfx.PlayAt("crab_pinch", shown[i].At, 0.9f); Links.Shake(0.22f, p.Transform.position); Controls.Rumble(0.5f, 0.6f, 0.12f); sea.Body?.Struck(Blow.Nick, HurtBy.Crab, default);
         }
 
         // ------------------------------------------------------------ whoever leads
@@ -127,8 +127,8 @@ namespace Ahoy.AtSea
         static bool Take(int number)
         {
             ItemObject it = null; var live = ItemSpawner.Live; for (int i = 0; i < live.Count; i++) if (live[i] != null && live[i].Number == number && live[i].Aboard) it = live[i];
-            if (it == null || Raft.Current == null) return false;
-            Raft.Current.GiveUp(it); Net.Duo.Snatch(number); it.gameObject.SetActive(false); return true;
+            if (it == null || Raft.Current == null || !Net.Duo.Snatch(number)) return false;
+            Raft.Current.GiveUp(it); it.gameObject.SetActive(false); return true;
         }
 
         // ------------------------------------------------------------ every PC, every frame

@@ -27,7 +27,7 @@ sealed class Pair
     bool _joined;
     public Pair(int seed, string planA, string planB, double delay, double jitter, double loss)
     {
-        _rng = new Random(seed); _delay = delay; _jitter = jitter; _loss = loss;
+        Program.Luck = int.TryParse(Environment.GetEnvironmentVariable("REPLAY") ?? "", out int l) ? l : Random.Shared.Next(1, int.MaxValue); Environment.SetEnvironmentVariable("LUCK", Program.Luck + ""); _rng = new Random(seed); _delay = delay; _jitter = jitter; _loss = loss;
         A = new Pc("host", planA, seed * 2 + 1, 12.3, 1 / 60d, () => _joined && Up, b => Read(0, b), (d, n, r) => Write(1, d, n, r)); B = new Pc("guest", planB, seed * 2 + 2, 871.9, 1 / 47d, () => _joined && Up, b => Read(1, b), (d, n, r) => Write(0, d, n, r));
     }
     int Read(int me, byte[] into) { var q = _in[me]; int k = -1; for (int i = 0; i < q.Count; i++) if (q[i].at <= Now && (k < 0 || q[i].at < q[k].at)) k = i; if (k < 0) return 0; var d = q[k].data; q.RemoveAt(k); d.CopyTo(into, 0); return d.Length; }
@@ -42,12 +42,14 @@ sealed class Pair
 static partial class Program
 {
     static int _checks, _failed;
-    static bool Check(bool ok, string what) { _checks++; if (!ok && ++_failed <= 40) Console.WriteLine("FAILED: " + what); return ok; }
+    static bool Check(bool ok, string what) { _checks++; if (!ok && ++_failed <= 40) Console.WriteLine("FAILED (LUCK=" + Luck + "): " + what); return ok; }
+    /// What the dice of this run start from: another each time, so that every run is another voyage. REPLAY=n in the environment plays one again.
+    internal static int Luck;
     static float Far(float[] a, float[] b) => a.Length < 3 || b.Length < 3 ? 0 : MathF.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
 
     static void Main(string[] args)
     {
-        int runs = args.Length > 0 && args[0] != "sea" && args[0] != "try" && args[0] != "starts" && args[0] != "crews" && args[0] != "ashore" && args[0] != "dances" && args[0] != "lift" && args[0] != "finds" && args[0] != "digs" && args[0] != "growth" && args[0] != "takes" && args[0] != "hand" && args[0] != "fish" && args[0] != "shark" && args[0] != "crabs" && args[0] != "use" && args[0] != "fire" && args[0] != "emote" ? int.Parse(args[0]) : 6; bool talk = args.Length > 1;
+        int runs = args.Length > 0 && args[0] != "sea" && args[0] != "biting" && args[0] != "onward" && args[0] != "try" && args[0] != "starts" && args[0] != "whole" && args[0] != "crews" && args[0] != "ashore" && args[0] != "dances" && args[0] != "lift" && args[0] != "finds" && args[0] != "digs" && args[0] != "growth" && args[0] != "takes" && args[0] != "hand" && args[0] != "gaps" && args[0] != "body" && args[0] != "fish" && args[0] != "shark" && args[0] != "crabs" && args[0] != "use" && args[0] != "fire" && args[0] != "make" && args[0] != "build" && args[0] != "pip" && args[0] != "mend" && args[0] != "map" && args[0] != "emote" ? int.Parse(args[0]) : 6; bool talk = args.Length > 1;
         if (args.Length > 0 && args[0] == "crews") { Crews(); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "starts") { Starts(args.Length > 1 ? args[1] : ""); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "try") { Tries(); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
@@ -60,11 +62,21 @@ static partial class Program
         if (args.Length > 0 && args[0] == "digs") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Digs(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "shark") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Sharks(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "takes") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Takes(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "body") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Bodies(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "hand") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Handing(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "fish") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Fishes(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "crabs") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Crabbing(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "gaps") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Gaps(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "make") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Makes(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "fire") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Fires(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "map") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Maps(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "whole") { for (int i = args.Length > 2 ? int.Parse(args[2]) : 0; i < (args.Length > 3 ? int.Parse(args[3]) : 1); i++) foreach (bool two in new[] { false, true }) if (args.Length < 2 || args[1] == (two ? "two" : "alone")) Whole(i, two, true); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "pip") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) PipIsSad(i, args.Length > 3); Check(_pips > 0, "he was along at least once"); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "build") { _four = args.Length > 3 && args[3] == "four"; BuildingAll(int.Parse(args[1]), int.Parse(args[2]), args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "mend") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Mends(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "use") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Uses(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "onward") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) { if (i == 0) OnwardAlone(args.Length > 3); Onward(i, args.Length > 3); } Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
+        if (args.Length > 0 && args[0] == "biting") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Biting(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         if (args.Length > 0 && args[0] == "finds") { for (int i = int.Parse(args[1]); i < int.Parse(args[2]); i++) Finds(i, args.Length > 3); Console.WriteLine($"{_checks - _failed} of {_checks} checks passed"); Environment.Exit(_failed == 0 ? 0 : 1); }
         Solo();
         var plans = new[] { "early", "early", "early", "leap", "leap", "drown", "drown", "early", "leap", "early", "drown", "drown" };

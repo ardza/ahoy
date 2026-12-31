@@ -24,11 +24,13 @@ namespace Ahoy.AtSea
         const bool AtStart = true;
         /// More to do ashore, each part once it is finished: for one captain, and for two once the friend's PC shows it too.
         public static LegMore Alone = AloneAtStart, ForTwo = ForTwoAtStart;
-        const LegMore AloneAtStart = LegMore.WashedUp | LegMore.Cairns | LegMore.Crew | LegMore.Fire | LegMore.Crabs | LegMore.Shark, ForTwoAtStart = AloneAtStart;
+        /// Past the first island there is a second one to sail on to.
+        public static bool SailOn = SailOnAtStart; const bool SailOnAtStart = true;
+        const LegMore AloneAtStart = LegMore.WashedUp | LegMore.Cairns | LegMore.Crew | LegMore.Fire | LegMore.Crabs | LegMore.Shark | LegMore.Making | LegMore.Body, ForTwoAtStart = AloneAtStart;
         public static OpenSea Current { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { Enabled = AtStart; Alone = AloneAtStart; ForTwo = ForTwoAtStart; Current = null; }
+        static void Reset() { Enabled = AtStart; Alone = AloneAtStart; ForTwo = ForTwoAtStart; SailOn = SailOnAtStart; Current = null; }
 
         public Voyage Voyage { get; private set; }
         public FirstDay Lessons { get; private set; }

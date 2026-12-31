@@ -84,6 +84,9 @@ namespace Ahoy
         public bool JustJumped, JustHauled;
         /// Speed into the deck on landing, or 0.
         public float JustLanded;
+        /// How far they have come down onto it, in metres, or 0. Not down a slope, however long, nor into the water.
+        public float Fell;
+        float _top;
         /// Speed into the water, or 0.
         public float JustSplashed;
         /// Speed of a slide that ended against something, or 0.
@@ -99,7 +102,7 @@ namespace Ahoy
         public void Warp(Vector3 pos, float yaw)
         {
             _mode = Mode.Deck; _cc.enabled = true;
-            Place(pos);
+            Place(pos); _top = pos.y;
             Yaw = yaw; _t.rotation = Quaternion.Euler(0f, yaw, 0f);
             Velocity = Vector3.zero; _feet = default; _steep = _leapt = _freed = _spent = false; _firmY = float.MaxValue; _stuck = 0f;
             _offRaft = _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = 0f;
@@ -139,7 +142,7 @@ namespace Ahoy
             Velocity = velocity; _stumble = _stumbleLength = seconds;
         }
 
-        void ClearNews() { JustJumped = JustHauled = false; JustLanded = JustSplashed = JustHitWall = 0f; }
+        void ClearNews() { Fell = 0f; JustJumped = JustHauled = false; JustLanded = JustSplashed = JustHitWall = 0f; }
 
         // ------------------------------------------------------------------ tick
 
@@ -147,7 +150,7 @@ namespace Ahoy
         {
             ClearNews();
             if (dt <= 0f) return;
-            Ride();
+            Ride(); _top = Grounded || _mode != Mode.Deck ? _t.position.y : Mathf.Max(_top, _t.position.y);
 
             _buffer = o.JumpDown ? JumpBuffer : _buffer - dt;
             _noGround -= dt; _haulCooldown -= dt; _offRaft -= dt;
@@ -201,7 +204,7 @@ namespace Ahoy
             if (Grounded && !was)
             {
                 JustLanded = Mathf.Max(0.01f, -Velocity.y);
-                if (_airTime < 0.12f) JustLanded = 0f;
+                if (_airTime < 0.12f) JustLanded = 0f; else Fell = CameDown();
             }
             _airTime = Grounded ? 0f : _airTime + dt;
             Footing(o.Wish, dt);
@@ -243,6 +246,9 @@ namespace Ahoy
 
             if (_buffer > 0f && _stumble <= 0f && o.CanJump && MayJump) { Jump(flat, o); Airborne(o, flat, wish, speed, 0f); return; }
 
+            // Whoever came onto a steep slope by a jump doesn't walk on up from there either: across it, or down.
+            bool held = _steep && _leapt && _hasGround && !OnRaft;
+            if (held) flat = Off(flat, _ground.normal);
             // Follow the surface, and reach down for the next step instead of flying off it.
             var move = new Vector3(flat.x, 0f, flat.y) * dt;
             float slope = 0f, gap = 0.03f;
@@ -250,6 +256,7 @@ namespace Ahoy
             {
                 var n = _ground.normal;
                 if (n.y > 0.5f) slope = -(n.x * move.x + n.z * move.z) / n.y;
+                if (held) slope = Mathf.Min(slope, 0f);
                 gap = Mathf.Max(0.01f, _ground.distance - 0.02f);
                 if (slope > 1e-5f) gap = Mathf.Max(0f, _ground.distance - DeckFooting.RestGap(n.y, _cc.skinWidth, Radius, Radius * 0.92f));
             }
@@ -400,7 +407,13 @@ namespace Ahoy
             // Straight ahead for what rises like a wall, downwards for what only slopes.
             if (!(ShipProbe.Ray(p + Vector3.up * 0.35f, dir, 0.45f, false, out var h) && h.normal.y < SteepY) && !(ShipProbe.Ray(p + dir * 0.28f + Vector3.up * 0.9f, Vector3.down, 1.1f, false, out h) && h.normal.y < SteepY)) return flat;
             if (ShipProbe.Ray(p + dir * 0.62f + Vector3.up * 0.9f, Vector3.down, 1.4f, false, out var top) && top.point.y - p.y < _cc.stepOffset && top.normal.y >= SteepY) return flat;
-            var off = new Vector2(h.normal.x, h.normal.z);
+            return Off(flat, h.normal);
+        }
+
+        /// What of it doesn't go into the slope with this normal.
+        static Vector2 Off(Vector2 flat, Vector3 normal)
+        {
+            var off = new Vector2(normal.x, normal.z);
             float m = off.magnitude;
             if (m < 1e-3f) return flat;
             off /= m;
@@ -678,8 +691,8 @@ namespace Ahoy
         static Vector3 FromRaft(Vector3 local) { var r = Links.Raft.Transform; return r.position + r.rotation * local; }
 
         static Vector3 ClampToRaft(Vector3 local, float inset) => new Vector3(
-            Mathf.Clamp(local.x, -(ShipLayout.RaftSize.x * 0.5f - inset), ShipLayout.RaftSize.x * 0.5f - inset), 0.03f,
-            Mathf.Clamp(local.z, -(ShipLayout.RaftSize.y * 0.5f - inset), ShipLayout.RaftSize.y * 0.5f - inset));
+            Mathf.Clamp(local.x, -(RaftNow.Deck.x * 0.5f - inset), RaftNow.Deck.x * 0.5f - inset), 0.03f,
+            Mathf.Clamp(local.z, -(RaftNow.Deck.y * 0.5f - inset), RaftNow.Deck.y * 0.5f - inset));
 
         /// Back from the edge, and not on top of anyone already sitting there.
         static Vector3 OnBoards(Vector3 local)
@@ -695,13 +708,15 @@ namespace Ahoy
             if (raft == null || raft.Transform == null || Velocity.y > 0.5f || _noGround > 0f || _offRaft > 0f || !raft.Contains(_t.position, 0.05f)) return;
             var local = Flatten(raft.Transform, _t.position);
             if (local.y > 0.12f || local.y < -0.9f) return;
-            if (!Grounded) JustLanded = Mathf.Max(0.01f, -Velocity.y);
+            if (!Grounded) { JustLanded = Mathf.Max(0.01f, -Velocity.y); Fell = CameDown(); }
             OnRaft = true; Grounded = true;
             Velocity = Flat(Velocity) * 0.4f;
             var to = FromRaft(OnBoards(local));
             if (Grounded && _airTime <= 0f && ShipMotion.AtSea) StepLag = Mathf.Clamp(StepLag - (to.y - _t.position.y), -0.4f, 0.4f); // a step up from the sand
             Place(to);
         }
+
+        float CameDown() => Mathf.Max(0f, Mathf.Min(_top - _t.position.y, AtSea.BodyRules.Height(-Velocity.y)));
 
         /// Holds the feet to the planks and the captain back from the edge; it takes a jump to leave.
         void KeepOnRaft(in Order o)
@@ -717,7 +732,7 @@ namespace Ahoy
             var raft = Raft.Current;
             if (raft == null || !raft.Beached || o.Wish.sqrMagnitude < 0.09f) return false;
             var local = Flatten(raft.transform, _t.position); var wish = Quaternion.Inverse(raft.transform.rotation) * o.Wish;
-            float hx = ShipLayout.RaftSize.x * 0.5f - 0.27f, hz = ShipLayout.RaftSize.y * 0.5f - 0.27f;
+            float hx = RaftNow.Deck.x * 0.5f - 0.27f, hz = RaftNow.Deck.y * 0.5f - 0.27f;
             Vector3 over = Vector3.zero;
             if (Mathf.Abs(local.x) >= hx && wish.x * local.x > 0f) over.x = Mathf.Sign(local.x);
             if (Mathf.Abs(local.z) >= hz && wish.z * local.z > 0f) over.z = Mathf.Sign(local.z);

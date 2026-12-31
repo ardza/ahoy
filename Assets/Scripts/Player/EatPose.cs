@@ -9,7 +9,8 @@ namespace Ahoy
     public sealed class EatPose
     {
         /// What it is, sent as the act's length.
-        public const float Fruit = 0f, Biscuit = 1f, Spring = 2f, Cask = 3f, Lime = 4f, /* the thing itself, already in the hand that brings it up, or in both arms */ Held = 5f;
+        public const float Fruit = 0f, Biscuit = 1f, Spring = 2f, Cask = 3f, Lime = 4f, /* the thing itself, already in the hand that brings it up, or in both arms */ Held = 5f,
+            /* with Eat, a shell that is shut: both hands strain at it, then the teeth, and it stays shut. The same number as the cask, which is only drunk from */ Shut = 3f;
         public const float Seconds = 1.5f, Taken = 0.3f, First = 0.72f, Second = 1.08f; const float Leave = 1.2f, Swallowed = 1.2f;
         /// From a fruit's stalk down to its middle.
         public const float Middle = 0.1f;
@@ -42,10 +43,13 @@ namespace Ahoy
 
         Vector3 Mouth => _mouthL != null && _mouthR != null ? (_mouthL.position + _mouthR.position) * 0.5f + _pivot.forward * 0.02f : _body.Head != null ? _body.Head.position + _pivot.rotation * new Vector3(0f, 0.12f, 0.17f) : _pivot.position + _pivot.rotation * new Vector3(0f, 1.2f, 0.18f);
 
+        /// The thing itself is in the hand, not a mouthful of it.
+        public static bool InHand(BodyAct act, float kind) => (act == BodyAct.Eat || act == BodyAct.Drink) && (kind == Held || act == BodyAct.Eat && kind == Shut);
+
         /// at: what the hand goes to, in the world. left: the right hand has something in it already.
         public void Tick(in CaptainPose p, Vector3 at, bool left, float dt)
         {
-            bool on = p.Act == BodyAct.Eat || p.Act == BodyAct.Drink; if (on) { _held = p.ActLength == Held; _both = p.TwoHanded; } _lift = 0f; float t = on ? p.ActTime : _last;
+            bool on = p.Act == BodyAct.Eat || p.Act == BodyAct.Drink; if (on) { _held = InHand(p.Act, p.ActLength); _shut = p.Act == BodyAct.Eat && p.ActLength == Shut; _both = p.TwoHanded; } _lift = 0f; float t = on ? p.ActTime : _last;
             _in = Mathf.MoveTowards(_in, on && t < Seconds - 0.25f ? 1f : 0f, dt * (on ? 7f : 5f));
             if (on)
             {
@@ -65,6 +69,7 @@ namespace Ahoy
 
             if (_held && _both) return; // the arms stay round it, and Tip does the rest
             var arm = _useLeft ? _left : _right; if (!arm.Whole) return;
+            if (_shut) { Strain(arm, t, up, down, k); return; }
             if (_held) _from = arm.Hand.position;
             var mouth = Mouth - _pivot.up * 0.05f + _pivot.forward * ((_held ? 0.14f : 0.06f) - 0.03f * Bite(t)); var rest = arm.Hand.position; var there = _from - (_from - arm.Upper.position).normalized * 0.08f; // the wrist, so that the palm is at it
             var to = Vector3.Lerp(Vector3.Lerp(there, mouth, up), rest, down);
@@ -80,7 +85,20 @@ namespace Ahoy
             now.transform.SetPositionAndRotation(middle + _pivot.up * hang, _pivot.rotation * Quaternion.Euler(0f, 180f, 0f)); now.transform.localScale = Vector3.one * size;
         }
 
-        bool _held, _both; float _lift;
+        /// Before the chest, the other hand at it as well if there is nothing in that; then between the teeth; then a look at it, and a shake of the head.
+        void Strain(in Arm arm, float t, float up, float down, float k)
+        {
+            var other = _useLeft ? _right : _left; float side = _useLeft ? -1f : 1f, teeth = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1.02f, t)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.12f, 1.24f, t))), pull = Mathf.InverseLerp(0.5f, 0.6f, t) * (1f - Mathf.InverseLerp(0.8f, 0.88f, t));
+            Vector3 right = _pivot.right, ahead = _pivot.forward, chest = _pivot.position + _pivot.up * 0.9f + ahead * 0.27f, mouth = Mouth - _pivot.up * 0.05f + ahead * 0.1f; float shiver = Mathf.Sin(t * 74f) * 0.008f * pull;
+            var mid = Vector3.Lerp(chest, mouth, teeth) + _pivot.up * shiver; _pivot.rotation *= Quaternion.Euler(9f * pull * k, 0f, 0f);
+            Bend(arm, Vector3.Lerp(arm.Hand.position, Vector3.Lerp(mid + right * (0.1f * side), arm.Hand.position, down), up * k), right * (0.9f * side) - _pivot.up * 0.4f);
+            if (OtherFree && other.Whole) { float with = up * k * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1f, t))); Bend(other, Vector3.Lerp(other.Hand.position, mid - right * ((0.08f + 0.02f * pull) * side), with), right * (-0.9f * side) - _pivot.up * 0.4f); }
+            if (_body.Head != null) _body.Head.rotation = Quaternion.AngleAxis(Mathf.Sin(Mathf.InverseLerp(1.14f, Seconds, t) * Mathf.PI * 3f) * 16f * k, _pivot.up) * _body.Head.rotation;
+        }
+
+        bool _held, _both, _shut; float _lift;
+        /// Nothing in the hand they don't eat with.
+        public bool OtherFree;
         /// Which thing it comes out of, when that is in their hands: only for how it sounds.
         public string Of;
         /// The friend is heard more quietly.
@@ -88,7 +106,7 @@ namespace Ahoy
         /// The cask, jug or tin at their mouth, once it has been put where the hands are: tipped, and in both arms brought up as well.
         public void Tip(Transform thing)
         {
-            if (!_held || _lift <= 0f || thing == null) return;
+            if (!_held || _shut || _lift <= 0f || thing == null) return;
             var right = _pivot.right; if (_both) thing.position += (_pivot.up * 0.34f - _pivot.forward * 0.02f) * _lift;
             var about = _both ? thing.position + _pivot.up * 0.4f : thing.position; var turn = Quaternion.AngleAxis(-(_both ? 62f : 70f) * _lift, right);
             thing.SetPositionAndRotation(about + turn * (thing.position - about), turn * thing.rotation);
@@ -101,13 +119,14 @@ namespace Ahoy
         {
             bool At(float t) => was < t && now >= t && now - t < 0.3f; bool wet = p.Act == BodyAct.Drink;
             if (At(Taken)) { if (_held) Sfx.PlayAt("grab", _from, 0.35f * Loud); else if (wet) { Sfx.PlayAt("splash_small", _from, 0.35f * Loud); Fx.Splash(_from, 0.15f); } else Sfx.PlayAt("grab", _from, 0.6f * Loud); }
+            if (_shut) { if (At(First)) Sfx.PlayAt("grab", _from, 0.5f * Loud); if (At(Second)) Sfx.PlayAt("step_rock", Mouth, 0.6f * Loud); return; }
             if (!At(First) && !At(Second)) return;
             var m = Mouth; bool rum = wet && _held && Of == "rum", dry = !wet && (p.ActLength == Biscuit || _held && Of == "hardtack"); if (!rum || At(First)) Sfx.PlayAt(rum ? "swig" : wet ? "gulp" : dry ? "crunch" : "bite", m, 0.9f * Loud); if (wet) Fx.Splash(m - _pivot.up * 0.1f, 0.15f); else Fx.Puff(m, 0.12f, p.ActLength == Biscuit ? new Color(0.85f, 0.7f, 0.45f, 0.5f) : new Color(1f, 0.6f, 0.2f, 0.5f));
         }
 
         void Show(in CaptainPose p)
         {
-            if (p.Act == BodyAct.Drink || p.ActLength == Held) { Clear(); return; } // out of the hollow of the hand
+            if (p.Act == BodyAct.Drink || InHand(p.Act, p.ActLength)) { Clear(); return; } // out of the hollow of the hand
             if (_thing == null || _kind != p.ActLength)
             {
                 Clear(); _kind = p.ActLength; _thing = new GameObject("bite to eat"); _thing.transform.SetParent(_pivot.parent, false);

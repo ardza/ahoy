@@ -29,7 +29,7 @@ namespace Ahoy
         /// Back to the start of a run, with nothing said or heard about it.
         public virtual void Restart()
         {
-            Mind.Restart();
+            Mind.Restart(); Misses = null; _sad = default;
             transform.SetParent(_home, false);
             transform.localScale = Mind.Away ? Vector3.zero : Vector3.one;
             Phase = Mind.Now.Phase;
@@ -52,12 +52,19 @@ namespace Ahoy
                 if (transform.parent != raft) transform.SetParent(raft, true);
                 transform.localPosition = RaftRules.CrewSeat(s.Seat);
                 transform.localRotation = Quaternion.Euler(0f, 90f, 0f); // watching the ship go
+                if (_feels > 0f && Body.Has(_mood)) { _feels -= dt; transform.localScale = Vector3.one; Body.Tick(_mood, 1f, dt); return; }
                 if (Dancing.On) { transform.localScale = Vector3.one; Dance(transform.localPosition, dt); return; }
+                if (Body.Has(CrewAct.Sad) && _sad.Step(ShipMotion.AtSea && Misses is Vector2 leak ? PipSad.Over(RaftRules.CrewSeat(s.Seat), leak) : SadLook.None, dt, out var act, out float round)) { transform.localScale = Vector3.one; Body.At(act, round, 1f, dt); return; }
             }
             else transform.SetPositionAndRotation(s.At, Quaternion.Euler(0f, s.Yaw, 0f));
             transform.localScale = s.Phase == CrewPhase.Gone ? Vector3.zero : Vector3.one;
             if (s.Phase != CrewPhase.Gone) Act(s, dt);
         }
+
+        /// Where on the raft something of theirs is that they miss: a pillow in a leak.
+        internal Vector2? Misses; PipSad _sad;
+        CrewAct _mood; float _feels;
+        internal void Feels(CrewAct act, float seconds) { _mood = act; _feels = seconds; }
 
         /// Set each frame while they dance. See CrewDance.
         internal DanceStep Dancing;
@@ -79,7 +86,7 @@ namespace Ahoy
         /// Off the raft and on the island: worked out elsewhere, and shown as it is.
         internal void ShowAshore(in CrewAshore s, float dt)
         {
-            if (transform.parent != _home) transform.SetParent(_home, true);
+            if (transform.parent != _home) transform.SetParent(_home, true); _sad = default;
             transform.SetPositionAndRotation(s.At, Quaternion.Euler(0f, s.Yaw, 0f)); transform.localScale = Vector3.one;
             if (_grip == null) _grip = gameObject.AddComponent<CrewGrip>();
             if (s.Arms) _grip.Cradle(s.Left, s.Right); else _grip.Hold(s.Load); float speed = Mathf.Abs(s.Speed); _took = s.Arms ? _took + dt : 0f;
@@ -93,7 +100,7 @@ namespace Ahoy
                 default: if (speed > 0.25f) Body.Stride(s.Arms ? CrewAct.Carry : CrewAct.Run, speed, dt); else if (s.Arms && Body.Has(CrewAct.Take)) Body.Tick(CrewAct.Take, _took < 0.5f ? 1f : 60f, dt); /* its end is standing with full arms */ else Body.Tick(CrewAct.Turn, 60f, dt); break; // the end of the turn is standing
             }
             _splash -= dt * speed; if (_splash > 0f || speed < 0.5f) return;
-            _splash = 1.4f; Sfx.PlayAt(s.At.y < 0.05f ? "step_wet" : ShipProbe.Cave != null && ShipProbe.Cave(s.At) > 0.5f ? "step_rock" : "step_wood", s.At, 0.25f);
+            _splash = 1.4f; bool wet = s.At.y < 0.05f, rock = !wet && ShipProbe.OnRock(s.At); Sfx.PlayAt(rock ? "step_rock" : "step_wet", s.At, wet || rock ? 0.25f : 0.12f); // sand sounds as it does under the captains
         }
 
         /// Back in the seat, with empty hands.
@@ -128,7 +135,7 @@ namespace Ahoy
                 case CrewPhase.Down: Body.Tick(CrewAct.Down, 1f, dt); break;
                 case CrewPhase.Refusing: Body.Tick(CrewAct.Refuse, 1f, dt); break;
                 case CrewPhase.Jumping: Body.Tick(CrewAct.Leap, 1f, dt); break;
-                case CrewPhase.Seated: Body.Tick((Run.State == RunState.Haul || s.Time < 1.6f) && !CrewDance.Quiet ? CrewAct.Cheer : CrewAct.Sit, 1f, dt); break;
+                case CrewPhase.Seated: Body.Tick((Run.State == RunState.Haul || s.Time < 1.6f && !ShipMotion.AtSea) && !CrewDance.Quiet ? CrewAct.Cheer : CrewAct.Sit, 1f, dt); break;
             }
             _pace = s.Speed;
         }

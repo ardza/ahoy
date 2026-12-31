@@ -100,6 +100,10 @@ namespace Ahoy
         /// Somebody who came along on the raft, and where they sit on her.
         internal bool Seat(int i, out Vector3 at) { var m = _all[i].Mind; at = m.Aboard ? RaftRules.CrewSeat(m.Now.Seat) : default; return m.Aboard; }
         internal string Id(int i) => _all[i].Mind.Id;
+        /// Something that happened by them: up from their seat, and this, once.
+        internal void Feels(string id, CrewAct act, float seconds) { for (int i = 0; i < _all.Length; i++) if (_all[i].Mind.Id == id && _all[i].Mind.Aboard && !_ashore[i]) _all[i].Feels(act, seconds); }
+        /// Something of theirs is there on the raft, and they look round at it for as long as it is.
+        internal void Miss(string id, Vector2? at) { for (int i = 0; i < _all.Length; i++) if (_all[i].Mind.Id == id) _all[i].Misses = at; }
         internal void ShowAshore(int i, in CrewAshore s, float dt) { _ashore[i] = true; _all[i].ShowAshore(s, dt); }
         internal void BackAboard(int i) { if (_ashore[i]) { _ashore[i] = false; _all[i].LeaveShore(); } }
 

@@ -147,7 +147,7 @@ There are **40 items plus the Bell**: 32 useful, 8 junk. Each junk piece hides o
 | Hatch boards | Deck, B | Replace lost raft boards | Bridges, barricades, hull |
 | Sailcloth ★ | Hold, B | Rig as sail or shade | Pitch a tent |
 | Empty barrel | Hold, B | Straddle it to reach flotsam | Float goods across the lagoon |
-| Tar bucket | Hold, S | Brush over cracks before they spread | Make torches; seal the hull |
+| Tar bucket | Hold, S | Stops leaks and cracks; five to a bucket (docs/raft.md) | Make torches; seal the hull |
 | **Fishing and defence** | | | |
 | Oar ★ | Deck, B | Paddle; shove off sharks | Lever boulders; flip crabs |
 | Harpoon | Deck, B | Spear and reel big fish | Pin crabs; hold off a boar |
@@ -162,7 +162,7 @@ There are **40 items plus the Bell**: 32 useful, 8 junk. Each junk piece hides o
 | Concertina | Deck, S | Pump a tune; crew work to the beat | Settle frightened crew at night |
 | Oilskin coat | Deck, S | Wear it; hold it open to shelter someone | Shield the fire from rain |
 | **Story objects** | | | |
-| Pip's pillow ★ | Mast, S | Plug a leak; return it and Pip talks | Share the night watch in comfort |
+| Pip's pillow ★ | Mast, S | Plugs a leak for about three and a half minutes, and Pip minds; return it and Pip talks | Share the night watch in comfort |
 | *Saint Orla* cap | Stern, P | Scoop water; hold it near Doc | Strain muddy water |
 | **Drowned Bell** ★ | Hold, H | Ring for seconds of flat calm; the next storm is worse | See section 6 |
 | **Junk** | | | |
@@ -189,9 +189,15 @@ No recipes. Hold one thing against another; if they fit, the hands show it.
 | Lantern + net | Glowing trap that fills while you work |
 | Harpoon + rum + flame | Fire harpoon, one glorious throw |
 | Chandelier + rope | Mast light covering the whole raft |
-| Tar + sailcloth | Waterproof patch over two cracked boards |
+| Tar + sailcloth | Waterproof patch that holds, over the two worst places within reach |
 | Blanket + oar | Emergency sail |
 | Pot + fish + limes | Stew that restores everyone at once |
+
+**How it is built** (0.99, `Sea/Making/`, behind "Making things by hand" under Ahoy > Try). One table, `Crafts.All`, holds everything that can be made. One part is in somebody's hands; the others are in the other hand or a pocket, lie within a step, are stowed on the raft they stand on, or are in the friend's hands. The hands turn towards what fits, and holding Use makes it. Beside the button stands only "Hold" until they have made that thing once; after that, its name. Use held with empty hands at something rigged on the raft takes it down into its two parts.
+
+- On the raft: rain catcher (short showers fill it), float (she carries two loads more), sail (sailcloth or blanket on an oar; it pulls with the wind behind and costs the oar while it stands), shark lure (any fish on a rope; the shark takes it instead of the raft and stays away longer), tarred patch.
+- Anywhere: rope from two vines (45 seconds later they hang somewhere again, though never beside a captain), spear from a branch and a blade, torch from a branch and a strip of cloth. The torch is lit from a flame, burns five minutes, and goes out in the water.
+- Not built, because their parts or their use aren't in the first leg: glowing trap, fire harpoon, mast light.
 
 ### The captain's notebook
 
@@ -320,7 +326,7 @@ The island has two projects, **beacon** and **raft**. No prompt ever offers a ch
 
 ## 7. Reading the body, not the bars
 
-Hunger empties over about 8 minutes, thirst over 5. Three stages each: fine, worn, desperate.
+Hunger empties over about 21 minutes, thirst over 14; from the start of a voyage thirst is first felt after about five. Three stages each: fine, worn, desperate. All numbers are in `BodyRules` (`Sea/Leg/BodyState.cs`), the rules in `BodyMind.cs`. Try switch: "nohurt".
 
 | State | Third person | First person (if ever used) | Felt in play |
 |---|---|---|---|
@@ -330,7 +336,26 @@ Hunger empties over about 8 minutes, thirst over 5. Three stages each: fine, wor
 | Cold | Shivering, dripping coat | Pale shaking fingers, visible breath, wet cuffs | Shaky aim until warmed |
 | Critical | Colour drains, sound dulls | The same, plus heartbeat and narrowing view | 20 s to get food, water or help |
 
-Hunger and thirst weaken but never kill alone. Crew show the same signs and reach for supplies. Supplies are visible too: the cask's water level shows between its staves.
+Either one alone weakens but brings nobody down. Crew show the same signs and reach for supplies. Supplies are visible too: the cask's water level shows between its staves.
+
+### Falls, going down, getting up
+
+| Fall, from the highest point to where they land | On rock, wood or grass | On sand |
+|---|---|---|
+| under 3.2 m | nothing | nothing |
+| from 3.2 m | a hard landing, the knees give | from 4.4 m |
+| from 5 m | a limp, an arm held | from 6.2 m |
+| from 8 m | down | from 9.2 m |
+
+Each metre of water takes 4 m off a fall; 0.95 m deep takes all of it. The leap off the ship never hurts.
+
+- **Hurt again while limping is down.** So is being parched and starved together for 20 seconds. A shark's bite is a limp; a crab's pinch only counts when there are three within about a minute. A limp takes four minutes, two when well fed, one with rum as well, half a minute bandaged from Doc's bag.
+- **Down:** they lie there for as long as they like and can look round. Nothing hurts them there, and the sea carries them in.
+- **The friend beside them chooses by the button:** Use held, and they are shaken and slapped; the leak's button held, and they get it on the face. Either takes 5 s and does the same good. With Doc's bag, Use is smelling salts: 3 s, and hardly a limp after. Letting go stops it. Pressed on the way there and held, it begins as soon as they are beside them. Doc on the raft does it by himself. Nothing is lost.
+- **By oneself:** hold Grab after 4 s. Weak for four minutes, two when well fed, and two times in three something has been at what lay near: tide, gulls, crabs, wild pig, monkey, rats, wind, or it rolled into the pool. One thing, never one the raft can't do without. Food may be eaten; the rest lies up to 14 m off, and marks lead there.
+- **The end:** both down at once, or alone and down again before being over the last time.
+- **A leak:** its own button, always, except parched. Longer after much drinking. Puts out a fire of one or two logs. `BodyRules.ParchedIsDry = false` takes the exception away.
+- Cold has its place in the same rules and is off until there are nights.
 
 **Help on screen:** first-time hints (button plus two or three words, gone once learned) and a small icon when hunger, thirst or cold becomes a problem, on by default. See `quality-bar.md`.
 
@@ -359,6 +384,7 @@ Everything can be remapped. Icons switch instantly to the last device used.
 | Hold plank / hammer | Hold right / tap left mouse | Hold L2 / tap R2 |
 | Fish: pull / reel | Move mouse / hold left mouse | Right stick / hold R2 |
 | Look at own hands (first person) | T | D-pad left |
+| Take a leak; held beside a friend who lies there, on their face | P | D-pad left |
 | Change view, if both ship | V | D-pad up |
 | Skip a seen moment | Hold Space | Hold Cross |
 | Hint for what you face | H | D-pad down |

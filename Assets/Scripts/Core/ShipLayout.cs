@@ -9,6 +9,21 @@ namespace Ahoy
     /// origin on the main deck. The ship never moves; the world tilts around it (see ShipMotion).
     /// The tables in docs/build-contract.md and docs/ship-v2.md mirror these numbers for the model scripts.
     /// </summary>
+    /// <summary>
+    /// The size of the raft they have now. The ship's own is ShipLayout.RaftSize; one built ashore is as wide as it has logs. Every rule that asks how far her edge
+    /// is asks here, on every PC. Set from RaftFrame alone.
+    /// </summary>
+    public static class RaftNow
+    {
+        /// A piece of driftwood, lying along her. / The size of the ship's raft over this one.
+        public const float LogWide = 0.5f, LogLong = 1.6f;
+        /// Of how many logs she is, or 0 for the ship's raft.
+        public static int Logs { get; private set; }
+        public static Vector2 Deck { get; private set; } = new Vector2(3.6f, 3.0f);
+        public static Vector2 Scale => new Vector2(Deck.x / ShipLayout.RaftSize.x, Deck.y / ShipLayout.RaftSize.y);
+        public static void Set(int logs) { if (logs == Logs) return; Logs = logs; Deck = logs == 0 ? ShipLayout.RaftSize : new Vector2(logs * LogWide, LogLong); }
+    }
+
     public static class ShipLayout
     {
         // Main deck, y = 0

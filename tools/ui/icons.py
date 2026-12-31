@@ -602,8 +602,152 @@ def hooks():
     return s
 
 
+def charcoal():
+    s = Sheet(pad=6)
+    for a, x, y, c in ((38, 40, 56, '#34302f'), (58, 58, 58, '#2b2827'), (22, 52, 42, '#3b3735')):
+        p = lambda q: turn(q, a, x, y); m = s.add(p(smooth([(x - 6, y - 40), (x + 1, y - 42), (x + 7, y - 38), (x + 8, y), (x + 6, y + 38), (x, y + 41), (x - 7, y + 38), (x - 8, y - 2)])), c, bevel=6, gloss=.35, tex=.2)
+        s.add(stroke=[p([(x - 7, y + d), (x + 6, y + d + 4)]) for d in (-24, -8, 11, 25)], width=1.6, color='#141212', bevel=.5, cast=0, edge=0, clip=m, tex=0, alpha=.8); s.add(p(ell(x, y - 38, 5.5, 3)), '#6b645e', bevel=1.2, cast=0)
+    return s
+
+
+def bark():
+    s = Sheet(pad=6); m = s.add(smooth([(12, 30), (24, 22), (40, 26), (58, 21), (77, 25), (90, 32), (86, 50), (91, 70), (76, 78), (57, 74), (41, 79), (23, 75), (9, 68), (14, 49)]), '#c89a66', bevel=6, grain=4, gloss=.1, tex=.12)
+    s.add(stroke=[smooth([(16, y), (38, y + 3), (62, y - 2), (86, y + 2)], closed=False) for y in (35, 45, 56, 66)], width=1.5, color='#8a5f38', bevel=.4, cast=0, edge=0, clip=m, tex=0, alpha=.7)
+    s.add(smooth([(12, 30), (20, 24), (25, 36), (22, 50), (25, 64), (21, 75), (9, 68), (14, 49)]), '#7d6148', bevel=5, gloss=.1, tex=.2); s.add(smooth([(90, 32), (81, 26), (77, 38), (80, 52), (76, 66), (80, 77), (91, 70), (86, 50)]), '#7d6148', bevel=5, gloss=.1, tex=.2); return s
+
+
+def chart():
+    s = Sheet(pad=6); INK = '#2a2523'; m = s.add(smooth([(12, 18), (36, 22), (62, 17), (88, 21), (85, 48), (89, 80), (63, 84), (38, 79), (11, 83), (15, 50)]), CLOTH, bevel=5, gloss=.08, tex=.1)
+    s.add(stroke=smooth([(30, 38), (42, 32), (50, 44), (58, 32), (72, 36), (76, 52), (68, 66), (50, 70), (32, 65), (25, 51)]), width=3.2, color=INK, bevel=.6, cast=0, edge=0, clip=m, tex=.3)
+    s.add(stroke=[[(56, 47), (53, 53)], [(61, 46), (61, 53)], [(66, 48), (69, 54)], [(33, 60), (37, 57)], [(41, 56), (45, 54)], [(49, 53), (51, 58)], [(52, 62), (52, 66)]], width=2, color=INK, bevel=.4, cast=0, edge=0, clip=m, tex=.2); return s
+
+
+# ------------------------------------------------------------ made by hand: what can be carried, and what stands on the raft
+
+GREEN = ['#4d6a2c', '#5f7f36', '#739345']
+
+
+def vine():
+    s = Sheet()
+    for i, (y, r) in enumerate(((68, 36), (57, 35), (47, 33))): rope_line(s, ell(50, y, r, r * .47, n=200), 9, GREEN[i], twist=11)
+    for x, y, a, k in ((18, 60, 200, 1.), (80, 72, 30, 1.1), (30, 82, 150, .9), (66, 36, -60, 1.), (88, 50, -10, .85), (44, 32, -110, .8)):
+        q = turn(np.asarray(smooth([(0, 0, 1), (9 * k, -7 * k), (21 * k, 0, 1), (9 * k, 7 * k)])) + (x, y), a, x, y); s.add(q, '#86a84c', bevel=2.4, gloss=.12)
+        s.add(stroke=[turn([(x + 2, y), (x + 17 * k, y)], a, x, y)], width=1.1, color='#4d6a2c', bevel=.4, cast=0, edge=0)
+    return s
+
+
+def spear():
+    s = Sheet(pad=6); p = lambda q: turn(q, 46, 50, 50)
+    s.add(p(smooth([(46.6, 4, 1), (53.4, 4, 1), (54.4, 60), (54, 112, 1), (46, 112, 1), (45.6, 60)])), '#8d6239', bevel=3.4, grain=92, gloss=.12)
+    s.add(p([(50, -20), (54.6, 6), (53.8, 14), (46.2, 14), (45.4, 6)]), '#e0c08c', bevel=2.6, gloss=.16)
+    s.add(stroke=[p([(50, -14), (50.6, 12)])], width=1.2, color='#a8834e', bevel=.4, cast=0, edge=0)
+    for y in (62, 67, 72): rope_line(s, p([(44.6, y), (55.4, y + 1)]), 4)
+    return s
+
+
+def torch():
+    s = Sheet(pad=4); p = lambda q: turn(q, 24, 50, 60)
+    s.add(p(smooth([(46.5, 44, 1), (53.5, 44, 1), (53, 104, 1), (47, 104, 1)])), '#8d6239', bevel=3.2, grain=92, gloss=.12)
+    up = lambda q: np.asarray(q) + (-6, 3)
+    s.add(up(smooth([(63, 2), (72, 18), (82, 25), (82, 42), (68, 50), (54, 44), (50, 30), (58, 20)])), '#e8772a', bevel=7, gloss=.1, shade=.3); s.add(up(smooth([(65, 14), (71, 26), (76, 33), (74, 43), (65, 46), (57, 40), (58, 30)])), '#ffd163', bevel=5, cast=0, edge=0, shade=.2)
+    s.add(p(smooth([(41, 34), (59, 34), (60, 46), (57, 58), (43, 58), (40, 46)])), '#d9c59b', bevel=5, gloss=.06)
+    for y in (40, 46, 52): s.add(stroke=[p([(40.5, y + 2), (59.5, y - 2)])], width=1.6, color='#8d7650', bevel=.5, cast=0, edge=0)
+    return s
+
+
+def rain_catcher():
+    s = Sheet(); s.add(stroke=[[(27, 66), (14, 26)], [(73, 66), (86, 26)]], width=4.4, color='#8d6239', bevel=2)
+    barrel(s, 50, 54, 95, 20, 4, staves=5)
+    s.add(smooth([(6, 26, 1), (50, 18), (94, 26, 1), (72, 44), (60, 60, 1), (40, 60, 1), (28, 44)]), '#eadbb8', bevel=9, gloss=.08, tex=.07); s.add(smooth([(13, 28, 1), (50, 22), (87, 28, 1), (62, 40), (50, 43), (38, 40)]), '#c9b68c', bevel=4, inset=True, cast=0, edge=.3)
+    s.add(ell(50, 36, 14, 4.4), '#5f97a6', bevel=1.6, cast=0, edge=.3, gloss=.8)
+    for x, y in ((30, 2), (52, -2), (70, 4)): s.add(smooth([(x, y, 1), (x + 3.6, y + 9), (x, y + 13), (x - 3.6, y + 9)]), '#7fb4c4', bevel=2, gloss=.9)
+    return s
+
+
+def raft_float():
+    s = Sheet(); s.add(rrect(50, 22, 50, 12, 3), '#c08a50', bevel=3, grain=3, gloss=.16); s.add(rrect(46, 36, 54, 12, 3), '#a8743f', bevel=3, grain=3, gloss=.16)
+    b = Sheet(); s.add(ell(36, 62, 34, 25), '#a4683a', bevel=12, grain=3, gloss=.2); s.add(stroke=[smooth([(16, 42), (11, 62), (16, 82)], closed=False), smooth([(56, 42), (61, 62), (56, 82)], closed=False)], width=4.6, color='#5b6169', bevel=1.8, gloss=.6)
+    rope_line(s, smooth([(26, 88), (21, 62), (28, 36), (58, 24)], closed=False), 6); rope_line(s, smooth([(46, 88), (51, 62), (48, 38), (74, 24)], closed=False), 6)
+    s.add(smooth([(-2, 78), (14, 73), (30, 79), (48, 73), (66, 79), (84, 73), (102, 78), (102, 98, 1), (-2, 98, 1)]), '#4c8796', bevel=4, gloss=.6, alpha=.92); return s
+
+
+def raft_sail():
+    s = Sheet(); s.add(stroke=[[(48, 2), (48, 96)]], width=5, color='#a97443', bevel=2.4, grain=90, gloss=.2); s.add(smooth([(43, 78), (53, 78), (54, 96), (48, 100), (42, 96)]), '#b98350', bevel=2.4, gloss=.2)
+    s.add(smooth([(14, 14, 1), (82, 14, 1), (93, 40), (84, 68, 1), (50, 74), (12, 68, 1), (22, 40)]), '#eadbb8', bevel=14, gloss=.08, tex=.07); s.add(stroke=[smooth([(37, 15), (45, 40), (37, 71)], closed=False), smooth([(60, 15), (69, 40), (61, 72)], closed=False)], width=1.1, color='#a8926a', bevel=.4, cast=0, edge=0)
+    s.add(stroke=[[(9, 13), (87, 13)]], width=4.6, color='#8d6239', bevel=2); rope_line(s, [(13, 68), (4, 96)], 3); rope_line(s, [(84, 68), (94, 96)], 3); return s
+
+
+def shark_lure():
+    f = fish('#8fa3b4', '#dfe6ea', .74); rope_line(f, smooth([(4, 4), (18, 10), (30, 26), (26, 44)], closed=False), 6); return f
+
+
+def tarred_patch():
+    s = plank(); s.add(smooth([(26, 34, 1), (70, 26, 1), (78, 62, 1), (34, 74, 1)]), '#3b342f', bevel=4, gloss=.55, tex=.1); s.add(smooth([(33, 40, 1), (65, 34, 1), (71, 57, 1), (39, 66, 1)]), '#57504a', bevel=3, gloss=.4, tex=.08)
+    for x, y in ((30, 38), (68, 31), (73, 59), (38, 69)): s.add(ell(x, y, 2.6, 2.6), '#aeb7c0', bevel=1.2, gloss=.9)
+    return s
+
+
+def campfire():
+    s = Sheet()
+    s.add(smooth([(50, 0), (62, 20), (77, 34), (76, 60), (60, 74), (38, 74), (24, 60), (25, 40), (36, 28), (40, 38), (46, 24)]), '#e8772a', bevel=10, gloss=.1, shade=.3); s.add(smooth([(51, 26), (59, 42), (66, 52), (61, 68), (50, 72), (38, 66), (37, 52), (44, 46)]), '#ffd163', bevel=7, cast=0, edge=0, shade=.2)
+    for a, b in (((10, 72), (88, 90)), ((90, 70), (12, 92))): s.add(stroke=[[a, b]], width=12, color='#8b6a49', bevel=5, grain=4, gloss=.06)
+    return s
+
+
+# ---------- only in the notebook: the raft's logs, seen from above, and what is done to them
+def log_(s, y, h=17, x0=4, x1=96, color='#b8956a', p=lambda q: q, dark=False):
+    """One log lying across, its sawn end at the left."""
+    c = '#6d5a43' if dark else color; m = s.add(p(smooth([(x0 + 4, y - h / 2, 1), (x1 - 3, y - h / 2, 1), (x1, y), (x1 - 3, y + h / 2, 1), (x0 + 4, y + h / 2, 1)])), c, bevel=h * .42, grain=3, gloss=.08)
+    s.add(stroke=[p([(x0 + 16, y - 2), (x0 + 38, y - 3), (x0 + 60, y - 1)]), p([(x0 + 34, y + 4), (x0 + 74, y + 3)])], width=1.2, color='#5d452c', bevel=.5, cast=0, edge=0, clip=m)
+    s.add(p(ell(x0 + 4, y, 4.4, h * .49)), '#e0c69a' if not dark else '#7d6a50', bevel=1.8, gloss=.05); s.add(stroke=p(ell(x0 + 4, y, 2.2, h * .25)), width=1, color='#6f5636', bevel=.4, cast=0, edge=0); return m
+def turns(s, x, y, half=17, n=3, w=4.6):
+    """Rope wound over the joint between two logs."""
+    for k in range(n): rope_line(s, smooth([(x + (k - (n - 1) / 2) * w * 1.15 - 2, y - half), (x + (k - (n - 1) / 2) * w * 1.15 + 1.5, y), (x + (k - (n - 1) / 2) * w * 1.15 + 3, y + half)], closed=False), w)
+def nails(s, at):
+    for x, y in at: s.add(ell(x, y, 2.6, 2.6), '#aeb7c0', bevel=1.2, gloss=.9)
+def drops(s, at):
+    for x, y, k in at: s.add(smooth([(x, y, 1), (x + 3.6 * k, y + 9 * k), (x, y + 13 * k), (x - 3.6 * k, y + 9 * k)]), '#7fb4c4', bevel=2, gloss=.9)
+def sea_(s, y=78): s.add(smooth([(4, y), (17, y - 5), (32, y + 1), (48, y - 5), (64, y + 1), (80, y - 5), (96, y), (90, y + 14), (50, y + 17), (10, y + 14)]), '#4c8796', bevel=4, gloss=.6, alpha=.92)
+def lashing():
+    s = Sheet(); log_(s, 34, 26); log_(s, 64, 26); turns(s, 52, 49, 29, 4, 6.4); s.add(ell(54, 49, 11, 9), '#d9b67d', bevel=5, gloss=.1); rope_line(s, smooth([(60, 52), (74, 56), (80, 70), (72, 84)], closed=False), 5.4); return s
+def lashed_log():
+    s = Sheet(); log_(s, 60, 34); s.add(turn(smooth([(20, 36), (32, 31), (80, 33), (86, 40), (78, 47), (30, 47)]), -6, 52, 40), '#d6c4a4', bevel=7, grain=4, gloss=.06); turns(s, 34, 55, 27, 3, 5); turns(s, 72, 53, 27, 3, 5); return s
+def board_(planks):
+    s = Sheet(); log_(s, 32, 30); log_(s, 68, 30)
+    for y, c in planks: s.add(turn(rrect(16, y, 70, 17, 2), -4, 50, 50), c, bevel=2.6, grain=3, gloss=.16); nails(s, [tuple(turn(np.array([(x, y + 8.5)]), -4, 50, 50)[0]) for x in (23, 79)])
+    return s
+def nailed_board(): return board_([(40, '#d6b27c')])
+def nailed_plank(): return board_([(28, '#d6b27c'), (52, '#c99f63')])
+def tarred_seam():
+    s = Sheet(); log_(s, 28, 32); log_(s, 72, 32); s.add(smooth([(10, 46), (26, 43), (44, 47), (62, 43), (80, 46), (92, 50), (80, 56), (60, 54), (48, 60), (42, 72), (37, 60), (24, 56)]), '#1b1820', bevel=5, gloss=1.0); s.add(turn(rrect(66, 4, 7, 38, 3), 28, 70, 40), '#b98044', bevel=3, grain=110, gloss=.25); s.add(turn(rrect(62, 34, 15, 11, 3), 28, 70, 40), '#2a2530', bevel=3, gloss=.8); return s
+def stuffed_leak():
+    s = Sheet(); log_(s, 26, 34); log_(s, 74, 34); s.add(smooth([(22, 50), (34, 38), (50, 44), (64, 36), (80, 48), (70, 58), (76, 72, 1), (60, 63), (48, 66), (36, 60), (28, 66, 1)]), '#eadbb8', bevel=8, gloss=.08, tex=.1); s.add(stroke=[smooth([(36, 46), (46, 52), (44, 60)], closed=False), smooth([(60, 43), (58, 52), (66, 58)], closed=False)], width=1.4, color='#8f784f', bevel=.5, cast=0, edge=0); drops(s, [(16, 40, .8), (88, 42, .8)]); return s
+def pillow_leak():
+    s = Sheet(); log_(s, 22, 32); log_(s, 80, 32); p = lambda q: (np.asarray(q, float) - 50) * (.74, .62) + (50, 50); s.add(p(smooth([(11, 27, 1), (30, 31), (50, 27), (70, 31), (89, 27, 1), (84, 52), (89, 78, 1), (70, 73), (50, 78), (30, 73), (11, 78, 1), (16, 52)])), '#f7eedb', bevel=14, gloss=.08, tex=.05)
+    s.add(stroke=[p([(x, 32), (x, 72)]) for x in (30, 43, 57, 70)], width=2.2, color='#5b93b5', bevel=.6, cast=0, edge=0); drops(s, [(12, 40, .8), (90, 42, .8)]); return s
+def fresh_log():
+    s = Sheet(); log_(s, 16, 23, dark=True); log_(s, 85, 23, dark=True); s.add([ell(30, 13, 6, 4), ell(66, 18, 8, 4.4), ell(44, 85, 8, 4.4), ell(80, 81, 5, 3.4)], '#5f7a34', bevel=3, gloss=.05, tex=.2); log_(s, 50, 30, 0, 100, '#e3cda3'); return s
+def laid_log():
+    s = Sheet(); log_(s, 60, 22); log_(s, 85, 22); log_(s, 20, 22, 2, 94, '#e3cda3', lambda q: turn(q, -7, 50, 20)); s.add(stroke=[smooth([(50, 34), (51, 45)], closed=False)], width=3.4, color='#4a3322', bevel=1, cast=0); s.add([(44, 40), (57, 40), (50.6, 49)], '#4a3322', bevel=1, cast=0); return s
+def tied_logs():
+    s = Sheet(); [log_(s, y, 25) for y in (21, 50, 79)]
+    for x in (28, 76): turns(s, x, 35.5, 18, 3, 5); turns(s, x, 64.5, 18, 3, 5)
+    return s
+def bailing():
+    s = Sheet(); p = lambda q: turn((np.asarray(q, float) - 50) * .62 + (64, 34), -62, 64, 34); s.add(p(smooth([(12, 42, 1), (9, 62), (24, 87), (50, 91), (76, 87), (91, 62), (88, 42, 1)])), '#4a515c', bevel=14, gloss=.5, tex=.1); s.add(p(ell(50, 41, 40, 11)), '#6d757f', bevel=3, gloss=.6)
+    s.add(smooth([(44, 26), (30, 24), (17, 36), (10, 56), (8, 74, 1), (20, 72, 1), (24, 56), (32, 46), (44, 46)]), '#7fb4c4', bevel=6, gloss=.9); drops(s, [(34, 56, .9), (4, 44, .8), (40, 4, .7)]); sea_(s, 80); return s
+def bailing_hands():
+    s = Sheet()
+    for k in (-1, 1):
+        q = lambda a: (np.asarray(a, float) - (50, 0)) * (k, 1) + (50, 0)
+        for x0, y0, x1, y1 in ((24, 42, 47, 56), (20, 50, 46, 63), (22, 59, 46, 69)): s.add(stroke=q([(x0, y0), (x1, y1)]), width=9, color=SKIN, bevel=4.4, gloss=.2, tex=.02)
+        s.add(q(smooth([(11, 46), (20, 37), (31, 46), (42, 62), (44, 74), (29, 74), (15, 63)])), SKIN, bevel=8, gloss=.15, tex=.02); s.add(q(turn(rrect(5, 41, 9, 21, 3), -28, 9, 51)), '#f7eedb', bevel=4, tex=.05)
+    s.add(smooth([(26, 40), (38, 36), (50, 39), (62, 36), (74, 40), (64, 54), (50, 60), (36, 54)]), '#7fb4c4', bevel=6, gloss=.9); drops(s, [(38, 14, .9), (56, 6, 1.), (66, 20, .7), (46, 76, .9), (56, 82, .7)]); return s
+MENDS = dict(lashing=lashing, lashed_log=lashed_log, nailed_board=nailed_board, nailed_plank=nailed_plank, tarred_seam=tarred_seam, stuffed_leak=stuffed_leak, pillow_leak=pillow_leak, fresh_log=fresh_log, laid_log=laid_log, tied_logs=tied_logs, bailing=bailing, bailing_hands=bailing_hands)
+
+
 ABOARD = dict(shovel=shovel, driftwood=driftwood, plank=plank, crate=crate)
-LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole,
+LATER = dict(shovel=shovel, driftwood=driftwood, oysters=oysters, mussels=mussels, crab=crab, hooks=hooks, branch=branch, pole=pole, vine=vine, spear=spear, torch=torch, rain_catcher=rain_catcher, float=raft_float, blanket_sail=raft_sail, shark_lure=shark_lure, tarred_patch=tarred_patch, fire=campfire, charcoal=charcoal, bark=bark, map=chart,
              fish_silver=lambda: fish('#8fa3b4', '#dfe6ea', .74), fish_snapper=lambda: fish('#c2453a', '#eeb39c', 1.04, .93), fish_tunny=lambda: fish('#2d4668', '#c9d3da', .86, .97, 1.15, '#1a2a44'))
 KINDS = dict(tools='hammer', weapons='cutlass', keepsakes='portrait', food='hardtack', building='driftwood')
 

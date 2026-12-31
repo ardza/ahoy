@@ -10,13 +10,13 @@ namespace Ahoy
         public const float Contact = 0.15f, Seconds = 0.45f;
 
         /// Made for striking: these swing whenever Use is pressed. Anything else only when there is something to be driven off.
-        public static bool Weapon(string id) => id == "cutlass" || id == "harpoon" || id == "oar" || id == "shovel";
-        public static SwingKind Kind(string id) => id == null ? SwingKind.Boot : id == "cutlass" ? SwingKind.Slash : id == "harpoon" ? SwingKind.Stab : id == "oar" || id == "shovel" ? SwingKind.Beat : SwingKind.Shove;
+        public static bool Weapon(string id) => id == "cutlass" || id == "harpoon" || id == "oar" || id == "shovel" || id == "spear";
+        public static SwingKind Kind(string id) => id == null ? SwingKind.Boot : id == "cutlass" ? SwingKind.Slash : id == "harpoon" || id == "spear" ? SwingKind.Stab : id == "oar" || id == "shovel" ? SwingKind.Beat : SwingKind.Shove;
 
         /// From one press to the next. A harpoon that missed has to be drawn back in, but only if there was something to miss.
-        public static float Wait(string id, bool hit, bool threat) => id == "cutlass" ? 0.35f : id == "harpoon" && threat && !hit ? 1.8f : 0.5f;
+        public static float Wait(string id, bool hit, bool threat) => id == "cutlass" ? 0.35f : (id == "harpoon" || id == "spear") && threat && !hit ? 1.8f : 0.5f;
         /// The better one of what is in two hands. Higher is better.
-        public static int Rank(string id) => id == "harpoon" ? 5 : id == "cutlass" ? 4 : id == "oar" ? 3 : id == "shovel" ? 2 : 1;
+        public static int Rank(string id) => id == "harpoon" ? 6 : id == "spear" ? 5 : id == "cutlass" ? 4 : id == "oar" ? 3 : id == "shovel" ? 2 : 1;
     }
 
     /// <summary>One blow after another: pressed, landed once, ready again.</summary>

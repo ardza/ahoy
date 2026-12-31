@@ -46,11 +46,11 @@ def pieces():
     return out
 def smooth(e0, e1, x): t = np.clip((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t)
 def weights(P, fixed):
-    """how much each bone moves each point: the spine blends from joint to joint, the paired fins loosen from the flank outwards"""
+    """how much each bone moves each point: the spine blends from joint to joint, the paired fins loosen from the flank outwards, and the root of the jaw goes with the neck as far as the skin over it does"""
     I = {b[0]: i for i, b in enumerate(BONES)}; W = np.zeros((len(P), len(BONES))); z = P[:, 2]; H = smooth(.70, 1.18, z); K = smooth(.02, .62, z); a, b, c, d = smooth(-.80, -.10, z), smooth(-1.35, -.78, z), smooth(-1.82, -1.38, z), smooth(-2.10, -1.90, z)
     for n, w in (('head', H), ('neck', K * (1 - H)), ('body', a * (1 - K)), ('spine1', (1 - a) * b), ('spine2', (1 - a) * (1 - b) * c), ('tail', (1 - a) * (1 - b) * (1 - c) * d), ('tail_fin', (1 - a) * (1 - b) * (1 - c) * (1 - d))): W[:, I[n]] = w
     q = S.smooth(np.clip(z, -2.01, 2.27), S.ST[:, 0], S.ST[:, 1:]); r = (P[:, 0] / q[:, 0]) ** 2 + (P[:, 1] / np.where(P[:, 1] > 0, q[:, 1], q[:, 2])) ** 2; f = smooth(1.12, 1.75, r) * ((P[:, 1] < -.12) & (z > -.55) & (z < 1.1) & (abs(P[:, 0]) > .4))
-    W *= (1 - f)[:, None]; W[:, I['pec_L']] = f * (P[:, 0] < 0); W[:, I['pec_R']] = f * (P[:, 0] > 0); on = fixed >= 0; lipb = .55 * np.clip(1 - abs(P[:, 1] - np.array([S.lip(v) for v in z])) / .07, 0, 1) * smooth(1.22, 1.42, z) * (z < 2.0) * (abs(P[:, 0]) > np.array([S.arch(v, .9) for v in z])); W[:, I['jaw_up']] = W[:, I['head']] * lipb; W[:, I['head']] *= 1 - lipb; W[on] = 0; W[on, fixed[on]] = 1; W[W < .02] = 0; return W / W.sum(1)[:, None]
+    W *= (1 - f)[:, None]; W[:, I['pec_L']] = f * (P[:, 0] < 0); W[:, I['pec_R']] = f * (P[:, 0] > 0); on = fixed >= 0; lipb = .55 * np.clip(1 - abs(P[:, 1] - np.array([S.lip(v) for v in z])) / .07, 0, 1) * smooth(1.22, 1.42, z) * (z < 2.0) * (abs(P[:, 0]) > np.array([S.arch(v, .9) for v in z])); W[:, I['jaw_up']] = W[:, I['head']] * lipb; W[:, I['head']] *= 1 - lipb; W[on] = 0; W[on, fixed[on]] = 1; j = fixed == I['jaw']; h = smooth(.70, 1.18, z[j]); W[j, I['jaw']] = h; W[j, I['neck']] = 1 - h; W[W < .02] = 0; return W / W.sum(1)[:, None]
 def coat(name, fn):
     def f(n, e): return fn(n, n.n('ShaderNodeAttribute', attribute_name='rest').outputs['Vector'], n.n('ShaderNodeTexCoord').outputs['Normal'], e)
     m = paint.build(f, name, False); m.name = name; return m

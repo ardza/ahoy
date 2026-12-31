@@ -10,7 +10,7 @@ namespace Ahoy
         RodState _rod; readonly FishLine _line = new FishLine(); Vector3 _float; float _rodTime; byte _cast; bool _told; internal FishWord Bit; internal int Cast_, Landed_, Lost_; internal string Plays = ""; float _sinceCast; // told as in the air for a moment, as the game does
         internal bool Fights => _rod == RodState.Line && _line.Phase == FishPhase.Fight; internal Vector3 Float => _float;
         internal string Fishy => $"{_rod} {_line.Phase} {_line.Kind} {_cast}";
-        void TellRod(ref FishSight f) { if (_rod != RodState.Away) f = new FishSight { Rod = (byte)(_rod == RodState.Line && _sinceCast < 0.6f ? RodState.Flying : _rod), Phase = (byte)_line.Phase, Kind = (byte)_line.Kind, Afloat = true, Looked = _line.Looked, Running = _line.Running, Left = _line.Side < 0, Tension = _line.Tension, Danger = _line.Danger, Off = _float - transform.position }; }
+        void TellRod(ref FishSight f) { if (_rod != RodState.Away) f = new FishSight { Rod = (byte)(_rod == RodState.Line && _sinceCast < 0.6f ? RodState.Flying : _rod), Phase = (byte)_line.Phase, Kind = (byte)_line.Kind, Afloat = true, Looked = _line.Looked, Running = _line.Running, Left = _line.Side < 0, Tension = _line.Tension, Danger = _line.Danger, Float = _float }; }
         /// Metres out to sea from the island. how: "land", "lose" or "hold".
         internal void CastOut(float far, string how)
         {

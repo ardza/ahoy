@@ -9,7 +9,7 @@ namespace Ahoy.AtSea
         bool Fires => (sea.More & LegMore.Fire) != 0;
         internal ref FireState FireNow => ref sea.Fire;
         internal bool FireLit => sea.FireLit; internal int FireWood => sea.FireWood;
-        float burning, stewed, holds; readonly float[] onStone = new float[FireState.Stones], growing = new float[FireState.Beds];
+        float burning, stewed; readonly float[] holds = new float[2]; readonly float[] onStone = new float[FireState.Stones], growing = new float[FireState.Beds];
         /// Pieces burnt away since last asked.
         int ashes; internal int Ashes() { int n = ashes; ashes = 0; return n; }
 
@@ -17,6 +17,13 @@ namespace Ahoy.AtSea
         {
             if (!Fires) return;
             for (int i = 0; i < leg.Shape.Spots.Count; i++) if (leg.Shape.Spots[i].Kind == SpotKind.Pools || leg.Shape.Spots[i].Kind == SpotKind.Oysters) { int b = FireRules.BedOf(leg.Shape, i, out var k); if (b >= 0) sea.Fire.SetGrows(b, FireRules.Full(k)); }
+        }
+
+        /// It stays where it burns. How the food is that they have with them, and a stew in its pot, come along.
+        void LeaveFire()
+        {
+            ref var f = ref sea.Fire; f.Laid = false; f.At = Vector3.zero; f.On = f.Far = f.Grows = 0u; f.Pot = 0; sea.FireLit = false; sea.FireWood = 0; burning = 0f; ashes = 0;
+            System.Array.Clear(onStone, 0, onStone.Length); System.Array.Clear(growing, 0, growing.Length);
         }
 
         // ------------------------------------------------------------ wood
@@ -28,6 +35,8 @@ namespace Ahoy.AtSea
             f.Laid = true; f.At = at; f.On = f.Far = 0; f.Pot = 0; sea.FireWood = 1; burning = 0f; return true;
         }
         internal bool AddWood() { if (!sea.Fire.Laid || sea.FireWood >= FireRules.MostWood) return false; sea.FireWood++; return true; }
+        /// Out, with the wood still in it: it can be lit again.
+        internal bool Douse() { if (!sea.FireLit || sea.FireWood > BodyRules.SmallFire) return false; sea.FireLit = false; return true; }
         internal bool Kindle() { if (!sea.Fire.Laid || sea.FireLit || sea.FireWood == 0) return false; sea.FireLit = true; return true; }
 
         // ------------------------------------------------------------ food
@@ -82,11 +91,15 @@ namespace Ahoy.AtSea
         }
         int things; float boiling;
 
+        /// A lime or two into a stew that isn't done yet, once: it goes further, and it lasts.
+        internal int LimesLeft => kept["limes"];
+        internal bool LimesIn() { ref var f = ref sea.Fire; if (!PotTakes || f.Stew == 0 || f.Rich || f.StewFar >= FireState.Done) return false; Unstow("limes"); if (kept["limes"] <= 0) return false; kept["limes"]--; f.Rich = true; things++; f.Stew = (byte)things; stewed += 0.3f; return true; }
+
         /// A helping out of the pot, to whoever stands at it or holds it.
         internal bool Serve(int who)
         {
-            ref var f = ref sea.Fire; if (f.Stew == 0 || f.StewFar < FireState.Done || Body.Food > 0.98f) return false;
-            Swallow(who, FireRules.StewFeeds, 0.1f); if (f.Rich) holds = Mathf.Min(FireRules.HoldsMost, holds + FireRules.Holds);
+            ref var f = ref sea.Fire; if (f.Stew == 0 || f.StewFar < FireState.Done || BodyOf(who).Food > 0.98f) return false;
+            Swallow(who, FireRules.StewFeeds, 0.1f); if (f.Rich) for (int i = 0; i < 2; i++) if (i == who || Bodies == null) holds[i] = Mathf.Min(FireRules.HoldsMost, holds[i] + FireRules.Holds);
             if (--f.Stew == 0) { f.StewIn = f.StewFar = 0; f.Rich = false; things = 0; stewed = 0f; } return true;
         }
 
@@ -95,7 +108,7 @@ namespace Ahoy.AtSea
         {
             handled = false; if (!Fires) return false; int s = ItemCatalog.ShellSlot(number);
             if (s < 0) { if (ItemCatalog.Numbered(number)?.Id != "pot") return false; handled = true; return sea.Fire.Ready(number) && Serve(who); }
-            handled = true; if (sea.Fire.Left(number) <= 0 || Body.Food > 0.98f) return false;
+            handled = true; if (sea.Fire.Left(number) <= 0 || BodyOf(who).Food > 0.98f) return false;
             float feeds = FireRules.Feeds(ItemCatalog.ShellKindOf(s), sea.Fire.Cooked(s), sea.Fire.IsBlack(number)); sea.Fire.SetShell(s, sea.Fire.Helpings(s) - 1, sea.Fire.Cooked(s)); Swallow(who, feeds, 0f); return true;
         }
 
@@ -105,11 +118,11 @@ namespace Ahoy.AtSea
         // ------------------------------------------------------------ time
 
         /// How fast they get hungry again: a stew holds.
-        float Hunger => holds > 0f ? FireRules.HoldsBack : 1f;
+        float HungerOf(int who) => holds[who] > 0f ? FireRules.HoldsBack : 1f;
 
         void StepFire(float dt)
         {
-            if (!Fires) return; ref var f = ref sea.Fire; holds = Mathf.Max(0f, holds - dt);
+            if (!Fires) return; ref var f = ref sea.Fire; for (int i = 0; i < 2; i++) holds[i] = Mathf.Max(0f, holds[i] - dt);
             for (int i = 0, bed = 0; i < leg.Shape.Spots.Count; i++)
             {
                 var k = leg.Shape.Spots[i].Kind; if (k != SpotKind.Pools && k != SpotKind.Oysters || bed >= FireState.Beds) continue;
@@ -128,6 +141,7 @@ namespace Ahoy.AtSea
             {
                 boiling += dt * FireState.Done / FireRules.StewSeconds; f.StewFar = (byte)Mathf.Min(FireState.Done, (int)boiling);
                 if (f.StewFar >= FireState.Done) f.Stew = (byte)Mathf.Clamp(Mathf.CeilToInt(stewed * (f.Rich ? FireRules.Together : 1f) / FireRules.StewFeeds - 0.05f), 1, FireRules.MostStew);
+                if (f.StewFar >= FireState.Done) sea.Made |= RaftRigs.StewMade;
             }
             if ((burning += dt) < FireRules.LogBurns) return;
             burning = 0f; ashes++; if (--sea.FireWood == 0) sea.FireLit = false;

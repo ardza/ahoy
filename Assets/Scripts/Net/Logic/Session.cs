@@ -258,9 +258,12 @@ namespace Ahoy.Net
                 case Msg.State: return !IsHost && ReadState(false);
                 case Msg.Rest: return !IsHost && ReadRest(false);
                 case Msg.Leg: return !IsHost && ReadLeg();
+                case Msg.Raft: return !IsHost && ReadRaft();
+                case Msg.Body: return !IsHost && ReadBody();
                 case Msg.Row: return IsHost && ReadRow();
                 case Msg.Deed: return IsHost && ReadDeed();
                 case Msg.Fish: return IsHost ? ReadFishAsk() : ReadFishWord();
+                case Msg.Chart: return !IsHost && ReadChart();
                 case Msg.Lift: return !IsHost && ReadLift();
                 case Msg.Hand: return IsHost && ReadHand();
                 case Msg.Pulse: return !IsHost && ReadPulse();

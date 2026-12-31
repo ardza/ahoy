@@ -77,6 +77,8 @@ namespace Ahoy.UI
             Add("sprint", Act.Sprint, "Run", () => Playing && _onTheMove > 1.6f && !_heavy && !Controls.SprintHeld, () => Playing && Controls.SprintHeld && _onTheMove > 0.4f, 0f, 25f);
             Add("row", Act.Throw, "Hold to paddle", AtEdge, () => _rowed > 2f, 0.8f, 9999f);
             Add("cargo", Act.Cargo, "What's aboard", () => CanLook && _hands == 0, () => Looking, 6f, 9999f);
+            Add("book", Act.Book, "Your notebook", () => CanLook && _hands == 0 && _p is Captain c && !c.Reads && Ahoy.AtSea.LegSea.Current?.Making != null && Ahoy.AtSea.CraftBook.Begun, () => Controls.BookDown && Run.State == RunState.Sea, 5f, 9999f);
+            Add("leak", Act.Pee, "Take a leak", () => CanLook && _hands == 0 && Ahoy.AtSea.LegSea.Current?.Body != null && Ahoy.AtSea.LegSea.Current.Body.Mine.Full > 0.7f, () => Controls.PeeDown && Run.State == RunState.Sea, 4f, 9999f);
             Add("whistle", Act.Whistle, "Whistle for Pip", () => Playing && Run.Elapsed > 9f && Run.Elapsed < 40f && PipWaiting && _hands == 0, () => Controls.WhistleDown && Playing, 2f, 9999f);
         }
 

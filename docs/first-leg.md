@@ -40,7 +40,7 @@ Left out on purpose, for later: sharks, storms, night, diving, the boar, raft da
 - **An oar** is about 20% faster than a bare hand. **Two captains** paddling the same way go about 45% faster than one, and straight if they sit on opposite sides. This is the best thing in it for two, so it has to be smooth.
 - **Pulling in:** near something afloat, the ordinary Grab prompt. An oar reaches further, a rope further still.
 - **Falling in** costs nothing but a wet captain: swim back and climb on, as at the ship. The raft can never be lost.
-- Hunger and thirst move slowly and show only as a small sign when they start to matter. Eating and drinking are the ordinary Grab on the cargo.
+- Hunger and thirst move slowly and show in the body and as a small sign when they start to matter; what they do, falls and going down: `docs/gameplay.md`, section 7. Eating and drinking are the ordinary Grab on the cargo.
 - The crew sit where they sat, and stay with the raft. Except Oda, who gets off and helps: see `docs/crew.md`, Oda ashore.
 
 ## Rules for the code

@@ -54,7 +54,7 @@ namespace Ahoy.Net
             int things = ItemCatalog.Numbers; var names = new string[things + Mates.Length];
             for (int i = 0; i < things; i++) names[i] = ItemCatalog.Numbered(i).Id;
             Mates.CopyTo(names, things);
-            var s = Session = new Session(link, Protocol.Rules(Protocol.Rules(names), (byte)Trying.Now), things, Mates.Length) { MyName = _myName };
+            var s = Session = new Session(link, Protocol.Rules(Protocol.Rules(names), Trying.Differs), things, Mates.Length) { MyName = _myName };
             _friendName = "";
             s.Ended += why => { if (Session == s) Finish(why); };
             // The other PC mustn't stop hearing from this one because its player looked at another window.

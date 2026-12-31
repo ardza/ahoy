@@ -1,5 +1,5 @@
 // One captain, moved by the game's own movement: aboard, over the side, onto the beach, round the island, back and off again.
-// Seeds, the first of them, then "bigger" for the bigger island, then "walk" for only what is done ashore, "climb" for the steep sides (Climb.cs), or "all" for all there is on an island, by one and by two (Everything.cs).
+// Seeds, the first of them, then "bigger" for the bigger island, then "walk" for only what is done ashore, "climb" for the steep sides (Climb.cs; "second climb" for those of the second island), or "all" for all there is on an island, by one and by two (Everything.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -34,9 +34,11 @@ static partial class Program
     {
         bool whole = a.Length > 0 && a[^1] == "all"; if (whole) a = a[..^1];
         bool climb = a.Length > 0 && a[^1] == "climb"; if (climb) a = a[..^1];
+        bool enough = a.Length > 0 && a[^1] == "enough"; if (enough) a = a[..^1];
+        if (a.Length > 0 && a[^1] == "second") { AtNext = true; a = a[..^1]; }
         if (a.Length > 0 && a[^1] == "walk") { Ashore = true; a = a[..^1]; }
         if (a.Length > 0 && a[^1] == "bigger") { IslandShape.Bigger = true; a = a[..^1]; }
-        int seeds = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0;
+        int seeds = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0; if (enough) { Enough(seeds, from); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "PROBLEMS"); return _wrong; }
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Captain.Plan = "early"; Captain.Seed = from; Engine.Load(); OpenSea.Enabled = true; OpenSea.Alone = LegMore.WashedUp | LegMore.Cairns | (Environment.GetEnvironmentVariable("CRABS") == "1" ? LegMore.Fire | LegMore.Crabs : 0);
         PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1);
         var bot = new GameObject("captain").AddComponent<Captain>(); Ground.Land = new GameObject("land").AddComponent<MeshCollider>();

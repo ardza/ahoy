@@ -17,7 +17,7 @@ namespace Ahoy
         Vector3 _calmUp;
         float _check;
 
-        public Vector3 Middle => transform.TransformPoint(new Vector3(0f, _item.Def.Bounds.y * 0.5f, 0f));
+        public Vector3 Middle => transform.TransformPoint(new Vector3(0f, _item.Def.Bounds.y * (_item.Def.Id == "torch" ? 1f : 0.5f), 0f));
         public bool Afloat => _item.WetSince >= 0f && !_item.Held && !_item.Aboard;
 
         public void Begin(ItemObject item)
@@ -25,7 +25,7 @@ namespace Ahoy
             _item = item;
             _body = item.Body;
             _calmUp = ShipMotion.WorldUp;
-            if (item.Def.Id == "lantern")
+            if (ItemCatalog.Burns(item.Def.Id))
             {
                 var g = new GameObject("glow");
                 g.transform.SetParent(transform, false);
@@ -96,7 +96,7 @@ namespace Ahoy
         void Fetch(Vector3 p, float depth)
         {
             var sea = AtSea.LegSea.Current; if (sea == null || (_check -= Time.fixedDeltaTime) >= 0f) return;
-            _check = 0.5f;
+            _check = 0.5f; if (depth < 0.15f && sea.LeftThere(p)) { _item.WetSince = -1f; _away = 0f; return; } // on the island they have sailed on from
             if (_body.isKinematic) { if (depth < -0.15f) { if (sea.Dry(p)) _item.WetSince = -1f; } else if (_item.WetSince < 0f) _item.WetSince = Time.time; }
             // In the shallows or on a rock at the water's edge, where nobody gets at it from the beach: a minute, or two with a captain about.
             _away = sea.AtHand(p) ? 0f : _away + (Near(p) ? 0.25f : 0.5f);

@@ -88,7 +88,7 @@ namespace Ahoy.Net
     public sealed class World
     {
         /// Things and crew this can hold. All of it fits two messages with room to spare; a bit for each thing has to fit 64.
-        public const int MostThings = 62, MostMates = 8;
+        public const int MostThings = 63, MostMates = 8;
         /// Crew the raft takes, and what one captain can carry: two hands and three pockets.
         public const int MateSeats = 2, Hands = 5;
 
@@ -246,7 +246,7 @@ namespace Ahoy.Net
         /// Into this captain's hands, out of nowhere: a fish off the hook, or something just made. Not out of anybody's hands, and not off the raft.
         internal bool HostGive(int i, byte who) { ref var t = ref Things[i]; if (Stage != Stage.Sea || who > 1 || Fates[who] != Fate.Playing || t.Place != Place.Sunk && t.Place != Place.Lashed) return false; t.Set(Place.Held, who); return true; }
         /// Used up, straight out of the hands if need be.
-        internal bool HostBurn(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held && t.Place != Place.Loose) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
+        internal bool HostBurn(int i) { ref var t = ref Things[i]; if (Stage != Stage.Sea || t.Place != Place.Held && t.Place != Place.Loose && t.Place != Place.Lashed) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
         internal bool HostSink(int i) { ref var t = ref Things[i]; if (!InPlay || t.Place != Place.Loose && t.Place != Place.Flying) return false; t.Set(Place.Sunk, Thing.Nobody); return true; }
         internal void HostTake(int i, Vector3 pos, Vector3 vel, Quaternion rot) { ref var t = ref Things[i]; t.Set(Place.Loose, Thing.Nobody); t.Pos = pos; t.Vel = vel; t.Rot = rot; }
 
@@ -294,7 +294,7 @@ namespace Ahoy.Net
             return things;
         }
 
-        public ulong AllThings => (1UL << Things.Length) - 1; // MostThings is well under 64
+        public ulong AllThings => (1UL << Things.Length) - 1; // so MostThings can't be more than 63
 
         /// The same on both PCs whenever they agree on everything that counts. Exact positions are left out: they are in motion.
         public uint Hash()

@@ -4,6 +4,7 @@ namespace UnityEngine
 {
     public struct Vector2
     {
+        public void Normalize() { float m = MathF.Sqrt(x * x + y * y); if (m > 1e-5f) { x /= m; y /= m; } else x = y = 0f; }
         public float x, y; public Vector2(float a, float b) { x = a; y = b; }
         public static Vector2 zero => default; public static Vector2 one => new Vector2(1, 1); public static Vector2 up => new Vector2(0, 1); public static Vector2 down => new Vector2(0, -1);
         public float sqrMagnitude => x * x + y * y; public float magnitude => MathF.Sqrt(sqrMagnitude);
@@ -126,7 +127,7 @@ namespace UnityEngine
     public static class ColorUtility { public static bool TryParseHtmlString(string s, out Color c) { int v = Convert.ToInt32(s.Substring(1), 16); c = new Color((v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f); return true; } }
     public static class Random
     {
-        static readonly System.Random R = new System.Random(); public static float value => (float)R.NextDouble(); public static float Range(float a, float b) => a + (b - a) * value; public static int Range(int a, int b) => R.Next(a, b);
+        static readonly System.Random R = new System.Random(int.TryParse(System.Environment.GetEnvironmentVariable("LUCK") ?? "", out int l) ? l : 1); public static float value => (float)R.NextDouble(); public static float Range(float a, float b) => a + (b - a) * value; public static int Range(int a, int b) => R.Next(a, b);
         public static Vector3 insideUnitSphere { get { for (;;) { var v = new Vector3(Range(-1f, 1f), Range(-1f, 1f), Range(-1f, 1f)); if (v.sqrMagnitude <= 1) return v; } } } public static Vector3 onUnitSphere => insideUnitSphere.normalized; public static Vector2 insideUnitCircle { get { var v = insideUnitSphere; return new Vector2(v.x, v.y); } } public static Quaternion rotation => Quaternion.Euler(Range(0f, 360f), Range(0f, 360f), 0f);
     }
 }

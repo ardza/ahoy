@@ -19,7 +19,7 @@ static partial class NetTests
     static int Main(string[] args)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew(); int size = args.Length > 0 ? int.Parse(args[0]) : 2;
-        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("off the raft", OffTheRaft), ("the shark", SharkOnTheLine), ("hauled in", HauledIn), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("the world in halves", Halves), ("fishing for two", FishingForTwo), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
+        var parts = new List<(string, Action)> { ("numbers", Numbers), ("rules", RulesOfTheWorld), ("clock", ClockTests), ("smoothing", Smoothing), ("line meter", Meter), ("off the raft", OffTheRaft), ("the shark", SharkOnTheLine), ("hauled in", HauledIn), ("greeting", Greeting), ("garbage", Garbage), ("parting", Parting), ("two hands on one thing", Contest), ("handing over", Handover), ("old news", OldNews), ("a full room", () => Biggest()), ("the world in halves", Halves), ("fishing for two", FishingForTwo),  ("the map", ChartOnTheLine), ("far out at sea", FarOut), ("the leg on the wire", LegNumbers), ("rowing together", Rowing), ("things ashore", Ashore), ("rubbish at sea", LegRubbish), ("lifting each other", Lifting), ("names", NamesTold) };
         for (int k = 0; k < 8; k++) { int n = k; parts.Add(("fuzz " + k, () => Fuzz(n, 250000 * size))); parts.Add(("hostile " + k, () => Hostile(n, 25 * size))); }
         for (int w = 0; w < Weather.All.Length; w++) for (int k = 0; k < 4; k++) { int a = w, b = k; parts.Add(("play", () => Play(a, b, 25 * size))); parts.Add(("cuts", () => Cuts(a, b, 25 * size))); }
         Parallel.ForEach(parts, new ParallelOptions { MaxDegreeOfParallelism = 2 }, p => { try { p.Item2(); } catch (Exception e) { Check(false, p.Item1 + " threw " + e); } });
@@ -323,6 +323,14 @@ static partial class NetTests
             var there = old + new Vector3(5, 0, 0); g.Do(g.S.Claim(1)); g.Do(g.S.PutDown(1, there, Quaternion.identity, Vector3.zero)); float nearest = 9; q.For(2, () => { if (g.S.Body(1, out var b)) nearest = Math.Min(nearest, (b.Pos - old).magnitude); });
             Check(nearest > 4.9f, $"a thing put down doesn't flick back to where it was: {nearest:0.0}");
         }
+        // Fast asleep, and then put somewhere else: the friend hears at once, not with the next word on things at rest.
+        double slowest = 0;
+        for (int k = 0; k < 20; k++)
+        {
+            var q = new Pair(1750 + k, Weather.All[0]); q.Quiet(false); q.For(4); q.Host.StartRun(k); q.For(6 + k * 0.05); var to = q.Host.Where[1] += new Vector3(0, 1, 0); double took = 0; bool there = false;
+            q.For(3, () => { if (there) return; took += 1 / 60d; there = q.Guest.S.Body(1, out var b) && (b.Pos - to).magnitude < 0.1f; }); slowest = Math.Max(slowest, there ? took : 9);
+        }
+        Check(slowest < 0.6, $"a sleeping thing put elsewhere is there for the friend {slowest:0.00} s later at most");
     }
 
     static void Biggest()

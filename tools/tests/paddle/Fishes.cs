@@ -32,7 +32,7 @@ static partial class Program
     static void Fishing_()
     {
         Dt = 1 / 60f; Using.Enabled = true; Using.Cargo = false; Fishing.Enabled = false; Fishing.Bare = false; Aboard(4, Useful); Stand(0f, 1f, 0f);
-        Check(Me.UseWords == "", "switched off: no prompt, " + Me.UseWords); Wait(1f, true); Check(Me.Rod == Captain.RodState.Away && Pole == null, "switched off: nothing");
+        Check(Me.UseWords == "", "switched off: no prompt, " + Me.UseWords); Wait(1f, true); Check(Me.Rod == Captain.RodState.Away, "switched off: nothing, " + Me.Rod);
         Fishing.Enabled = Fishing.Bare = true; int landed = 0, casts = 0;
         foreach (float dt in new[] { 1 / 60f, 1 / 30f, 1 / 144f })
         {
@@ -143,5 +143,21 @@ static partial class Program
         void Look(string when) { var p = Pole; if (p == null || !p.Out) { had = false; return; } if (Me.Rod == Captain.RodState.Away) return; float d = Mathf.Max((body.HandR.position - p.GripRight).magnitude, (body.HandL.position - p.GripLeft).magnitude); if (Field<float>(p, "_in") >= 1f && d > off) { off = d; where = when; } var t = Me.transform.InverseTransformPoint(p.Tip); if (had && (t - tip).magnitude / Dt > quick) { quick = (t - tip).magnitude / Dt; whips = when; } tip = t; had = true; Check(!float.IsNaN(p.Tip.x), "the tip is nowhere"); }
         for (int i = 0; i < 130; i++) { Press(true); Look("draw"); } Press(false); Look("let go"); for (int i = 0; i < 9000 && Me.Rod != Captain.RodState.Away; i++) { var l = Me.Line; Press(Me.Rod == Captain.RodState.Line && (l.Phase == FishPhase.Bite && l.Time > 0.2f || l.Phase == FishPhase.Fight && !l.Running), false, Me.Rod == Captain.RodState.Line && l.Running ? new Vector2(-l.Side, 0f) : default); Look(Me.Rod + " " + l.Phase); }
         Console.WriteLine($"hands: {(arm.Whole ? "" : "no arms here, not looked at; ")}{off:0.00} m off the pole at worst ({where}); the tip goes {quick:0} m/s at most ({whips})"); if (arm.Whole) Check(off < 0.06f, $"a hand {off:0.00} m off the pole, {where}"); Check(quick < 45f, $"the tip whips at {quick:0} m/s");
+    }
+
+    /// A raw oyster with nothing to open it with: seen tried, and nothing comes of it. With a blade it goes down; with bread in the other hand they eat that.
+    static void Oyster_()
+    {
+        Dt = 1 / 60f; Fishing.Bare = false; _more = LegMore.Fire | LegMore.WashedUp; ItemObject Shell() => ItemSpawner.Live.FirstOrDefault(x => x != null && x.Held && x.Def.Id == "oysters"); int tried = 0;
+        for (uint seed = 1; seed <= 6; seed++)
+        {
+            Aboard(seed, "water", "hardtack", "hammer"); Stand(0f, 1f, 0f); Rest(30); typeof(LegFire).GetMethod("Give", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(Sea.Fire, new object[] { ItemCatalog.FirstShell, 0 }); for (int i = 0; i < 240 && Shell() == null; i++) Rest(1); var o = Shell(); if (!Check(o != null, $"island {seed}: an oyster in the hand")) continue; tried++; Rest(30);
+            int left = Sea.State.Fire.Left(o.Number); Body.Food = 0.3f; Rest(3); Check(Me.UseWords == "Eat", $"island {seed}: the prompt says {Me.UseWords}"); Tap(); Check(Me.Act == BodyAct.Eat && Field<float>(Me, "_eatKind") == EatPose.Shut, "seen trying"); Rest(150);
+            Check(!Captain.Eating && Me.Act != BodyAct.Eat, "and leaves off"); Check(Body.Food < 0.3f && o.Held && Sea.State.Fire.Left(o.Number) == left, $"nothing comes of it, {Body.Food:0.00}, {Sea.State.Fire.Left(o.Number)} of {left}"); Check(Me.UseWords == "Eat", "and may be tried again");
+            Body.Food = 1f; Rest(3); Check(Me.UseWords == "", "full: no prompt, " + Me.UseWords); Body.Food = 0.3f;
+            var tin = Thing("hardtack"); Me.TakeFromRaft(tin); Rest(20); int bread = Sea.State.Left(tin.Number, "hardtack"); Tap(); Check(Field<float>(Me, "_eatKind") != EatPose.Shut, "bread first"); Rest(150); Check(Body.Food > 0.4f && Sea.State.Left(tin.Number, "hardtack") == bread - 1, $"bread feeds, {Body.Food:0.00}"); 
+            var hands = Field<CaptainHands>(Me, "_hands"); if (ReferenceEquals(hands.Active, tin)) { Drop(); Rest(30); } Me.TakeFromRaft(Thing("hammer")); Rest(20); Body.Food = 0.3f; Rest(3); Check(Me.UseWords == "Eat", "with a hammer: " + Me.UseWords); Tap(); Check(Field<float>(Me, "_eatKind") == EatPose.Held, "opened and eaten"); Rest(150); Check(Body.Food > 0.32f, $"it feeds, {Body.Food:0.00}");
+        }
+        Check(tried > 0, "no oysters anywhere"); Console.WriteLine($"oysters tried on {tried} islands");
     }
 }

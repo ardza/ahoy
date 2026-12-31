@@ -23,7 +23,7 @@ namespace Ahoy
 
         public Quaternion LookRotation => Quaternion.FromToRotation(Vector3.up, Up) * Quaternion.Euler(Pitch, Yaw, 0f);
 
-        readonly ICameraMode _orbit = new OrbitView(), _first = new FirstPersonView(), _drowned = new DrownedView(), _friend = new FriendView(), _spy = new SpyView();
+        readonly ICameraMode _orbit = new OrbitView(), _first = new FirstPersonView(), _drowned = new DrownedView(), _friend = new FriendView(), _spy = new SpyView(), _chart = new ChartView();
         const float BlendSeconds = 0.6f;
         ICameraMode _mode, _was;
         CameraPose _pose, _shown, _from;
@@ -71,6 +71,7 @@ namespace Ahoy
         {
             if (Run.State == RunState.Drowned) return Net.Duo.Watching ? _friend : _drowned;
             if (Subject.GlassUp) return _spy;
+            if (Captain.Reading && !FirstPerson) return _chart;
             return FirstPerson ? _first : _orbit;
         }
 

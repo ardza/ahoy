@@ -20,6 +20,8 @@ namespace Ahoy.AtSea
         public ShoreGround Ground;
         /// The raft lies on the sand. Time to go: somebody wants to be off.
         public bool Aground, Leaving;
+        /// There is a raft, or the beginnings of one. / Where on her there is something to be done, if there is, and she lies still for it.
+        public bool Raft = true; public Vector2? Work;
         /// The raft no longer waits for whoever isn't on her yet.
         public bool Gone;
         public Vector2 RaftAt; public float RaftHeading;
@@ -42,7 +44,9 @@ namespace Ahoy.AtSea
         const float Settled = 1f, LongestHaste = 75f;
 
         /// Where they sit on her, in her own space.
-        readonly Vector2 seat;
+        Vector2 seat; internal void SitAt(Vector3 at) => seat = new Vector2(at.x, at.z);
+        /// On the sand they have nothing of their own to do, and stay in their seat as long as there is one.
+        protected virtual bool Stays => false;
         protected ShoreScene Scene { get; private set; }
         protected ShoreGround Ground => Scene.Ground;
         protected ShoreWalker Feet { get; private set; }
@@ -72,7 +76,8 @@ namespace Ahoy.AtSea
         {
             Scene = s; if (Feet == null) Feet = new ShoreWalker(s.Ground);
             Time += dt; var was = Feet.At; var phase = Phase; Speed = 0f;
-            haste = s.Leaving || s.Gone ? haste + dt : 0f; back &= haste > 0f;
+            haste = s.Leaving || s.Gone ? haste + dt : 0f; back &= haste > 0f; if (!s.Raft && Phase != AshorePhase.Standing && (Seated || Phase == AshorePhase.Hopping || Phase == AshorePhase.Boarding || Phase == AshorePhase.Swimming)) Thrown();
+            if (!Seated && s.Raft && Chart2.Dist(s.RaftAt, homeBy) > 1.2f && Phase != AshorePhase.Hopping && Phase != AshorePhase.Boarding) Settle();
             switch (Phase)
             {
                 case AshorePhase.Seated: Sit(dt); return;
@@ -100,8 +105,19 @@ namespace Ahoy.AtSea
         /// Something of their own to do now. False: nothing, so they wait or come along.
         protected abstract bool Busy(float dt);
 
+        Vector2 homeBy;
+        /// Beside her, wherever she lies now.
+        void Settle() { homeBy = Scene.RaftAt; if (!Spot(Feet.At, true, out var by)) return; home = by; homeHeading = Chart2.Heading(Ground.RaftSide(by) - by) - 90f; }
+        /// There is no raft under them any more: they come ashore where the captains do, each a little way off.
+        void Thrown()
+        {
+            Vector2 at = Scene.RaftAt; for (int k = 0; k < 60; k++) { float a = (k + 3f * Mathf.Abs(seat.y) * 7f) * 2.4f, r = 1.6f + 0.12f * k; var p = Scene.RaftAt + new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r; if (Ground.Stand(p) && Ground.Height(p) > 0.2f) { at = p; break; } }
+            Feet.Put(at, Scene.RaftHeading); home = at; homeHeading = Scene.RaftHeading; homeBy = Scene.RaftAt; along = sat = back = false; still = haste = 0f; With = 0; To(AshorePhase.Standing);
+        }
+
         void Sit(float dt)
         {
+            if (Stays) { Feet.At = Ground.OnRaft(seat.x, seat.y); Feet.Heading = Scene.RaftHeading + 90f; return; }
             Feet.At = Ground.OnRaft(seat.x, seat.y); Feet.Heading = Scene.RaftHeading + 90f;
             bool ashore = Scene.Captains[0].Ashore || Scene.Captains[1].Ashore;
             // After coming back aboard they stay, unless a captain has gone ashore again.
@@ -109,14 +125,14 @@ namespace Ahoy.AtSea
             still = Scene.Aground && !Scene.Leaving && !Scene.Gone && !sat ? still + dt : 0f;
             if (still < Settled || (look -= dt) > 0f) return;
             look = 0.7f; if (!Spot(Feet.At, true, out b)) return; // nowhere dry to step off to: they stay where they are
-            a = Feet.At; home = b; homeHeading = Chart2.Heading(Ground.RaftSide(b) - b) - 90f; // the raft at their right hand
+            a = Feet.At; home = b; homeBy = Scene.RaftAt; homeHeading = Chart2.Heading(Ground.RaftSide(b) - b) - 90f; // the raft at their right hand
             Feet.Heading = Chart2.Heading(b - a); along = false; To(AshorePhase.Hopping);
         }
 
         /// A clear place close beside the raft, as near as can be to here.
         protected bool Spot(Vector2 near, bool dry, out Vector2 at)
         {
-            float best = float.MaxValue; at = default; float hx = ShipLayout.RaftSize.x * 0.5f, hz = ShipLayout.RaftSize.y * 0.5f;
+            float best = float.MaxValue; at = default; float hx = RaftNow.Deck.x * 0.5f, hz = RaftNow.Deck.y * 0.5f;
             for (int i = 0; i < 40; i++)
             {
                 int e = i / 10; float t = (i % 10 + 0.5f) / 10f * 2f - 1f, out_ = ShoreGround.Beside + 0.25f;
@@ -154,12 +170,23 @@ namespace Ahoy.AtSea
             To(AshorePhase.Standing);
         }
 
+        /// Kneels beside her where there is something to be done, on the side nearest to it. False: there is nothing.
+        protected bool Tends(float dt)
+        {
+            if (!(Scene.Work is Vector2 w)) { tends = false; return false; } if (!tends || (look -= dt) <= 0f || Chart2.Dist(w, tended) > 0.3f) { tends = true; tended = w; look = 1.5f; if (!Spot(w, false, out b)) return tends = false; }
+            if (!Feet.Walk(b, 0.15f, RunSpeed * 0.8f, dt)) { To(AshorePhase.Going); return true; }
+            if (Feet.Face(Chart2.Heading(w - Feet.At) - 90f, dt)) To(AshorePhase.Mending); else To(AshorePhase.Standing); return true;
+        }
+        bool tends; Vector2 tended;
+
         // ------------------------------------------------------------ back aboard
+
+        void Board() { a = Feet.At; Feet.Forget(); Feet.Heading = Chart2.Heading(Scene.RaftAt - a); To(AshorePhase.Boarding); }
 
         void Return(float dt)
         {
             With = 0; along = false;
-            if (Ground.RaftGap(Feet.At) < 1f) { a = Feet.At; Feet.Forget(); Feet.Heading = Chart2.Heading(Scene.RaftAt - a); To(AshorePhase.Boarding); return; }
+            if (Ground.RaftGap(Feet.At) < 1f) { Board(); return; }
             if (Phase == AshorePhase.Swimming)
             {
                 var way = Ground.RaftSide(Feet.At) - Feet.At; float far = way.magnitude; Feet.At += way * Mathf.Min(1f, SwimSpeed * dt / far); Feet.Heading = Chart2.Heading(way); Speed = SwimSpeed; return;
@@ -168,8 +195,16 @@ namespace Ahoy.AtSea
             if ((look -= dt) <= 0f) { look = 0.5f; if (back || !Spot(Feet.At, false, out b)) b = home; } // the nearest side, or if there is no way to that, the one they came from
             // As far as the ground goes. After that there is only water between them.
             if (!Feet.Walk(b, 0.1f, Hurry, dt) && !Feet.Lost) return;
+            if (Ground.RaftGap(Feet.At) < 2f) { Board(); return; } // no nearer to her on foot, and a long step does it
             if (Scene.Gone) { Feet.Forget(); To(AshorePhase.Swimming); } else if (!back) { back = true; look = 0f; }
         }
+    }
+
+    /// <summary>Pip or Doc: in their seat for as long as there is one. When the sea has had the raft they are ashore with the captains, never far from them, and get on the next.</summary>
+    public sealed class Castaway : ShoreMind
+    {
+        public Castaway(Vector3 seat) : base(seat) { }
+        protected override bool Stays => true; protected override bool Busy(float dt) => false;
     }
 
     /// <summary>
@@ -234,7 +269,7 @@ namespace Ahoy.AtSea
             float near = Notice; int which = -1, who = 0;
             for (int i = 0; i < Scene.Heavy.Count; i++) for (int k = 0; k < 2; k++)
                     if (Scene.Captains[k].Ashore) { float d = Chart2.Dist(Scene.Heavy[i], Scene.Captains[k].At); if (d < near) { near = d; which = i; who = k; } }
-            if (which < 0) return false;
+            if (which < 0) return Tends(dt);
             if (Feet.Walk(Scene.Heavy[which], By, RunSpeed, dt)) Watch(Scene.Captains[who].At, dt); else To(AshorePhase.Going);
             return true;
         }

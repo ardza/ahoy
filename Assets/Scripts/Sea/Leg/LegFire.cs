@@ -38,6 +38,8 @@ namespace Ahoy.AtSea
         }
 
         internal void End() => show.End();
+        /// It lies on the stones or hangs over the fire.
+        internal bool Holds(int number) { if (!F.Laid) return false; if (F.Pot == number + 1) return true; for (int i = 0; i < FireState.Stones; i++) if (F.Thing(i) == number) return true; return false; }
 
         // ------------------------------------------------------------ this PC's captain
 
@@ -56,6 +58,8 @@ namespace Ahoy.AtSea
             return -1;
         }
         internal static bool IsLog(int n) => ItemCatalog.Numbered(n)?.Id == "driftwood";
+        static bool IsLimes(int n) => ItemCatalog.Numbered(n)?.Id == "limes";
+        bool Sour => sea.Making != null && PotTakes && F.Stew > 0 && !F.Rich && F.StewFar < FireState.Done && sea.State.Net > 0 && Carried(IsLimes) >= 0;
         internal static bool IsPot(int n) => ItemCatalog.Numbered(n)?.Id == "pot";
         bool PotTakes => F.Pot != 0 && (F.StewIn == 0 || F.StewIn == F.Pot) && F.Stew < FireRules.MostStew;
         bool Raw(int n) => FireRules.Cooks(ItemCatalog.Numbered(n).Id) > 0f && !F.IsBlack(n) && !IsCooked(sea.State, n);
@@ -71,6 +75,7 @@ namespace Ahoy.AtSea
                 if (s.FireWood < FireRules.MostWood && Carried(IsLog) >= 0) return Job.Wood;
                 if (!s.FireLit) return s.FireWood > 0 ? Job.Light : F.Pot == 0 && Carried(IsPot) >= 0 ? Job.Pot : Dinner(ref s);
                 if (Carried(Raw) >= 0 && (PotTakes || Free)) return Job.Cook;
+                if (Sour) return Job.Cook;
                 if (F.Pot == 0 && Carried(IsPot) >= 0) return Job.Pot;
                 return Dinner(ref s);
             }
@@ -92,13 +97,13 @@ namespace Ahoy.AtSea
 
         internal void Press(IPlayer p, Job job)
         {
-            int n = job == Job.Lay || job == Job.Wood ? Carried(IsLog) : job == Job.Pot ? Carried(IsPot) : job == Job.Cook ? Carried(Raw) : -1; asked = now;
+            int n = job == Job.Lay || job == Job.Wood ? Carried(IsLog) : job == Job.Pot ? Carried(IsPot) : job == Job.Cook ? Carried(Raw) is int raw && raw >= 0 ? raw : Sour ? Carried(IsLimes) : -1 : -1; asked = now;
             if (job == Job.Eat) { sea.Ask(LegDeed.Eat, 1); Captain.Instance.Eat(BodyAct.Eat, EatPose.Biscuit, World(FireRules.PotAt)); return; }
             if (n < 0) return; sea.Ask(LegDeed.Stack, n); Sfx.PlayAt("drop", job == Job.Lay ? Before(p) : World(Vector3.zero), 0.7f); Controls.Rumble(0.15f, 0.1f, 0.08f);
         }
 
         /// Fire from a lantern that burns takes at once. Without one it is two dry sticks, and patience.
-        internal static bool Lamp { get { var h = CaptainHands.Own; if (h != null) for (int i = 0; i < h.Count; i++) { var it = h.ItemAt(i); if (it != null && it.Def.Id == "lantern" && it.Lit) return true; } return false; } }
+        internal static bool Lamp { get { var h = CaptainHands.Own; if (h != null) for (int i = 0; i < h.Count; i++) { var it = h.ItemAt(i); if (it != null && ItemCatalog.Burns(it.Def.Id) && it.Lit) return true; } return false; } }
         float LightSeconds => Lamp ? FireRules.FromLamp : FireRules.ByHand;
         internal void Strike()
         {
@@ -116,6 +121,8 @@ namespace Ahoy.AtSea
             if (ItemCatalog.ShellSlot(thing.Number) < 0 && !IsPot(thing.Number) || IsPot(thing.Number) && !inHand) return false;
             return s.Fire.Left(thing.Number) > 0 && (!g.Fire.Shut(thing.Number) || Carried(IsBlade) >= 0 || g.Fire.StoneBy(Links.Player));
         }
+        /// A raw oyster, hunger, and nothing to open it with: they try it with their hands and teeth.
+        internal static bool WontOpen(in LegState s, ItemObject thing) { var f = LegSea.Current?.Fire; return f != null && thing != null && (s.More & LegMore.Fire) != 0 && s.Food < UseRules.Full && f.Shut(thing.Number) && s.Fire.Left(thing.Number) > 0 && !CanEat(s, thing, true); }
         bool Shut(int n) { int k = ItemCatalog.ShellSlot(n); return k >= 0 && ItemCatalog.ShellKindOf(k) == ShellKind.Oysters && !F.Cooked(k) && !F.IsBlack(n); }
         static bool IsBlade(int n) { switch (ItemCatalog.Numbered(n)?.Id) { case "cutlass": case "hammer": case "saw": case "shovel": return true; default: return false; } }
 
@@ -125,7 +132,7 @@ namespace Ahoy.AtSea
             if (p == null || p.Transform == null || p.InWater) return false; if (F.Laid && By(p, World(Vector3.zero), Near)) return true;
             var l = sea.Island.transform.InverseTransformPoint(p.Transform.position); var at = new Vector2(l.x, l.z); var shape = sea.Plan.Shape;
             foreach (var o in shape.Spots) if (o.Kind == SpotKind.Oysters && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 3f) return true;
-            foreach (var o in shape.Props) if ((o.Name == "isle_boulder" || o.Name == "isle_stones") && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 2f + 0.75f * o.Scale) return true;
+            foreach (var o in shape.Props) if ((o.Name.StartsWith("isle_boulder", System.StringComparison.Ordinal) || o.Name == "isle_stones") && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 2f + 0.75f * o.Scale) return true;
             return false;
         }
 
@@ -147,7 +154,7 @@ namespace Ahoy.AtSea
         internal bool Keeps(in LegAsk a, int who)
         {
             if (a.Deed == LegDeed.Stack) { Stack(a.Which, who); return true; }
-            if (a.Deed == LegDeed.Light) { var p = Who(who); if (p != null && p.Transform != null && F.Laid && By(p, World(Vector3.zero), Near + 1f)) V.Kindle(); return true; }
+            if (a.Deed == LegDeed.Light) { var p = Who(who); if (p != null && p.Transform != null && F.Laid && By(p, World(Vector3.zero), Near + 1f)) { if (V.Kindle()) sea.Making?.Made("fire"); } return true; }
             if (a.Deed == LegDeed.Eat && a.Which == 1) { var p = Who(who); if (p != null && p.Transform != null && F.Pot != 0 && F.Ready(F.Pot - 1) && By(p, World(Vector3.zero), Near + 1f)) V.Serve(who); return true; }
             if (a.Deed == LegDeed.Spot && a.Which >> 4 == 15) { Take(a.Which & 15, who); return true; }
             if (a.Deed != LegDeed.UseHeld || !Shut(a.Which)) return false;
@@ -170,6 +177,7 @@ namespace Ahoy.AtSea
                 return;
             }
             if (!there) return;
+            if (IsLimes(n)) { if (sea.Making != null && V.LimesIn() && V.LimesLeft == 0) Gone(it); return; }
             if (IsPot(n)) { if (!V.PutPot(n)) return; Gone(it); Put(FireState.Stones, n, FireRules.PotAt); return; }
             if (V.PotTakes && (F.Pot != 0) && V.IntoPot(n)) { Gone(it); return; }
             int s = V.FreeStone(); if (s < 0 || !V.PutOn(s, n)) return; Gone(it); Put(s, n, FireRules.Stone(s));
@@ -207,7 +215,9 @@ namespace Ahoy.AtSea
             if (who == 0) CaptainHands.Own.Receive(it, LegSea.OnRaft);
         }
 
-        static int FreeLog() { for (int k = 0; k < Logs; k++) if (Find(FirstLog + k) == null) return FirstLog + k; return -1; }
+        /// A piece of driftwood comes in on the tide after so many seconds, if one is still missing by then.
+        internal void DriftIn(float seconds) => drifting.Add(seconds);
+        internal static int FreeLog() { for (int k = 0; k < Logs; k++) if (Find(FirstLog + k) == null) return FirstLog + k; return -1; }
 
         /// Before the voyage steps.
         internal void Think(float dt)
@@ -224,7 +234,7 @@ namespace Ahoy.AtSea
         bool Taken(Vector3 local) { var w = sea.Island.transform.TransformPoint(local); foreach (var i in ItemSpawner.Live) if (i != null && !i.Held && !i.Aboard && i.gameObject.activeInHierarchy && (i.transform.position - w).sqrMagnitude < 4f) return true; return F.Laid && (World(Vector3.zero) - w).sqrMagnitude < 9f; }
 
         /// The driftwood at first, a piece a frame. False when there is nothing left to do.
-        internal bool LayOut() { beach ??= Beach(sea.Plan, sea.Leg.Shore); if (laidOut >= Logs || laidOut >= beach.Count) return false; int k = laidOut++; sea.Lay(FirstLog + k, beach[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xF17Eu + (uint)k)) * 360f); return true; }
+        internal bool LayOut() { beach ??= Beach(sea.Plan, sea.Leg.Shore); if (laidOut >= (sea.Plan.AtSecond ? 4 : Logs) || laidOut >= beach.Count) return false; int k = laidOut++; sea.Lay(FirstLog + k, beach[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xF17Eu + (uint)k)) * 360f); return true; }
 
         /// Along the tide line, where one can walk: the first ones not far from the landing, the rest all round. In the island's own space.
         internal static List<Vector3> Beach(LegPlan plan, LegShore shore)

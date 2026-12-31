@@ -19,7 +19,7 @@ for r in get('path'):
     q = list(map(float, r)); d.line([P(q[i], q[i + 1]) for i in range(0, len(q), 2)], fill=(255, 236, 190, 150), width=5, joint='curve')
 for n, x, z, s in get('prop'):
     X, Y = P(x, z); s = float(s) * K
-    if n == 'isle_boulder': d.ellipse((X - .7 * s, Y - .6 * s, X + .7 * s, Y + .6 * s), fill=(126, 104, 96, 255), outline=(70, 56, 54))
+    if n.startswith('isle_boulder'): d.ellipse((X - .7 * s, Y - .6 * s, X + .7 * s, Y + .6 * s), fill=(126, 104, 96, 255), outline=(70, 56, 54))
     elif n == 'isle_bush': d.ellipse((X - .75 * s, Y - .75 * s, X + .75 * s, Y + .75 * s), fill=(54, 116, 52, 235))
     elif n == 'isle_fern': d.ellipse((X - .6 * s, Y - .6 * s, X + .6 * s, Y + .6 * s), fill=(92, 148, 62, 235))
 for n, x, z, s in get('prop'):

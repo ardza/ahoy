@@ -60,7 +60,7 @@ namespace Ahoy.Net
             if (!Simulates(id)) { if (!_tracks[id].Any) _tracks[id].Reset(pose.Pos, pose.Rot); return; }
             ref var m = ref _mine[id];
             if (moved) m.Cut++;
-            if (m.Set < 0 || moved || !pose.Resting || !m.Pose.Resting) m.Moved = _now;
+            if (m.Set < 0 || moved || !pose.Resting || !m.Pose.Resting || (pose.Pos - m.Pose.Pos).sqrMagnitude > 0.0004f) m.Moved = _now; // at rest, but put somewhere else
             m.Pose = pose; m.Set = _now;
         }
 
@@ -194,7 +194,7 @@ namespace Ahoy.Net
             _playout.Advance(_now, dt);
             if (_playout.Ready)
             {
-                _friend.Step(_playout.Time, dt, _raft);
+                _friend.Step(_playout.Time, dt, _raft, (float)(RoundTrip * 0.5) + ShownBehind);
                 for (int i = 0; i < MostBodies; i++) if (_tracks[i].Any) _tracks[i].Step(_playout.Time, dt, _raft);
             }
             for (int i = 0; i < _shotCount && FriendHere;) if (!_playout.Ready || _shots[i].Time <= _playout.Time || _now - _playout.Time > 60) Fire(i); else i++;
