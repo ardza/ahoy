@@ -65,7 +65,7 @@ static partial class Program
     {
         SetOut(3, false, new[] { "pip" }); var about = UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Where(q => q.gameObject.activeInHierarchy && !q.transform.IsChildOf(Boat) && !q.transform.IsChildOf(Me.transform.parent) && !q.transform.IsChildOf(Sea.Island.transform)).ToList();
         Check(about.All(q => q.transform.IsChildOf(Sea.transform) || q.GetComponentInParent<CrewFigure>() != null), "something of the ship's is still about"); var loose = ItemSpawner.Live.Count(i => i != null && i.gameObject.activeInHierarchy && !i.Aboard && i.Number >= 0); Check(loose == 0, $"{loose} of the ship's things loose in the water");
-        Check(Sea.GetComponentsInChildren<ItemObject>().Count(i => i.gameObject.activeInHierarchy) == 3, "three things afloat");
+        Check(Sea.GetComponentsInChildren<ItemObject>().Count(i => i.gameObject.activeInHierarchy) == Sea.Plan.Afloat, "the things afloat");
     }
 
     /// From every edge, looking every way: under way with the first stroke, round to where they look, and then on it.
