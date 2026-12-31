@@ -48,7 +48,7 @@ namespace Ahoy.AtSea
             if (s.Aground) aground += dt; else { if (aground > 5f) mind.PushedOff(); aground = 0f; }
             if (sea.Angling != null && sea.Angling.Splashing()) mind.Lure(dt);
             mind.Bait = s.Rigs.Baited; mind.Wear = sea.Leg.Voyage.WearSeen;
-            mind.Step(s.Time, dt, s.At, s.Heading, s.Aground, sea.Plan.Island.Off(s.At));
+            mind.Step(s.Time, dt, s.At, s.Heading, s.Aground, sea.Plan.Off(s.At));
             if (mind.Bait != s.Rigs.Baited) sea.Making?.BaitTaken();
             var d = mind.Did(out int which); if (d == SharkDid.Took) DragOff(which, raft); else if (d == SharkDid.Hauled) sea.Leg.Voyage.Meat(which);
             sea.Leg.Voyage.SharkNow = s.Shark = mind.State; sea.Leg.Voyage.Gnawed(mind.Wear); s.Wear = sea.Leg.Voyage.WearNow; Keep();

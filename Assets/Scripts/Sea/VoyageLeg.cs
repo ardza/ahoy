@@ -29,14 +29,15 @@ namespace Ahoy.AtSea
             if (out_.Count > 0) v.leftBehind = ItemCatalog.All.FindIndex(d => d.Id == out_[(int)(Hash.Mix(plan.Seed, 0x1EFu) % (uint)out_.Count)]);
 
             foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
+            if (plan.Other != null) v.PutBy(plan.Seed & LegPlan.Proper);
             v.sea.More = more; if (v.sea.Wears) { v.Timbers = new RaftMind(plan.Seed); v.sea.Raft = v.Timbers.State; }
             if ((more & LegMore.Cairns) != 0) foreach (var i in Treasure) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (v.StillLeft.Remove(n)) { v.InChest = n; break; } }
             // They saved all of those: then something else that can be carried off, so that nobody digs for nothing.
             if ((more & LegMore.Cairns) != 0 && v.InChest < 0) foreach (int n in v.StillLeft) if (ItemCatalog.All[n].Size == ItemSize.Small || ItemCatalog.All[n].Size == ItemSize.Pocket) { v.InChest = n; v.StillLeft.Remove(n); break; }
 
-            v.sea.Seed = plan.Seed; v.sea.Heading = v.Nav.Heading = plan.Chart.FirstHeading;
-            v.sea.PieceCount = LegPlan.PieceCount; v.sea.SpotCount = (byte)plan.Spots.Length;
-            for (int i = 0; i < LegPlan.PieceCount; i++) v.sea.Pieces[i].Kind = plan.KindOf(i, v.leftBehind);
+            v.sea.Seed = plan.Seed; v.sea.Heading = v.Nav.Heading = plan.Way;
+            v.sea.PieceCount = (byte)plan.Afloat; v.sea.SpotCount = (byte)plan.Spots.Length;
+            for (int i = 0; i < plan.Afloat; i++) v.sea.Pieces[i].Kind = plan.KindOf(i, v.leftBehind);
             for (int i = 0; i < plan.Spots.Length; i++) v.sea.Spots[i] = LegPlan.UsesOf(plan.Shape.Spots[plan.Spots[i]].Kind);
             v.BeginFire();
             return v;
@@ -207,9 +208,10 @@ namespace Ahoy.AtSea
 
             // The breeze sets towards the island and dies away under it. With nobody aboard she lies where she is.
             float off = Chart2.Dist(sea.At, leg.Island.At), out_ = leg.Island.Off(sea.At), inshore = Chart2.Smooth01((out_ - 6f) / 60f);
-            var breeze = Chart2.Dir(Chart.FirstHeading) * (0.12f * inshore);
+            var breeze = Chart2.Dir(leg.Way) * (0.12f * inshore);
             float astray = out_ - Fence; if (astray > 0f) breeze += (leg.Island.At - sea.At) * (astray * 0.03f / off); // far out it brings her round again
-            if (sea.Rigs.Has(RigKind.Sail)) breeze += RaftRigs.Pull(sea.Heading, Chart.FirstHeading) * inshore;
+            if (sea.Rigs.Has(RigKind.Sail)) breeze += RaftRigs.Pull(sea.Heading, leg.Way) * inshore;
+            if (leg.Other != null) breeze += Between(dt, one, two);
             if (!one.Aboard && !two.Aboard) { breeze = Vector2.zero; sea.Velocity *= Mathf.Exp(-1.2f * dt); }
             sea.Drift += (breeze - sea.Drift) * (1f - Mathf.Exp(-0.8f * dt));
 
@@ -242,14 +244,15 @@ namespace Ahoy.AtSea
         /// Rain in the cloth runs down into the barrel, until there is as much aboard as she can take.
         void Catch(float dt) => Stores.Drinks = Mathf.Max(Stores.Drinks, Mathf.Min(LegDrinks, Stores.Drinks + dt * Showers.At(sea.Seed, Time) / RaftRigs.DrinkEvery));
 
-        /// Sets her down somewhere else, at rest.
-        /// Only for trying things out: a few metres off the beach already, and on the way in.
+        /// A few metres off the beach already, and on the way in, whichever way she was heading: for trying things out, and for what is left of her.
         public void Nearly()
         {
-            var on = Chart2.Dir(Nav.Heading); float far = leg.Chart.LegDistance - leg.Island.Radius - 6f; while (leg.Island.Off(on * far) > 6f) far += 0.25f;
-            while (far < leg.Chart.LegDistance && leg.Under(on * far, Nav.Heading) < -0.4f) far += 0.25f;
-            PutLeg(on * (far - 1f), Nav.Heading); sea.Velocity = Nav.Velocity = on * 2.4f;
+            // Straight in from where they came, whichever way she points now.
+            var on = Chart2.Dir(leg.Way); float all = Chart2.Dist(leg.From, leg.Island.At), far = Mathf.Max(1f, all - leg.Island.Radius - 6f); while (far < all && leg.Island.Off(leg.From + on * far) > 6f) far += 0.25f;
+            while (far < all && leg.Under(leg.From + on * far, leg.Way) < -0.4f) far += 0.25f;
+            PutLeg(leg.From + on * (far - 1f), leg.Way); sea.Velocity = Nav.Velocity = on * 2.4f;
         }
+        /// Sets her down somewhere else, at rest.
         public void PutLeg(Vector2 at, float heading) { sea.At = Nav.At = at; sea.Heading = Nav.Heading = heading; sea.Velocity = sea.Drift = Vector2.zero; sea.Turning = 0f; sea.Aground = false; }
 
         /// How deep the underside goes: a hand's breadth, more when laden.

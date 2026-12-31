@@ -73,9 +73,9 @@ Asked for by the owner. Each is good at something ashore and on the raft, and ha
 |---|---|
 | Oda | Float under the raft (barrel, rope); tarred patch (tar, sailcloth) |
 | Doc | Stew (pot, fish, limes); rain catcher (sailcloth, barrel) |
-| Pip | Mast light (chandelier, rope); blanket sail (blanket, oar) |
+| Pip | Blanket sail (blanket, oar); shark lure (fish, rope) |
 
-The shark lure, the glowing trap and the fire harpoon belong to nobody: they are for players to find out.
+The glowing trap and the fire harpoon belong to nobody: they are for players to find out.
 
 ## Oda ashore
 

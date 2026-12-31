@@ -49,8 +49,11 @@ static partial class Program
         if (a.Length > 0 && a[0] == "build") { int N(int i, int or) => a.Length > i ? int.Parse(a[i]) : or; if (a.Length > 1 && a[1] == "where") Where(N(2, 0), N(3, 60)); else if (a.Length > 1 && a[1] == "wake") { Wakes(N(2, 0), N(3, 6)); WakesPlayed(); } else if (a.Length > 1 && a[1] == "oda") Building(N(2, 0), N(3, 6), "oda"); else Building(N(1, 0), N(2, 6)); Console.WriteLine($"build: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "make") { Makings(); Console.WriteLine($"make: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "use") { Using_(); Console.WriteLine($"use: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "buttons") { Buttons(); Console.WriteLine($"buttons: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "map") { Reads(); Console.WriteLine($"map: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "try") { Trials(); Console.WriteLine($"try: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fish") { Fishing_(); Console.WriteLine($"fish: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
+        if (a.Length > 0 && a[0] == "oyster") { Oyster_(); Console.WriteLine($"oyster: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         if (a.Length > 0 && a[0] == "fruit") { Fruit(a.Length > 1 ? int.Parse(a[1]) : 6); Console.WriteLine($"fruit: {_checks} checks, {_wrong} wrong"); return _wrong == 0 ? 0 : 1; }
         Afloat(); Settle(); Steer(); Fruit(3); if (a.Length == 0 || a[0] != "settle") Voyage(a.Length > 0 ? int.Parse(a[0]) : 12);
         Console.WriteLine($"paddle: {_checks} checks, {_wrong} wrong"); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "NOT GOOD"); return _wrong == 0 ? 0 : 1;

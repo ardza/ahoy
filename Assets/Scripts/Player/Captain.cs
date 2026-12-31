@@ -104,7 +104,7 @@ namespace Ahoy
 
         void BackToStart()
         {
-            Aiming = Paddling = _asks = CargoOpen = CargoCancelled = false; _use.Cancel(); StowRod(); _blow.Reset(); _strikes = null; _laid.Clear(); _eats = BodyAct.Move; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
+            Aiming = Paddling = _asks = CargoOpen = CargoCancelled = _reads = false; _use.Cancel(); StowRod(); _blow.Reset(); _strikes = null; _laid.Clear(); _eats = BodyAct.Move; ForgetLift(); EndEmote(); _aim.Hide(); _reach.Clear();
             _grabBuffer = _hold = HoldProgress = _stride = _squashSpeed = Haste = _actTime = 0f; _squash = 1f; _throwIn = -1f; _faceTime = 0f;
             _holding = null; _holdSpent = false; _act = BodyAct.Move; _rescan = true;
             Warp(Net.Duo.StartSpot, 180f); // looking aft, down the length of the deck
@@ -198,15 +198,16 @@ namespace Ahoy
             TickEmote(press && !CargoOpen, Aiming || _throwIn >= 0f || _holding != null, stick, dt);
             bool armful = TickLift(press, steer, dt, ref wish);
             armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
-            TickBook(press && !busy && !armful && !CargoOpen);
-            armful |= TickUse(press && !busy && !armful && !CargoOpen, dt, ref wish);
+            // The press that puts the notebook or the map away does only that: what they hold isn't dropped, thrown, drunk or eaten by it.
+            bool open = Reads || _reads, book = Reads; TickBook(press && !busy && !armful && !CargoOpen); bool shutBook = book && !Reads && Controls.UseDown && !Threatened;
+            armful |= TickUse(press && !busy && !armful && !CargoOpen && !shutBook, dt, ref wish); bool shut = open && !Reads && !_reads;
             if (_fishWords.Length > 0) UseWords = _fishWords;
             TickEat(stick, busy || armful, dt);
             if (!TickPaddle(press && !busy && !armful && !CargoOpen, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy && !CargoOpen, steer, dt, ref wish);
             if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
 
             _faceTime -= dt;
-            var face = Aiming || _faceTime > 0f || Rig.FirstPerson && steer ? ahead : Vector3.zero;
+            var face = Aiming || _reads || _faceTime > 0f || Rig.FirstPerson && steer ? ahead : Vector3.zero;
             if (_loading && _faceTime > 0f && Links.Raft?.Transform != null) face = Flat(Links.Raft.Transform.position - transform.position).normalized;
             if (Making) face = Flat(_fitAt - transform.position);
             if (_holding != null) face = Flat(_holding.PromptPoint - transform.position);
@@ -217,7 +218,7 @@ namespace Ahoy
             _motor.Tick(new CaptainMotor.Order
             {
                 Wish = Aiming ? wish * 0.55f : wish,
-                Sprint = Controls.SprintHeld && !Aiming && !armful && (!Limps || _motor.Swimming),
+                Sprint = Controls.SprintHeld && !Aiming && !armful && !_reads && (!Limps || _motor.Swimming),
                 Brace = steer && Controls.BraceHeld,
                 JumpDown = press && Controls.JumpDown,
                 JumpHeld = InputReader.JumpHeld,
@@ -230,7 +231,7 @@ namespace Ahoy
             }, dt);
 
             _aim.TrackRaft(dt);
-            TickHands(press && !busy && !armful && !CargoOpen, dt);
+            TickHands(press && !busy && !armful && !CargoOpen && (!shut || _throwIn >= 0f), dt);
             if (steer && !busy && _throwIn < 0f && !Paddling && !armful && !CargoOpen) _reach.Tick(this, transform.forward, ahead); else _reach.Clear();
             if (press && Controls.WhistleDown) { Sfx.PlayAt("whistle", transform.position + Vector3.up * 1.5f, 1f); Net.Duo.Whistle(); }
             Feedback(dt);
@@ -254,15 +255,16 @@ namespace Ahoy
             if (dt > 0f) RideAlong(dt);
             if (dt > 0f) Lean(dt);
             if (dt > 0f) _paddle.Tick(_showing, AtSea.LegSea.Current != null && AtSea.LegSea.Current.State.Oar && !Digging, dt);
-            if (dt > 0f) _eatPose.Of = _eatThing != null ? _eatThing.Def.Id : null; _eatPose.Tick(_showing, EatsFrom, EatsLeft, dt);
-            if (dt > 0f) { _strikePose.Tick(_showing, StrikesLeft, dt); _makePose.Tick(_showing, _fitAt, Eager, dt); }
-            _hands.Follow(dt);
+            if (dt > 0f) _eatPose.Of = _eatThing != null ? _eatThing.Def.Id : null; _eatPose.OtherFree = !_hands.Holds(EatsLeft ? CarrySlot.RightHand : CarrySlot.LeftHand); _eatPose.Tick(_showing, EatsFrom, EatsLeft, dt);
+            if (dt > 0f) { _strikePose.Tick(_showing, StrikesLeft, dt); _makePose.Tick(_showing, _fitAt, Eager, dt); _chartPose?.Tick(_reads, dt); }
+            _hands.Follow(dt); ShowChart(dt);
             if (_strikes != null && _hands.Has(_strikes)) _strikePose.Hold(_strikes.transform);
             if (_eatThing != null) _eatPose.Tip(_eatThing.transform);
             ShowFish(dt);
             var raft = Links.Raft?.Transform;
             if (!Run.Paused) Rig.Follow(transform.position + Vector3.up * 1.5f, raft != null ? raft.position : Vector3.zero, raft != null && Aiming ? _aim.Grip : 0f, dt);
             Rig.Tick(Run.Paused || Run.State == RunState.Title || Run.State == RunState.Haul ? Vector2.zero : Controls.Look, dt);
+            Bare();
             if (Run.Paused) return;
             _aim.Draw(Aiming, _motor.Swimming || _throwIn >= 0f || !(Practice.Active || Run.State == RunState.Scramble || Run.State == RunState.Leap || Run.State == RunState.Sea) ? null : _hands.Active, Rig.transform.position, Rig.LookRotation * Vector3.forward, transform.position, _motor.OnRaft, dt);
         }
@@ -457,7 +459,7 @@ namespace Ahoy
             s.Act = _showing.Act == BodyAct.Emote ? EmoteTable.ToAct(_showing.Emote, Emote.Turn) : (byte)_showing.Act; s.ActTime = _showing.ActTime; s.ActLength = _showing.ActLength; s.Speed = _showing.Speed; s.Stride = _showing.Stride;
             s.Aiming = _showing.Aiming; s.OnRaft = _motor.OnRaft; s.InWater = _motor.Swimming;
             s.Hidden = Run.State == RunState.Drowned && _stateTime > 4f; // gone down out of sight
-            _hands.Tell(ref s); s.Lit = LampLit; s.Limps = Limps; TellFish(ref s.Fish);
+            _hands.Tell(ref s); s.Lit = LampLit; s.Limps = Limps; TellFish(ref s.Fish); TellChart(ref s);
         }
 
         void Footstep(Vector3 p, float pace, bool wet)

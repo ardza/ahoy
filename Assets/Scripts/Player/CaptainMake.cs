@@ -55,7 +55,7 @@ namespace Ahoy
             if (Reads && (!can || Controls.UseDown || Controls.GrabDown || Controls.ThrowDown || Controls.DropDown || Controls.AimHeld || Controls.JumpDown || Controls.EmoteHeld || Controls.CargoHeld || Controls.BackDown)) { CloseBook(); return; }
             if (!Controls.BookDown || !can) return;
             if (Reads) { _bookTurns++; return; }
-            Reads = true; _bookTurns = 0; EndEmote(); Sfx.PlayUi("page", 0.9f);
+            _reads = false; Reads = true; _bookTurns = 0; EndEmote(); Sfx.PlayUi("page", 0.9f);
         }
 
         /// Beside the button: only what they have made before is called by its name.

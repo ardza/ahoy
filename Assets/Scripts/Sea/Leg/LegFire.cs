@@ -121,6 +121,8 @@ namespace Ahoy.AtSea
             if (ItemCatalog.ShellSlot(thing.Number) < 0 && !IsPot(thing.Number) || IsPot(thing.Number) && !inHand) return false;
             return s.Fire.Left(thing.Number) > 0 && (!g.Fire.Shut(thing.Number) || Carried(IsBlade) >= 0 || g.Fire.StoneBy(Links.Player));
         }
+        /// A raw oyster, hunger, and nothing to open it with: they try it with their hands and teeth.
+        internal static bool WontOpen(in LegState s, ItemObject thing) { var f = LegSea.Current?.Fire; return f != null && thing != null && (s.More & LegMore.Fire) != 0 && s.Food < UseRules.Full && f.Shut(thing.Number) && s.Fire.Left(thing.Number) > 0 && !CanEat(s, thing, true); }
         bool Shut(int n) { int k = ItemCatalog.ShellSlot(n); return k >= 0 && ItemCatalog.ShellKindOf(k) == ShellKind.Oysters && !F.Cooked(k) && !F.IsBlack(n); }
         static bool IsBlade(int n) { switch (ItemCatalog.Numbered(n)?.Id) { case "cutlass": case "hammer": case "saw": case "shovel": return true; default: return false; } }
 
@@ -130,7 +132,7 @@ namespace Ahoy.AtSea
             if (p == null || p.Transform == null || p.InWater) return false; if (F.Laid && By(p, World(Vector3.zero), Near)) return true;
             var l = sea.Island.transform.InverseTransformPoint(p.Transform.position); var at = new Vector2(l.x, l.z); var shape = sea.Plan.Shape;
             foreach (var o in shape.Spots) if (o.Kind == SpotKind.Oysters && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 3f) return true;
-            foreach (var o in shape.Props) if ((o.Name == "isle_boulder" || o.Name == "isle_stones") && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 2f + 0.75f * o.Scale) return true;
+            foreach (var o in shape.Props) if ((o.Name.StartsWith("isle_boulder", System.StringComparison.Ordinal) || o.Name == "isle_stones") && Chart2.Dist(new Vector2(o.At.x, o.At.z), at) < 2f + 0.75f * o.Scale) return true;
             return false;
         }
 
@@ -232,7 +234,7 @@ namespace Ahoy.AtSea
         bool Taken(Vector3 local) { var w = sea.Island.transform.TransformPoint(local); foreach (var i in ItemSpawner.Live) if (i != null && !i.Held && !i.Aboard && i.gameObject.activeInHierarchy && (i.transform.position - w).sqrMagnitude < 4f) return true; return F.Laid && (World(Vector3.zero) - w).sqrMagnitude < 9f; }
 
         /// The driftwood at first, a piece a frame. False when there is nothing left to do.
-        internal bool LayOut() { beach ??= Beach(sea.Plan, sea.Leg.Shore); if (laidOut >= Logs || laidOut >= beach.Count) return false; int k = laidOut++; sea.Lay(FirstLog + k, beach[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xF17Eu + (uint)k)) * 360f); return true; }
+        internal bool LayOut() { beach ??= Beach(sea.Plan, sea.Leg.Shore); if (laidOut >= (sea.Plan.AtSecond ? 4 : Logs) || laidOut >= beach.Count) return false; int k = laidOut++; sea.Lay(FirstLog + k, beach[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0xF17Eu + (uint)k)) * 360f); return true; }
 
         /// Along the tide line, where one can walk: the first ones not far from the landing, the rest all round. In the island's own space.
         internal static List<Vector3> Beach(LegPlan plan, LegShore shore)

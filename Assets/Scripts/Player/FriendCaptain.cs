@@ -65,11 +65,16 @@ namespace Ahoy
             _body = CaptainModel.TryLoad(_pivot, true);
             if (_body == null) _body = new CaptainStandIn(_pivot, true);
             _carry = new CarryPose(transform, _body);
-            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _strike = new StrikePose(_pivot, _body); _make = new MakePose(_pivot, _body); _eatPose.Loud = 0.65f;
+            _paddle = new PaddlePose(_pivot, _body); _eatPose = new EatPose(_pivot, _body); _spy = new SpyPose(_pivot, _body); _strike = new StrikePose(_pivot, _body); _make = new MakePose(_pivot, _body); _chart = new ChartPose(_pivot, _body); _eatPose.Loud = 0.65f;
             _body.Snap();
             _pivot.gameObject.SetActive(false);
         }
 
+        ChartPose _chart;
+        /// They hold the map open. / They look through the spyglass, and which way, degrees.
+        internal bool Reads => Shown && _s.TwoHanded && _s.Right == ItemCatalog.MapNumber + 1;
+        internal bool Spies => Shown && _act == BodyAct.Spy;
+        internal float LookYaw => _s.LookYaw;
         EatPose _eatPose; SpyPose _spy; StrikePose _strike; MakePose _make; float _blowAt;
         /// The number after the one they strike with, or 0: the best in their hands, as on their own PC.
         int StrikesWith { get { var r = ItemCatalog.Numbered(_s.Right - 1); var l = ItemCatalog.Numbered(_s.Left - 1); return l != null && (r == null || StrikeRules.Kind(r.Id) != (SwingKind)(int)_pose.ActLength && StrikeRules.Kind(l.Id) == (SwingKind)(int)_pose.ActLength) ? _s.Left : _s.Right; } }
@@ -78,7 +83,7 @@ namespace Ahoy
         {
             get
             {
-                if (_pose.ActLength != EatPose.Held) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
+                if (!EatPose.InHand(_act, _pose.ActLength)) return _s.Right != 0 || _held.Count > 0 && _s.Left == 0 && !Using.Enabled;
                 var d = _s.Right != 0 ? ItemCatalog.Numbered(_s.Right - 1) : null; return d == null || !ItemCatalog.IsFish(d.Id) && ItemCatalog.ShellSlot(_s.Right - 1) < 0 && d.Id != "hardtack" && d.Id != "limes" && d.Id != "rum" && d.Id != "water";
             }
         }
@@ -122,7 +127,7 @@ namespace Ahoy
             Emoting(emote, dt);
             if (act == BodyAct.Eat || act == BodyAct.Drink || act == BodyAct.Strike) _s.ActLength = Mathf.Round(_s.ActLength); // one of EatPose's kinds, back from a byte
             _act = act;
-            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded, Aiming = _s.Aiming, Stride = _s.Stride, Emote = emote, Limps = _s.Limps };
+            _pose = new CaptainPose { Act = act, Speed = _s.Speed, ActTime = _s.ActTime, ActLength = _s.ActLength, TwoHanded = _s.TwoHanded && !Reads, Aiming = _s.Aiming, Stride = _s.Stride, Emote = emote, Limps = _s.Limps };
             var lift = Duo.Lift; if (lift.Kind == LiftKind.Shoulders && lift.By != Duo.Me) _pose.Lifting = _pose.TwoHanded = true;
             _body.Tick(_pose, dt);
         }
@@ -206,9 +211,9 @@ namespace Ahoy
                 var sea = AtSea.LegSea.Current;
                 _paddle.Tick(_pose, sea != null && sea.State.Oar && _s.OnRaft, dt);
                 var mouthful = ItemCatalog.Numbered((EatsLeft ? _s.Left : _s.Right) - 1); _eatPose.Of = mouthful != null ? mouthful.Id : null;
-                _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
+                _eatPose.OtherFree = (EatsLeft ? _s.Right : _s.Left) == 0; _eatPose.Tick(_pose, EatsAt(sea), EatsLeft, dt);
                 _spy.Tick(_act == BodyAct.Spy, _s.Right != 0, transform.rotation * Quaternion.Euler(_s.LookPitch, 0f, 0f), dt);
-                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt); _make.Tick(_pose, transform.position + transform.forward * 0.8f + Vector3.up * (_pose.ActLength > 0.5f ? 0.3f : 1f), false, dt);
+                _strike.Tick(_pose, _s.Left != 0 && StrikesWith == _s.Left, dt); _make.Tick(_pose, transform.position + transform.forward * 0.8f + Vector3.up * (_pose.ActLength > 0.5f ? 0.3f : 1f), false, dt); _chart.Tick(Reads, dt);
             }
             Fishes(dt); Carry(dt);
         }
@@ -257,7 +262,7 @@ namespace Ahoy
                 it.transform.SetPositionAndRotation(Vector3.Lerp(g.From, pos, k), Quaternion.Slerp(g.Turn, rot, k));
                 it.transform.localScale = Vector3.one * (slot == CarrySlot.Pocket ? Mathf.Max(0.001f, 1f - g.Blend) : 1f);
                 FishShow.Veil(it, (Captain.RodState)(Shown ? _s.Fish.Rod : 0));
-                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (_act == BodyAct.Strike) { if (i + 1 == StrikesWith) _strike.Hold(it.transform); } else if (_pose.ActLength == EatPose.Held && (_act == BodyAct.Eat || _act == BodyAct.Drink) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
+                if (it.Def.Id == "spyglass") _spy.Hold(it.transform); else if (i == ItemCatalog.MapNumber) _chart.Hold(it.transform); else if (_act == BodyAct.Strike) { if (i + 1 == StrikesWith) _strike.Hold(it.transform); } else if (EatPose.InHand(_act, _pose.ActLength) && slot == (_pose.TwoHanded ? CarrySlot.BothHands : EatsLeft ? CarrySlot.LeftHand : CarrySlot.RightHand)) _eatPose.Tip(it.transform);
             }
         }
 

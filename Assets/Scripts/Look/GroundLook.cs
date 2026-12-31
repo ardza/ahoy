@@ -89,7 +89,8 @@ namespace Ahoy.AtSea
         {
             switch (name)
             {
-                case "isle_boulder": return new Vector2(1.25f, 0.95f);
+                case "isle_boulder": case "isle_boulder_c": return new Vector2(1.25f, 0.95f);
+                case "isle_boulder_b": return new Vector2(1.35f, 0.90f);
                 case "isle_palm": case "isle_palm_bent": case "isle_palm_low": return new Vector2(0.75f, 0.80f);
                 case "isle_bush": case "isle_fruit_bush": return new Vector2(1.05f, 0.85f);
                 case "isle_jungle_tree": case "isle_jungle_tree_b": case "isle_jungle_tree_c": return new Vector2(1.10f, 0.85f);

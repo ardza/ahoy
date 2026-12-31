@@ -37,7 +37,8 @@ namespace Ahoy.UI
 
         void Write(Craft c) => _written.Enqueue(c);
         /// Drawn if somebody has drawn it, and otherwise the picture it has everywhere else.
-        static Sprite Picture(string id) => Kit.Sprite("sketch_" + id) ?? Kit.Sprite("item_" + id);
+        /// What only mends the raft has no picture of its own: a patch on a board stands for all of it.
+        static Sprite Picture(string id) => Kit.Sprite("sketch_" + id) ?? Kit.Sprite("item_" + id) ?? (AtSea.Crafts.Find(id) >= 0 ? Kit.Sprite("sketch_tarred_patch") : null);
         static string First(string part) { if (part == "fish") return "fish_silver"; if (part == "fire") return "fire"; int to = part.IndexOf('|'); return to < 0 ? part : part.Substring(0, to); }
 
         public void Tick(float dt)

@@ -77,13 +77,14 @@ namespace Ahoy.AtSea
             new Craft("tied_logs", "Logs tied together", Build.TieSeconds, "rope") { Keeps = new[] { "rope" }, First = true, Can = Build.CanTie, Takes = (sea, p) => Build.Takes(sea, Build.TieSeconds), At = Build.TieAt, Done = Build.Tie },
             new Craft("bailing", "Bailing", Build.PotSeconds, "pot") { Keeps = new[] { "pot" }, First = true, Again = true, Where = CraftPlace.Raft, Can = Build.CanBail, At = Build.BailAt, Done = (sea, who) => Build.Bail(sea, who, Build.PotTakes) },
             new Craft("bailing_hands", "Bailing by hand", Build.HandsSeconds) { Bare = true, First = true, Again = true, Where = CraftPlace.Raft, Can = Build.CanBail, At = Build.BailAt, Done = (sea, who) => Build.Bail(sea, who, Build.HandsTake) },
+            new Craft("map", "Map", 1.2f, "charcoal", "sailcloth|bark") { Keeps = new[] { "sailcloth" }, Can = (sea, p) => sea.Chart != null, Done = (sea, who) => sea.Chart.Begin(sea.Making.Using[1]), Gives = "map" }, // a piece cut from the cloth; the bark is all used up: LegChart
         };
 
         public static int Find(string id) { for (int i = 0; i < All.Length; i++) if (All[i].Id == id) return i; return -1; }
         /// What each of the crew knows already: docs/crew.md.
         public static IEnumerable<string> KnownBy(string mate)
         {
-            switch (mate) { case "oda": yield return "float"; yield return "tarred_patch"; break; case "doc": yield return "stew"; yield return "rain_catcher"; break; case "pip": yield return "blanket_sail"; break; }
+            switch (mate) { case "oda": yield return "float"; yield return "tarred_patch"; break; case "doc": yield return "stew"; yield return "rain_catcher"; break; case "pip": yield return "blanket_sail"; yield return "shark_lure"; break; }
         }
     }
 }

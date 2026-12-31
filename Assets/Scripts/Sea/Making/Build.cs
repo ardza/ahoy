@@ -88,6 +88,8 @@ namespace Ahoy.AtSea
         readonly LegSea sea; readonly List<(int Number, float In)> comes = new List<(int, float)>(); Vector2 by;
         internal Flotsam(LegSea s) { sea = s; }
         internal int Coming => comes.Count;
+        /// At another island: what still drifts out there comes in where they land.
+        internal void Further() => by = sea.Plan.Island.ToLocal(sea.State.At);
 
         internal void Lost(List<int> numbers)
         {

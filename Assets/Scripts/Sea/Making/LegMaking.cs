@@ -200,6 +200,9 @@ namespace Ahoy.AtSea
         internal bool LayOut() { if (vines >= ItemCatalog.Vines) return false; LayVine(vines++); return true; }
         void LayVine(int k) { places ??= Places(sea.Plan, sea.Leg.Shore); if (k < places.Count) sea.Lay(ItemCatalog.FirstVine + k, places[k], Hash.Unit(Hash.Mix(sea.Plan.Seed, 0x71E5u + (uint)k)) * 360f); }
 
+        /// At another island vines hang elsewhere. Only what is used up from now on grows there.
+        internal void Further() { places = null; flotsam.Further(); }
+
         /// Growth was cut down there: it is as good as any.
         internal void Fallen(Vector3 local)
         {

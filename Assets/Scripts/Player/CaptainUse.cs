@@ -42,6 +42,8 @@ namespace Ahoy
                     if (inHand && Swing.With(thing.Def.Id, _motor.OnRaft)) { weapon = thing; return UseKind.None; }
                     var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None && (k != UseKind.Light || CanLight(thing))) return k;
                 }
+            // Nothing better to do with any of it: an oyster nobody has a blade for.
+            for (int i = _hands.Count - 1; i >= 0; i--) if (_hands.SlotAt(i) != CarrySlot.Pocket && AtSea.LegFire.WontOpen(s, thing = _hands.ItemAt(i))) return UseKind.Try;
             thing = null; return UseKind.None;
         }
 
@@ -54,16 +56,17 @@ namespace Ahoy
             TickStrike(feet && (Swing.Here || Swing.Cuts != null && Using.Here), dt);
             if (threat) { _use.Cancel(); if (Controls.UseDown) { _eats = BodyAct.Move; Strike(BestToStrike(), true); } }
             bool here = Using.Here && !threat && press && !Paddling && !_motor.Swimming && !_motor.OnNet && !_motor.Sliding && _throwIn < 0f && _holding == null;
-            LookAbout(here && _motor.Grounded && !Eating && !Striking && !_use.Looking, dt); bool work = _fits >= 0 || _undoes >= 0 || Making;
+            LookAbout(here && _motor.Grounded && !Eating && !Striking && !_use.Looking, dt); bool work = !_reads && (_fits >= 0 || _undoes >= 0) || Making;
             bool glass = !work && here && _motor.Grounded && !Eating && !Striking && HasGlass();
             if (!here || _use.Looking && (Controls.JumpDown || Controls.GrabDown || Controls.DropDown || Controls.ThrowDown || Controls.AimHeld)) _use.Cancel();
             bool tap = here && _use.Tick(Controls.UseDown, Controls.UseHeld, glass, dt, work);
             if (work && TickMake(here, _use.Working, dt, ref wish)) { UseWords = MakeWords; _wasLooking = false; return true; }
 
-            var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking) kind = Wanted(out thing, out weapon);
-            UseWords = kind != UseKind.None ? UseRules.Words(kind) + (_fits >= 0 && kind != UseKind.Make ? ". " + MakeWords : "") : weapon != null && !work ? "Swing" : work ? MakeWords : glass && !_use.Looking ? "Hold to look" : "";
+            var kind = UseKind.None; ItemObject thing = null, weapon = null; if (here && !_use.Looking && !_reads) kind = Wanted(out thing, out weapon);
+            UseWords = kind != UseKind.None ? UseRules.Words(kind) + (_fits >= 0 && kind != UseKind.Make ? ". " + MakeWords : "") : weapon != null && !work ? "Swing" : work ? MakeWords : _reads ? "Put the map away" : here && !_use.Looking && CanRead ? "Look at the map" + (glass ? ". Hold: spyglass" : "") : glass && !_use.Looking ? "Hold to look" : "";
             if (tap && kind != UseKind.None && !Eating && !Striking) Use(kind, thing);
             if (tap && weapon != null && !Eating) Strike(weapon, false);
+            TickChart(here, tap && kind == UseKind.None && weapon == null, ref wish);
 
             if (_use.Looking != _wasLooking) { _wasLooking = _use.Looking; if (Run.State == RunState.Sea) Sfx.PlayAt(_wasLooking ? "glass_open" : "glass_shut", Eyeline, 0.6f); }
             // Dark, over to the other view, and clear again.
@@ -83,6 +86,8 @@ namespace Ahoy
             }
             // Whoever leads takes the two away and puts the pole in the hand.
             if (kind == UseKind.Make) { AtSea.LegSea.Current.Ask(AtSea.LegDeed.MakePole, thing.Number); Sfx.PlayAt("grab", thing.transform.position, 0.8f); Controls.Rumble(0.1f, 0.3f, 0.1f); return; }
+            // Nobody has to be asked: it stays as it is.
+            if (kind == UseKind.Try) { EatHeld(BodyAct.Eat, thing); _eatKind = EatPose.Shut; Controls.Rumble(0.15f, 0.3f, 0.2f); return; }
             AtSea.LegSea.Current.Ask(AtSea.LegDeed.UseHeld, thing.Number);
             EatHeld(kind == UseKind.Eat ? BodyAct.Eat : BodyAct.Drink, thing);
         }

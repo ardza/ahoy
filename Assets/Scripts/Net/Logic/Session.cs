@@ -262,6 +262,7 @@ namespace Ahoy.Net
                 case Msg.Row: return IsHost && ReadRow();
                 case Msg.Deed: return IsHost && ReadDeed();
                 case Msg.Fish: return IsHost ? ReadFishAsk() : ReadFishWord();
+                case Msg.Chart: return !IsHost && ReadChart();
                 case Msg.Lift: return !IsHost && ReadLift();
                 case Msg.Hand: return IsHost && ReadHand();
                 case Msg.Pulse: return !IsHost && ReadPulse();

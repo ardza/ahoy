@@ -32,7 +32,7 @@ namespace UnityEngine
             if (_of != s)
             {
                 _of = s; _round = new(); _hut = new Vector3(0f, -200f, 0f); foreach (var p in s.Spots) if (p.Kind == SpotKind.OldHut) _hut = p.At;
-                foreach (var p in s.Props) { float t = p.Name == "isle_boulder" ? 0.7f * p.Scale : p.Name == "isle_palm" || p.Name == "isle_palm_bent" ? 0.3f * p.Scale : IslandShape.Post(p); if (t <= 0f) continue; var k = ((int)MathF.Floor(p.At.x / 4f), (int)MathF.Floor(p.At.z / 4f)); if (!_round.TryGetValue(k, out var l)) _round[k] = l = new(); l.Add(new Vector4(p.At.x, p.At.y + (p.Name == "isle_boulder" ? 1.4f * p.Scale : 5f), p.At.z, t)); }
+                foreach (var p in s.Props) { bool rock = IslandShape.Boulder(p.Name, out float thick, out float high); float t = rock ? thick * p.Scale : p.Name == "isle_palm" || p.Name == "isle_palm_bent" ? 0.3f * p.Scale : IslandShape.Post(p); if (t <= 0f) continue; var k = ((int)MathF.Floor(p.At.x / 4f), (int)MathF.Floor(p.At.z / 4f)); if (!_round.TryGetValue(k, out var l)) _round[k] = l = new(); l.Add(new Vector4(p.At.x, p.At.y + (rock ? high * p.Scale : 5f), p.At.z, t)); }
             }
             int cx = (int)MathF.Floor(x / 4f), cz = (int)MathF.Floor(z / 4f);
             for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) if (_round.TryGetValue((cx + i, cz + j), out var l)) foreach (var q in l) if ((q.x - x) * (q.x - x) + (q.z - z) * (q.z - z) < (q.w + room) * (q.w + room)) h = Mathf.Max(h, q.y);

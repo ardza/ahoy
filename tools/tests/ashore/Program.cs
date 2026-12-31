@@ -72,7 +72,7 @@ static partial class Program
         float leave = R(4f, 110f), time = 0f, grabbed = -1f, called = -1f, stuck = 0f, away = 0f; int grabber = -1; bool off = false, was = false, everOff = false; var last = oda.At; var phase = oda.Phase; int pusher = r.Next(captains);
         var hr = new System.Random((int)seed * 31 + 7); int next = 0, gone = 0; float gaveAt = -1f, hot = 0f; var her = (OdaAshore)oda; var mates = new LegMate[3]; float drift = 0f, skew = 0f, idle = 0f;
 
-        while (time < 160f)
+        while (time < 200f) // the last push off after two minutes and more, and she may have to swim after the raft
         {
             float dt = R(1f / 120f, 1f / 30f); time += dt; walked += dt;
             // ---- the captains
