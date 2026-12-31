@@ -199,12 +199,12 @@ namespace Ahoy
             bool armful = TickLift(press, steer, dt, ref wish);
             armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
             // The press that puts the notebook or the map away does only that: what they hold isn't dropped, thrown, drunk or eaten by it.
-            bool open = Reads || _reads, book = Reads; TickBook(press && !busy && !armful && !CargoOpen); bool shutBook = book && !Reads && Controls.UseDown && !Threatened;
+            bool open = Reads || _reads, book = Reads; TickBook(press && !busy && !armful && !CargoOpen && _pee == 0); bool shutBook = book && !Reads && Controls.UseDown && !Threatened;
             armful |= TickRevive(press && !busy && !armful && !CargoOpen && !shutBook);
-            armful |= TickUse(press && !busy && !armful && !CargoOpen && !shutBook, dt, ref wish); bool shut = open && !Reads && !_reads;
+            armful |= TickUse(press && !busy && !armful && !CargoOpen && !shutBook && _pee == 0, dt, ref wish); bool shut = open && !Reads && !_reads;
             if (_fishWords.Length > 0) UseWords = _fishWords; if (_aidWords.Length > 0) UseWords = _aidWords;
             TickEat(stick, busy || armful, dt);
-            armful |= TickPee(press && !busy && !armful && !CargoOpen, stick, ref wish);
+            armful |= TickPee(press && !busy && !armful && !CargoOpen && !shut, stick, ref wish);
             if (!TickPaddle(press && !busy && !armful && !CargoOpen, steer, stick, dt, ref wish, out var outward) && !armful) TickGrab(press && !busy && !CargoOpen, steer, dt, ref wish);
             TickWake(_control && !Run.MenuOpen, dt);
             if (Run.State == RunState.Aboard && !steer && _motor.OnRaft) wish = ToSeat();
