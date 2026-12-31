@@ -34,9 +34,10 @@ static partial class Program
     {
         bool whole = a.Length > 0 && a[^1] == "all"; if (whole) a = a[..^1];
         bool climb = a.Length > 0 && a[^1] == "climb"; if (climb) a = a[..^1];
+        bool enough = a.Length > 0 && a[^1] == "enough"; if (enough) a = a[..^1];
         if (a.Length > 0 && a[^1] == "walk") { Ashore = true; a = a[..^1]; }
         if (a.Length > 0 && a[^1] == "bigger") { IslandShape.Bigger = true; a = a[..^1]; }
-        int seeds = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0;
+        int seeds = a.Length > 0 ? int.Parse(a[0]) : 6, from = a.Length > 1 ? int.Parse(a[1]) : 0; if (enough) { Enough(seeds, from); Console.WriteLine(_wrong == 0 ? "ALL GOOD" : "PROBLEMS"); return _wrong; }
         Engine.Floor = p => ShipMotion.AtSea ? Ground.At(p.x, p.z, out _) : ShipSolids.OverHull(p) ? ShipSolids.FloorBelow(p.x, p.z, p.y) : -1000f; Captain.Plan = "early"; Captain.Seed = from; Engine.Load(); OpenSea.Enabled = true; OpenSea.Alone = LegMore.WashedUp | LegMore.Cairns | (Environment.GetEnvironmentVariable("CRABS") == "1" ? LegMore.Fire | LegMore.Crabs : 0);
         PlayerPrefs.SetInt((string)typeof(Practice).GetField("SeenKey", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetRawConstantValue(), 1);
         var bot = new GameObject("captain").AddComponent<Captain>(); Ground.Land = new GameObject("land").AddComponent<MeshCollider>();
