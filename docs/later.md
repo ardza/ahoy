@@ -25,3 +25,4 @@ Things the owner has asked for that wait on purpose.
 
 - **Hitting crabs.** Oar or shovel flips one on its back: it drops what it carries and can be picked up without a pinch. Cutlass, spear or harpoon kills it, and it is picked up to cook.
 - **Peeing leaves a mark.** Wet sand goes darker where the stream lands, as a line that can be steered, so that a captain can write a name. Walking while peeing, slowly, and aiming with the camera. Dries after a while. Both PCs see the same.
+- **Handing things to the other captain.** Online, whatever is held can be given straight into the friend's free hand, as with Oda, instead of being put down first. Anything that can be carried, big things too. It must not get in the way of lifting each other up, which uses the same button.
