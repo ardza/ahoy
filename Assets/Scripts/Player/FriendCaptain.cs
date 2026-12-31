@@ -30,7 +30,7 @@ namespace Ahoy
         /// There is somebody to see.
         public bool Shown { get; private set; }
         /// Standing on the raft.
-        public bool Aboard => Shown && _s.OnRaft;
+        public bool Aboard => Shown && _s.OnRaft && Raft.Current != null;
         /// On their feet and with nothing against being taken hold of.
         internal bool CanBeLifted => Shown && !_s.OnRaft && !_s.InWater && (_act == BodyAct.Move || _act == BodyAct.Brace || _act == BodyAct.Fall);
         /// Whistled since the crew last listened.
