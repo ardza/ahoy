@@ -163,7 +163,7 @@ All in `captain.fbx`, 30 frames a second, all for the whole body (the `Full` lay
 
 **Going down.** `collapse` and `collapse_hard` end on exactly the pose `knocked_out` begins with, cloth, hair and hat included, so `knocked_out` can start on the next frame with no fade. Fade into `collapse` over about 0.15 s from whatever he was doing; into `collapse_hard` over no more than 0.05 s, on the frame he touches the ground. He falls backwards and stays on his spot, so he needs 1.2 m of ground behind him. Neither may be stopped halfway.
 
-**The right eyelids.** Until now the captain's right eye never quite shut: its lids turned about the wrong axis. Put right in every clip; in the clips that were there before, only the keys of `lid_up_R` and `lid_lo_R` are new. The crew's clips from before still have the old axis. `rig.py` is right now, so a crew member who is built again gets it too, unless `keepold.py` keeps the old keys.
+**The right eyelids.** Until now nobody's right eye quite shut, the captain's, Pip's, Oda's or Doc's: the lids turned about the wrong axis. Put right in every clip of all four; in the clips that were there before, only the keys of `lid_up_R` and `lid_lo_R` are new. Before (above) and after: `art/previews/captain_eyelid.png`, `crew_eyelid.png`.
 
 Previews, rendered from the rig on a plain background: `art/previews/revive_pee.mp4`, `wake_alone.mp4`, `make.mp4`, `revive_slap.mp4`, `collapse.mp4`. The right eye before (above) and after: `art/previews/captain_eyelid.png`.
 
