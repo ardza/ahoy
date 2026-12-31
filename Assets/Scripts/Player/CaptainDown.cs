@@ -19,7 +19,7 @@ namespace Ahoy
         void TickFelled()
         {
             bool f = Felled; if (f == _wasFelled) return; _wasFelled = f; _rescan = true; if (!f) { _holdSpent = true; return; }
-            _pee = 0; _aid = Aid.None; _aidWords = ""; _freshGrab = false; EndEmote(); CancelCargo(); CloseBook(); _reads = Paddling = _asks = Aiming = false; _use.Cancel(); if (_rod != RodState.Away) StowRod(); _eats = BodyAct.Move; _works = -1; _throwIn = -1f; StopHolding(); _reach.Clear();
+            _pee = 0; _aid = Aid.None; _slaps = _wets = false; _aidWords = ""; _freshGrab = false; EndEmote(); CancelCargo(); CloseBook(); _reads = Paddling = _asks = Aiming = false; _use.Cancel(); if (_rod != RodState.Away) StowRod(); _eats = BodyAct.Move; _works = -1; _throwIn = -1f; StopHolding(); _reach.Clear();
             if (Net.Duo.Lift.On) Net.Duo.EndLift();
         }
 
@@ -33,13 +33,16 @@ namespace Ahoy
         }
 
         enum Aid { None, Hands, Wet }
-        Aid _aid; string _aidWords = "";
+        Aid _aid; string _aidWords = ""; bool _slaps, _wets;
 
         /// Beside the friend who lies there. Which button they hold decides what is done about it; letting go stops it. True while they are at it.
-        bool TickRevive(bool may)
+        /// Pressed on the way there, or while they were thrown about, counts as well as soon as they are beside them: nobody has to press twice. The later press wins.
+        bool TickRevive(bool may, bool spent)
         {
-            var f = Flesh; _aidWords = ""; bool beside = may && f != null && Run.State == RunState.Sea && _motor.Grounded && !Paddling && !Carrying && !Eating && !Striking && !Making && _rod == RodState.Away && f.Beside, wet = beside && BodyRules.CanPee(f.Mine.Water), hands = beside && !Threatened;
-            if (_aid == Aid.None ? hands && Controls.UseDown : _aid == Aid.Hands && hands && Controls.UseHeld) _aid = Aid.Hands; else if (wet && (Controls.PeeDown || _aid == Aid.Wet && Controls.PeeHeld)) _aid = Aid.Wet; else { if (_aid != Aid.None) HoldProgress = 0f; _aid = Aid.None; }
+            var f = Flesh; _aidWords = ""; bool lies = f != null && Run.State == RunState.Sea && f.FriendLies; if (!lies || spent || !Controls.UseHeld) _slaps = false; if (!lies || !Controls.PeeHeld) _wets = false;
+            if (lies && !spent && Controls.UseDown) { _slaps = true; _wets = false; } else if (lies && Controls.PeeDown) { _wets = true; _slaps = false; }
+            bool beside = may && lies && _motor.Grounded && !Paddling && !Carrying && !Eating && !Striking && !Making && _rod == RodState.Away && f.Beside, wet = beside && BodyRules.CanPee(f.Mine.Water), hands = beside && !Threatened;
+            var was = _aid; _aid = hands && _slaps ? Aid.Hands : wet && _wets ? Aid.Wet : Aid.None; if (_aid == Aid.None && was != Aid.None) HoldProgress = 0f;
             if (hands && _aid != Aid.Wet) _aidWords = LegBody.Carries() ? "Smelling salts" : "Slap awake"; if (_aid == Aid.None) return false;
             _use.Cancel(); LegSea.Current.Wakes(_aid == Aid.Wet); HoldProgress = f.Got; Controls.Rumble(0.12f, 0.04f, 0.06f); return true;
         }
@@ -82,7 +85,7 @@ namespace Ahoy
             float dt = Mathf.Min(Time.deltaTime, 0.05f); bool can = press && Flesh != null && Run.State == RunState.Sea && _motor.Grounded && !_motor.Swimming && !_motor.Sliding && !_motor.Lifted && !Paddling && !Aiming && !Carrying && !Pulling && !Making && !Striking && !Eating && _rod == RodState.Away && _throwIn < 0f && _holding == null;
             if (_pee == 0)
             {
-                if (!can || !Controls.PeeDown || !BodyRules.CanPee(Flesh.Mine.Water)) return false;
+                if (!can || !Controls.PeeDown || stick.sqrMagnitude > 0.09f || !BodyRules.CanPee(Flesh.Mine.Water)) return false;
                 _pee = 1; _peeTime = 0f; _peeHad = Flesh.Mine.Full; _peeRuns = BodyRules.Runs(_peeHad); EndEmote(); if (_hands.HandsBusy) PutDown(); wish = Vector3.zero; return true;
             }
             bool moves = stick.sqrMagnitude > 0.09f || Controls.JumpDown || !can; _peeTime += dt; wish = Vector3.zero;

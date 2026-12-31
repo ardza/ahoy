@@ -4,6 +4,7 @@ namespace UnityEngine
 {
     public struct Vector2
     {
+        public void Normalize() { float m = MathF.Sqrt(x * x + y * y); if (m > 1e-5f) { x /= m; y /= m; } else x = y = 0f; }
         public float x, y; public Vector2(float a, float b) { x = a; y = b; }
         public static Vector2 zero => default; public static Vector2 one => new Vector2(1, 1); public static Vector2 up => new Vector2(0, 1); public static Vector2 down => new Vector2(0, -1);
         public float sqrMagnitude => x * x + y * y; public float magnitude => MathF.Sqrt(sqrMagnitude);

@@ -200,7 +200,7 @@ namespace Ahoy
             armful |= TickFish(press && !busy && !armful && !CargoOpen && !Aiming, stick, dt, ref wish);
             // The press that puts the notebook or the map away does only that: what they hold isn't dropped, thrown, drunk or eaten by it.
             bool open = Reads || _reads, book = Reads; TickBook(press && !busy && !armful && !CargoOpen); bool shutBook = book && !Reads && Controls.UseDown && !Threatened;
-            armful |= TickRevive(press && !busy && !armful && !CargoOpen && !shutBook);
+            armful |= TickRevive(press && !busy && !armful && !CargoOpen && !shutBook, shutBook);
             armful |= TickUse(press && !busy && !armful && !CargoOpen && !shutBook, dt, ref wish); bool shut = open && !Reads && !_reads;
             if (_fishWords.Length > 0) UseWords = _fishWords; if (_aidWords.Length > 0) UseWords = _aidWords;
             TickEat(stick, busy || armful, dt);
