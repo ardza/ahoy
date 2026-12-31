@@ -19,6 +19,9 @@ namespace Ahoy
                 case "hurt": if (a[2] == "log") Sea.Leg.Voyage.WearNow[N(3)] = (WearStage)N(4); else if (a[2] == "lash") t.State.SetLashing(N(3), (LashStage)N(4)); else t.State.SetLeak(N(3), (LeakStage)N(4)); return;
                 // Host: where the voyage began, at rest.
                 case "afloat": Sea.Leg.Voyage.PutLeg(Vector2.zero, Sea.State.Heading); return;
+                // Host: rigged up out of these two. / Mended with everything there is.
+                case "rig": { int One(string id) => ItemCatalog.All.FindIndex(d => d.Id == id); Sea.Leg.Voyage.RigsNow.Put((RigKind)N(2), One(a[3]), One(a[4])); foreach (var id in new[] { a[3], a[4] }) { var it = LegMaking.Find(One(id)); if (it != null) Sea.Gone(it); } return; }
+                case "patched": t.State.SetBoard(3, Patched.Rough); t.State.SetBoard(7, Patched.Well); t.State.SetKnot(1, Patched.Well); t.State.SetIn(2, Plug.Well); return;
                 case "water": t.State.Water = N(2) / 100f; return;
                 case "whole": t.State = new RaftState { Wrecks = t.State.Wrecks, Mends = t.State.Mends, MendAt = t.State.MendAt }; Sea.Leg.Voyage.WearNow = default; return;
                 // Host: this thing, new, into somebody's hands. 0 host, 1 guest.

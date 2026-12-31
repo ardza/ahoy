@@ -45,4 +45,38 @@ static partial class Program
         // The friend's line goes dead, and they dial in again: at the second island, not at the first.
         w.Cut(); w.For(10); w.Rejoin(); Check(w.For(14 + slow * 2, () => w.B["state"] == "Sea"), $"{at}: the friend comes back, {w.B["phase"]} {w.B["state"]}"); w.For(6 + slow); Check(w.B["second"] == "True", at + ": to the second island"); Same(w, "seed", at + " rejoined"); w.For(3, () => w.A["lies"] == w.B["lies"]); Same(w, "lies", at + " rejoined"); Clean(w.A, at + " rejoined"); Clean(w.B, at + " rejoined");
     }
+
+    /// The raft as she is, without the water in her, which rises and is bailed all the time.
+    static string Boat(Pc p) { var s = p["hull"]; int i = s.IndexOf(" water"); return (i < 0 ? s : s.Substring(0, i)) + " | " + p["rigs"]; }
+
+    /// The shark on the way across, and the raft damaged, mended and rigged: she is the same after the change of islands as before it, and so is the shark. Seed 0 alone, the others for two.
+    static void Biting(int seed, bool talk)
+    {
+        bool two = seed > 0; double delay = 0.01 + 0.03 * (seed % 4), jitter = 0.02 * (seed % 3), loss = 0.02 * (seed % 3), slow = delay * 4 + jitter * 4 + loss * 12; string at = $"biting {seed}"; Pc A, B = null; Pair w = null; double now = 0; Action each = () => { };
+        bool For(double s, Func<bool> until = null)
+        {
+            if (two) { w.Each = each; return w.For(s, until); }
+            for (double t = 0; t < s; t += A.Step) { A.Frame(A.Step); now += A.Step; each(); if (until != null && until()) return true; } return until == null;
+        }
+        if (two) { w = new Pair(1500 + seed, "early", "early", delay, jitter, loss); A = w.A; B = w.B; } else A = new Pc("solo", "early", 7, 5, 1 / 60d, () => false, b => 0, (d, n, r) => { });
+        For(1); foreach (var p in new[] { A, B }) if (p != null) { p.Do("sea"); p.Do("nomore"); p.Do("bites"); p.Do(TrySailOn); }
+        if (two) { w.Connect(); if (!Check(For(20, () => A["phase"] == "Together" && B["phase"] == "Together"), at + ": they meet")) return; For(1); A.Do("begin"); } else A.Do("solo");
+        Check(For(30, () => A["state"] == "Sea" && (B == null || B["state"] == "Sea")), at + ": out at sea"); Check(For(80, () => A["part"] == "1" && (B == null || B["part"] == "1")), at + ": ashore on the first");
+        A.Do("mend patched"); A.Do("mend hurt log 10 2"); A.Do("mend hurt lash 3 2"); A.Do("mend rig 1 barrel rope"); A.Do("mend rig 2 oar sailcloth"); For(2 + slow); string rigs = A["rigs"], fitted = Boat(A); Check(B == null || Boat(B) == fitted, $"{at}: rigged and mended, on both\n   {fitted}\n   {(B == null ? "" : Boat(B))}");
+        Check(For(150, () => A["part"] == "2" && (B == null || B["part"] == "2")), at + ": off again"); A.Do("sharkcomes");
+        string before = "", shark = "", did = ""; int visits = 0, bites = 0; bool about = false, differ = false; float worst = 0f; string wear = Words(A["shark"])[4]; double apart = 0, most = 0, last = 0; var phases = new System.Collections.Generic.List<string>();
+        each = () =>
+        {
+            double t = two ? w.Now : now; if (A["second"] != "True") { before = Boat(A); shark = A["shark"]; }
+            var s = Words(A["shark"]); bool here = s[0] != "None"; if (here && !about) visits++; about = here; if (phases.Count == 0 || phases[^1] != s[0]) phases.Add(s[0]); if (s[4] != wear) { bites++; wear = s[4]; }
+            if (B != null) { bool same = Words(B["shark"])[0] == s[0] && Boat(B).Split('|')[0] == Boat(A).Split('|')[0]; apart = same ? 0 : apart + (t - last); most = Math.Max(most, apart); var x = A.Nums("legat"); var y = B.Nums("legat"); worst = MathF.Max(worst, MathF.Sqrt((x[0] - y[0]) * (x[0] - y[0]) + (x[1] - y[1]) * (x[1] - y[1]))); } last = t;
+        };
+        bool over = For(500, () => A["second"] == "True"); Check(over, $"{at}: the second takes over, {A["whereabouts"]}, {A["wayoff"]}"); if (!over) return; string after = Boat(A), sharkThen = A["shark"];
+        Check(after == before, $"{at}: the raft is as she was a frame before\n   {before}\n   {after}"); Check(sharkThen == shark || Words(sharkThen)[0] == Words(shark)[0], $"{at}: and so is the shark: {shark} / {sharkThen}"); Check(A["rigs"] == rigs, $"{at}: what was rigged up still is: {rigs} / {A["rigs"]}"); int visited = visits;
+        if (B != null) { For(1.5 + slow * 2, () => B["second"] == "True" && Boat(A) == Boat(B)); Check(Boat(A) == Boat(B), $"{at}: the same raft on both\n   {Boat(A)}\n   {Boat(B)}"); }
+        // Once more on the other side of it, where it is the second island it must keep away from.
+        A.Do("sharkcomes"); Check(For(300, () => A["part"] == "1" && A["aground"] == "True"), $"{at}: ashore on the second, {A["whereabouts"]}"); For(6 + slow); Check(Words(A["shark"])[0] == "None" || Words(A["shark"])[0] == "Dead", $"{at}: and it is gone from the beach: {A["shark"]}");
+        Check(visits > 0, at + ": it came at all"); if (B != null) { Check(most < 1.0 + slow * 2, $"{at}: the same shark and the same damage on both, {most:0.00} s different at most"); Check(worst < 0.8f + (float)slow * 0.3f, $"{at}: rafts {worst:0.00} m apart at worst"); Check(Boat(A) == Boat(B), $"{at}: the same raft on the beach\n   {Boat(A)}\n   {Boat(B)}"); Clean(B, at); } Clean(A, at);
+        if (talk) Console.WriteLine($"{at}: it came {visited} times before and {visits - visited} after the change of islands, {bites} bites into the raft; as they changed it was {Words(shark)[0]}; {string.Join(" ", phases)}\n   {fitted}\n   {before}\n   {Boat(A)}");
+    }
 }
