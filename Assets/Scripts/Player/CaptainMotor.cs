@@ -246,6 +246,9 @@ namespace Ahoy
 
             if (_buffer > 0f && _stumble <= 0f && o.CanJump && MayJump) { Jump(flat, o); Airborne(o, flat, wish, speed, 0f); return; }
 
+            // Whoever came onto a steep slope by a jump doesn't walk on up from there either: across it, or down.
+            bool held = _steep && _leapt && _hasGround && !OnRaft;
+            if (held) flat = Off(flat, _ground.normal);
             // Follow the surface, and reach down for the next step instead of flying off it.
             var move = new Vector3(flat.x, 0f, flat.y) * dt;
             float slope = 0f, gap = 0.03f;
@@ -253,6 +256,7 @@ namespace Ahoy
             {
                 var n = _ground.normal;
                 if (n.y > 0.5f) slope = -(n.x * move.x + n.z * move.z) / n.y;
+                if (held) slope = Mathf.Min(slope, 0f);
                 gap = Mathf.Max(0.01f, _ground.distance - 0.02f);
                 if (slope > 1e-5f) gap = Mathf.Max(0f, _ground.distance - DeckFooting.RestGap(n.y, _cc.skinWidth, Radius, Radius * 0.92f));
             }
@@ -403,7 +407,13 @@ namespace Ahoy
             // Straight ahead for what rises like a wall, downwards for what only slopes.
             if (!(ShipProbe.Ray(p + Vector3.up * 0.35f, dir, 0.45f, false, out var h) && h.normal.y < SteepY) && !(ShipProbe.Ray(p + dir * 0.28f + Vector3.up * 0.9f, Vector3.down, 1.1f, false, out h) && h.normal.y < SteepY)) return flat;
             if (ShipProbe.Ray(p + dir * 0.62f + Vector3.up * 0.9f, Vector3.down, 1.4f, false, out var top) && top.point.y - p.y < _cc.stepOffset && top.normal.y >= SteepY) return flat;
-            var off = new Vector2(h.normal.x, h.normal.z);
+            return Off(flat, h.normal);
+        }
+
+        /// What of it doesn't go into the slope with this normal.
+        static Vector2 Off(Vector2 flat, Vector3 normal)
+        {
+            var off = new Vector2(normal.x, normal.z);
             float m = off.magnitude;
             if (m < 1e-3f) return flat;
             off /= m;
