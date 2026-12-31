@@ -122,6 +122,7 @@ def captain():
     n = 24; C.append(Clip('slide', n, True, wind=(0, .5, -4.2), note='down-slope loop; hips 0.24 m off the deck', footL=add((.10, .056, .42), w(n, (.006, .008, 0), 0, 2)), pitchL=-22., toeL=0., footR=A(.19, .0, .13), pitchR=0., fyawL=4., fyawR=34., knee=.6, pos=add((-.02, -.345, -.06), w(n, (.006, .006, 0), 0, 1), w(n, (0, .003, 0), 0, 4)), hips=add((-24, -8, 6), w(n, (1, 1, 2), .1, 1)), spine=add((4, 4, -5), w(n, (1.5, 0, 2), .2, 1)), chest=add((8, 6, -6), w(n, (1, 2, 2), .25, 1)), neck=(6, 0, 0), head=add((8, 4, 3), w(n, (2, 2, 2), .35, 1)), handR=add((.22, -.25, -.20), w(n, (.01, .01, .01), .1, 2)), elbowR=A(.8, .1, -1), wristR=A(0, -50, 0), handL=lambda t: A(.30 + .02 * np.sin(2 * np.pi * t / n), .13 + .05 * np.sin(4 * np.pi * t / n), .13), elbowL=A(.4, -.9, -.4), wristL=w(n, (0, 16, 0), .1, 2, 0), curl=.05, spread=1., thumb=-.1, shrugL=16, shrugR=18, hatup=w(n, .008, 0, 2, .010), jaw=w(n, 3, 0, 2, 6), browL=.9, browR=.3, browa=-10, wide=.6, smileL=.2, smileR=-.4))
     import hurt; hurt.add(C, Clip, gait, pchip, blinks)
     import fishing; fishing.add(C, Clip, pchip, blinks)
+    import revive; revive.add(C, Clip, pchip, blinks)
     import paddle; paddle.add(C, Clip, w, blinks, add); import lifts; lifts.add(C, Clip, w, blinks, add, running, STAND); import emotes; emotes.add(C, Clip, blinks, HIP); import carlton; carlton.add(C, Clip, blinks)      # carlton: take this out, and carlton.py, before any release
     return C
 
