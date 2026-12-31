@@ -33,6 +33,17 @@ static class Frames
             for (int round = 0; round < 40; round++) for (float x = -hx; x <= hx; x += 0.25f) foreach (float z in new[] { -hz, hz }) if (f.Find(new Vector2(x, z), new Vector2(0f, -Math.Sign(z)), out int j, out int e)) { Is((f.KnotAt(j, e) - new Vector2(x, z)).magnitude <= RaftFrame.Reach && Math.Abs(f.KnotAt(j, e).x) <= RaftNow.Deck.x * 0.5f, "within reach"); if (f.Tie(j, e)) knots++; }
             Is(knots == (logs - 1) * 2 && f.Run(out _) == logs, $"{logs} logs take {(logs - 1) * 2} knots, all of them from the sand beside her");
         }
+        // One coil is four knots, and they always make three logs float: two captains, each wherever they like, however many logs lie there.
+        for (int t = 0; t < 20000; t++)
+        {
+            int logs = 3 + r.Next(RaftFrame.Most - 2); var f = RaftFrame.First; while (f.Logs < logs) f.Add(r.Next(2) == 0, out _); RaftNow.Set(logs); int knots = 0, open = 0;
+            for (int go = 0; go < 4000 && knots < 4; go++)
+            {
+                var at = new Vector2(((float)r.NextDouble() - 0.5f) * (RaftNow.Deck.x + 1f), ((float)r.NextDouble() - 0.5f) * (RaftNow.Deck.y + 1f)); if (!f.Find(at, Chart2.Dir(r.Next(360)), out int j, out int e, r.Next(2) * 0.5f)) continue;
+                Is(f.Next(j) && f.Tie(j, e), "what is offered can be tied"); knots++; open = 0; for (int k = 0; k < logs - 1; k++) if (f.IsTied(k, 0) != f.IsTied(k, 1)) open++; Is(open <= 1, "never two begun at once");
+            }
+            Is(knots == 4 && f.Floats, $"{logs} logs, four knots: she floats");
+        }
         // At sea: each log more makes her better, and a good load is too much for the smallest.
         for (int logs = 3; logs <= RaftFrame.Most; logs++)
         {

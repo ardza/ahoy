@@ -56,7 +56,7 @@ public static class Peer
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
             case "hand": HandBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
-            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "build": BuildBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
+            case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "build": if (a[1] == "want") BuildBot.Want = (int)N(2); else BuildBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
             case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
             // Host: it comes in a few seconds, whatever the dice say.
             case "sharkcomes": { const System.Reflection.BindingFlags f = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic; var g = Ahoy.AtSea.LegSea.Current; object rig = g.GetType().GetField("shark", f).GetValue(g), m = rig.GetType().GetField("mind", f).GetValue(rig); void Set(string n, object v) => m.GetType().GetField(n, f).SetValue(m, v); Set("since", -999f); Set("fed", 0f); Set("pushed", true); Set("next", g.State.Time + 4f); return; }

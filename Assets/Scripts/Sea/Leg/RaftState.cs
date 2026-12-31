@@ -78,13 +78,21 @@ namespace Ahoy.AtSea
         }
         /// Further than this from a knot nobody can tie it.
         public const float Reach = 1.25f;
+        /// Whether rope goes there now. Two logs with one end tied are finished before any others are begun, and the next is begun beside
+        /// logs that hold already: so four knots always make three logs float, however many lie there and whoever ties.
+        public bool Next(int joint)
+        {
+            bool half = false, some = false, beside = false; if (Sort != RaftSort.Logs || joint < 0 || joint >= Logs - 1 || Holds(joint)) return false;
+            for (int j = 0; j < Logs - 1; j++) { bool holds = Holds(j); if (!holds && (IsTied(j, 0) || IsTied(j, 1))) half = true; if (holds) { some = true; beside |= j == joint - 1 || j == joint + 1; } }
+            return half ? IsTied(joint, 0) || IsTied(joint, 1) : !some || beside;
+        }
         /// The joint somebody who stands there and faces that way would tie next.
         public bool Find(Vector2 from, Vector2 faces, out int joint, out int end, float slack = 0f)
         {
             joint = end = -1; if (Sort != RaftSort.Logs) return false; float best = float.MaxValue;
             for (int j = 0; j < Logs - 1; j++) for (int e = 0; e < Ends; e++)
                 {
-                    if (IsTied(j, e)) continue; var to = KnotAt(j, e) - from; float far = to.magnitude; if (far > Reach + slack) continue;
+                    if (IsTied(j, e) || !Next(j)) continue; var to = KnotAt(j, e) - from; float far = to.magnitude; if (far > Reach + slack) continue;
                     float s = far - 0.4f * Chart2.Dot(to, faces) / Mathf.Max(0.2f, far); if (s < best) { best = s; joint = j; end = e; }
                 }
             return joint >= 0;

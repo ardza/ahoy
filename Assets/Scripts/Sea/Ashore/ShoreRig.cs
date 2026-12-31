@@ -61,7 +61,7 @@ namespace Ahoy.AtSea
         Vector2? Work()
         {
             ref var s = ref sea.State; if (!s.Wears || !s.Aground || !s.Frame.Any) return null; Vector2 on;
-            if (s.Frame.Sort == RaftSort.Logs && s.Frame.Loose && s.Frame.Logs > 1) { int j = 0, e = 0; for (int k = 0; k < (s.Frame.Logs - 1) * RaftFrame.Ends; k++) { j = k / RaftFrame.Ends; e = k % RaftFrame.Ends; if (!s.Frame.IsTied(j, e)) break; } on = s.Frame.KnotAt(j, e); }
+            if (s.Frame.Sort == RaftSort.Logs && s.Frame.Loose && s.Frame.Logs > 1) { int j = 0, e = 0; for (int k = 0; k < (s.Frame.Logs - 1) * RaftFrame.Ends; k++) { j = k / RaftFrame.Ends; e = k % RaftFrame.Ends; if (!s.Frame.IsTied(j, e) && s.Frame.Next(j)) break; } on = s.Frame.KnotAt(j, e); }
             else if (!s.Raft.Worst(s.Wear, out on)) return null;
             Vector2 bow = Chart2.Dir(s.Heading), side = new Vector2(bow.y, -bow.x); return sea.Plan.Island.ToLocal(s.At + side * on.x + bow * on.y);
         }

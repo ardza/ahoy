@@ -13,6 +13,8 @@ namespace Ahoy
         static LegSea Sea => LegSea.Current; static Captain Me => Captain.Instance; static RaftFrame F => Sea.State.Frame; static IEnumerator _job; static float _dt, _since, _done = -1f; static readonly List<string> _said = new List<string>(); static int _step;
         const float Pace = 5.2f; static Transform Isle => Sea.Island.transform;
         /// Host: she is gone, and they come round on the beach.
+        /// How many logs they lay before they stop. Four: as when both lay one at the same moment.
+        public static int Want = 3;
         public static void Do(string[] a)
         {
             switch (a[1])
@@ -76,7 +78,7 @@ namespace Ahoy
                 yield return null; int logs = F.Sort == RaftSort.Logs ? F.Logs : 0; var r = Raft.Current; IEnumerator go = null;
                 if (Holds("driftwood"))
                 {
-                    if (logs >= 3) { Me.Hands.DropAll(Vector3.zero, false, 0f); continue; }
+                    if (logs >= Want) { Me.Hands.DropAll(Vector3.zero, false, 0f); continue; }
                     if (logs == 0)
                     {
                         // The first of two to get there lays it; the other brings theirs to it.
@@ -87,16 +89,16 @@ namespace Ahoy
                     {
                         float x = logs * 0.25f + 1.3f; var side = r.transform.position + r.transform.right * (Far(r.transform.position + r.transform.right * x) < Far(r.transform.position - r.transform.right * x) ? x : -x); if (Way(Me.transform.position, side) == null) side = 2f * r.transform.position - side; go = Walk(side, 0.5f); while (go.MoveNext()) yield return null; Face(r.transform.position);
                     }
-                    go = Wait(0.3f); while (go.MoveNext()) yield return null; if (F.Sort == RaftSort.Logs && F.Logs >= 3) continue; /* the friend was quicker with theirs */ go = Work_("laid_log"); while (go.MoveNext()) yield return null; continue;
+                    go = Wait(0.3f); while (go.MoveNext()) yield return null; if (F.Sort == RaftSort.Logs && F.Logs >= Want) continue; /* the friend was quicker with theirs */ go = Work_("laid_log"); while (go.MoveNext()) yield return null; continue;
                 }
                 // Knots, as soon as there is something to tie and rope for it.
                 int left = 0; for (int j = 0; j < logs - 1; j++) for (int e = 0; e < 2; e++) if (!F.IsTied(j, e)) left++;
                 if (Holds("rope") && r != null && left > 0)
                 {
-                    int bj = -1, be = 0; float best = 1e9f; for (int j = 0; j < logs - 1; j++) for (int e = 0; e < 2; e++) { if (F.IsTied(j, e)) continue; float d = Far(Knot(r, j, e)); if (Duo.Friend != null && FriendHolds("rope") && left > 1 && Far(Knot(r, j, e), Duo.Friend.transform.position) < d) d += 5f; if (d < best) { best = d; bj = j; be = e; } }
-                    var k = Knot(r, bj, be); go = Walk(k + r.transform.forward * (be == 0 ? 0.45f : -0.45f), 0.35f); while (go.MoveNext()) yield return null; Face(k); go = Wait(0.25f); while (go.MoveNext()) yield return null; if (F.IsTied(bj, be)) continue; go = Work_("tied_logs"); while (go.MoveNext()) yield return null; continue;
+                    int bj = -1, be = 0; float best = 1e9f; for (int j = 0; j < logs - 1; j++) for (int e = 0; e < 2; e++) { if (F.IsTied(j, e) || !F.Next(j)) continue; float d = Far(Knot(r, j, e)); if (Duo.Friend != null && FriendHolds("rope") && left > 1 && Far(Knot(r, j, e), Duo.Friend.transform.position) < d) d += 5f; if (d < best) { best = d; bj = j; be = e; } }
+                    var k = Knot(r, bj, be); go = Walk(k + r.transform.forward * (be == 0 ? 0.45f : -0.45f), 0.35f); while (go.MoveNext()) yield return null; Face(k); go = Wait(0.25f); while (go.MoveNext()) yield return null; if (F.IsTied(bj, be) || !F.Next(bj)) continue; go = Work_("tied_logs"); while (go.MoveNext()) yield return null; continue;
                 }
-                int need = 3 - logs - (FriendHolds("driftwood") ? 1 : 0); bool ropeSeen = FriendHolds("rope") || FriendHolds("vine"); ItemObject it;
+                int need = Want - logs - (FriendHolds("driftwood") ? 1 : 0); bool ropeSeen = FriendHolds("rope") || FriendHolds("vine"); ItemObject it;
                 if (Holds("vine")) { it = Lying("vine").FirstOrDefault(); if (it == null) { go = Wait(1f); while (go.MoveNext()) yield return null; continue; } go = Walk(it.transform.position, 0.8f); while (go.MoveNext()) yield return null; Face(it.transform.position); go = Wait(0.3f); while (go.MoveNext()) yield return null; go = Work_("rope"); while (go.MoveNext()) yield return null; continue; }
                 // Together one sees to the logs and the other to the rope; alone the logs come first.
                 bool forRope = !Holds("rope") && !ropeSeen && (need <= 0 || Alone == false && Duo.Me == 1);
