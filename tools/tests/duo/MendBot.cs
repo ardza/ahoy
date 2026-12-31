@@ -26,6 +26,8 @@ namespace Ahoy
                 // Host: that log has been in the water so many seconds. / Onto the log, by its key, with the next one before them.
                 case "soak": t.Soak(N(2), N(3)); Sea.Leg.Voyage.TellRaft(); return;
                 case "onlog": { if (Raft.Current == null) return; var f = Sea.State.Frame; for (int i = 0; i < f.Timbers; i++) if (f.Key(i) == N(2)) { var p = f.LogMid(i); var r = Raft.Current.transform; Me.transform.rotation = r.rotation; Me.Put(r.TransformPoint(new Vector3(p.x, 0.05f, p.y - 0.3f))); } return; }
+                // Host: the pillow in that leak, or out of it.
+                case "plug": t.State.SetLeak(N(2), (LeakStage)N(3)); t.State.SetIn(N(2), N(3) == 1 ? Plug.Pillow : Plug.None); return;
                 case "water": t.State.Water = N(2) / 100f; return;
                 case "whole": t.State = new RaftState { Wrecks = t.State.Wrecks, Mends = t.State.Mends, MendAt = t.State.MendAt }; Sea.Leg.Voyage.WearNow = default; return;
                 // Host: this thing, new, into somebody's hands. 0 host, 1 guest.

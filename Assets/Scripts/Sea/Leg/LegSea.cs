@@ -187,6 +187,7 @@ namespace Ahoy.AtSea
         void Holds(float dt)
         {
             (harm ??= new RaftHarm(this)).Tick(State.Raft, State.Wear, dt); (logs ??= new LogRaft(this)).Tick(State.Frame, State.Wear, State.Raft, marks.Brought);
+            int his = State.Raft.Pillow; CrewRig.Current?.Miss("pip", his >= 0 ? RaftState.LeakAt(his) : (Vector2?)null);
             if (!Leg.Leads) return; var v = Leg.Voyage; if (v.Timbers.PillowOut) { v.Timbers.PillowOut = false; PillowBack(); }
             if (v.ShedLogs > 0) { Shed(v.ShedLogs, v.ShedAt); v.ShedLogs = 0; }
         }

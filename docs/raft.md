@@ -27,6 +27,8 @@ Hold Use at the damaged place with the thing in hand. Alone or two at once, aflo
 | tar and sailcloth | the two worst places within reach, well | one of each |
 | Pip's pillow | a leak, for 210 s | comes out by itself, or when the leak is tarred, and lies with the cargo again |
 
+While his pillow is in a leak Pip hugs his knees and looks round at it, over the shoulder that is nearer to it (`PipSad`, clips `sad…` and `sad_left…`). From the first seat the leak on the starboard quarter is right beside him; neither clip looks there, and he just sits. From the third seat that same leak is 50° off where the clip looks, which is the poorest fit still used. Each PC works it out from the seat and the leak; nothing is sent. Checked for two with `DuoTests pip 0 3`.
+
 With Oda sitting aboard it takes half as long and holds as well as nailed work. The book learns each way once it has been done.
 
 ## Bailing
