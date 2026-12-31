@@ -52,7 +52,7 @@ A raft of logs rows at 65 to 84 % of the ship's raft, fills when she has too muc
 
 Two captains tie two knots at once. With Oda beside her each knot takes half as long; she kneels at the next one by herself.
 
-Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 84 to 132 s with Oda. A person will need longer. On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`).
+Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 72 to 132 s with Oda on the same islands. A person will need longer. On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`), and breaking up on any side, at any distance and pointing any way always ends on a beach (`PaddleTests build wake`).
 
 `RaftFrame` is made so that the raft of a captain left behind, two rafts lashed into one, and a wider ship's raft can use it later (`docs/later.md`). None of that is there yet.
 
