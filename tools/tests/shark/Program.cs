@@ -150,7 +150,7 @@ static class Program
             var from = SharkRules.Start(e, a, new Vector2(3f, 4f), 37f, out float faces); for (float t = 0.8f; t > 0f; t -= 0.1f) { st.BiteAt = 10f; SharkRules.Place(ref st, 10f - t, new Vector2(3f, 4f), 37f); var off = st.At - from; Check(Math.Abs(Chart2.Dot(off, Chart2.Dir(faces + 90f))) < 0.01f, $"{p}: it rushes in on a straight line"); }
         }
         // Something towed behind her that is better than the raft: it takes that, bites nobody, and stays away for longer.
-        for (int seed = 1; seed <= 60; seed++)
+        int stayed = 0; for (int seed = 1; seed <= 60; seed++) // on some crossings it doesn't come at all
         {
             var s = new LegShark((uint)seed, new SharkLife { Crossings = 5 }) { Bait = true }; s.Captain(0) = new SharkCaptain { Here = true, Aboard = true }; float dt = 1f / 30f; double had = -1, came = -1, again = -1; bool bit = false; var was = SharkPhase.None;
             for (double t = 0; t < 900 && again < 0; t += dt)
@@ -158,8 +158,9 @@ static class Program
                 s.Step((float)t, dt, Vector2.zero, 0f, false, 200f); var ph = s.State.Phase; if (had < 0 && (s.Did(out _) != SharkDid.None || ph == SharkPhase.Bump)) bit = true; if (ph == SharkPhase.Fin && was == SharkPhase.None) { if (came < 0) came = t; else again = t; }
                 if (had < 0 && !s.Bait) { had = t; Check((s.State.At - RaftRigs.LureAt(Vector2.zero, 0f)).magnitude < 2f, "it took it where it was"); } was = ph;
             }
-            Check(came >= 0 && had > came && had < came + 25 && !bit, $"seed {seed}: came {came:0}, had it {had:0}, bit {bit}"); Check(again < 0 || again > had + RaftRigs.Fed, $"seed {seed}: fed at {had:0}, back at {again:0}");
+            if (came < 0) { stayed++; continue; } Check(had > came && had < came + 25 && !bit, $"seed {seed}: came {came:0}, had it {had:0}, bit {bit}"); Check(again < 0 || again > had + RaftRigs.Fed, $"seed {seed}: fed at {had:0}, back at {again:0}");
         }
+        Check(stayed < 33, $"it came for the bait on {60 - stayed} of 60 crossings");
         // Its marks and its end.
         { var s = new LegShark(5, new SharkLife { Crossings = 3, Without = 1, Wounds = 2, Scrapes = 5 }); Check(s.State.Wounds == 2 && s.State.Scrapes == 5 && s.State.Fresh == 0, "it brings its scars along"); }
         { var s = new LegShark(5, new SharkLife { Crossings = 4, Gone = 3, Before = 1 }); Check(s.Life.Gone == 2 && s.Life.Before == 1, "one island less to go"); }

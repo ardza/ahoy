@@ -70,7 +70,14 @@ namespace Ahoy.AtSea
             var raft = Raft.Current; if (raft == null) return p.Transform.position; var l = raft.transform.InverseTransformPoint(p.Transform.position + p.Transform.forward * 0.5f); var h = RaftNow.Deck * 0.5f;
             return raft.transform.TransformPoint(new Vector3(Mathf.Clamp(l.x, 0.2f - h.x, h.x - 0.2f), 0.02f, Mathf.Clamp(l.z, 0.2f - h.y, h.y - 0.2f)));
         }
-        internal static bool Bail(LegSea sea, float much) { if (!sea.Leg.Voyage.Bail(much)) return false; sea.State.Raft = sea.Leg.Voyage.Timbers.State; return true; }
+        /// Over the side it goes, behind whoever throws it. The captain sees their own at once; whoever leads sees the friend's too.
+        internal static void Over(LegSea sea, IPlayer p, float big)
+        {
+            var raft = Raft.Current; if (raft == null || p == null || p.Transform == null) return; var l = raft.transform.InverseTransformPoint(p.Transform.position); var h = RaftNow.Deck * 0.5f; bool side = h.x - Mathf.Abs(l.x) < h.y - Mathf.Abs(l.z);
+            var at = raft.transform.TransformPoint(side ? new Vector3(Mathf.Sign(l.x) * (h.x + 0.45f), 0f, l.z) : new Vector3(l.x, 0f, Mathf.Sign(l.z) * (h.y + 0.45f))); at.y = sea.SeaAt(at); Fx.Splash(at, big); Sfx.PlayAt("splash_small", at, 0.3f + big * 0.4f);
+        }
+        internal static bool Bail(LegSea sea, int who, float much) { if (who == 1 && Bail(sea, much)) { Over(sea, LegMaking.Who(who), much / PotTakes); return true; } return who != 1 && Bail(sea, much); }
+        static bool Bail(LegSea sea, float much) { if (!sea.Leg.Voyage.Bail(much)) return false; sea.State.Raft = sea.Leg.Voyage.Timbers.State; return true; }
     }
 
     /// <summary>What the sea gives back of what went down with the raft: a few things, by and by, along the shore. Only on the PC that leads.</summary>

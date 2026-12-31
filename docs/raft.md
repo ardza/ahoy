@@ -26,19 +26,46 @@ Hold Use at the damaged place with the thing in hand. Alone or two at once, aflo
 
 With Oda sitting aboard it takes half as long and holds as well as nailed work. The book learns each way once it has been done.
 
+## Bailing
+Hold Use while there is water on the boards: a potful at a time with the pot in hand, cupped hands with nothing in them. The pot gets ahead of two leaks, hands do not quite hold one. A pull at it lasts under two seconds and goes on for as long as the button is held.
+
 ## Losing her
-From a running leak that nobody touches it takes six minutes at the least. Awash she holds for another 100 s. Then she breaks up: it goes dark, and both captains wake on the beach with what is left of her. Half the cargo lies along the shore, and she can be made whole again.
+From a running leak that nobody touches it takes five and a half minutes at the least; from four at once, three minutes and a bit. Awash she holds for another 90 s. Then she is gone, and all her cargo and stores with her. It goes dark, and both captains wake on the nearest beach with what was in their hands, hungry, thirsty and limping. The crew come ashore too. What is in the notebook stays.
+
+Three to five of the lost things wash up around there, the first after 45 s, then one about every 80 s; never the Bell. Two pieces of driftwood come in within the first 35 s.
+
+## Building another
+No menu and no outline. Everything is done with what is in the hands, by holding Use.
+
+1. Carry driftwood to the water's edge and lay it down. The first log says where she will lie, bow out to sea.
+2. Lay the next beside it, on either side, up to seven.
+3. Tie each to the next at both ends, with rope or vine rope: one knot at a time, four to a coil. Two vines make a rope, and vines grow again.
+4. Three logs that hold together float. Push off. What isn't tied stays on the sand.
+
+| Logs | Knots | Carries |
+|---|---|---|
+| 3 | 4 | 2 people, next to no cargo |
+| 5 | 8 | 4 people |
+| 7 | 12 | 6 people |
+
+A raft of logs rows at 65 to 84 % of the ship's raft, fills when she has too much on her, and wears 1.4 to 1.9 times as fast. She is mended like the other one. Nobody is left behind: she can't be pushed off until there is room for all who are ashore.
+
+Two captains tie two knots at once. With Oda beside her each knot takes half as long; she kneels at the next one by herself.
+
+Alone, by a captain who makes no mistake and knows where everything lies, the smallest raft takes 81 to 142 s from waking (12 islands, `PaddleTests build`), 84 to 132 s with Oda. A person will need longer. On 40 islands there was a place to build within 6 m of every one of 320 places to wake (`PaddleTests build where`).
+
+`RaftFrame` is made so that the raft of a captain left behind, two rafts lashed into one, and a wider ship's raft can use it later (`docs/later.md`). None of that is there yet.
 
 ## How long she lasts
-`tools/tests/raft`, 1500 rafts of each kind, legs of 200 to 260 s afloat. How often each kind meets a rock or a bite is a guess, not measured from play.
+`tools/tests/raft`, 2000 rafts of each kind, legs of 200 to 260 s afloat. How often each kind meets a rock or a bite, how soon they see to a leak and how much they bail are guesses, not measured from play.
 
-| Captains | Earliest loss | Lost by leg 5 / 8 / 12 / 30 |
+| Captains | Earliest loss | Lost by leg 5 / 6 / 8 / 12 / 30 |
 |---|---|---|
-| careful | leg 15 | 0 / 0 / 0 / 2 % |
-| average | leg 10 | 0 / 0 / 1 / 37 % |
-| never mend | leg 4 | 2 / 75 / 99 / 100 % |
+| careful | leg 8 | 0 / 0 / 0 / 4 / 25 % |
+| average | leg 6 | 0 / 0 / 18 / 91 / 100 % |
+| never mend | leg 3 | 88 / 100 / 100 / 100 / 100 % |
 
-Never on the first crossing. The pace is `RaftMind.Every`.
+Never on the first crossing. The pace is `RaftMind.Every`, `Ages` (how soon an old raft wears twice as fast), `Fills` and `Awash`. The figure for careful captains hangs on `Build.HandsTake`: at 0.006 it is about 19 %, at 0.0072 it is 0.
 
 ## Where it is
-`RaftState` how she is, `RaftMind` what makes it worse, `Patch` the mending, `RaftHarm` how it looks, `SessionRaft` the word to the other PC (message 23, five times a second). The pieces: `tools/art/island/raftmend.py`.
+`RaftState` how she is, `RaftMind` what makes it worse, `Patch` the mending, `RaftHarm` how it looks, `RaftFrame` what she is built of, `Build` the laying, tying and bailing, `LogRaft` how that looks, `SessionRaft` the word to the other PC (message 23, five times a second). The pieces: `tools/art/island/raftmend.py`.

@@ -36,7 +36,7 @@ namespace Ahoy
             if (_made < all) return true;
             // Whoever leads looks again and gives what comes of it.
             LegSea.Current.Ask(job >= 100 ? LegDeed.TakeDown : LegDeed.Make, job >= 100 ? job - 100 : job); Sfx.PlayAt("craft_done", _fitAt, 0.8f); Controls.Rumble(0.35f, 0.5f, 0.14f);
-            bool again = job < 100 && Crafts.All[job].Again; _works = -1; HoldProgress = 0f; if (again) { _made = 0f; return true; }
+            bool again = job < 100 && Crafts.All[job].Again; _works = -1; HoldProgress = 0f; if (again) Build.Over(LegSea.Current, this, Crafts.All[job].Bare ? 0.35f : 1f); if (again) { _made = 0f; return true; }
             _fits = _undoes = -1; _makeSpent = true; _makeRest = Net.Duo.On ? 0.6f : 0.2f; // until the word has gone there and back
             return false;
         }

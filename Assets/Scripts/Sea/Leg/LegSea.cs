@@ -189,10 +189,14 @@ namespace Ahoy.AtSea
             if (Leg.Voyage.Timbers.PillowLost && !lost.Contains(PillowNumber)) lost.Add(PillowNumber); Making?.Lost(lost);
         }
 
+        bool Clear(Vector2 p) { foreach (var o in Plan.Shape.Props) { float t = LegShore.Thick(o); if (t > 0f && Chart2.Dist(new Vector2(o.At.x, o.At.z), p) < t + 0.45f) return false; } return Leg.Shore == null || !Leg.Shore.Ready || Leg.Shore.Reached(p.x, p.y); }
         /// On the beach where they come round, a step to one side.
         Vector3 Ashore(float aside)
         {
-            var l = Plan.Island.ToLocal(State.At); var out_ = l.normalized; l += new Vector2(out_.y, -out_.x) * aside; return Island.transform.TransformPoint(new Vector3(l.x, Plan.Shape.Height(l.x, l.y) + 0.05f, l.y));
+            // The place itself is clear; a step from it something may stand.
+            var on = Plan.Island.ToLocal(State.At); var out_ = on.normalized; var l = on; float h = Plan.Shape.Height(on.x, on.y);
+            for (int k = 0; k < 8; k++) { var d = Chart2.Dir(Chart2.Heading(new Vector2(out_.y, -out_.x) * aside) + 45f * ((k + 1) / 2) * (k % 2 == 0 ? 1f : -1f)); var p = on + d * Mathf.Abs(aside); if (Mathf.Abs(Plan.Shape.Height(p.x, p.y) - h) < 0.4f && Clear(p)) { l = p; break; } }
+            return Island.transform.TransformPoint(new Vector3(l.x, Plan.Shape.Height(l.x, l.y) + 0.05f, l.y));
         }
 
         /// The sea has had her. It goes dark for whoever was with her, and they come round on the beach, limping, with what they had in their hands and nothing else.

@@ -114,6 +114,36 @@ static partial class Program
         _more = LegMore.None; Using.Enabled = false; _mates = new string[0];
     }
 
+    /// The raft breaking up all round every island, near and far, pointing every way: it is always over in one step, on a beach one can walk on, the nearest there is. With the beach the game itself looks for.
+    static void Wakes(int from, int to)
+    {
+        _more = LegMore.Making | LegMore.WashedUp | LegMore.Fire; int many = 0; double slowest = 0; var watch = new System.Diagnostics.Stopwatch();
+        for (int s = from; s < to; s++)
+        {
+            IslandShape.Bigger = s % 3 == 2; Aboard((uint)s, "water"); for (int i = 0; i < 4000 && !Sea.Leg.Shore.Ready; i++) Press(false); if (!Check(Sea.Leg.Shore.Ready, $"island {s}: known")) continue; var plan = Sea.Plan; var game = Sea.Leg.Voyage.Beach;
+            var v = Ahoy.AtSea.Voyage.ForLeg(plan, new[] { "water" }, new string[0], null, _more); var ship = new LegState(); v.Tell(ref ship); foreach (bool known in new[] { true, false })
+            {
+                foreach (float off in new[] { -200f, 0f, 1f, 6f, 25f, 80f, 200f, 600f, 3000f }) for (int bearing = 0; bearing < 360; bearing += 30) for (int heading = 0; heading < 360; heading += 45)
+                {
+                    v = Ahoy.AtSea.Voyage.ForLeg(plan, new[] { "water" }, new string[0], null, _more); if (known) v.Beach = game; var at = plan.Island.At + Chart2.Dir(bearing) * Mathf.Max(0f, plan.Island.Radius + off); v.PutLeg(at, heading); v.Timbers.Broken = true;
+                    watch.Restart(); v.StepLeg(0.02f, default, default); slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds); var now = new LegState(); v.Tell(ref now); var l = plan.Island.ToLocal(now.At); float h = plan.Shape.Height(l.x, l.y); string who = $"island {s}, {off:0} m off to {bearing}, pointing {heading}{(known ? "" : ", beaches not known yet")}";
+                    Check(v.Lost == 1 && now.Frame.Sort == RaftSort.None && now.Aground, who + ": she is gone"); Check(h > 0f && !float.IsNaN(l.x), $"{who}: dry, {h:0.0} up"); if (known) { Check(Sea.Leg.Shore.Reached(l.x, l.y), $"{who}: where one can walk"); Check(Chart2.Dist(now.At, game(at)) < 0.01f, who + ": the nearest"); } many++;
+                }
+            }
+        }
+        IslandShape.Bigger = false; _more = LegMore.None; Console.WriteLine($"{many} break-ups on {to - from} islands, the slowest took {slowest:0.0} ms");
+    }
+    /// The whole of it as it is played, from the breaking up to standing on the beach: pointing away, near and far.
+    static void WakesPlayed()
+    {
+        Using.Enabled = true; Dt = 1 / 30f; _more = LegMore.Making | LegMore.WashedUp | LegMore.Fire | LegMore.Shark; int k = 0; foreach (float off in new[] { 3f, 20f, 60f, 300f }) foreach (int heading in new[] { 0, 45, 90, 135, 180, 225, 270, 315 })
+        {
+            string at = $"played, {off:0} m off, pointing {heading}"; Aboard((uint)(k % 4 + 1), "water", "barrel"); var v = Sea.Leg.Voyage; var isle = Sea.Plan.Island; for (int i = 0; i < 4000 && !Sea.Leg.Shore.Ready; i++) Press(false); v.PutLeg(isle.At + Chart2.Dir(k++ * 67) * (isle.Radius + off), heading); Rest(2); Stand(0f, 0f, 0f); v.Timbers.Broken = true; for (int i = 0; i < 8f / Dt; i++) Press(false);
+            var l = Isle.InverseTransformPoint(Feet); Check(v.Lost == 1 && Raft.Current == null && !Me.InWater && Sea.Plan.Shape.Height(l.x, l.z) > 0f && Mathf.Abs(l.y - Sea.Plan.Shape.Height(l.x, l.z)) < 0.6f, $"{at}: standing on a beach, {l}"); var was = Feet; for (int i = 0; i < 90; i++) { Me.Rig.Yaw = Mathf.Atan2(-l.x, -l.z) * Mathf.Rad2Deg + Isle.eulerAngles.y; Press(false, false, new Vector2(0f, 1f)); } Check(Level(Feet - was) > 1f, at + ": and can walk");
+        }
+        _more = LegMore.None; Using.Enabled = false;
+    }
+
     /// From wherever they come round, on many islands: how far to the nearest place where logs can lie, and is it a way one can walk.
     static void Where(int from, int to)
     {

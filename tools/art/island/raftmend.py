@@ -68,10 +68,10 @@ def pieces():
     for x in (-.20, -.07, .07, .20): [p.nail(x, z, .030) for z in (-.125, .125)]
     for x in (-.20, .20): p.nail(x, 0, .030)
     p = Piece('tie', 9); R.append(p)               # rope from one log over to the next: the logs run along z, the joint is at x 0
-    over = lambda x: .034 - .055 * math.exp(-(x / .05) ** 2) - .11 * max(0, abs(x) - .27) ** 1.1 * 8   # down into the gap, and round the far sides
-    for j, z in enumerate((-.075, -.030, .015, .060)): l = .030 * (-1) ** j; p.tube([(x, over(x) + p.rg.uniform(-.003, .003), z + l * x / .3) for x in np.linspace(-.40, .40, 27)], .0195)
-    for j in range(3): x = (j - 1) * .036; p.tube([(x, .030 + .034 * math.sin(math.pi * t) ** .5 if 0 < t < 1 else -.03, -.125 + .235 * t) for t in np.linspace(0, 1, 13)], .0180)
-    p.tube([(.03, .062, .06), (.09, .060, .12), (.16, .036, .17), (.24, .026, .19)], .0170); whiskers(p, (.24, .028, .19), (1, .2, .3), 7, .045)
+    over = lambda x: max(-.115, .018 - .252 + math.sqrt(max(0, .252 ** 2 - min(.25, abs(abs(x) - .25)) ** 2)))   # over the round of both logs, across the gap between them, and down the far sides
+    for j, z in enumerate((-.075, -.030, .015, .060)): l = .030 * (-1) ** j; p.tube([(x, over(x) + p.rg.uniform(-.003, .003), z + l * x / .3) for x in np.linspace(-.475, .475, 41)], .0170)
+    for j in range(3): x = (j - 1) * .036; p.tube([(x, -.100 + .042 * math.sin(math.pi * t) ** .5 if 0 < t < 1 else -.16, -.125 + .235 * t) for t in np.linspace(0, 1, 13)], .0165)
+    p.tube([(.02, -.06, .07), (.07, -.045, .12), (.15, over(.15) + .004, .17), (.24, over(.24) + .004, .19)], .0160); whiskers(p, (.24, over(.24) + .006, .19), (1, .2, .3), 7, .045)
     return R
 def picture(out, S=1024):
     from models import paint
