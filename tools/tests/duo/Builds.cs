@@ -5,6 +5,7 @@ using System.Linq;
 
 static partial class Program
 {
+    static bool _four; // "DuoTests build a b four": a log too many, and one coil
     static readonly List<double> _aloneTook = new(), _bothTook = new();
     static void Building(int seed, bool both, bool talk)
     {
@@ -12,7 +13,7 @@ static partial class Program
         w.For(1); Both("sea"); Both("makes"); Both("fires"); w.Connect(); if (!Check(w.For(20, () => w.A["phase"] == "Together" && w.B["phase"] == "Together"), at + ": they meet")) return; w.For(1); w.A.Do("begin");
         Check(w.For(110, () => w.A["state"] == "Haul" && w.B["state"] == "Haul"), at + ": at the haul"); w.For(2); Both("again"); w.A.Do("sail"); if (!Check(w.For(6, () => w.A["state"] == "Sea" && w.B["state"] == "Sea"), at + ": at sea")) return; Both("still 1"); w.For(12);
         w.A.Do("mend aboard"); w.B.Do("mend aboard"); w.For(1); w.A.Do($"build sink {seed * 83 % 360}"); Check(w.For(6, () => w.A["hull"].Contains("frame None") && w.B["hull"].Contains("frame None")), at + ": she is gone on both"); w.For(4); Both("drop"); w.For(0.5);
-        w.A.Do("build go"); if (both) w.B.Do("build go"); double from = w.Now; bool ok = w.For(600, () => !w.A["build"].StartsWith("-")); double took = w.Now - from; Check(ok, $"{at}: built: {w.A["build"]} | {w.B["build"]} | {w.A["hull"]} | {w.A["about"]}"); w.For(1.5); string Raft(Pc p) { var s = p["hull"]; return s.Substring(0, Math.Max(0, s.IndexOf(" water"))); } Check(Raft(w.A) == Raft(w.B), $"{at}: the same on both");
+        if (_four) Both("build want 4"); w.A.Do("build go"); if (both) w.B.Do("build go"); double from = w.Now; bool ok = w.For(600, () => !w.A["build"].StartsWith("-")); double took = w.Now - from; Check(ok, $"{at}: built: {w.A["build"]} | {w.B["build"]} | {w.A["hull"]} | {w.A["about"]}"); w.For(1.5); string Raft(Pc p) { var s = p["hull"]; return s.Substring(0, Math.Max(0, s.IndexOf(" water"))); } Check(Raft(w.A) == Raft(w.B), $"{at}: the same on both");
         if (ok) (both ? _bothTook : _aloneTook).Add(took); foreach (var p in new[] { w.A, w.B }) foreach (var e in p.Bad) Check(false, $"{at} {p.Name}: {e}"); if (talk) Console.WriteLine($"{at}: {took:0} s; {w.A["build"]} | {w.B["build"]}");
     }
     static void BuildingAll(int a, int b, bool talk)

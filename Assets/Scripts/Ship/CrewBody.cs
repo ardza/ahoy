@@ -7,7 +7,7 @@ using UnityEngine.Playables;
 namespace Ahoy
 {
     /// The clips the crew have between them, by name. Nobody needs every one.
-    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp, /* walking with something in their arms */ Carry, /* both arms out, and drawing something in to the chest */ Take }
+    public enum CrewAct { Cling, Wave, Leap, Run, Sit, Cheer, Work, Turn, Down, Swim, Refuse, Haul, Jig, Smooth, GiveUp, /* walking with something in their arms */ Carry, /* both arms out, and drawing something in to the chest */ Take, /* Pip, about his pillow: PipSad */ SadStart, Sad, SadEnd, SadLeftStart, SadLeft, SadLeftEnd }
 
     /// <summary>What sets one of them apart to look at: the model, and the simple shapes that stand in until there is one.</summary>
     public sealed class CrewLook
@@ -62,9 +62,9 @@ namespace Ahoy
     public sealed class CrewBody
     {
         const float LeapTakeOff = 0.6f; // feet leave the ground at 0.63 s in the clip
-        static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer", "work", "turn", "down", "swim", "refuse", "haul", "emote_jig", "emote_smooth", "giveup", "carry", "take" };
+        static readonly string[] Names = { "cling", "wave", "leap", "run", "sit", "cheer", "work", "turn", "down", "swim", "refuse", "haul", "emote_jig", "emote_smooth", "giveup", "carry", "take", "sad_start", "sad", "sad_end", "sad_left_start", "sad_left", "sad_left_end" };
         /// What to show instead, by CrewAct.
-        static readonly CrewAct[] Instead = { CrewAct.Work, CrewAct.Cheer, CrewAct.Run, CrewAct.Turn, CrewAct.Down, CrewAct.Sit, CrewAct.Turn, CrewAct.Run, CrewAct.Sit, CrewAct.Run, CrewAct.Work, CrewAct.Run, CrewAct.Cheer, CrewAct.Cheer, CrewAct.Turn, CrewAct.Run, CrewAct.Turn };
+        static readonly CrewAct[] Instead = { CrewAct.Work, CrewAct.Cheer, CrewAct.Run, CrewAct.Turn, CrewAct.Down, CrewAct.Sit, CrewAct.Turn, CrewAct.Run, CrewAct.Sit, CrewAct.Run, CrewAct.Work, CrewAct.Run, CrewAct.Cheer, CrewAct.Cheer, CrewAct.Turn, CrewAct.Run, CrewAct.Turn, CrewAct.Sit, CrewAct.Sit, CrewAct.Sit, CrewAct.Sit, CrewAct.Sit, CrewAct.Sit };
 
         readonly Transform _root;
         readonly CrewLook _look;
@@ -180,7 +180,7 @@ namespace Ahoy
             return i;
         }
 
-        static bool Once(CrewAct a) => a == CrewAct.Leap || a == CrewAct.Turn || a == CrewAct.Down || a == CrewAct.Refuse || a == CrewAct.GiveUp || a == CrewAct.Take;
+        static bool Once(CrewAct a) => a == CrewAct.Leap || a == CrewAct.Turn || a == CrewAct.Down || a == CrewAct.Refuse || a == CrewAct.GiveUp || a == CrewAct.Take || a == CrewAct.SadStart || a == CrewAct.SadEnd || a == CrewAct.SadLeftStart || a == CrewAct.SadLeftEnd;
 
         void Mix(float dt, float share = 1f)
         {
