@@ -29,7 +29,7 @@ namespace Ahoy.Net
         void TakeBody(ref LegState s) { if ((s.More & LegMore.Body) == 0) return; s.Bodies = _bodyWord; if (_bodyHeard) { s.Food = _bodyWord.Two.Food; s.Water = _bodyWord.Two.Water; } }
     }
 
-    /// <summary>Some fifty bytes for the two of them, and thirteen more once something has been taken.</summary>
+    /// <summary>Some forty bytes for the two of them, and nineteen more once something has been taken.</summary>
     public static class BodyWire
     {
         const float Longest = 600f; const int LastPhase = (int)DownPhase.Rising, LastBy = (int)HurtBy.Cold, LastHow = (int)HowUp.Alone, LastThief = (int)Thief.Wind;
@@ -37,7 +37,7 @@ namespace Ahoy.Net
         public static void Write(Writer w, in BodiesNow b)
         {
             Write(w, b.One); Write(w, b.Two); w.Byte((byte)((int)b.Mark.Who | (b.Over ? 128 : 0))); if (b.Mark.Who == Thief.None) return;
-            w.Byte(b.Mark.Turn); w.Pos(b.Mark.From); w.Pos(b.Mark.To);
+            w.Byte(b.Mark.Turn); w.Far(b.Mark.From); w.Far(b.Mark.To); // the bigger island is wider than Pos can tell
         }
         static void Write(Writer w, in BodyNow b)
         {
@@ -48,7 +48,7 @@ namespace Ahoy.Net
         public static BodiesNow Read(Reader r)
         {
             var b = new BodiesNow { One = ReadOne(r), Two = ReadOne(r) }; int f = r.Byte(); b.Over = (f & 128) != 0; f &= 127; if (f > LastThief) { r.Fail(); return b; }
-            if (f != 0) b.Mark = new ThiefMark { Who = (Thief)f, Turn = r.Byte(), From = r.Pos(), To = r.Pos() }; return b;
+            if (f != 0) b.Mark = new ThiefMark { Who = (Thief)f, Turn = r.Byte(), From = r.Far(), To = r.Far() }; return b;
         }
         static BodyNow ReadOne(Reader r)
         {
