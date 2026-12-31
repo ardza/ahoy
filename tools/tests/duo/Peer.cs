@@ -41,7 +41,7 @@ public static class Peer
                 Claimed = (bool)truth.GetType().GetMethod("Apply", f | System.Reflection.BindingFlags.Public).Invoke(truth, new object[] { (byte)1, new Ahoy.Net.Op { Kind = Ahoy.Net.OpKind.Claim, Index = (byte)n }, 0UL }); Robbed = (bool)typeof(Ahoy.AtSea.LegSea).Assembly.GetType("Ahoy.AtSea.CrabRig").GetMethod("Take", f).Invoke(null, new object[] { n }); return; }
             // Host: the shovel, washed up beside the first thing that is.
             case "spade": { int n = ItemCatalog.All.FindIndex(d => d.Id == "shovel"); var near = ItemSpawner.Live.First(i => i != null && i.Number >= 0 && !i.Aboard && !i.Held && i.gameObject.activeInHierarchy).transform.position + new Vector3(1.5f, 0f, 0f); near.y = Ground.At(near.x, near.z, out _) + 0.2f; if (ItemSpawner.Bring(n, near, Quaternion.identity, Ahoy.AtSea.LegSea.Current.transform) != null) Duo.WashUp(n, near, Quaternion.identity); return; }
-            case "eat": Ahoy.AtSea.LegSea.Current.Ask(Ahoy.AtSea.LegDeed.UseHeld, (int)N(1)); return; case "need": { var b = Ahoy.AtSea.LegSea.Current.Leg.Voyage.Body; b.Food = b.Water = N(1); return; }
+            case "eat": Ahoy.AtSea.LegSea.Current.Ask(Ahoy.AtSea.LegDeed.UseHeld, (int)N(1)); return; case "need": { var b = Ahoy.AtSea.LegSea.Current.Leg.Voyage.Body; b.Food = b.Water = N(1); if (Ahoy.AtSea.LegSea.Current.Leg.Voyage.Bodies is Ahoy.AtSea.BodyMind m2) m2.Self(1).Food = m2.Self(1).Water = N(1); return; }
             case "lamp": foreach (var i in ItemSpawner.Live) if (i != null && i.Def.Id == "lantern") i.Lit = a[1] == "1"; return;
             case "shark": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Shark; Ahoy.AtSea.SharkMemory.Always = true; return; case "hurt": Ahoy.AtSea.LegSea.Current.Hurt.Hurt(); return; case "knock": Captain.Instance.KnockIn(Raft.Current.transform.right * 4.6f); return; case "plan": Captain.SharkPlan = a[1]; return; case "weapon": Captain.Weapon = a[1]; return;
             // Host: as if they had been ashore long enough and pushed off again.
@@ -53,7 +53,7 @@ public static class Peer
             // Host: driftwood beside what is washed up already, laid out the way the island does it.
             case "driftwood": { var near = ItemSpawner.Live.First(i => i != null && i.Number >= 0 && !i.Aboard && !i.Held && i.gameObject.activeInHierarchy).transform.position; for (int k = 0; k < (int)N(1); k++) { int n = ItemCatalog.All.Count + k; var at = near + new Vector3(1f + k, 0f, 0f); at.y = Ground.At(at.x, at.z, out _) + 0.2f; if (ItemSpawner.Bring(n, at, Quaternion.identity, Ahoy.AtSea.LegSea.Current.transform) != null) Duo.WashUp(n, at, Quaternion.identity); } return; }
             // Hold what has this number, wherever it lies; a pole of the branch and the hooks; the float out, and in again.
-            case "hand": HandBot.Do(a); return;
+            case "hand": HandBot.Do(a); return; case "body": BodyBot.Do(a); return;
             case "crab": CrabBot.Do(a); return; case "crabs": Ahoy.AtSea.IslandShape.Bigger = true; Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Fire | Ahoy.AtSea.LegMore.Crabs; return;
             case "chart": ChartBot.Do(a); return; case "mend": MendBot.Do(a); return; case "build": BuildBot.Do(a); return; case "making": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making; return;
             case "make": MakeBot.Do(a); return; case "makes": Ahoy.AtSea.OpenSea.ForTwo |= Ahoy.AtSea.LegMore.Making | Ahoy.AtSea.LegMore.WashedUp; return;
@@ -89,6 +89,7 @@ public static class Peer
     public static string Get(string what)
     {
         var c = Captain.Instance; var s = Together.Session;
+        if (what.StartsWith("body ")) return BodyBot.Ask(what.Substring(5));
         if (what.StartsWith("hand ")) return HandBot.Ask(what.Substring(5));
         if (what.StartsWith("number ")) return ItemCatalog.All.FindIndex(d => d.Id == what.Substring(7)) + "";
         switch (what)

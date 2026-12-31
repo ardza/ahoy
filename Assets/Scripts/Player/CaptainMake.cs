@@ -12,7 +12,7 @@ namespace Ahoy
         /// At work with both hands.
         bool Making => _works >= 0;
         /// 0 when not. How far it is.
-        internal float MakeProgress => Making ? HoldProgress : 0f;
+        internal float MakeProgress => Making || _aid == Aid.Hands ? HoldProgress : 0f;
         /// Something in the hands would go with something else: they turn towards it a little by themselves.
         bool Eager => _fits >= 0 && !Making && !Eating && !Striking && _makeRest <= 0f;
 
@@ -52,7 +52,7 @@ namespace Ahoy
         void TickBook(bool may)
         {
             bool can = may && Using.Here && LegSea.Current?.Making != null && !_motor.Swimming && !_motor.Lifted && !Paddling && !Making && !Striking && !Eating && !Run.MenuOpen;
-            if (Reads && (!can || Controls.UseDown || Controls.GrabDown || Controls.ThrowDown || Controls.DropDown || Controls.AimHeld || Controls.JumpDown || Controls.EmoteHeld || Controls.CargoHeld || Controls.BackDown)) { CloseBook(); return; }
+            if (Reads && (!can || Controls.UseDown || Controls.GrabDown || Controls.ThrowDown || Controls.DropDown || Controls.AimHeld || Controls.JumpDown || Controls.EmoteHeld || Controls.CargoHeld || Controls.PeeDown || Controls.BackDown)) { CloseBook(); return; }
             if (!Controls.BookDown || !can) return;
             if (Reads) { _bookTurns++; return; }
             _reads = false; Reads = true; _bookTurns = 0; EndEmote(); Sfx.PlayUi("page", 0.9f);

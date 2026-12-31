@@ -31,7 +31,7 @@ static partial class Program
 
         // A fish: raw, done, taken by the other and eaten.
         Give(me, fish); Press(me, "Cook", "a fish"); Check(On(w.A, fish) == fish + "L" && On(w.B, fish) == fish + "L", $"{at}: it lies on a stone: {On(w.A, fish)} {On(w.B, fish)}"); w.For(9 + slow); Check(w.B["fire"].Contains(fish + ":done"), at + ": and is done: " + w.B["fire"]); Same("cooked");
-        other.Do("fetch " + fish); w.For(1 + slow * 2); Check(Holds(other, fish), $"{at}: the other takes it, {other["about"]}"); Check(!w.A["fire"].Contains(fish + ":"), at + ": and the stone is free: " + w.A["fire"]); w.A.Do("fire food 20"); w.For(0.3 + slow); other.Do("eat " + fish); w.For(1.5 + slow * 2); float food = float.Parse(w.A["food"]); Check(food > 0.65f, $"{at}: cooked it feeds, {food}"); w.For(3 + slow); Check(!There(w.A, fish) && !There(w.B, fish), at + ": eaten up, " + On(w.A, fish) + On(w.B, fish)); 
+        other.Do("fetch " + fish); w.For(1 + slow * 2); Check(Holds(other, fish), $"{at}: the other takes it, {other["about"]}"); Check(!w.A["fire"].Contains(fish + ":"), at + ": and the stone is free: " + w.A["fire"]); w.A.Do("fire food 20"); w.For(0.3 + slow); other.Do("eat " + fish); w.For(1.5 + slow * 2); float food = float.Parse(other["food"]); Check(food > 0.65f, $"{at}: cooked it feeds, {food}"); w.For(3 + slow); Check(!There(w.A, fish) && !There(w.B, fish), at + ": eaten up, " + On(w.A, fish) + On(w.B, fish)); 
         // Put down again it falls like anything else.
         Give(other, fish + 3); Press(other, "Cook", "a snapper"); w.For(1); other.Do("fetch " + (fish + 3)); w.For(0.6 + slow * 2); other.Do("drop"); w.For(2 + slow * 2); Check(w.A["low"] == "" && On(w.A, fish + 3) == fish + 3 + "L", $"{at}: let go of, it lies there: {w.A["low"]} {On(w.A, fish + 3)}"); Same("raw again");
 
@@ -47,7 +47,7 @@ static partial class Program
             if (Words(w.A["fire"])[6] == (pot + 1) + "")
             {
                 Give(me, fish + 4); Press(me, "Cook", "into the pot"); Give(other, shell + 4); Press(other, "Cook", "into the pot"); Check(!There(w.A, fish + 4) && !There(w.B, shell + 4), at + ": both are in it"); w.For(24 + slow); Check(w.B["fire"].Contains(" True shell"), at + ": the stew is done: " + w.B["fire"]); int left = int.Parse(Words(w.A["fire"])[8]);
-                w.A.Do("fire food 20"); w.For(1 + slow); Press(me, "Eat", "a helping"); w.For(1.5 + slow); Check(float.Parse(w.A["food"]) > 0.65f, $"{at}: and it feeds, {w.A["food"]}"); w.A.Do("fire food 20"); w.For(1 + slow); Press(other, "Eat", "another"); w.For(1 + slow); Check(int.Parse(Words(w.B["fire"])[8]) == left - 2, $"{at}: two helpings less of {left}: {w.B["fire"]}");
+                w.A.Do("fire food 20"); w.For(1 + slow); Press(me, "Eat", "a helping"); w.For(1.5 + slow); Check(float.Parse(me["food"]) > 0.65f, $"{at}: and it feeds, {me["food"]}"); w.A.Do("fire food 20"); w.For(1 + slow); Press(other, "Eat", "another"); w.For(1 + slow); Check(int.Parse(Words(w.B["fire"])[8]) == left - 2, $"{at}: two helpings less of {left}: {w.B["fire"]}");
                 other.Do("fetch " + pot); w.For(1 + slow * 2); Check(Holds(other, pot) && Words(w.A["fire"])[6] == "0", $"{at}: off the fire, with what is in it: {w.A["fire"]}"); w.A.Do("fire food 20"); w.For(0.5 + slow); other.Do("eat " + pot); w.For(2 + slow * 2); Check(int.Parse(Words(w.B["fire"])[8]) == left - 3, $"{at}: and eaten from in the hands: {w.B["fire"]}"); Same("the stew");
             }
         }

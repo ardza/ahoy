@@ -26,7 +26,7 @@ namespace Ahoy.AtSea
         public static LegMore Alone = AloneAtStart, ForTwo = ForTwoAtStart;
         /// Past the first island there is a second one to sail on to.
         public static bool SailOn = SailOnAtStart; const bool SailOnAtStart = true;
-        const LegMore AloneAtStart = LegMore.WashedUp | LegMore.Cairns | LegMore.Crew | LegMore.Fire | LegMore.Crabs | LegMore.Shark | LegMore.Making, ForTwoAtStart = AloneAtStart;
+        const LegMore AloneAtStart = LegMore.WashedUp | LegMore.Cairns | LegMore.Crew | LegMore.Fire | LegMore.Crabs | LegMore.Shark | LegMore.Making | LegMore.Body, ForTwoAtStart = AloneAtStart;
         public static OpenSea Current { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

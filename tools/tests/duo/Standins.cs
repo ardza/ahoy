@@ -32,7 +32,7 @@ namespace Ahoy
 
         void Update()
         {
-            float dt = Mathf.Min(Time.deltaTime, 0.05f); if (dt <= 0) return;
+            float dt = Mathf.Min(Time.deltaTime, 0.05f); if (dt <= 0) return; BodyBot.Tick();
             if (Walk(dt)) return;
             var raft = Raft.Current; var p = transform.position; bool was = _raft;
             if (Run.State == RunState.Aboard) { transform.position = raft.transform.TransformPoint(RaftRules.CaptainSeat(Duo.Me)); _raft = true; _v = default; return; }

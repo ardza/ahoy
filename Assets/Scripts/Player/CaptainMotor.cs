@@ -84,6 +84,9 @@ namespace Ahoy
         public bool JustJumped, JustHauled;
         /// Speed into the deck on landing, or 0.
         public float JustLanded;
+        /// How far they have come down onto it, in metres, or 0. Not down a slope, however long, nor into the water.
+        public float Fell;
+        float _top;
         /// Speed into the water, or 0.
         public float JustSplashed;
         /// Speed of a slide that ended against something, or 0.
@@ -99,7 +102,7 @@ namespace Ahoy
         public void Warp(Vector3 pos, float yaw)
         {
             _mode = Mode.Deck; _cc.enabled = true;
-            Place(pos);
+            Place(pos); _top = pos.y;
             Yaw = yaw; _t.rotation = Quaternion.Euler(0f, yaw, 0f);
             Velocity = Vector3.zero; _feet = default; _steep = _leapt = _freed = _spent = false; _firmY = float.MaxValue; _stuck = 0f;
             _offRaft = _coyote = _buffer = _airTime = _noGround = _stumble = _wallTimer = _haulCooldown = 0f;
@@ -139,7 +142,7 @@ namespace Ahoy
             Velocity = velocity; _stumble = _stumbleLength = seconds;
         }
 
-        void ClearNews() { JustJumped = JustHauled = false; JustLanded = JustSplashed = JustHitWall = 0f; }
+        void ClearNews() { Fell = 0f; JustJumped = JustHauled = false; JustLanded = JustSplashed = JustHitWall = 0f; }
 
         // ------------------------------------------------------------------ tick
 
@@ -147,7 +150,7 @@ namespace Ahoy
         {
             ClearNews();
             if (dt <= 0f) return;
-            Ride();
+            Ride(); _top = Grounded || _mode != Mode.Deck ? _t.position.y : Mathf.Max(_top, _t.position.y);
 
             _buffer = o.JumpDown ? JumpBuffer : _buffer - dt;
             _noGround -= dt; _haulCooldown -= dt; _offRaft -= dt;
@@ -201,7 +204,7 @@ namespace Ahoy
             if (Grounded && !was)
             {
                 JustLanded = Mathf.Max(0.01f, -Velocity.y);
-                if (_airTime < 0.12f) JustLanded = 0f;
+                if (_airTime < 0.12f) JustLanded = 0f; else Fell = CameDown();
             }
             _airTime = Grounded ? 0f : _airTime + dt;
             Footing(o.Wish, dt);
@@ -695,13 +698,15 @@ namespace Ahoy
             if (raft == null || raft.Transform == null || Velocity.y > 0.5f || _noGround > 0f || _offRaft > 0f || !raft.Contains(_t.position, 0.05f)) return;
             var local = Flatten(raft.Transform, _t.position);
             if (local.y > 0.12f || local.y < -0.9f) return;
-            if (!Grounded) JustLanded = Mathf.Max(0.01f, -Velocity.y);
+            if (!Grounded) { JustLanded = Mathf.Max(0.01f, -Velocity.y); Fell = CameDown(); }
             OnRaft = true; Grounded = true;
             Velocity = Flat(Velocity) * 0.4f;
             var to = FromRaft(OnBoards(local));
             if (Grounded && _airTime <= 0f && ShipMotion.AtSea) StepLag = Mathf.Clamp(StepLag - (to.y - _t.position.y), -0.4f, 0.4f); // a step up from the sand
             Place(to);
         }
+
+        float CameDown() => Mathf.Max(0f, Mathf.Min(_top - _t.position.y, AtSea.BodyRules.Height(-Velocity.y)));
 
         /// Holds the feet to the planks and the captain back from the edge; it takes a jump to leave.
         void KeepOnRaft(in Order o)

@@ -35,6 +35,7 @@
     <Compile Include="../../../Assets/Scripts/Player/StrikePose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/ChartPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/MakePose.cs" />
+    <Compile Include="../../../Assets/Scripts/Player/BodyPose.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Swing.cs" />
     <Compile Include="../../../Assets/Scripts/Player/Fishing.cs" />
     <Compile Include="../../../Assets/Scripts/Player/FishShow.cs" />

@@ -49,7 +49,7 @@ namespace Ahoy.UI
             {
                 string words = f.Prompt ?? "";
                 bool changed = words != _words; if (changed) { _words = words; _text.text = words; }
-                if (_glyph.Set(Act.Grab) || changed)
+                if (_glyph.Set(f is AtSea.LegThing thing ? thing.By : Act.Grab) || changed)
                 {
                     float gx = Layout.PromptPad, tx = gx + _glyph.Width + Layout.PromptGap;
                     _glyph.Rect.anchoredPosition = new Vector2(gx, 0f); _text.rectTransform.anchoredPosition = new Vector2(tx, 0f);

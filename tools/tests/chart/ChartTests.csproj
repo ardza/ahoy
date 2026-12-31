@@ -12,6 +12,9 @@
     <Compile Include="../../../Assets/Scripts/Core/ShipLayout.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/*.cs" Exclude="../../../Assets/Scripts/Sea/OpenSea.cs;../../../Assets/Scripts/Sea/IslandView.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegState.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/BodyState.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/BodyMind.cs" />
+    <Compile Include="../../../Assets/Scripts/Sea/Leg/LegHurt.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShore.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegCairns.cs" />
     <Compile Include="../../../Assets/Scripts/Sea/Leg/LegShark.cs" />

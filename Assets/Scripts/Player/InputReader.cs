@@ -108,6 +108,8 @@ namespace Ahoy
             Controls.EmoteHeld = kb != null && kb.tKey.isPressed || _pad != null && _pad.dpad.up.isPressed;
             Controls.CargoHeld = kb != null && kb.tabKey.isPressed || _pad != null && _pad.dpad.down.isPressed;
             Controls.BookDown = kb != null && kb.bKey.wasPressedThisFrame || _pad != null && _pad.dpad.right.wasPressedThisFrame;
+            Controls.PeeDown = kb != null && kb.pKey.wasPressedThisFrame || _pad != null && _pad.dpad.left.wasPressedThisFrame;
+            Controls.PeeHeld = kb != null && kb.pKey.isPressed || _pad != null && _pad.dpad.left.isPressed;
             Controls.UseDown = kb != null && kb.rKey.wasPressedThisFrame || _pad != null && _pad.buttonNorth.wasPressedThisFrame;
             Controls.UseHeld = kb != null && kb.rKey.isPressed || _pad != null && _pad.buttonNorth.isPressed;
             Controls.PointMouse = Vector2.zero; Controls.PointStick = _pad != null ? _pad.rightStick.ReadValue() : Vector2.zero;
@@ -243,7 +245,7 @@ namespace Ahoy
         /// Everything that steers the captain.
         static void LetGo()
         {
-            Controls.Move = Controls.Look = Controls.PointMouse = Controls.PointStick = Vector2.zero; Controls.EmoteHeld = Controls.CargoHeld = Controls.UseDown = Controls.UseHeld = Controls.BookDown = false;
+            Controls.Move = Controls.Look = Controls.PointMouse = Controls.PointStick = Vector2.zero; Controls.EmoteHeld = Controls.CargoHeld = Controls.UseDown = Controls.UseHeld = Controls.BookDown = Controls.PeeDown = false;
             Controls.JumpDown = Controls.SprintHeld = Controls.GrabDown = Controls.GrabHeld = Controls.DropDown = Controls.AimHeld = false;
             Controls.ThrowDown = Controls.BraceHeld = Controls.WhistleDown = false;
             JumpHeld = ThrowHeld = DebugViewDown = false;
@@ -292,6 +294,7 @@ namespace Ahoy
                     case Act.Use: return "R";
                     case Act.Cargo: return "Tab";
                     case Act.Book: return "B";
+                    case Act.Pee: return "P";
                     case Act.Pause: return "Esc";
                     case Act.Confirm: return "Enter";
                     default: return "Esc";
@@ -310,7 +313,7 @@ namespace Ahoy
                 case Act.Brace: return ps ? "L1" : "LB";
                 case Act.Whistle: return ps ? "R1" : "RB";
                 case Act.Emote: return "Up";
-                case Act.Cargo: return "Down"; case Act.Book: return "Right";
+                case Act.Cargo: return "Down"; case Act.Book: return "Right"; case Act.Pee: return "Left";
                 case Act.Use: return ps ? "\u25B3" : "Y";
                 default: return ps ? "Options" : "Menu";
             }

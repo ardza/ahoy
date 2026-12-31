@@ -212,7 +212,7 @@ namespace Ahoy
         {
             BringShipBack();
             _schedule.Reset();
-            _commit = _breath = _swimOut = _stuck = _timeLeft = 0f;
+            _gone = false; _commit = _breath = _swimOut = _stuck = _timeLeft = 0f;
             _thrown = _tossed = false;
             _ending = Ending.None;
             _safe = Net.Duo.StartSpot;
@@ -236,6 +236,13 @@ namespace Ahoy
             if (who != null) who.Teleport(Net.Duo.StartSpot, 180f);
             Physics.SyncTransforms();
         }
+
+        /// Nobody is left on their feet out there. It ends as it does for whoever doesn't get off the ship: on each PC for itself, from the same word of the host's.
+        void Lost()
+        {
+            _gone = true; _ending = Ending.Drowned; Unpause(); Links.Player?.ControlEnabled(false); Sfx.PlayUi("bell_toll", 1f); HaulResult.Settle(Ending.Drowned, 0f, _raft, System.Array.Empty<ItemDef>(), false, true); Enter(RunState.Haul);
+        }
+        bool _gone;
 
         void Enter(RunState s) { _in = 0f; Run.SetState(s); }
 
@@ -350,8 +357,8 @@ namespace Ahoy
             float dt = Run.Paused ? 0f : Mathf.Min(Time.deltaTime, 0.1f);
             if (dt <= 0f || !_built) return;
             _in += dt;
-            if (Net.Duo.SailCalled && AtSea.OpenSea.Enabled && Run.State != RunState.Sea && Run.State != RunState.Title) { Along(); return; }
-            if (Net.Duo.HaulCalled && Run.State != RunState.Sea && Run.State != RunState.Haul && Run.State != RunState.Title)
+            if (Net.Duo.SailCalled && !_gone && AtSea.OpenSea.Enabled && Run.State != RunState.Sea && Run.State != RunState.Title) { Along(); return; }
+            if (Net.Duo.HaulCalled && !_gone && Run.State != RunState.Sea && Run.State != RunState.Haul && Run.State != RunState.Title)
             {
                 // The host has stopped counting, whatever this captain was still up to.
                 if (_ending == Ending.None) _ending = Ending.Drowned;
@@ -413,6 +420,10 @@ namespace Ahoy
                     if (Net.Duo.On ? Net.Duo.Over(_crew.Coming) : _in > 3.2f) ShowHaul();
                     break;
 
+                case RunState.Haul when _sea != null:
+                    AtSeaTick(dt); // everything out there goes on
+                    break;
+
                 case RunState.Haul:
                     // The rest still happens to the ship behind them, even if they left early.
                     _motion += dt;
@@ -422,7 +433,7 @@ namespace Ahoy
                     break;
 
                 case RunState.Sea:
-                    AtSeaTick(dt);
+                    AtSeaTick(dt); if (_sea != null && _sea.Body != null && _sea.Body.Over) Lost();
                     break;
             }
         }

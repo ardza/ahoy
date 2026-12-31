@@ -30,7 +30,7 @@ namespace Ahoy.AtSea
 
             foreach (var i in left) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (n >= 0 && n != v.leftBehind && i != "bell" && !v.StillLeft.Contains(n)) v.StillLeft.Add(n); }
             if (plan.Other != null) v.PutBy(plan.Seed & LegPlan.Proper);
-            v.sea.More = more; if (v.sea.Wears) { v.Timbers = new RaftMind(plan.Seed); v.sea.Raft = v.Timbers.State; }
+            v.sea.More = more; if ((more & LegMore.Body) != 0) { v.Bodies = new BodyMind(v.Body, new SeaBody()); v.sea.Bodies = v.Bodies.Now(); } if (v.sea.Wears) { v.Timbers = new RaftMind(plan.Seed); v.sea.Raft = v.Timbers.State; }
             if ((more & LegMore.Cairns) != 0) foreach (var i in Treasure) { int n = ItemCatalog.All.FindIndex(d => d.Id == i); if (v.StillLeft.Remove(n)) { v.InChest = n; break; } }
             // They saved all of those: then something else that can be carried off, so that nobody digs for nothing.
             if ((more & LegMore.Cairns) != 0 && v.InChest < 0) foreach (int n in v.StillLeft) if (ItemCatalog.All[n].Size == ItemSize.Small || ItemCatalog.All[n].Size == ItemSize.Pocket) { v.InChest = n; v.StillLeft.Remove(n); break; }
@@ -46,7 +46,7 @@ namespace Ahoy.AtSea
         /// How things are, for showing and for the other PC.
         public void Tell(ref LegState s)
         {
-            sea.Time = Time; sea.Ride = Ride; sea.Oar = Has("oar"); sea.Food = Body.Food; sea.Water = Body.Water;
+            sea.Time = Time; sea.Ride = Ride; sea.Oar = Has("oar"); sea.Food = Body.Food; sea.Water = Body.Water; if (Bodies != null) sea.Bodies = Bodies.Now();
             sea.Drinks = Few(Stores.Drinks); sea.Meals = Few(Stores.Meals + Stores.Limes); sea.Planks = Few(Stores.Boards); sea.Wood = Few(Stores.Wood);
             sea.Cask = Helpings("water"); sea.Tin = Helpings("hardtack"); sea.Net = Helpings("limes"); sea.Jug = Helpings("rum");
             s.CopyFrom(sea);
@@ -94,10 +94,11 @@ namespace Ahoy.AtSea
         /// Whoever asks has it in their hands or a pocket; that has been seen to.
         bool UseHeld(int number, int who)
         {
+            if (Bodies != null && ItemCatalog.Numbered(number)?.Id == "docbag") { if (Bodies.Hurts(who)) Bodies.Treat(who, BodyRules.Bandage); return false; }
             int fish = ItemCatalog.FishSlot(number); if (fish >= 0) return EatFish(fish, who); bool ate = UseFood(number, who, out bool mine); if (mine) return ate;
             var id = ItemCatalog.Numbered(number)?.Id; if (id == null || !kept.ContainsKey(id)) return false;
             Unstow(id); // taken up this very moment, before anyone counted
-            bool food = id == "hardtack" || id == "limes"; if (kept[id] <= 0 || (food ? Body.Food : Body.Water) > 0.98f) return false;
+            bool food = id == "hardtack" || id == "limes"; if (kept[id] <= 0 || (food ? BodyOf(who).Food : BodyOf(who).Water) > 0.98f) return false; if (id == "rum") Bodies?.Treat(who, BodyRules.Rum);
             kept[id]--; Swallow(who, food ? 0.7f : 0f, food ? 0f : id == "rum" ? RumWets : 0.8f); return true;
         }
 
@@ -112,7 +113,7 @@ namespace Ahoy.AtSea
         static FishKind KindIn(int slot) => slot < 3 ? FishKind.Silver : slot < 5 ? FishKind.Snapper : FishKind.Tunny;
         bool EatFish(int slot, int who)
         {
-            int left = sea.Helpings(slot); if (left <= 0 || Body.Food > 0.98f) return false; bool cooked = sea.Cooked(slot);
+            int left = sea.Helpings(slot); if (left <= 0 || BodyOf(who).Food > 0.98f) return false; bool cooked = sea.Cooked(slot);
             sea.SetFish(slot, left - 1, cooked); Swallow(who, FishRules.Feeds(KindIn(slot), cooked), 0f); return true;
         }
 
@@ -125,6 +126,9 @@ namespace Ahoy.AtSea
 
         /// While one of the crew is ashore she lies where she is, whoever paddles and however little she carries.
         internal bool HoldFast;
+        /// Each captain's own body, and what is seen of them this frame: LegBody writes Folk. Null while LegMore.Body is off: then the two share one, and nothing worse than a small sign comes of it.
+        internal BodyMind Bodies { get; private set; } internal readonly BodyWorld[] Folk = { new BodyWorld { Hunger = 1f }, new BodyWorld { Hunger = 1f } };
+        internal SeaBody BodyOf(int who) => Bodies != null ? Bodies.Self(who) : Body;
         /// How the crew are, for Tell. Whoever moves them writes it here.
         internal LegMate[] CrewAshore => sea.Crew; internal LegCrab[] CrabsNow => sea.Crabs;
         /// And the shark, for whoever minds it.
@@ -208,8 +212,9 @@ namespace Ahoy.AtSea
         void StepLegOnce(float dt, in LegAsk one, in LegAsk two)
         {
             RaftNow.Set(sea.Frame.Logs); Time += dt; Dig(one, 0, dt); Dig(two, 1, dt); Ripen(); StepFire(dt); if (sea.Rigs.Has(RigKind.Catcher)) Catch(dt);
-            for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i]);
-            Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); Body.Food = Mathf.Max(LegLowest, Body.Food - dt * Hunger / LegFood);
+            for (int i = 0; i < 2; i++) if (mouthful[i].In > 0f && mouthful[i].In - dt > 0f) mouthful[i].In -= dt; else Down(ref mouthful[i], i);
+            if (Bodies != null) { Folk[0].Hunger = HungerOf(0); Folk[1].Hunger = HungerOf(1); Bodies.Step(dt, Two, Folk[0], Folk[1]); }
+            else Body.Water = Mathf.Max(LegLowest, Body.Water - dt / LegWater); if (Bodies == null) Body.Food = Mathf.Max(LegLowest, Body.Food - dt * HungerOf(0) / LegFood);
 
             // The breeze sets towards the island and dies away under it. With nobody aboard she lies where she is.
             float off = Chart2.Dist(sea.At, leg.Island.At), out_ = leg.Island.Off(sea.At), inshore = Chart2.Smooth01((out_ - 6f) / 60f);
@@ -303,10 +308,10 @@ namespace Ahoy.AtSea
                     }
                     return true;
                 case LegDeed.Eat:
-                    if (Body.Food > 0.98f || !Spend("food") && !Spend("limes")) return false;
+                    if (BodyOf(who).Food > 0.98f || !Spend("food") && !Spend("limes")) return false;
                     Swallow(who, 0.7f, 0f); return true;
                 case LegDeed.Drink:
-                    if (Body.Water > 0.98f || !Spend("drink")) return false;
+                    if (BodyOf(who).Water > 0.98f || !Spend("drink")) return false;
                     Swallow(who, 0f, 0.8f); return true;
                 case LegDeed.UseHeld: return UseHeld(n, who);
                 case LegDeed.PushOff:
@@ -318,8 +323,8 @@ namespace Ahoy.AtSea
         }
 
         /// It does them good once it is down, not when the hand goes out.
-        void Swallow(int who, float food, float water) { ref var m = ref mouthful[who & 1]; Down(ref m); m = new Mouthful { In = SwallowSeconds, Food = food, Water = water }; }
-        void Down(ref Mouthful m) { if (m.In <= 0f) return; m.In = 0f; if (m.Food > 0f) Body.Eat(m.Food); if (m.Water > 0f) Body.Drink(m.Water); }
+        void Swallow(int who, float food, float water) { ref var m = ref mouthful[who & 1]; Down(ref m, who & 1); m = new Mouthful { In = SwallowSeconds, Food = food, Water = water }; }
+        void Down(ref Mouthful m, int who) { if (m.In <= 0f) return; m.In = 0f; if (Bodies != null) { Bodies.Fed(who, m.Food, m.Water); return; } if (m.Food > 0f) Body.Eat(m.Food); if (m.Water > 0f) Body.Drink(m.Water); }
         struct Mouthful { public float In, Food, Water; }
         readonly Mouthful[] mouthful = new Mouthful[2]; const float SwallowSeconds = 1.08f;
 

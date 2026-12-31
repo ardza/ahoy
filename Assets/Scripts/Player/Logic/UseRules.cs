@@ -1,7 +1,7 @@
 namespace Ahoy
 {
     /// What a tap of Use does with a thing.
-    public enum UseKind { None, Eat, Drink, Light, PutOut, /* a branch and the hooks into a pole */ Make, /* at a shell that is shut, and nothing to open it with */ Try }
+    public enum UseKind { None, Eat, Drink, Light, PutOut, /* a branch and the hooks into a pole */ Make, /* at a shell that is shut, and nothing to open it with */ Try, /* out of Doc's bag, round whatever hurts */ Bandage }
 
     /// <summary>
     /// Which of the things a captain carries Use acts on, and what it does. In the hand, a thing does what anybody would expect of it. Out
@@ -27,7 +27,7 @@ namespace Ahoy
 
         public static string Words(UseKind k)
         {
-            switch (k) { case UseKind.Eat: case UseKind.Try: return "Eat"; case UseKind.Drink: return "Drink"; case UseKind.Light: return "Light"; case UseKind.PutOut: return "Put out"; case UseKind.Make: return "Make a pole"; default: return ""; }
+            switch (k) { case UseKind.Eat: case UseKind.Try: return "Eat"; case UseKind.Drink: return "Drink"; case UseKind.Light: return "Light"; case UseKind.PutOut: return "Put out"; case UseKind.Make: return "Make a pole"; case UseKind.Bandage: return "Bandage it"; default: return ""; }
         }
     }
 

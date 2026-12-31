@@ -38,6 +38,7 @@ namespace Ahoy
                     bool inHand = _hands.SlotAt(i) != CarrySlot.Pocket; if (inHand != (pass == 0)) continue;
                     thing = _hands.ItemAt(i); if (thing == null) continue;
                     if (inHand && thing.Def.Id == "branch" && Fishing.Here && Hooks) return UseKind.Make;
+                    if (inHand && thing.Def.Id == "docbag" && Flesh != null && Limps && !_bandaged) return UseKind.Bandage; if (!Limps) _bandaged = false;
                     if (AtSea.LegFire.CanEat(s, thing, inHand)) return UseKind.Eat;
                     if (inHand && Swing.With(thing.Def.Id, _motor.OnRaft)) { weapon = thing; return UseKind.None; }
                     var k = UseRules.Of(thing.Def.Id, inHand, s.Left(thing.Number, thing.Def.Id), thing.Lit, s.Food, s.Water); if (k != UseKind.None && (k != UseKind.Light || CanLight(thing))) return k;
@@ -86,6 +87,7 @@ namespace Ahoy
             }
             // Whoever leads takes the two away and puts the pole in the hand.
             if (kind == UseKind.Make) { AtSea.LegSea.Current.Ask(AtSea.LegDeed.MakePole, thing.Number); Sfx.PlayAt("grab", thing.transform.position, 0.8f); Controls.Rumble(0.1f, 0.3f, 0.1f); return; }
+            if (kind == UseKind.Bandage) { _bandaged = true; AtSea.LegSea.Current.Ask(AtSea.LegDeed.UseHeld, thing.Number); _body.Grab(); Sfx.PlayAt("craft_work", thing.transform.position, 0.6f); Controls.Rumble(0.1f, 0.2f, 0.1f); return; }
             // Nobody has to be asked: it stays as it is.
             if (kind == UseKind.Try) { EatHeld(BodyAct.Eat, thing); _eatKind = EatPose.Shut; Controls.Rumble(0.15f, 0.3f, 0.2f); return; }
             AtSea.LegSea.Current.Ask(AtSea.LegDeed.UseHeld, thing.Number);

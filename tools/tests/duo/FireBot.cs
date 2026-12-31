@@ -41,7 +41,7 @@ namespace Ahoy
                 case "rub": if (fire.What(Me) == LegFire.Job.Light) fire.Strike(); return;
                 // Host: something fresh into somebody's hands. 0 host, 1 guest.
                 case "give": { int s = ItemCatalog.FishSlot(n); if (s >= 0) Sea.Leg.Voyage.Caught(n, s == 5 ? FishKind.Tunny : s > 2 ? FishKind.Snapper : FishKind.Silver); fire.Give(n, int.Parse(a[3])); return; }
-                case "food": Sea.Leg.Voyage.Body.Food = n / 100f; return;
+                case "food": Sea.Leg.Voyage.Body.Food = n / 100f; if (Sea.Leg.Voyage.Bodies != null) Sea.Leg.Voyage.Bodies.Self(1).Food = n / 100f; return; // both of them
             }
         }
     }
