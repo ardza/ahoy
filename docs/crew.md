@@ -176,9 +176,18 @@ In `pip.fbx`, whole body, 30 frames a second, made in `tools/art/characters/sad.
 | `sad_start` | 24 | 0.8 | no | From `sit`, frame 0: pulls his knees up and puts his arms round them |
 | `sad` | 120 | 4.0 | yes | Looks back over his right shoulder and down at the leak from 30 to 70, sniffs once at 84 to 90. For a sniffing sound: 84 |
 | `sad_end` | 24 | 0.8 | no | Lets go of his knees, ends on `sit`, frame 0 |
+| `sad_left_start`, `sad_left`, `sad_left_end` | 24, 120, 24 | 0.8, 4.0, 0.8 | as above | The mirror image, same frames, but over his left shoulder and not turned so far. The hands are crossed the other way, so don't mix the two sets |
 
-- He looks over his right shoulder in every loop, at a spot 1.0 m straight behind him. From the front seat that is the leak at (0.50, 0.72), to within 2 degrees sideways. The leaks at x -0.95 are 2 to 43 degrees off, depending on his seat. It is wrong for a near leak on the other side: from the front seat the one at (0.78, -0.71) is 85 degrees off, from the back seat the one at (0.50, 0.72) 59. A mirrored `sad` would mend part of that; there isn't one yet.
+- Which one to play, and how far his eyes are then off the leak sideways. Measured in the front, back and captain's place (`RaftRules.CrewSeat` 0, 1 and 2) for the four places of `RaftState.LeakAt`:
+
+| Seat | (0.50, 0.72) | (0.78, -0.71) | (-0.95, -0.71) | (-0.95, 0.72) |
+|---|---|---|---|---|
+| 0 | `sad`, 6 degrees | `sad`, 88 | `sad`, 45 | `sad`, 10 |
+| 1 | `sad_left`, 3 | `sad`, 31 | `sad`, 3 | `sad_left`, 23 |
+| 2 | `sad_left`, 17 | `sad`, 50 | `sad`, 18 | `sad`, 19 |
+
+- From seat 0 the leak at (0.78, -0.71) is beside him on his right, and neither clip looks there.
 - Leave `sad` at its end or near its beginning (frames 96 to 120 or 0 to 14), when he looks ahead. At any other frame fade over 0.3 s.
-- `sad_start` begins in the pose of `sit`, frame 0, but his hair is up to 2 cm off: fade over 0.15 s.
+- `sad_start` and `sad_left_start` begin in the pose of `sit`, frame 0, but his hair is up to 2 cm off: fade over 0.15 s.
 
-Preview: `art/previews/pip_sad.mp4`, with a plain white shape for the pillow.
+Previews: `art/previews/pip_sad.mp4` and `pip_sad_left.mp4`, with a plain white shape for the pillow.
