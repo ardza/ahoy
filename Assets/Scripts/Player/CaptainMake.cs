@@ -12,7 +12,7 @@ namespace Ahoy
         /// At work with both hands.
         bool Making => _works >= 0;
         /// 0 when not. How far it is.
-        internal float MakeProgress => Making ? HoldProgress : 0f;
+        internal float MakeProgress => Making || _aid == Aid.Hands ? HoldProgress : 0f;
         /// Something in the hands would go with something else: they turn towards it a little by themselves.
         bool Eager => _fits >= 0 && !Making && !Eating && !Striking && _makeRest <= 0f;
 

@@ -11,7 +11,7 @@ namespace Ahoy
         /// They lie there, or aren't on their own feet yet.
         internal static bool Felled => Flesh != null && Flesh.Felled;
         /// What there is to use while they lie there: getting up by themselves, once they may.
-        IInteractable FromBelow => Felled ? Flesh.MayWake ? Flesh.Self : null : _aid != Aid.None ? Flesh.Friend : _reach.Focus;
+        IInteractable FromBelow => Felled ? Flesh.MayWake ? Flesh.Self : null : _aid == Aid.Wet ? Flesh.Friend : _aid == Aid.Hands ? null : _reach.Focus;
 
         BodyPose _flesh; bool _wasFelled, _freshGrab, _bandaged; float _wake, _bodyAt, _low;
 

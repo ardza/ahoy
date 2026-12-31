@@ -9,7 +9,7 @@ namespace Ahoy
         /* not new things but a quicker way there: from Play straight out to sea, or to a beach, with a good haul and two of the crew */ AtSea = 64, Ashore = 128,
         /* things made by hand, their book, and showers to fill the rain catcher */ Making = 256, /* the map one draws; with making and fire */ Map = 512, /* the raft wears and is mended by hand; with making */ Wear = 1024,
         /* a second island to sail on to from the first */ SailOn = 2048,
-        /* hunger and thirst that matter, falls, going down and being got up */ Hurt = 4096 }
+        /* hunger and thirst that matter, falls, going down and being got up */ Hurt = 8192 }
 
     /// <summary>
     /// Switches for one run only: "Ahoy.exe -try shark,atsea,ashore" switches on, and "-try nofishing,noshark,noisland,nocave,nofire,nocrabs,nomaking,nomap,nowear,nosailon,nohurt" leaves out,
