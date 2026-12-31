@@ -38,7 +38,8 @@ namespace Ahoy
             if (_book == null)
             {
                 _book = new GameObject("notebook"); _book.transform.SetParent(_pivot, false);
-                for (int i = -1; i <= 1; i += 2) for (int j = 0; j < 2; j++) { var g = Art.Spawn("notebook_half", _book.transform, j == 0 ? new Vector3(0.145f, 0.012f, 0.21f) : new Vector3(0.13f, 0.018f, 0.19f), j == 0 ? new Color(0.44f, 0.27f, 0.17f) : new Color(0.92f, 0.85f, 0.70f)).transform; g.localRotation = Quaternion.Euler(0f, 0f, i * 9f); g.localPosition = new Vector3(i * 0.07f, 0.011f + j * 0.013f, 0f); foreach (var c in g.GetComponentsInChildren<Collider>()) Object.Destroy(c); }
+                if (Art.Has("loose_notebook")) Art.Spawn("loose_notebook", _book.transform, new Vector3(0.3f, 0.04f, 0.22f), new Color(0.92f, 0.85f, 0.70f));
+                else for (int i = -1; i <= 1; i += 2) for (int j = 0; j < 2; j++) { var g = Art.Spawn("notebook_half", _book.transform, j == 0 ? new Vector3(0.145f, 0.012f, 0.21f) : new Vector3(0.13f, 0.018f, 0.19f), j == 0 ? new Color(0.44f, 0.27f, 0.17f) : new Color(0.92f, 0.85f, 0.70f)).transform; g.localRotation = Quaternion.Euler(0f, 0f, i * 9f); g.localPosition = new Vector3(i * 0.07f, 0.011f + j * 0.013f, 0f); foreach (var c in g.GetComponentsInChildren<Collider>()) Object.Destroy(c); }
             }
             _book.transform.SetPositionAndRotation(at, turn); _book.SetActive(true);
         }

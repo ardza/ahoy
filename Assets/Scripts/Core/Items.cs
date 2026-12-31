@@ -53,8 +53,8 @@ namespace Ahoy
         static readonly ItemDef Oysters = I("oysters", "Oysters", ItemSize.Small, Zone.Deck, false, 0.24f, 0.12f, 0.2f, "6f7480", ""), Mussels = I("mussels", "Mussels", ItemSize.Small, Zone.Deck, false, 0.24f, 0.12f, 0.2f, "2f3a55", ""), Crab = I("crab", "Crab", ItemSize.Small, Zone.Deck, false, 0.34f, 0.14f, 0.24f, "8a5a3c", "");
         public static readonly ItemDef[] Shellfish = { Oysters, Oysters, Mussels, Mussels, Crab, Crab };
         // Made by hand, and what for: Sea/Making/Crafts.cs. None is unless LegMore.Making is on. The rope is as good as the ship's, so it shares its id.
-        static readonly ItemDef Vine = I("vine", "Vines", ItemSize.Small, Zone.Deck, false, 0.42f, 0.16f, 0.42f, "5f7a35", "", "item_rope"), Twisted = I("rope", "Vine rope", ItemSize.Small, Zone.Deck, false, 0.5f, 0.22f, 0.5f, "8a8a52", ""),
-            Spear = I("spear", "Spear", ItemSize.Small, Zone.Deck, false, 0.1f, 0.1f, 1.8f, "8a6a48", "", "item_branch"), Torch = I("torch", "Torch", ItemSize.Small, Zone.Deck, false, 0.12f, 0.7f, 0.12f, "6a4a2c", "");
+        static readonly ItemDef Vine = I("vine", "Vines", ItemSize.Small, Zone.Deck, false, 0.42f, 0.16f, 0.42f, "5f7a35", ""), Twisted = I("rope", "Vine rope", ItemSize.Small, Zone.Deck, false, 0.5f, 0.22f, 0.5f, "8a8a52", ""),
+            Spear = I("spear", "Spear", ItemSize.Small, Zone.Deck, false, 0.1f, 0.1f, 1.8f, "8a6a48", ""), Torch = I("torch", "Torch", ItemSize.Small, Zone.Deck, false, 0.12f, 0.7f, 0.12f, "6a4a2c", "");
         public static readonly ItemDef[] Made = { Vine, Vine, Twisted, Spear, Torch };
         public const int Vines = 2;
         public static int FirstVine => FirstShell + Shellfish.Length;
