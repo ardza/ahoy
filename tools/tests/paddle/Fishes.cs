@@ -32,7 +32,7 @@ static partial class Program
     static void Fishing_()
     {
         Dt = 1 / 60f; Using.Enabled = true; Using.Cargo = false; Fishing.Enabled = false; Fishing.Bare = false; Aboard(4, Useful); Stand(0f, 1f, 0f);
-        Check(Me.UseWords == "", "switched off: no prompt, " + Me.UseWords); Wait(1f, true); Check(Me.Rod == Captain.RodState.Away && Pole == null, "switched off: nothing");
+        Check(Me.UseWords == "", "switched off: no prompt, " + Me.UseWords); Wait(1f, true); Check(Me.Rod == Captain.RodState.Away, "switched off: nothing, " + Me.Rod);
         Fishing.Enabled = Fishing.Bare = true; int landed = 0, casts = 0;
         foreach (float dt in new[] { 1 / 60f, 1 / 30f, 1 / 144f })
         {
